@@ -1,0 +1,85 @@
+{#- Shared pieces of the tournament pages (UPG-266 to UPG-269): a team's name,
+    a standings table for any sport, and a match card with sets and live state. -#}
+{% macro team(id, names) -%}
+{%- if id %}{{ names.get(id, id) if names else id }}{% else %}<em class="text-muted">To be decided</em>{% endif -%}
+{%- endmacro %}
+
+{% macro when(m) -%}
+{%- if m.date or m.time or m.venue -%}
+<i class="fas fa-clock me-1" aria-hidden="true"></i>{{ m.date }}{% if m.time %} {{ m.time }}{% endif %}{% if m.venue %} · {{ m.venue }}{% endif %}
+{%- endif -%}
+{%- endmacro %}
+
+{% macro standings(rows, kind, caption='') -%}
+<div class="table-responsive">
+  <table class="table table-striped align-middle mb-0 table-tight">
+    {% if caption %}<caption class="visually-hidden">{{ caption }}</caption>{% endif %}
+    <thead>
+      <tr>
+        <th scope="col">#</th>
+        <th scope="col">Team</th>
+        <th scope="col"><abbr title="Played">P</abbr></th>
+        <th scope="col"><abbr title="Won">W</abbr></th>
+        {% if kind != 'sets' %}<th scope="col"><abbr title="Drawn">D</abbr></th>{% endif %}
+        <th scope="col"><abbr title="Lost">L</abbr></th>
+        {% if kind == 'sets' %}
+        <th scope="col"><abbr title="Sets won">SW</abbr></th>
+        <th scope="col"><abbr title="Sets lost">SL</abbr></th>
+        <th scope="col"><abbr title="Sets ratio (won ÷ lost)">Set ratio</abbr></th>
+        <th scope="col"><abbr title="Points ratio (scored ÷ conceded)">Pt ratio</abbr></th>
+        {% else %}
+        <th scope="col"><abbr title="Scored">F</abbr></th>
+        <th scope="col"><abbr title="Conceded">A</abbr></th>
+        <th scope="col"><abbr title="Difference">GD</abbr></th>
+        {% endif %}
+        <th scope="col"><abbr title="Points">Pts</abbr></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td><strong>{{ row.name }}</strong></td>
+        <td>{{ row.played }}</td>
+        <td>{{ row.won }}</td>
+        {% if kind != 'sets' %}<td>{{ row.drawn }}</td>{% endif %}
+        <td>{{ row.lost }}</td>
+        {% if kind == 'sets' %}
+        <td>{{ row.sets_won }}</td>
+        <td>{{ row.sets_lost }}</td>
+        <td>{{ row.set_ratio }}</td>
+        <td>{{ row.point_ratio }}</td>
+        {% else %}
+        <td>{{ row.for }}</td>
+        <td>{{ row.against }}</td>
+        <td>{{ row.for - row.against }}</td>
+        {% endif %}
+        <td><strong class="text-primary">{{ row.points }}</strong></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{%- endmacro %}
+
+{% macro match_card(m, names) -%}
+<div class="match-card{% if m.status == 'live' %} match-card--live{% elif m.winner %} match-card--done{% endif %}" id="match-{{ m.id }}">
+  <div class="d-flex justify-content-between align-items-center gap-2 text-muted mb-1">
+    <span><span class="match-label">{{ m.label or ('Round ' ~ m.round) }}</span> · Match {{ m.id|upper }}</span>
+    {% if m.status == 'live' %}<span class="match-live">Live</span>
+    {% elif m.status == 'bye' %}<span>Bye</span>
+    {% else %}<span>{{ when(m) }}</span>{% endif %}
+  </div>
+  {% for side in ('home', 'away') %}
+  {% set tid = m[side] %}
+  <div class="d-flex justify-content-between align-items-center{% if side == 'away' %} mt-1{% endif %}{% if m.winner and m.winner == tid %} fw-bold text-success match-winner{% endif %}">
+    <span>{{ team(tid, names) }}</span>
+    <span class="match-score">{{ m[side ~ '_score'] if m[side ~ '_score'] is not none else '–' }}</span>
+  </div>
+  {% endfor %}
+  {% if m.sets %}
+  <div class="match-sets mt-1">Sets: {% for s in m.sets %}{{ s.home }}–{{ s.away }}{% if not loop.last %}, {% endif %}{% endfor %}</div>
+  {% endif %}
+  {% if m.status == 'live' and (m.date or m.venue) %}<div class="match-sets">{{ when(m) }}</div>{% endif %}
+</div>
+{%- endmacro %}

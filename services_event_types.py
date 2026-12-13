@@ -38,11 +38,62 @@ PARTICIPATION = ('Individual', 'Team', 'Both')
 SUBMISSION_TYPES = ('none', 'github', 'drive', 'file')
 
 SPORTS = ('Cricket', 'Football', 'Basketball', 'Volleyball', 'Kabaddi', 'Kho-Kho', 'Throwball',
-          'Hockey', 'Handball', 'Badminton', 'Table tennis', 'Tennis', 'Chess', 'Carrom', 'Other')
+          'Hockey', 'Handball', 'Badminton', 'Table tennis', 'Tennis', 'Chess', 'Carrom',
+          # UPG-271: more college sports, each with its own scoring rules (services_sport_rules)
+          'Beach volleyball', 'Futsal', 'Ball badminton', 'Squash', 'Pickleball', 'Netball', 'Tug of war',
+          'Other')
 SPORT_FORMATS = ('Knockout', 'League', 'League then knockout')
 GENDERS = ('Open', 'Men', 'Women', 'Mixed')
 CULTURAL_DISCIPLINES = ('Dance', 'Music', 'Drama / theatre', 'Fashion show', 'Art & painting',
-                        'Photography', 'Literary', 'Comedy / stand-up', 'Film', 'Other')
+                        'Photography', 'Literary', 'Comedy / stand-up', 'Film',
+                        'Battle of bands', 'Mime / mad ads', 'Rangoli / mehendi', 'Other')
+
+# UPG-272: a starting set of judging criteria for each judged kind of event,
+# [name, maximum score, what judges look for]. The wizard's "Suggest criteria"
+# button uses the type's own set (and, for a cultural competition, the
+# discipline's), falling back to its group's.
+def _r(*rows):
+    return [list(r) for r in rows]
+
+
+CULTURAL_RUBRICS = {
+    'Dance': _r(('Choreography', 10, 'Variety and difficulty of the moves'),
+                ('Synchronisation', 10, 'Timing with the music and with each other'),
+                ('Expression', 10, 'Emotion and storytelling'),
+                ('Costume & presentation', 10, 'Look, props and use of the stage')),
+    'Music': _r(('Vocals / technique', 10, 'Pitch, tone and control'),
+                ('Rhythm & timing', 10, 'Keeping time with the accompaniment'),
+                ('Arrangement', 10, 'Choice of song and how it was arranged'),
+                ('Stage presence', 10, 'Confidence and connection with the audience')),
+    'Drama / theatre': _r(('Script & concept', 10, 'Story, originality and message'),
+                          ('Acting', 10, 'Delivery, expression and character'),
+                          ('Direction & coordination', 10, 'Blocking, transitions and teamwork'),
+                          ('Sets, sound & costume', 10, 'Production values')),
+    'Fashion show': _r(('Theme & concept', 10, 'How well the collection follows its theme'),
+                       ('Walk & poise', 10, 'Confidence and coordination on the ramp'),
+                       ('Styling & costume', 10, 'Design, fit and finish'),
+                       ('Choreography', 10, 'Formations and use of music')),
+    'Art & painting': _r(('Creativity', 10, 'Originality of the idea'), ('Technique', 10, 'Use of the medium'),
+                         ('Relevance to theme', 10, 'How well it fits the topic'),
+                         ('Composition', 10, 'Balance, colour and finish')),
+    'Photography': _r(('Composition', 10, 'Framing, balance and point of view'),
+                      ('Technical quality', 10, 'Focus, exposure and editing'),
+                      ('Relevance to theme', 10, 'How well it fits the topic'), ('Impact', 10, 'The story it tells')),
+    'Literary': _r(('Content', 10, 'Ideas and depth'), ('Language', 10, 'Vocabulary, grammar and style'),
+                   ('Structure', 10, 'Flow and organisation'), ('Originality', 10, 'A fresh take')),
+    'Comedy / stand-up': _r(('Material', 10, 'Originality and writing'), ('Delivery & timing', 10, ''),
+                            ('Audience response', 10, ''), ('Stage presence', 10, '')),
+    'Film': _r(('Story', 10, 'Script and narrative'), ('Cinematography', 10, 'Shots, light and framing'),
+               ('Editing & sound', 10, ''), ('Overall impact', 10, '')),
+    'Battle of bands': _r(('Musicianship', 10, 'Skill on each instrument and vocals'),
+                          ('Tightness', 10, 'Playing together, transitions'),
+                          ('Originality', 10, 'Own compositions or fresh arrangements'),
+                          ('Stage presence', 10, 'Energy and crowd connection')),
+    'Mime / mad ads': _r(('Concept', 10, 'Idea and message'), ('Expression', 10, 'Body language and clarity'),
+                         ('Coordination', 10, 'Team timing'), ('Creativity', 10, '')),
+    'Rangoli / mehendi': _r(('Design', 10, 'Pattern and detail'), ('Neatness', 10, 'Clean lines and finish'),
+                            ('Colour / shading', 10, ''), ('Relevance to theme', 10, '')),
+}
 PERFORMANCE_SIZES = ('Solo', 'Duo', 'Group')
 
 
@@ -129,6 +180,34 @@ TYPES: Dict[str, Dict[str, Any]] = {
                            details=[_f('kind', 'Kind', 'select',
                                        ('Case study', 'Business plan', 'Marketing', 'Finance', 'HR', 'Other'),
                                        required=True)]),
+    # UPG-273: more technical competitions
+    'robotics':       dict(name='Robotics competition', group='competition', icon='fa-robot', category='Technical',
+                           blurb='Robo race, robo war, line follower, drones and more.', competitive=True,
+                           participation='Team', team=(2, 5),
+                           details=[_f('robo_event', 'Event', 'select',
+                                       ('Robo race', 'Robo war', 'Line follower', 'Robo soccer', 'Maze solver',
+                                        'Drone race', 'Other'), required=True),
+                                    _f('bot_limits', 'Bot size and weight limits',
+                                       placeholder='e.g. 30 x 30 cm, up to 5 kg'),
+                                    _f('power', 'Power rules', placeholder='e.g. Battery only, max 24 V')]),
+    'ctf':            dict(name='Capture the flag (CTF)', group='competition', icon='fa-shield-halved',
+                           category='Technical', blurb='Cybersecurity challenges: web, crypto, forensics, pwn.',
+                           competitive=True, participation='Team', team=(1, 4),
+                           details=[_f('ctf_style', 'Style', 'select', ('Jeopardy', 'Attack-defence', 'Mixed')),
+                                    _f('duration_hours', 'Duration (hours)', 'number', placeholder='e.g. 8'),
+                                    _f('platform', 'Platform', placeholder='e.g. CTFd (link shared later)')]),
+    'ideathon':       dict(name='Ideathon / pitch', group='competition', icon='fa-lightbulb', category='Technical',
+                           blurb='Teams pitch ideas or startups to a jury.', competitive=True,
+                           participation='Team', team=(1, 4), submission='drive',
+                           details=[_f('themes', 'Themes or problem statements', 'textarea',
+                                       placeholder='One per line'),
+                                    _f('pitch_minutes', 'Pitch time (minutes)', 'number', placeholder='e.g. 5')]),
+    'design_challenge': dict(name='Design challenge', group='competition', icon='fa-pen-ruler',
+                           category='Technical', blurb='UI/UX, poster, logo or CAD design contest.',
+                           competitive=True, participation='Individual', submission='drive',
+                           details=[_f('design_kind', 'Kind', 'select',
+                                       ('UI/UX', 'Poster', 'Logo', 'CAD / 3D', 'Video', 'Other'), required=True),
+                                    _f('tools', 'Tools allowed', placeholder='e.g. Figma, Canva, any')]),
 
     # Cultural
     'cultural_competition': dict(name='Cultural competition', group='cultural', icon='fa-masks-theater',
@@ -142,6 +221,14 @@ TYPES: Dict[str, Dict[str, Any]] = {
     'cultural_show':  dict(name='Cultural show / concert', group='cultural', icon='fa-music', category='Cultural',
                            blurb='A performance for an audience (pro-show, concert, play).', preset='cultural',
                            details=[_f('performers', 'Performers / line-up', 'textarea')]),
+
+    'fun_event':      dict(name='Fun event / treasure hunt', group='cultural', icon='fa-map-location-dot',
+                           category='Cultural', blurb='Treasure hunt, games, minute-to-win-it and other fun events.',
+                           competitive=True, participation='Team', team=(2, 5),
+                           details=[_f('game', 'Game', 'select',
+                                       ('Treasure hunt', 'Minute to win it', 'Gaming zone', 'Antakshari',
+                                        'Other'), required=True),
+                                    _f('rounds', 'Rounds', 'number', placeholder='e.g. 3')]),
 
     # Sports
     'sports_tournament': dict(name='Sports tournament', group='sports', icon='fa-futbol', category='Sports',
@@ -164,6 +251,14 @@ TYPES: Dict[str, Dict[str, Any]] = {
                            details=[_f('game', 'Game', required=True, placeholder='e.g. Valorant, BGMI, FIFA'),
                                     _f('platform', 'Platform', 'select', ('PC', 'Mobile', 'Console')),
                                     _f('format', 'Format', 'select', SPORT_FORMATS)]),
+
+    'run_ride':       dict(name='Marathon / walkathon / cyclothon', group='sports', icon='fa-person-walking',
+                           category='Sports', blurb='A timed or fun run, walk or ride with bib numbers.',
+                           competitive=True, participation='Individual',
+                           details=[_f('run_kind', 'Kind', 'select',
+                                       ('Marathon / run', 'Walkathon', 'Cyclothon', 'Relay'), required=True),
+                                    _f('distances', 'Distances', placeholder='e.g. 3 km fun run, 10 km'),
+                                    _f('gender', 'Gender category', 'select', GENDERS, required=True)]),
 
     # Community, clubs & exhibitions
     'nss_ncc':        dict(name='NSS / NCC activity', group='community', icon='fa-hand-holding-heart', category='NSS',
@@ -205,8 +300,33 @@ TYPES: Dict[str, Dict[str, Any]] = {
                            blurb='Set everything yourself.'),
 }
 
+# UPG-272: judging criteria the wizard suggests for each judged kind of event
+TYPE_RUBRICS = {
+    'hackathon': _r(('Innovation', 10, 'How new the idea is'), ('Technical execution', 10, 'Does it work, how well built'),
+                    ('Impact & usefulness', 10, 'Who it helps and how much'), ('Design & UX', 10, ''),
+                    ('Presentation', 10, 'Demo and pitch')),
+    'quiz': _r(('Prelims score', 50, 'Written or online round'), ('Finals score', 50, 'Stage rounds')),
+    'paper_presentation': _r(('Originality', 10, ''), ('Technical depth', 10, 'Method, results and rigour'),
+                             ('Presentation', 10, 'Slides and delivery'), ('Q&A', 10, 'Answers to the judges')),
+    'project_expo': _r(('Working model', 10, 'Does the project run'), ('Innovation', 10, ''),
+                       ('Practical use', 10, 'Real-world value'), ('Explanation', 10, 'How well the team explains it')),
+    'debate': _r(('Content & arguments', 10, ''), ('Rebuttal', 10, 'Answers the other side'),
+                 ('Delivery', 10, 'Clarity, confidence and pace'), ('Language', 10, '')),
+    'case_competition': _r(('Problem understanding', 10, ''), ('Feasibility', 10, 'Numbers and plan hold up'),
+                           ('Creativity', 10, ''), ('Presentation', 10, '')),
+    'robotics': _r(('Performance', 20, 'Time, points or rounds won'), ('Design & build', 10, ''),
+                   ('Control', 10, 'Handling and reliability'), ('Innovation', 10, '')),
+    'ideathon': _r(('Problem & insight', 10, ''), ('Solution', 10, 'How well it solves the problem'),
+                   ('Feasibility & business model', 10, ''), ('Pitch', 10, 'Clarity in the time given')),
+    'design_challenge': _r(('Creativity', 10, ''), ('Usability / clarity', 10, ''),
+                           ('Visual quality', 10, 'Typography, colour, layout'), ('Fit to brief', 10, '')),
+    'cultural_competition': _r(('Performance', 10, ''), ('Creativity', 10, ''), ('Stage presence', 10, ''),
+                               ('Overall impression', 10, '')),
+}
+
 for _key, _spec in TYPES.items():
     _spec.setdefault('key', _key)
+    _spec.setdefault('rubric', TYPE_RUBRICS.get(_key, []))
     _spec.setdefault('competitive', False)
     _spec.setdefault('participation', 'Individual')
     _spec.setdefault('team', (1, 1) if _spec['participation'] == 'Individual' else (1, 4))
@@ -217,6 +337,22 @@ for _key, _spec in TYPES.items():
     _spec.setdefault('submission', 'none')
     _spec.setdefault('placement', False)
     _spec.setdefault('fest', False)
+TYPES['cultural_competition']['rubrics_by_discipline'] = CULTURAL_RUBRICS
+
+
+def _sport_rosters():
+    """UPG-274: each sport's usual team-list size, so the wizard can set the
+    team size when the SPOC picks a sport (volleyball: 6 to 14)."""
+    import services_sport_rules
+    out = {}
+    for sport in SPORTS:
+        key = services_sport_rules.sport_key(sport)
+        if key != 'other':
+            out[sport] = list(services_sport_rules.PROFILES[key]['roster'])
+    return out
+
+
+TYPES['sports_tournament']['sport_rosters'] = _sport_rosters()
 
 # Events made before UPG-73 used these keys
 LEGACY_TYPES = {'competition': 'custom', 'sports': 'sports_tournament', 'cultural': 'cultural_competition'}

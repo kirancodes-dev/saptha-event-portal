@@ -137,6 +137,20 @@
     drawSuggest();
   }
 
+  // UPG-274: picking a sport sets the team size to that sport's usual list
+  // (volleyball 6 to 14); the SPOC can still change it
+  form.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || t.name !== 'detail_' + selectedType() + '__sport') return;
+    var size = (spec().sport_rosters || {})[t.value];
+    if (!size) return;
+    setIf('#f-participation', size[1] > 1 ? 'Team' : 'Individual', true);
+    setIf('#f-team-min', size[0], true);
+    setIf('#f-team-max', size[1], true);
+    applyParticipation();
+    toast('Team size set to ' + size[0] + '–' + size[1] + ' players for ' + t.value + '. You can change it.');
+  });
+
   function applyMode() {
     var mode = ($('input[name="event_mode"]:checked') || {}).value || 'offline';
     $$('[data-mode]').forEach(function (n) { n.hidden = n.dataset.mode.split(' ').indexOf(mode) === -1; });
@@ -224,8 +238,14 @@
   };
   document.getElementById('crit-add').addEventListener('click', function () { crit.push({ name: '', max_score: 10, description: '' }); drawCrit(); critRows.lastChild.querySelector('input').focus(); });
   document.getElementById('crit-defaults').addEventListener('click', function () {
-    var set = RUBRICS[spec().group] || RUBRICS.competition;
-    crit = set.map(function (p) { return { name: p[0], max_score: p[1], description: '' }; });
+    // UPG-272: the kind of event's own criteria (a cultural competition's by
+    // its discipline), then its group's
+    var s = spec(), set = null;
+    var disc = $('[name="detail_' + selectedType() + '__discipline"]');
+    if (s.rubrics_by_discipline && disc && s.rubrics_by_discipline[disc.value]) set = s.rubrics_by_discipline[disc.value];
+    if (!set && s.rubric && s.rubric.length) set = s.rubric;
+    if (!set) set = RUBRICS[s.group] || RUBRICS.competition;
+    crit = set.map(function (p) { return { name: p[0], max_score: p[1], description: p[2] || '' }; });
     drawCrit(); syncCrit();
   });
 

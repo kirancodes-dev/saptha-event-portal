@@ -211,9 +211,9 @@ Traced in code and, where marked, run in the sandbox against three SPOC-created 
 | Seminar | Create from template, approval, free registration (any form, UPG-01), ticket, QR and manual check-in (UPG-02), certificates (UPG-06), attendance export and event report (UPG-03), feedback (UPG-05), calendar; waitlist promotion issues a signed ticket and notification for a newly available free seat (UPG-62); Own type with speaker details (UPG-73) Since 2026-11-02: Live polls and Q&A for checked-in attendees (UPG-160); name badges (UPG-158); share links with sources (UPG-162). | — | — |
 | Workshop | Same as seminar; preset applied (`routes_spoc.py:154`); Own type with trainer, prerequisites, what to bring (UPG-73) | Same; paid workshops: payments are verified safely since BLK-03 and confirmed with Razorpay since UPG-94, not yet run against Razorpay test mode | + UPG-30 |
 | Guest lecture | Same as seminar (no own template); Own type (UPG-73) | Speaker invite and attendance list | Seminar items |
-| Hackathon | Create, judges, project submission page, rubric scoring (UPG-04), leaderboard, QR check-in (UPG-02), winner and participation certificates (UPG-06), team registration with invite codes (UPG-08); Own type: duration, themes, judging criteria, rounds, prizes in the wizard (UPG-73); qualifying rounds with shortlists by top N or cut-off, round history, result emails and the student's round status (UPG-149); one email per new team registration, to the lead, under a daily email limit, with one-time password links (UPG-152); problem statements published after registration, now or at a set time (UPG-190); a submission form the SPOC builds, open between two times, editable until the deadline, with deadline extensions (UPG-191); participants emailed only at registration, for passwords and the final result, the rest on the team's hackathon page with stages, countdowns and updates (UPG-195, UPG-196); each listed member gets one link to confirm and get a login, so they see their own certificate (UPG-207); the college's own certificate design (UPG-206); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | WhatsApp group (link in the registration email) | AI scoring of submissions (UPG-192), the SPOC's ranking and top-N shortlist (UPG-193), the finale and results email (UPG-194); UPG-198, UPG-199 |
-| Sports | Create, registration (teams since UPG-08), leaderboard page, fixtures & standings: knockout and league, results by the SPOC or an assigned coordinator, public fixtures page (UPG-13, tested); tournament and fixtures pages on the design system (UPG-63); Tournament (sport, format, gender category), athletics and e-sports types; a sports meet is a fest with sub-events (UPG-73, UPG-74); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | Whiteboard/Excel replaced | — |
-| Cultural | Template exists (`services_templates.py:494`); judging as hackathon; certificates (UPG-06); Cultural competition (discipline, solo/group, time on stage) and show/concert types; a cultural fest holds them as sub-events (UPG-73, UPG-74) | Slots, judging sheets | — (rubric judging done, UPG-04) |
+| Hackathon | Create, judges, project submission page, rubric scoring (UPG-04), leaderboard, QR check-in (UPG-02), winner and participation certificates (UPG-06), team registration with invite codes (UPG-08); Own type: duration, themes, judging criteria, rounds, prizes in the wizard (UPG-73); its own suggested judging criteria; robotics, CTF, ideathon and design challenge types beside it (UPG-272, UPG-273); qualifying rounds with shortlists by top N or cut-off, round history, result emails and the student's round status (UPG-149); one email per new team registration, to the lead, under a daily email limit, with one-time password links (UPG-152); problem statements published after registration, now or at a set time (UPG-190); a submission form the SPOC builds, open between two times, editable until the deadline, with deadline extensions (UPG-191); participants emailed only at registration, for passwords and the final result, the rest on the team's hackathon page with stages, countdowns and updates (UPG-195, UPG-196); each listed member gets one link to confirm and get a login, so they see their own certificate (UPG-207); the college's own certificate design (UPG-206); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | WhatsApp group (link in the registration email) | AI scoring of submissions (UPG-192), the SPOC's ranking and top-N shortlist (UPG-193), the finale and results email (UPG-194); UPG-198, UPG-199 |
+| Sports | Create, registration (teams since UPG-08), leaderboard page, fixtures & standings: knockout and league, results by the SPOC or an assigned coordinator, public fixtures page (UPG-13, tested); sport rules, set-by-set results and a courtside live scorer, FIVB tables, team lists, groups then knockout with third place, a live public page and courts scheduled in one step (UPG-266 to UPG-270); 7 more sports and the sport sets the team size (UPG-271, UPG-274); marathon / walkathon / cyclothon type (UPG-273); tournament and fixtures pages on the design system (UPG-63); Tournament (sport, format, gender category), athletics and e-sports types; a sports meet is a fest with sub-events (UPG-73, UPG-74); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | Whiteboard/Excel replaced | — |
+| Cultural | Template exists (`services_templates.py:494`); judging as hackathon; certificates (UPG-06); Cultural competition (discipline, solo/group, time on stage) and show/concert types; judging criteria suggested per discipline (UPG-272); battle of bands, mime, rangoli disciplines and a fun event / treasure hunt type (UPG-273); a cultural fest holds them as sub-events (UPG-73, UPG-74) | Slots, judging sheets | — (rubric judging done, UPG-04) |
 | Club activities | Org units can be clubs (`routes_admin.py:812`); Club activity type (UPG-73) | Membership lists, recurring meetings, attendance across the year | Membership not yet listed (activity points ledger done, UPG-11) |
 | Placement drives | Company details, eligibility from the roster (branch, year, CGPA, backlogs) checked at registration, rounds with shortlist/reject notices and per-round exports (UPG-57, tested); Placement drive type with company and eligibility in the wizard (UPG-73) | Company communication | — |
 | FDPs | Faculty-only events: faculty register with designation and institution (UPG-12, tested); hours credited in the ledger and the department export (UPG-11, tested); FDP type: faculty and external by default, resource persons, multi-day dates (UPG-73) Since 2026-11-02: Session check-in with hours per attended session in the ledger (UPG-159). | Faculty registration, multi-day attendance, hours on certificate | Completion certificates with the hours, designation and institution (UPG-130, UPG-131), issued through the one path (UPG-138) |
@@ -5440,3 +5440,90 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   1. The download holds only the filtered, searched teams, with every column and "What to fix".
   2. The WhatsApp message lists each team, its lead's phone and what to fix, and opens WhatsApp.
 - **Tests changed:** none; no tests written or run (owner's instruction). Checked: ruff, the template parses, the script parses.
+
+### Sports for volleyball first, and more kinds of event (owner, 2026-12-13)
+
+#### UPG-266 — Volleyball and other sets sports: set-by-set results, live scoring from the court, FIVB tables
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **Problem:** Owner, 2026-12-13: "make it capable of all possible events … in sports also do the best you can, volleyball is main needed now". A tournament (UPG-13) took one home and away score per match; volleyball needs sets to 25 (15 in the decider) won by 2, best of 3 or 5, a live score during the match and a table by points, set ratio and point ratio.
+- **What was built:** `services_sport_rules.py` (new, pure): a profile per sport (`PROFILES`, `:35`) with its kind (sets, goals or points), sets, points, cap, draws and team-list size; `rules_for` takes the SPOC's choices (best of 1/3/5, set and decider points, cap, FIVB or win/loss points); `check_set` (`:154`) refuses scores the rules don't allow (25-24, 27-24, over the cap); `match_from_sets`, `live_state`, `score_point`, `undo_point`; `match_points` (`:251`, FIVB: 3 for a 3-0/3-1 or 2-0 win, 2/1 after a decider). `services_sports.py`: a tournament stores its `rules`; `record_result` takes sets (tuples or dicts) and works out the score and winner, saves a live score, refuses a level score in a sport without draws and a correction once the next match has started; `score_point` (`:358`) adds or takes back one rally point and ends sets and the match by itself; `standings` (`:467`) ranks sets sports by points, matches won, set ratio, point ratio. Routes (`routes_sports.py:125-210`): result form with set rows, `GET /tournament/<id>/match/<m>/score` (the courtside scorer, `templates/spoc/tournament_scorer.html`: big +1 and Undo buttons per side, sets played, works without a script) and `POST …/point`, for the SPOC and the assigned coordinator. Old tournaments without rules keep working as "Other sport".
+- **Acceptance criteria:**
+  1. ✅ Volleyball defaults and set rules, incl. deuce, the 15-point decider and badminton's cap (`tests/test_volleyball_tournament.py::test_volleyball_defaults_are_best_of_three_to_25_with_a_15_point_decider`, `::test_a_set_must_reach_the_target_with_a_two_point_lead`, `::test_the_deciding_set_is_played_to_15`, `::test_badminton_caps_a_game_at_30`).
+  2. ✅ A match from sets refuses extra and missing sets; a sets sport needs set scores (`::test_a_match_result_from_sets_rejects_extra_and_missing_sets`, `::test_a_sets_sport_needs_set_scores_and_a_tie_cannot_stand_in_volleyball`).
+  3. ✅ Live scoring ends sets and the match, undo works, a finished match can't be scored (`::test_live_scoring_ends_sets_and_the_match_by_itself`).
+  4. ✅ FIVB points and the table by points, set ratio, point ratio (`::test_fivb_points_reward_a_straight_win_more_than_a_tie_break_win`, `::test_the_volleyball_table_ranks_by_points_then_set_and_point_ratio`).
+  5. ✅ Through the routes: a bad set is refused, sets saved, the coordinator scores live, the public page shows it (`::test_set_scores_through_the_result_form_and_the_courtside_scorer`); only event staff score (`::test_only_event_staff_can_score_draw_or_schedule`); an old tournament still works (`::test_an_old_tournament_without_a_sport_still_works`).
+- **Tests changed:** none (`tests/test_sports_tournament.py` passes unchanged).
+
+#### UPG-267 — Team lists for a tournament: players, jersey numbers, captain and libero, checked against the sport
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **Problem:** A team in a tournament was only its registration's name; volleyball scoresheets need each team's players, numbers, captain and liberos.
+- **What was built:** `POST /tournament/<id>/roster/<team>` (`routes_sports.py:269-290`, SPOC or assigned coordinator) saves a list (`services_sports.set_roster`, `:638`); `services_sport_rules.roster_problems` (`:275`) says what's still wrong (size for the sport, numbers 0-99 and unique, exactly one captain, liberos over the limit, a libero as captain) without refusing the save. The staff page's "Team lists" starts each list from the names the team registered.
+- **Acceptance criteria:**
+  1. ✅ The checks (`tests/test_volleyball_tournament.py::test_a_volleyball_team_list_needs_six_players_one_captain_and_a_libero_who_is_not_captain`).
+  2. ✅ The SPOC saves a list and sees what's left to fix (`::test_the_spoc_saves_a_team_list_and_sees_what_is_still_wrong`); others get 403 (`::test_only_event_staff_can_score_draw_or_schedule`).
+- **Tests changed:** none.
+
+#### UPG-268 — Groups, then a knockout, with a third-place match and a podium
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **Problem:** "League then knockout" was a wizard choice with nothing behind it; college volleyball usually plays pools, then semis, a final and a third-place match.
+- **What was built:** `generate(..., 'groups', groups=N, advance=K, third_place=…)` (`services_sports.py:231`) draws the groups by snake seeding and a league in each; `qualifiers_slots` (`:537`) seeds the knockout (A1 v B2, B1 v A2 when it fits, else by rank); `make_knockout` (`:564`, `POST /tournament/<id>/knockout`, SPOC only) once every group match is played; a third-place match is fed by the semi-final losers; `podium` (`:593`) and `champion` ignore the third-place match. The wizard's format is the page's default (`routes_sports.py:55`). The event page passes group tables and the podium (`app.py:995-1055`).
+- **Acceptance criteria:**
+  1. ✅ Groups, the crossover knockout, semi losers to third place, the podium (`tests/test_volleyball_tournament.py::test_groups_then_a_crossover_knockout_with_a_third_place_match`).
+  2. ✅ Through the routes, with the public page's group tables (`::test_auto_schedule_and_knockout_through_the_routes`, `::test_every_tournament_page_renders_mid_tournament`).
+- **Tests changed:** none.
+
+#### UPG-269 — The public fixtures page shows live scores, sets, groups and the podium, and refreshes during a live match
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **Problem:** Spectators and teams follow the fixtures page; it showed a final score and nothing during a match.
+- **What was built:** `templates/includes/_tournament_macros.html` (new: match card with live badge and set scores, standings for sets or goals sports), `templates/includes/tournament.html` ("Live now", podium, points table or group tables, group and knockout matches), `templates/public/tournament_fixtures.html` (refreshes every 20 seconds only while a match is live, says so), styles in `static/css/global.css` (live dot honours reduced motion).
+- **Acceptance criteria:**
+  1. ✅ A live match shows and the page refreshes (`tests/test_volleyball_tournament.py::test_set_scores_through_the_result_form_and_the_courtside_scorer`); group tables and set ratio show (`::test_auto_schedule_and_knockout_through_the_routes`); the event page renders mid-tournament (`::test_every_tournament_page_renders_mid_tournament`).
+- **Tests changed:** none.
+
+#### UPG-270 — Every match gets a time and a court in one step
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **Problem:** With 20 matches on 2 courts, the SPOC typed each match's date, time and venue.
+- **What was built:** `services_sports.auto_schedule` (`:397`, `POST /tournament/<id>/auto-schedule`, SPOC only): from a date, start time, minutes a match and the courts, fills slot by slot in round order; no team plays twice in a slot; a knockout match comes after those that feed it, the third-place match before the final; played or live matches keep their times.
+- **Acceptance criteria:**
+  1. ✅ No team on two courts at once; a date is needed (`tests/test_volleyball_tournament.py::test_auto_schedule_never_puts_a_team_on_two_courts_at_once`).
+  2. ✅ Feeders first, third place before the final (`::test_auto_schedule_plays_feeders_first_and_third_place_before_the_final`); through the route (`::test_auto_schedule_and_knockout_through_the_routes`).
+- **Tests changed:** none.
+
+#### UPG-271 — More sports in the wizard, each scored by its own rules
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **What was built:** `services_event_types.SPORTS` adds beach volleyball, futsal, ball badminton, squash, pickleball, netball and tug of war; each has a profile in `services_sport_rules.PROFILES` (beach volleyball 21/15, squash best of 5 to 11, pickleball to 11, futsal and netball goals, ball badminton and tug of war points without draws). Ball badminton was an alias of badminton (21 points, cap 30), which is a different game; it now has its own profile.
+- **Acceptance criteria:**
+  1. ✅ Every sport in the wizard has rules; the new ones score the right way (`tests/test_event_types_more.py::test_every_sport_in_the_wizard_has_its_own_rules`, `::test_new_sports_score_the_right_way`).
+- **Tests changed:** none.
+
+#### UPG-272 — Each judged kind of event suggests its own judging criteria (and each cultural discipline)
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **What was built:** `services_event_types.TYPE_RUBRICS` (hackathon, quiz, paper presentation, project expo, debate, case, robotics, ideathon, design challenge, cultural) and `CULTURAL_RUBRICS` (every discipline but Other: dance, music, drama, fashion show, art, photography, literary, comedy, film, battle of bands, mime, rangoli) with what judges look for; the wizard's button uses the discipline's set, then the type's, then the group's, and fills the descriptions.
+- **Acceptance criteria:**
+  1. ✅ The criteria exist and reach the wizard page (`tests/test_event_types_more.py::test_judged_types_suggest_their_own_criteria`, `::test_the_wizard_page_carries_the_criteria_for_the_script`). The button itself is browser-only, not run here.
+- **Tests changed:** none.
+
+#### UPG-273 — More kinds of event: robotics, CTF, ideathon, design challenge, fun events, runs and rides
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **What was built:** six types in `services_event_types.TYPES`: robotics competition (robo race, war, line follower, soccer, maze, drones; bot limits, power rules), capture the flag, ideathon / pitch, design challenge (UI/UX, poster, logo, CAD, video), fun event / treasure hunt, marathon / walkathon / cyclothon; and four cultural disciplines (battle of bands, mime / mad ads, rangoli / mehendi).
+- **Acceptance criteria:**
+  1. ✅ Each is created end to end with its details (`tests/test_event_creation.py`, which runs over every type) and sits in its group (`tests/test_event_types_more.py::test_new_event_types_are_in_the_wizard`).
+- **Tests changed:** none.
+
+#### UPG-274 — Picking a sport in the wizard sets the team size to that sport's
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **What was built:** `TYPES['sports_tournament']['sport_rosters']` (from the sport profiles) and a change handler in `static/js/pages/spoc__create_event.js` that sets participation and team size (volleyball 6 to 14, beach volleyball 2 to 3) and says so; the SPOC can change it.
+- **Acceptance criteria:**
+  1. ✅ The sizes reach the page (`tests/test_event_types_more.py::test_picking_a_sport_can_set_the_team_size`). The handler is browser-only, not run here.
+- **Tests changed:** none.
+

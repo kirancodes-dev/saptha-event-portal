@@ -52,12 +52,13 @@ def _criteria(reg: dict) -> dict:
             continue
         for name, value in detail.items():
             if isinstance(value, dict):
-                value = value.get('score', value.get('value'))
+                value = value.get('score', value.get('value', value.get('raw')))
             try:
-                sums.setdefault(str(name).lower(), []).append(float(value))
+                number = float(value)   # first: a bad value must not leave an empty list behind
             except (TypeError, ValueError):
                 continue
-    return {k: sum(v) / len(v) for k, v in sums.items()}
+            sums.setdefault(str(name).lower(), []).append(number)
+    return {k: sum(v) / len(v) for k, v in sums.items() if v}
 
 
 def score_text(score) -> str:

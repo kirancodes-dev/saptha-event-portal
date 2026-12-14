@@ -195,7 +195,7 @@ class Config:
     # BLK-13): at most LIMIT per IP and per account in any WINDOW seconds.
     # Counters live in Redis when REDIS_URL is set, otherwise in the database,
     # so every instance and worker shares them.
-    LOGIN_THROTTLE_IP_LIMIT      = int(os.environ.get('LOGIN_THROTTLE_IP_LIMIT', 5))
+    LOGIN_THROTTLE_IP_LIMIT      = int(os.environ.get('LOGIN_THROTTLE_IP_LIMIT', 50))  # a campus shares one NAT IP; the per-account limit guards each account
     LOGIN_THROTTLE_ACCOUNT_LIMIT = int(os.environ.get('LOGIN_THROTTLE_ACCOUNT_LIMIT', 5))
     LOGIN_THROTTLE_WINDOW        = int(os.environ.get('LOGIN_THROTTLE_WINDOW', 60))
     # Failed logins per account in any hour (UPG-37): stops a slow guesser who

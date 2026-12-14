@@ -78,7 +78,9 @@ def vb(real_app):
     eid = _sports_event(db, spoc_c)
     assert spoc_c.post(f'/spoc/assign_coordinator/{eid}', data={'coordinator_email': coord}).status_code == 302
     teams = _teams(db, eid, 8)
-    return flask_app, db, spoc_c, _login(flask_app, coord, 'EventCoordinator'), eid, teams
+    yield flask_app, db, spoc_c, _login(flask_app, coord, 'EventCoordinator'), eid, teams
+    # Leave no match live behind: the home page counts live matches across events
+    db.collection('events').document(eid).update({'tournament': {}})
 
 
 # ── passing flows ──────────────────────────────────────────────────────────

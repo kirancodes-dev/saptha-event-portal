@@ -32,8 +32,15 @@ class ChessError(ValueError):
     pass
 
 
+def max_rounds(n: int) -> int:
+    """Most rounds n players can play without a rematch (an odd count adds a bye round)."""
+    return max(1, n - 1 + n % 2)
+
+
 def suggested_rounds(n: int) -> int:
-    return max(3, min(9, math.ceil(math.log2(max(n, 2)))))
+    """log2(n), at least 3 and at most 9, but never more than max_rounds(n): two
+    players get 1 round, three or four get 3."""
+    return min(max_rounds(max(n, 2)), max(3, min(9, math.ceil(math.log2(max(n, 2))))))
 
 
 def setup(people: list, rounds: int = 0) -> dict:
@@ -42,8 +49,8 @@ def setup(people: list, rounds: int = 0) -> dict:
         raise ChessError("A chess tournament needs at least 2 players.")
     players = [dict(p, seed=i + 1) for i, p in enumerate(people)]
     rounds = int(rounds or 0) or suggested_rounds(len(players))
-    if not 1 <= rounds <= max(1, len(players) - 1 + (len(players) % 2)):
-        raise ChessError(f"With {len(players)} players there can be 1 to {len(players) - 1 + len(players) % 2} rounds.")
+    if not 1 <= rounds <= max_rounds(len(players)):
+        raise ChessError(f"With {len(players)} players there can be 1 to {max_rounds(len(players))} rounds.")
     return {'players': players, 'rounds_planned': rounds, 'rounds': []}
 
 

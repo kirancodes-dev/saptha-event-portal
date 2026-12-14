@@ -584,9 +584,11 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
       </button>
       {% endfor %}
     </div>
-    {#- UPG-282: the tech events page (routes_tech.listing). Cultural and sports have no page of their own yet. -#}
+    {#- UPG-282: the tech events page (routes_tech.listing); UPG-283: the cultural and sports pages (routes_categories). -#}
     <p class="cat-more mb-0">
       <a class="cat-more__link" href="/tech"><i class="fas fa-laptop-code me-1" aria-hidden="true"></i>All tech events, with their live scoreboards<i class="fas fa-arrow-right ms-1" aria-hidden="true"></i></a>
+      <a class="cat-more__link ms-3" href="/cultural"><i class="fas fa-masks-theater me-1" aria-hidden="true"></i>All cultural events<i class="fas fa-arrow-right ms-1" aria-hidden="true"></i></a>
+      <a class="cat-more__link ms-3" href="/sports"><i class="fas fa-trophy me-1" aria-hidden="true"></i>All sports events, with fixtures and tables<i class="fas fa-arrow-right ms-1" aria-hidden="true"></i></a>
     </p>
   </div>
 </section>

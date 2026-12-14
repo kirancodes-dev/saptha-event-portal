@@ -277,6 +277,22 @@ def _advance(matches, m):
         nxt[m['loser_next_side']] = loser
 
 
+def _reopen(t: dict, matches: list, m: dict) -> None:
+    """A knockout match taken back to live loses its result: refused once a
+    match it fed has started, else its old winner (and loser) leave the
+    matches they were moved on to."""
+    if not _is_knockout(t, m) or not m.get('winner'):
+        return
+    for key, side in (('next', 'next_side'), ('loser_next', 'loser_next_side')):
+        if m.get(key):
+            nxt = _find(matches, m[key])
+            if nxt.get('status') in ('played', 'live'):
+                raise TournamentError("The next match has already started; correct it first.")
+    for key, side in (('next', 'next_side'), ('loser_next', 'loser_next_side')):
+        if m.get(key) and m.get(side):
+            _find(matches, m[key])[m[side]] = None
+
+
 def _is_knockout(t: dict, m: dict) -> bool:
     return m.get('stage') == 'knockout' or (t.get('format') == 'knockout' and m.get('stage') != 'group')
 
@@ -313,6 +329,7 @@ def record_result(tournament: dict, match_id: str, home_score: int, away_score: 
         except RulesError as exc:
             raise TournamentError(str(exc)) from exc
         if live:
+            _reopen(t, matches, m)
             m.update(sets=[dict(s) for s in sets], home_score=state['home_sets'], away_score=state['away_sets'],
                      status='live', winner=None)
             t['matches'] = matches
@@ -325,6 +342,7 @@ def record_result(tournament: dict, match_id: str, home_score: int, away_score: 
         if home_score < 0 or away_score < 0:
             raise TournamentError("Scores can't be negative.")
         if live:
+            _reopen(t, matches, m)
             m.update(home_score=home_score, away_score=away_score, status='live', winner=None)
             t['matches'] = matches
             return t

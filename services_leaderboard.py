@@ -143,7 +143,51 @@ def for_event(db, event_id: str, *, include_unscored: bool = False) -> list:
         d = doc.to_dict() or {}
         d['id'] = doc.id
         regs.append(d)
+    try:
+        ev = db.collection('events').document(event_id).get()
+        tournament = ((ev.to_dict() or {}) if ev.exists else {}).get('tournament')
+    except Exception:
+        tournament = None
+    if tournament:
+        rows = _tournament_rows(regs, tournament)
+        if rows is not None:
+            return rows
     return rank(regs, include_unscored=include_unscored)
+
+
+PLACE_TEXT = {1: 'Winner', 2: 'Runner-up', 3: 'Third place'}
+
+
+def _tournament_rows(regs, tournament: dict):
+    """A sports tournament is ranked by its matches, not by judges: the
+    podium of a finished knockout (champion, final's loser, third-place
+    winner) or the full table of a finished league. None while it's still
+    being played, so the boards keep saying it isn't decided yet."""
+    import services_sports
+    places = services_sports.podium(tournament)
+    if not places.get('first'):
+        return None
+    order = {}
+    if tournament.get('format') == 'league':
+        for i, row in enumerate(services_sports.standings(tournament), 1):
+            order[str(row['id'])] = i
+    else:
+        for place, key in ((1, 'first'), (2, 'second'), (3, 'third')):
+            if places.get(key):
+                order[str(places[key])] = place
+    rows = rank(regs, include_unscored=True)
+    for row in rows:
+        row['rank'] = order.get(row['id'])
+        row['tied'] = False
+        if row['rank'] is not None:
+            # Boards do arithmetic on the score: a placed team gets one that
+            # orders like its place (the champion highest); the text says the place
+            row['score'] = float(len(order) - row['rank'] + 1)
+            row['score_text'] = PLACE_TEXT.get(row['rank'], f"{row['rank']}th")
+        else:
+            row['score'], row['score_text'] = None, score_text(None)
+    rows.sort(key=lambda r: (r['rank'] is None, r['rank'] or 0, r['team'].lower()))
+    return rows
 
 
 def podium(rows: list) -> list:

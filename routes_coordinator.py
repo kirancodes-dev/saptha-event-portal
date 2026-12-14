@@ -1293,7 +1293,8 @@ def publish_results(event_id):
         ranked = for_event(db, event_id)
         leaderboard = [{'team_name': row['team_name'], 'lead_name': row['lead_name'],
                         'email': row['lead_email'], 'phone': _phone(regs.get(row['id'], {})),
-                        'score': row['score'], 'rank': row['rank']} for row in ranked]
+                        'score': row.get('score_text') or row['score'],   # "8.5", or a tournament's "Winner"
+                        'rank': row['rank']} for row in ranked]
 
         # Write final_rank + final_score to every scored registration
         for row in ranked:
@@ -1302,7 +1303,7 @@ def publish_results(event_id):
                 'final_rank':  row['rank'],
             })
 
-        winners = [w for w in leaderboard if w['rank'] <= 3]
+        winners = [w for w in leaderboard if w['rank'] is not None and w['rank'] <= 3]
         import services_hackathon
         portal = services_hackathon.portal_only(event_data)   # one result email per team lead (UPG-194)
         for winner in winners:

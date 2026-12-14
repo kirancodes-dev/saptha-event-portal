@@ -1127,6 +1127,11 @@ def publish_results(event_id):
             'results_published': True
         })
         flash("Results have been published to the student portal!", "success")
+        # Places on each registration, judge-scored or played (a tournament's podium)
+        from services_leaderboard import for_event
+        for row in for_event(db, event_id):
+            if row['rank'] is not None:
+                db.collection('registrations').document(row['id']).update({'final_rank': row['rank']})
         _push_results(event_id)
         import services_hackathon
         event = db.collection('events').document(event_id).get().to_dict() or {}

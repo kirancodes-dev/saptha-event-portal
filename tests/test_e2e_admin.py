@@ -381,7 +381,6 @@ def test_unit_role_assignment_keeps_spoc_access_to_own_events(real_app):
     assert spoc_c.get(f'/spoc/edit_event/{event_id}').status_code == 200
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-17: /reach/settings 500s ('bool' object is not callable)")
 def test_reach_settings_page_renders(real_app):
     flask_app, db = real_app
     _, admin_c = _admin(flask_app, db)

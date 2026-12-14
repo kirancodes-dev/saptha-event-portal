@@ -270,3 +270,14 @@ def test_the_spoc_dashboard_links_each_sport_to_its_own_tools(meet_event):
                                                        'details': {'sport': 'Chess'}})
     page = d['owner'].get('/spoc/dashboard').get_data(as_text=True)
     assert f'href="/chess/{eid}"' in page and f'href="/athletics/{eid}"' not in page
+
+
+def test_two_or_three_players_get_rounds_they_can_actually_play():
+    """Found 2026-12-14 by the home page review: the suggested 3 rounds were more
+    than 2 players can play, so a 2-player tournament couldn't be set up."""
+    import services_chess
+    assert services_chess.suggested_rounds(2) == 1
+    assert services_chess.suggested_rounds(3) == 3 and services_chess.suggested_rounds(4) == 3
+    assert services_chess.suggested_rounds(16) == 4 and services_chess.suggested_rounds(1000) == 9
+    two = services_chess.setup([{'id': 'a', 'name': 'A'}, {'id': 'b', 'name': 'B'}])
+    assert two['rounds_planned'] == 1

@@ -1,0 +1,93 @@
+{% extends "base_classic.html" %}
+{% from "includes/_chess_macros.html" import standings, pairing_row %}
+{#- A Swiss-system chess tournament (UPG-293): seeding, rounds, pairings, results and tie-breaks. -#}
+{% block title %}Chess — {{ event.title }}{% endblock %}
+{% block page_title %}Chess tournament (Swiss){% endblock %}
+{% block page_sub %}{{ event.title }} · Players: <strong>{{ c.players|length if c else registered }}</strong>{% if c %} · Round <strong>{{ c.rounds|length }}</strong> of {{ c.rounds_planned }}{% endif %}{% endblock %}
+{% block page_actions %}
+<a href="/spoc/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Console</a>
+<a href="/chess/standings/{{ event.id }}" class="btn btn-outline-primary" target="_blank" rel="noopener"><i class="fas fa-external-link-alt" aria-hidden="true"></i> Public standings page</a>
+{% endblock %}
+
+{% block content %}
+{% if c and c.players %}
+<div class="card mb-3" id="standings">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+      <h2 class="h5 mb-0">Standings</h2>
+      {% if chess.finished(c) %}<span class="se-badge se-badge--gold"><i class="fas fa-trophy" aria-hidden="true"></i> Winner: {{ table[0].name }}</span>{% endif %}
+    </div>
+    {{ standings(table, chess) }}
+    <p class="small text-muted mt-2 mb-0">Win 1, draw ½, loss 0, bye 1. Ties: Buchholz, then Sonneborn-Berger, then seed.</p>
+  </div>
+</div>
+
+{% for rnd in c.rounds|reverse %}
+<div class="card mb-3" id="round-{{ rnd.no }}">
+  <div class="card-body">
+    <h2 class="h5">Round {{ rnd.no }}{% if chess.round_done(rnd) %} <span class="badge bg-success">Done</span>{% endif %}</h2>
+    <form method="POST" action="/chess/{{ event.id }}/result">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="round" value="{{ rnd.no }}">
+      <div class="table-responsive"><table class="table table-sm align-middle mb-2 table-tight">
+        <thead><tr><th scope="col">Board</th><th scope="col">White</th><th scope="col">Black</th><th scope="col">Result</th></tr></thead>
+        <tbody>
+        {% for g in rnd.pairings %}
+        <tr>{{ pairing_row(g, names) }}
+          <td>{% if g.black %}
+            {% if rnd.no == c.rounds|length %}
+            <select name="board_{{ g.board }}" class="form-select form-select-sm" aria-label="Board {{ g.board }} result">
+              <option value="" {% if not g.result %}selected{% endif %}>Playing</option>
+              <option value="1-0" {% if g.result == '1-0' %}selected{% endif %}>1-0 (White won)</option>
+              <option value="½-½" {% if g.result == '½-½' %}selected{% endif %}>½-½ (Draw)</option>
+              <option value="0-1" {% if g.result == '0-1' %}selected{% endif %}>0-1 (Black won)</option>
+            </select>
+            {% else %}{{ g.result }}{% endif %}
+          {% else %}1-bye{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% if rnd.no == c.rounds|length %}<button type="submit" class="btn btn-sm btn-success">Save round {{ rnd.no }} results</button>{% endif %}
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+{% if not chess.finished(c) %}
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="POST" action="/chess/{{ event.id }}/pair">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-primary" {% if c.rounds and not chess.round_done(c.rounds[-1]) %}disabled{% endif %}><i class="fas fa-chess" aria-hidden="true"></i> Pair round {{ c.rounds|length + 1 }}</button>
+      <span class="small text-muted ms-2">{% if c.rounds and not chess.round_done(c.rounds[-1]) %}Enter every result of round {{ c.rounds|length }} first.{% else %}Players on the same score meet; nobody plays the same opponent twice.{% endif %}</span>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endif %}
+
+{% if can_setup %}
+<div class="card mb-3" id="setup">
+  <div class="card-body">
+    <h2 class="h5">{% if c and c.players %}Start again{% else %}Set up the tournament{% endif %}</h2>
+    {% if registered < 2 %}
+    <p class="text-muted mb-0">At least 2 confirmed players are needed.</p>
+    {% else %}
+    <form method="POST" action="/chess/{{ event.id }}/setup" class="row g-2 align-items-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-md-3 col-6">
+        <label for="rounds" class="form-label small mb-1">Rounds</label>
+        <input type="number" id="rounds" name="rounds" min="1" max="15" value="{{ c.rounds_planned if c else suggested }}" class="form-control">
+      </div>
+      <p class="small text-muted col-md-6 col-12 mb-0">{{ registered }} players: {{ suggested }} rounds find a clear winner. Seeds follow registration order.</p>
+      {% if c and c.rounds %}
+      <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="confirm_replace" value="yes" id="confirm_replace"><label class="form-check-label text-danger" for="confirm_replace">Throw away every round and result</label></div></div>
+      {% endif %}
+      <div class="col-md-3"><button type="submit" class="btn btn-primary w-100">{% if c and c.players %}Start again{% else %}Set up{% endif %}</button></div>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

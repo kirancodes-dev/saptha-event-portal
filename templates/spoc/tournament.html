@@ -13,6 +13,9 @@
 
 {% block content %}
 {% set kind = rules.kind %}
+{% if rules.sport == 'chess' %}
+<div class="alert alert-info small">Individual chess? Run it as a Swiss tournament instead: <a href="/chess/{{ event.id }}">Swiss rounds and standings</a>. This page suits team chess on boards.</div>
+{% endif %}
 {% if t %}
 <nav class="card mb-3" aria-label="On this page">
   <div class="card-body py-2 small d-flex flex-wrap gap-3">

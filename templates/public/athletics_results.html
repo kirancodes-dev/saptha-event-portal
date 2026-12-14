@@ -1,0 +1,54 @@
+{% extends "base_classic.html" %}
+{#- Public athletics results (UPG-292): medal table, finals and heats; refreshes itself while events are running. -#}
+{% set app_active = 'events' %}
+{% block robots %}index, follow{% endblock %}
+{% block extra_css %}{% if live %}<meta http-equiv="refresh" content="30">{% endif %}{% endblock %}
+{% block title %}Athletics results — {{ event.title }}{% endblock %}
+{% block breadcrumbs %}
+<ol class="crumbs" aria-label="Breadcrumb">
+  <li><a href="/events">Events</a></li>
+  <li><a href="/event/{{ event.id }}">{{ event.title }}</a></li>
+  <li><span aria-current="page">Results</span></li>
+</ol>
+{% endblock %}
+{% block page_title %}{{ event.title }}{% endblock %}
+{% block page_sub %}<i class="fas fa-person-running me-1" aria-hidden="true"></i> Athletics results{% if event.date %} · {{ event.date }}{% endif %}{% endblock %}
+{% block page_actions %}<a href="/event/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Event details</a>{% endblock %}
+{% block content %}
+<div class="panel">
+  {% if not meet.disciplines %}
+  <div class="empty-state border-0"><i class="fas fa-person-running" aria-hidden="true"></i><h3>Heats not yet drawn</h3><p>Start lists and results appear here once the organisers draw them.</p></div>
+  {% else %}
+  {% if live %}<p class="small text-muted"><i class="fas fa-rotate me-1" aria-hidden="true"></i> Events are under way: this page updates every 30 seconds.</p>{% endif %}
+  {% if medals %}
+  <h2 class="h5">Medal table</h2>
+  <div class="table-responsive mb-4"><table class="table table-striped table-sm align-middle table-tight">
+    <thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">Gold</th><th scope="col">Silver</th><th scope="col">Bronze</th><th scope="col">Total</th></tr></thead>
+    <tbody>{% for r in medals %}<tr><td>{{ loop.index }}</td><td><strong>{{ r.name }}</strong></td><td>{{ r.gold }}</td><td>{{ r.silver }}</td><td>{{ r.bronze }}</td><td>{{ r.total }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% for d in meet.disciplines %}
+  <section class="mb-4" id="{{ d.id }}">
+    <h2 class="h5">{{ d.name }} <span class="small text-muted">· {{ ath.progress(d) }}</span></h2>
+    {% for rnd in d.rounds|reverse %}
+    {% for heat in rnd.heats %}
+    <h3 class="eyebrow mt-2">{% if rnd.stage == 'heats' %}Heat {{ heat.no }}{% else %}Final{% endif %}</h3>
+    <div class="table-responsive"><table class="table table-sm align-middle table-tight mb-2">
+      <thead><tr><th scope="col">Pl.</th><th scope="col">{{ 'Lane' if d.kind == 'track' else 'Order' }}</th><th scope="col">Bib</th><th scope="col">Athlete</th><th scope="col">Team</th><th scope="col">Mark</th></tr></thead>
+      <tbody>
+      {% for e in ath.ranking(heat, d.kind) if ath.heat_done(heat) %}
+      <tr{% if rnd.stage == 'final' and e.place and e.place <= 3 %} class="fw-bold"{% endif %}><td>{{ e.place or '' }}{% if rnd.stage == 'final' and e.place and e.place <= 3 %} <span class="se-badge se-badge--gold se-badge--plain">{{ ['Gold', 'Silver', 'Bronze'][e.place - 1] }}</span>{% endif %}</td><td>{{ e.lane }}</td><td>{{ people.get(e.id, {}).bib }}</td><td>{{ people.get(e.id, {}).name }}{% if e.qualified %} <span class="badge bg-info text-dark">{{ e.qualified }}</span>{% endif %}</td><td class="small text-muted">{{ people.get(e.id, {}).team }}</td><td>{{ e.status or ath.show_mark(e.mark, d.kind) }}</td></tr>
+      {% else %}
+      {% for e in heat.entries %}<tr><td></td><td>{{ e.lane }}</td><td>{{ people.get(e.id, {}).bib }}</td><td>{{ people.get(e.id, {}).name }}{% if e.qualified %} <span class="badge bg-info text-dark">{{ e.qualified }}</span>{% endif %}</td><td class="small text-muted">{{ people.get(e.id, {}).team }}</td><td>{{ e.status or ath.show_mark(e.mark, d.kind) }}</td></tr>{% endfor %}
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% endfor %}
+    {% else %}
+    <p class="small text-muted">Not drawn yet.</p>
+    {% endfor %}
+  </section>
+  {% endfor %}
+  {% endif %}
+</div>
+{% endblock %}

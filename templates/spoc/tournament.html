@@ -97,7 +97,11 @@
 
                     {% if m.status != 'bye' and m.home and m.away %}
                     {% if m.status != 'played' %}
-                    <a href="/tournament/{{ event.id }}/match/{{ m.id }}/{{ 'score' if kind == 'sets' else 'live' }}" class="btn btn-sm btn-primary w-100 mb-2"><i class="fas {{ 'fa-volleyball' if kind == 'sets' else 'fa-stopwatch' }}" aria-hidden="true"></i> {% if m.status == 'live' %}Carry on scoring live{% else %}Score live from the ground{% endif %}</a>
+                    {% if kind == 'sets' %}
+                    <a href="/tournament/{{ event.id }}/match/{{ m.id }}/score" class="btn btn-sm btn-primary w-100 mb-2"><i class="fas fa-volleyball" aria-hidden="true"></i> {% if m.status == 'live' %}Carry on scoring live{% else %}Score live from the ground{% endif %}</a>
+                    {% else %}
+                    <a href="/tournament/{{ event.id }}/match/{{ m.id }}/live" class="btn btn-sm btn-primary w-100 mb-2"><i class="fas fa-stopwatch" aria-hidden="true"></i> {% if m.status == 'live' %}Carry on scoring live{% else %}Score live from the ground{% endif %}</a>
+                    {% endif %}
                     {% endif %}
                     <details class="mb-2">
                         <summary class="small text-primary cursor-pointer">{% if m.status == 'played' %}Correct the result{% else %}Enter the result{% endif %}</summary>

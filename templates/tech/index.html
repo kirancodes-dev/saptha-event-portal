@@ -1,0 +1,42 @@
+{% extends "base_classic.html" %}
+{#- Every listed technical event, soonest first, with its live boards (UPG-294). No login. -#}
+{% set app_active = 'events' %}
+{% block title %}Tech events{% endblock %}
+{% block page_title %}Tech events{% endblock %}
+{% block page_sub %}Hackathons, coding contests, quizzes, paper presentations, CTFs, robotics and more · {{ events | length }} open{% endblock %}
+{% block extra_css %}
+<style>
+.te-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;}
+.te-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;}
+.te-kind{font-size:12px;font-weight:700;color:#4338ca;text-transform:uppercase;letter-spacing:.4px;display:flex;align-items:center;gap:6px;}
+.te-title{font-size:17px;font-weight:700;color:var(--brand-ink,#1a2557);margin:0;}
+.te-meta{font-size:13px;color:#475569;}
+.te-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;}
+.te-empty{background:#fff;border:1px dashed #cbd5e1;border-radius:14px;padding:28px;text-align:center;color:#64748b;}
+</style>
+{% endblock %}
+{% block content %}
+{% if events %}
+<div class="te-grid">
+  {% for e in events %}
+  <article class="te-card" data-tech-event="{{ e.id }}">
+    <div class="te-kind"><i class="fas {{ e.icon }}" aria-hidden="true"></i> {{ e.kind }}</div>
+    <h2 class="te-title">{{ e.title }}</h2>
+    <div class="te-meta">
+      {% if e.date %}<i class="far fa-calendar" aria-hidden="true"></i> {{ e.date }}{% endif %}
+      {% if e.venue %} · <i class="fas fa-location-dot" aria-hidden="true"></i> {{ e.venue }}{% endif %}
+      {% if e.fee %} · ₹{{ e.fee }}{% else %} · Free{% endif %}
+    </div>
+    <div class="te-actions">
+      <a class="btn btn-sm btn-primary" href="/event/{{ e.id }}">Details and registration</a>
+      {% for b in boards.get(e.id, []) %}
+      <a class="btn btn-sm btn-outline-secondary" href="{{ b.href }}"><i class="fas {{ b.icon }}" aria-hidden="true"></i> {{ b.label }}</a>
+      {% endfor %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="te-empty">No tech events are open right now. Check back soon.</div>
+{% endif %}
+{% endblock %}

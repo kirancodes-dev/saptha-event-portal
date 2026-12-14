@@ -1,0 +1,258 @@
+{% extends "base_classic.html" %}
+{#- The staff page of the online test (UPG-290): settings and window,
+    questions (one at a time or pasted in bulk), publishing, results. -#}
+{% block title %}Online test — {{ event.title }}{% endblock %}
+{% block page_title %}Online test{% endblock %}
+{% block page_sub %}{{ event.title }} · {{ questions | length }} question{{ '' if questions | length == 1 else 's' }} · {{ num(max_score) }} mark{{ '' if max_score == 1 else 's' }} · {{ submitted }} submitted{% endblock %}
+{% block page_actions %}<a href="/spoc/round_panel/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-trophy" aria-hidden="true"></i> Rounds</a><a href="/spoc/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Console</a>{% endblock %}
+{% block extra_css %}
+<style>
+.tt-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px 22px;margin-bottom:18px;}
+.tt-card h2{font-size:14px;font-weight:700;color:var(--brand-ink,#1a2557);text-transform:uppercase;letter-spacing:.4px;margin:0 0 14px;display:flex;align-items:center;gap:8px;}
+.tt-nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+.tt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}
+.tt-note{font-size:12px;color:#64748b;}
+.tt-state{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;}
+.tt-state--open{background:#dcfce7;color:#166534;}
+.tt-state--before{background:#e0f2fe;color:#075985;}
+.tt-state--closed,.tt-state--not_set{background:#fef2f2;color:#991b1b;}
+.tt-state--unpublished{background:#f1f5f9;color:#475569;}
+.tt-q{border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin-bottom:10px;}
+.tt-q__head{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;}
+.tt-q__text{white-space:pre-line;font-weight:600;color:#1a2557;}
+.tt-q ol{margin:6px 0 0;padding-left:22px;list-style:upper-alpha;font-size:14px;}
+.tt-q li.tt-right{color:#166534;font-weight:700;}
+.tt-actions{display:flex;gap:6px;flex-wrap:wrap;}
+.tt-actions form{margin:0;}
+.tt-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;}
+.tt-table{width:100%;font-size:13px;border-collapse:collapse;}
+.tt-table th{background:#f8fafc;text-align:left;padding:8px 10px;font-size:12px;color:#475569;}
+.tt-table td{padding:8px 10px;border-top:1px solid #f1f5f9;vertical-align:top;}
+.tt-bulk{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;}
+.tt-topn{width:90px;}
+.tt-skip{font-size:13px;color:#92400e;}
+</style>
+{% endblock %}
+{% block content %}
+{% macro question_fields(q, prefix) %}
+  <div class="mb-2">
+    <label class="form-label fw-semibold" for="{{ prefix }}Text">Question</label>
+    <textarea class="form-control" id="{{ prefix }}Text" name="text" rows="2" required maxlength="4000">{{ q.text if q else '' }}</textarea>
+  </div>
+  <div class="tt-opts mb-2">
+    {% for i in range(max_options) %}
+    <div>
+      <label class="form-label small" for="{{ prefix }}Opt{{ i }}">Option {{ letters[i] }}{% if i < 2 %} (required){% endif %}</label>
+      <input class="form-control form-control-sm" id="{{ prefix }}Opt{{ i }}" name="option_{{ i }}" maxlength="600"
+             value="{{ q.options[i] if q and i < q.options | length else '' }}" {% if i < 2 %}required{% endif %}>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="d-flex flex-wrap gap-3 mb-2">
+    <div>
+      <label class="form-label small" for="{{ prefix }}Answer">Correct option</label>
+      <select class="form-select form-select-sm" id="{{ prefix }}Answer" name="answer" required>
+        {% for i in range(max_options) %}<option value="{{ letters[i] }}" {% if q and q.answer == i %}selected{% endif %}>{{ letters[i] }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label small" for="{{ prefix }}Points">Points</label>
+      <input class="form-control form-control-sm" id="{{ prefix }}Points" name="points" type="number" min="0.01" step="0.01" value="{{ num(q.points) if q else 1 }}">
+    </div>
+    <div class="flex-grow-1">
+      <label class="form-label small" for="{{ prefix }}Explain">Explanation (shown after submitting, optional)</label>
+      <input class="form-control form-control-sm" id="{{ prefix }}Explain" name="explanation" maxlength="2000" value="{{ q.explanation if q else '' }}">
+    </div>
+  </div>
+{% endmacro %}
+
+<nav class="tt-nav" aria-label="Sections">
+  <a class="btn btn-sm btn-outline-secondary" href="#settings">Settings &amp; window</a>
+  <a class="btn btn-sm btn-outline-secondary" href="#questions">Questions</a>
+  <a class="btn btn-sm btn-outline-secondary" href="#bulk">Paste questions</a>
+  <a class="btn btn-sm btn-outline-secondary" href="#results">Results</a>
+</nav>
+
+<section class="tt-card" id="settings" aria-labelledby="settingsHead">
+  <h2 id="settingsHead"><i class="fas fa-sliders" aria-hidden="true"></i> Settings &amp; window</h2>
+  <p class="mb-3">
+    {% if state == 'open' %}<span class="tt-state tt-state--open">Published · open now</span>
+    {% elif state == 'before' %}<span class="tt-state tt-state--before">Published · opens {{ show(s.opens_at) }}</span>
+    {% elif state == 'closed' %}<span class="tt-state tt-state--closed">Published · closed {{ show(s.closes_at) }}</span>
+    {% elif state == 'not_set' %}<span class="tt-state tt-state--not_set">Published · no window set</span>
+    {% else %}<span class="tt-state tt-state--unpublished">Not published</span>{% endif %}
+    <span class="tt-note ms-2">Participants open the test at <a href="/tech/{{ event.id }}/test">/tech/{{ event.id }}/test</a>.</span>
+  </p>
+  <form method="POST" action="/tech/{{ event.id }}/test/settings">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="tt-grid mb-2">
+      <div>
+        <label class="form-label fw-semibold" for="ttTitle">Title</label>
+        <input class="form-control" id="ttTitle" name="title" maxlength="200" value="{{ s.title }}">
+      </div>
+      <div>
+        <label class="form-label fw-semibold" for="ttDuration">Duration (minutes, 1–300)</label>
+        <input class="form-control" id="ttDuration" name="duration_minutes" type="number" min="1" max="300" required value="{{ s.duration_minutes }}">
+      </div>
+      <div>
+        <label class="form-label fw-semibold" for="ttOpens">Opens</label>
+        <input class="form-control" id="ttOpens" name="opens_at" type="datetime-local" value="{{ local(s.opens_at) }}">
+      </div>
+      <div>
+        <label class="form-label fw-semibold" for="ttCloses">Closes</label>
+        <input class="form-control" id="ttCloses" name="closes_at" type="datetime-local" value="{{ local(s.closes_at) }}">
+      </div>
+      <div>
+        <label class="form-label fw-semibold" for="ttNegative">Marks off per wrong answer</label>
+        <input class="form-control" id="ttNegative" name="negative_marks" type="number" min="0" step="0.01" value="{{ num(s.negative_marks) }}">
+        <div class="tt-note">0 means no negative marking. A total never goes below 0.</div>
+      </div>
+    </div>
+    <div class="mb-2">
+      <label class="form-label fw-semibold" for="ttInstructions">Instructions</label>
+      <textarea class="form-control" id="ttInstructions" name="instructions" rows="3" maxlength="5000">{{ s.instructions }}</textarea>
+    </div>
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" id="ttShuffle" name="shuffle" value="1" {% if s.shuffle %}checked{% endif %}>
+      <label class="form-check-label" for="ttShuffle">Shuffle the question order for each team</label>
+    </div>
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="checkbox" id="ttShow" name="show_score_after" value="1" {% if s.show_score_after %}checked{% endif %}>
+      <label class="form-check-label" for="ttShow">After submitting, show each question as right or wrong with its explanation</label>
+    </div>
+    <p class="tt-note">Times are in the event's time zone. Each team gets the full duration from when it starts, but never past the closing time.</p>
+    <button class="btn btn-primary" type="submit">Save settings</button>
+  </form>
+  <hr>
+  <form method="POST" action="/tech/{{ event.id }}/test/publish" class="d-flex flex-wrap gap-2 align-items-center">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if s.published %}
+      <input type="hidden" name="action" value="unpublish">
+      <button class="btn btn-outline-danger" type="submit">Unpublish</button>
+      <span class="tt-note">Unpublishing stops new starts; teams already in the test keep their answers.</span>
+    {% else %}
+      <input type="hidden" name="action" value="publish">
+      <button class="btn btn-success" type="submit" {% if publish_problem %}aria-describedby="ttPublishWhy"{% endif %}>Publish</button>
+      {% if publish_problem %}<span class="tt-note" id="ttPublishWhy">Can't publish yet: {{ publish_problem }}</span>{% endif %}
+    {% endif %}
+  </form>
+</section>
+
+<section class="tt-card" id="questions" aria-labelledby="questionsHead">
+  <h2 id="questionsHead"><i class="fas fa-list-check" aria-hidden="true"></i> Questions</h2>
+  {% if rows %}<p class="tt-note">Teams have started. Changing a question or its answer changes the marks of attempts submitted after the change; earlier ones keep their marks.</p>{% endif %}
+  {% for q in questions %}
+  <div class="tt-q">
+    <div class="tt-q__head">
+      <div>
+        <div class="tt-q__text">{{ loop.index }}. {{ q.text }}</div>
+        <ol>{% for o in q.options %}<li class="{{ 'tt-right' if loop.index0 == q.answer else '' }}">{{ o }}{% if loop.index0 == q.answer %} <span class="visually-hidden">(correct)</span><i class="fas fa-check" aria-hidden="true"></i>{% endif %}</li>{% endfor %}</ol>
+        <div class="tt-note">{{ num(q.points) }} point{{ '' if q.points == 1 else 's' }}{% if q.explanation %} · Explanation: {{ q.explanation }}{% endif %}</div>
+      </div>
+      <div class="tt-actions">
+        <form method="POST" action="/tech/{{ event.id }}/test/questions/{{ q.id }}/move">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="direction" value="up">
+          <button class="btn btn-sm btn-outline-secondary" type="submit" {% if loop.first %}disabled{% endif %} aria-label="Move question {{ loop.index }} up"><i class="fas fa-arrow-up" aria-hidden="true"></i></button>
+        </form>
+        <form method="POST" action="/tech/{{ event.id }}/test/questions/{{ q.id }}/move">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="direction" value="down">
+          <button class="btn btn-sm btn-outline-secondary" type="submit" {% if loop.last %}disabled{% endif %} aria-label="Move question {{ loop.index }} down"><i class="fas fa-arrow-down" aria-hidden="true"></i></button>
+        </form>
+        <form method="POST" action="/tech/{{ event.id }}/test/questions/{{ q.id }}/delete" data-confirm="Remove question {{ loop.index }}?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline-danger" type="submit">Remove</button>
+        </form>
+      </div>
+    </div>
+    <details class="mt-2">
+      <summary class="small">Edit question {{ loop.index }}</summary>
+      <form method="POST" action="/tech/{{ event.id }}/test/questions/{{ q.id }}" class="mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {{ question_fields(q, 'tt' ~ q.id) }}
+        <button class="btn btn-sm btn-primary" type="submit">Save question</button>
+      </form>
+    </details>
+  </div>
+  {% else %}
+  <p class="tt-note">No questions yet. Add one below or paste many at once.</p>
+  {% endfor %}
+
+  <h3 class="h6 mt-4">Add a question</h3>
+  <form method="POST" action="/tech/{{ event.id }}/test/questions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {{ question_fields(None, 'ttNew') }}
+    <p class="tt-note">Leave unused options empty.</p>
+    <button class="btn btn-primary" type="submit">Add question</button>
+  </form>
+</section>
+
+<section class="tt-card" id="bulk" aria-labelledby="bulkHead">
+  <h2 id="bulkHead"><i class="fas fa-paste" aria-hidden="true"></i> Paste questions</h2>
+  {% if report %}
+  <div class="mb-3" role="status">
+    <strong>{{ report.added }} question{{ '' if report.added == 1 else 's' }} added.</strong>
+    {% if report.skipped %}
+    <ul class="tt-skip mb-0">
+      {% for sk in report.skipped %}<li>Block {{ sk.block }} (“{{ sk.first_line }}”) skipped: {{ sk.reason }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+  {% endif %}
+  <p class="tt-note mb-2">One question per block, with a blank line between questions. First line: the question. Then one option per line starting A), B), C)… (2 to {{ max_options }}). Put * before the correct option. Optional lines after the options: <code>Points: 2</code> and <code>Explanation: …</code>.</p>
+  <pre class="tt-note bg-light p-2 rounded">What is the capital of France?
+A) London
+*B) Paris
+C) Rome
+Points: 2</pre>
+  <form method="POST" action="/tech/{{ event.id }}/test/bulk">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="form-label fw-semibold" for="ttBulk">Questions</label>
+    <textarea class="form-control tt-bulk mb-2" id="ttBulk" name="text" rows="10" required></textarea>
+    <button class="btn btn-primary" type="submit">Add these questions</button>
+  </form>
+</section>
+
+<section class="tt-card" id="results" aria-labelledby="resultsHead">
+  <h2 id="resultsHead"><i class="fas fa-ranking-star" aria-hidden="true"></i> Results</h2>
+  <p class="tt-note">{{ submitted }} submitted{% if in_progress %}, {{ in_progress }} still taking the test{% endif %}. Ranked by score, then the earlier submission. Round {{ round }}.</p>
+  {% if rows %}
+  <div class="table-responsive"><table class="tt-table">
+    <thead><tr><th>Rank</th><th>Team</th><th>Lead email</th><th>Score</th><th>Correct</th><th>Wrong</th><th>Blank</th><th>Started</th><th>Submitted</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.rank or '—' }}</td>
+        <td>{{ r.team }}</td>
+        <td>{{ r.lead_email }}</td>
+        <td>{% if r.rank %}<strong>{{ num(r.score) }}</strong> / {{ num(r.max_score) }}{% else %}in progress{% endif %}</td>
+        <td>{{ r.correct }}</td><td>{{ r.wrong }}</td><td>{{ r.unanswered }}</td>
+        <td>{{ show(r.started_at) }}</td>
+        <td>{{ show(r.submitted_at) or '—' }}{% if r.auto_submitted %} <span class="tt-note">(time up)</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="d-flex flex-wrap gap-3 align-items-end mt-3">
+    <a class="btn btn-outline-secondary" href="/tech/{{ event.id }}/test/results.csv"><i class="fas fa-download" aria-hidden="true"></i> Download CSV</a>
+    <form method="POST" action="/tech/{{ event.id }}/test/scores" data-confirm="Use these marks as each team's score for round {{ round }}?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-primary" type="submit" {% if not submitted %}disabled{% endif %}>Use these as the round's scores</button>
+    </form>
+    <form method="POST" action="/tech/{{ event.id }}/test/shortlist" class="d-flex gap-2 align-items-end" data-confirm="Send the top teams through? Every other team in this round is out.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div>
+        <label class="form-label small" for="ttTopN">Top N</label>
+        <input class="form-control form-control-sm tt-topn" id="ttTopN" name="top_n" type="number" min="1" value="{{ [submitted, 10] | min if submitted else 1 }}" >
+      </div>
+      <button class="btn btn-success" type="submit" {% if not submitted %}disabled{% endif %}>Send top N through</button>
+    </form>
+  </div>
+  <p class="tt-note mt-2">Ties with the last place go through too. Teams that didn't take the test are out of the round.</p>
+  {% else %}
+  <p class="tt-note">No team has started the test yet.</p>
+  {% endif %}
+</section>
+{% endblock %}
+{% block extra_js %}<script src="/static/js/pages/tech__test.js"></script>{% endblock %}

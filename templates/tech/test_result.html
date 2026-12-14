@@ -1,0 +1,55 @@
+{% extends "base_classic.html" %}
+{#- A team's submitted online test (UPG-290): the marks and, when the
+    organisers allow it, each question right or wrong with its explanation. -#}
+{% block title %}{{ s.title }} — result{% endblock %}
+{% block page_title %}{{ s.title }}: your result{% endblock %}
+{% block page_sub %}{{ event.title }} · Team <strong>{{ team }}</strong>{% endblock %}
+{% block page_actions %}<a href="/participant/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Dashboard</a>{% endblock %}
+{% block extra_css %}
+<style>
+.tt-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px 22px;margin-bottom:18px;max-width:820px;}
+.tt-score{font-size:40px;font-weight:800;color:#1a2557;line-height:1;}
+.tt-facts{display:flex;flex-wrap:wrap;gap:18px;margin-top:10px;font-size:14px;color:#334155;}
+.tt-q{border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin-bottom:10px;}
+.tt-q--right{border-left:4px solid #16a34a;}
+.tt-q--wrong{border-left:4px solid #dc2626;}
+.tt-q--blank{border-left:4px solid #94a3b8;}
+.tt-q__text{white-space:pre-line;font-weight:600;color:#1a2557;}
+.tt-q ol{margin:6px 0;padding-left:22px;list-style:upper-alpha;font-size:14px;}
+.tt-right{color:#166534;font-weight:700;}
+.tt-mine-wrong{color:#b91c1c;text-decoration:line-through;}
+.tt-explain{font-size:13px;color:#475569;background:#f8fafc;border-radius:8px;padding:8px 10px;}
+</style>
+{% endblock %}
+{% block content %}
+<section class="tt-card" aria-labelledby="scoreHead">
+  <h2 id="scoreHead" class="h6 text-uppercase text-secondary">Your team's score</h2>
+  <div class="tt-score">{{ num(attempt.score) }} <span class="h5 text-secondary">/ {{ num(attempt.max_score) }}</span></div>
+  <div class="tt-facts">
+    <span><i class="fas fa-check text-success" aria-hidden="true"></i> {{ attempt.correct }} correct</span>
+    <span><i class="fas fa-xmark text-danger" aria-hidden="true"></i> {{ attempt.wrong }} wrong</span>
+    <span><i class="fas fa-minus text-secondary" aria-hidden="true"></i> {{ attempt.unanswered }} not answered</span>
+    <span>Submitted {{ show(attempt.submitted_at) }}{% if attempt.auto_submitted %} (when time ran out){% endif %}</span>
+  </div>
+  {% if s.negative_marks %}<p class="small text-secondary mt-2 mb-0">Each wrong answer took off {{ num(s.negative_marks) }} mark{{ '' if s.negative_marks == 1 else 's' }}; a total never goes below 0.</p>{% endif %}
+  <p class="small text-secondary mt-2 mb-0">The organisers announce who goes through to the next round.</p>
+</section>
+
+{% if rows %}
+<section class="tt-card" aria-labelledby="reviewHead">
+  <h2 id="reviewHead" class="h6 text-uppercase text-secondary">Your answers</h2>
+  {% for r in rows %}
+  <div class="tt-q tt-q--{{ r.result }}">
+    <div class="tt-q__text">{{ r.n }}. {{ r.text }}</div>
+    <ol>
+      {% for o in r.options %}
+      <li class="{{ 'tt-right' if loop.index0 == r.answer else ('tt-mine-wrong' if loop.index0 == r.chosen else '') }}">{{ o }}{% if loop.index0 == r.answer %} (correct answer){% endif %}{% if loop.index0 == r.chosen %} · your answer{% endif %}</li>
+      {% endfor %}
+    </ol>
+    <div class="small fw-semibold">{% if r.result == 'right' %}Right, +{{ num(r.points) }}{% elif r.result == 'wrong' %}Wrong{% if s.negative_marks %}, −{{ num(s.negative_marks) }}{% endif %}{% else %}Not answered{% endif %}</div>
+    {% if r.explanation %}<div class="tt-explain mt-1">{{ r.explanation }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

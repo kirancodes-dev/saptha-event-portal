@@ -1,0 +1,78 @@
+{% extends "base_classic.html" %}
+{#- A team's challenge board (UPG-291): released challenges by category, a
+    "Flag or answer" box on each, the team's score and place, a countdown. -#}
+{% block title %}Challenges — {{ event.title }}{% endblock %}
+{% block page_title %}Challenge board{% endblock %}
+{% block page_sub %}{{ event.title }} · {{ team }}{% endblock %}
+{% block page_actions %}
+  {% if settings.scoreboard_public %}<a href="/tech/{{ event.id }}/scoreboard" class="btn btn-secondary"><i class="fas fa-ranking-star" aria-hidden="true"></i> Scoreboard</a>{% endif %}
+  <a href="/event/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Event</a>
+{% endblock %}
+{% block extra_css %}
+<style>
+.cb-top{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px;}
+.cb-stat{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px 18px;min-width:150px;}
+.cb-stat b{display:block;font-size:22px;color:var(--brand-ink,#1a2557);}
+.cb-stat span{font-size:12px;color:#64748b;text-transform:uppercase;letter-spacing:.4px;}
+.cb-cat{font-size:14px;font-weight:700;color:var(--brand-ink,#1a2557);text-transform:uppercase;letter-spacing:.4px;margin:22px 0 10px;}
+.cb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;}
+.cb-ch{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:8px;}
+.cb-ch.is-solved{border-color:#16a34a;background:#f0fdf4;}
+.cb-ch h3{font-size:16px;margin:0;display:flex;justify-content:space-between;gap:8px;}
+.cb-pts{font-weight:700;color:var(--brand,#2563eb);white-space:nowrap;}
+.cb-desc{white-space:pre-wrap;font-size:13px;color:#334155;margin:0;overflow-wrap:anywhere;}
+.cb-note{font-size:12px;color:#64748b;}
+.cb-blood{color:#b91c1c;font-weight:600;}
+</style>
+{% endblock %}
+{% block content %}
+<div id="cbBoard">
+<div class="cb-top">
+  <div class="cb-stat"><span>Your points</span><b>{{ mine.score if mine else 0 }}</b></div>
+  <div class="cb-stat"><span>Your place</span><b>{% if mine and mine.rank %}{{ mine.rank }} <small class="cb-note">of {{ teams }}</small>{% else %}—{% endif %}</b></div>
+  <div class="cb-stat"><span>Solved</span><b>{{ mine.solves if mine else 0 }}</b></div>
+  <div class="cb-stat"><span>{% if window == 'not_yet' %}Opens{% elif window == 'open' %}Closes{% else %}Status{% endif %}</span>
+    <b>{% if window == 'not_yet' %}<span data-countdown="{{ settings.opens_at }}">{{ show(settings.opens_at) }}</span>
+       {% elif window == 'open' and settings.closes_at %}<span data-countdown="{{ settings.closes_at }}">{{ show(settings.closes_at) }}</span>
+       {% elif window == 'open' %}Open{% else %}Closed{% endif %}</b></div>
+</div>
+
+{% if window == 'not_yet' %}
+  <p class="alert alert-info">The board opens {{ show(settings.opens_at) }}. You can read the released challenges now; answers are taken once it opens.</p>
+{% elif window == 'closed' %}
+  <p class="alert alert-secondary">The board has closed. No more answers are taken.</p>
+{% endif %}
+
+{% if not groups %}
+  <div class="empty-state border-0"><i class="fas fa-flag" aria-hidden="true"></i><h3>No challenges released yet</h3><p>They appear here as the organisers release them.</p></div>
+{% endif %}
+
+{% for cat, list in groups %}
+  <h2 class="cb-cat">{{ cat }}</h2>
+  <div class="cb-grid">
+  {% for c in list %}
+    {% set done = mine and c.id in mine.solved %}
+    <article class="cb-ch{% if done %} is-solved{% endif %}" id="c-{{ c.id }}">
+      <h3><span>{{ c.title }}</span><span class="cb-pts">{{ c.points }} pts</span></h3>
+      <span class="cb-note">{{ per.get(c.id, []) | length }} solve{{ '' if per.get(c.id, []) | length == 1 else 's' }}
+        {% if first_blood.get(c.id) == reg_id %} · <span class="cb-blood"><i class="fas fa-droplet" aria-hidden="true"></i> Your first blood</span>{% endif %}</span>
+      {% if c.description %}<p class="cb-desc">{{ c.description }}</p>{% endif %}
+      {% if c.hint %}<details><summary class="cb-note">Hint</summary><p class="cb-desc">{{ c.hint }}</p></details>{% endif %}
+      {% if done %}
+        <p class="mb-0 text-success fw-semibold"><i class="fas fa-circle-check" aria-hidden="true"></i> Solved</p>
+      {% elif window == 'open' %}
+        <form method="POST" action="/tech/{{ event.id }}/challenges/{{ c.id }}/submit" class="d-flex gap-2 align-items-end">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="flex-grow-1"><label class="form-label cb-note mb-1" for="flag-{{ c.id }}">Flag or answer</label>
+            <input class="form-control form-control-sm" id="flag-{{ c.id }}" name="flag" maxlength="500" autocomplete="off" required></div>
+          <button class="btn btn-sm btn-primary" type="submit">Submit</button>
+        </form>
+      {% endif %}
+    </article>
+  {% endfor %}
+  </div>
+{% endfor %}
+<p class="cb-note mt-3">Answers are checked {{ 'exactly as typed' if settings.case_sensitive else 'without regard to upper or lower case' }}, ignoring spaces at either end. Up to {{ settings.max_tries_per_minute }} tries a minute per team.</p>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="/static/js/pages/tech__challenges.js"></script>{% endblock %}

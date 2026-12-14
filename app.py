@@ -391,6 +391,10 @@ from routes_onboarding      import onboarding_bp       # noqa: E402
 from routes_gamification    import gamification_bp     # noqa: E402
 from routes_exams           import exams_bp            # noqa: E402
 from routes_hackathon       import hackathon_bp        # noqa: E402
+from routes_tech            import tech_bp             # noqa: E402  (UPG-294)
+from routes_tech_test       import tech_test_bp        # noqa: E402  (UPG-290)
+from routes_tech_challenges import tech_challenges_bp  # noqa: E402  (UPG-291)
+from routes_tech_stage      import tech_stage_bp       # noqa: E402  (UPG-292)
 
 app.register_blueprint(api_v1_bp)
 app.register_blueprint(notif_v2_bp)
@@ -409,6 +413,10 @@ app.register_blueprint(onboarding_bp)
 app.register_blueprint(gamification_bp)
 app.register_blueprint(exams_bp)
 app.register_blueprint(hackathon_bp)
+app.register_blueprint(tech_bp)
+app.register_blueprint(tech_test_bp)
+app.register_blueprint(tech_challenges_bp)
+app.register_blueprint(tech_stage_bp)
 
 # Initialise internationalization helpers on app
 init_i18n(app)

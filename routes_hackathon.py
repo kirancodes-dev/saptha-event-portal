@@ -247,7 +247,10 @@ def _portal_context(event, reg_id, reg):
     now = h._now()
     released = h.released_problems(event, now)
     upcoming = h.next_release(event, now)
+    from services_event_types import get_type   # a paper presentation, ideathon... uses this page too (UPG-293)
+    kind = get_type(str(event.get('event_type') or ''))
     return {
+        'kind_name': 'Hackathon' if kind['key'] in ('hackathon', 'custom') else kind['name'],
         'event': event, 'reg_id': reg_id, 'reg': reg, 'submission': submission, 'sub_id': sub_id,
         'stages': h.stages(event, reg, submission, now), 'problems': released,
         'next_release': h.show(h._iso(upcoming), event) if upcoming else '',
@@ -273,7 +276,7 @@ def portal(event_id):
     if not reg_id:
         if _staff(event):
             return redirect(url_for('hackathon.manage', event_id=event_id))
-        flash("This page is for teams registered for this hackathon. Team leads log in with the email they registered with.",
+        flash("This page is for teams registered for this event. Team leads log in with the email they registered with.",
               "warning")
         return redirect(url_for('event_details', event_id=event_id))
     errors = session.pop('hackathon_errors', {}) if request.args.get('errors') else {}

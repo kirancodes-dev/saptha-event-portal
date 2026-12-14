@@ -1,0 +1,73 @@
+{% extends "base_classic.html" %}
+{#- The public projector board for stage scoring (UPG-292): no login, team names and totals only.
+    It reloads itself every 5 seconds with a meta refresh, so the CSP is untouched. -#}
+{% set hide_page_head = true %}
+{% block robots %}noindex, nofollow{% endblock %}
+{% block title %}Live scores — {{ event.title }}{% endblock %}
+{% block extra_css %}
+<meta http-equiv="refresh" content="5">
+<style>
+  .board { max-width: 1200px; margin: 0 auto; }
+  .board__head { text-align: center; margin-bottom: 1.5rem; }
+  .board__title { font-size: clamp(2rem, 4.5vw, 3.75rem); font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; margin: 0; }
+  .board__sub { font-size: clamp(1.1rem, 2.2vw, 1.75rem); color: var(--text-muted); margin: .4rem 0 0; }
+  .board__rows { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+  .board__row { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; align-items: center; gap: 1rem; padding: .7rem 1.25rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-card); }
+  .board__row--lead { border-width: 3px; border-color: var(--gold, #c9a227); }
+  .board__rank { font-size: clamp(1.5rem, 3vw, 2.5rem); font-weight: 800; color: var(--text-muted); text-align: center; }
+  .board__team { font-size: clamp(1.5rem, 3.5vw, 3rem); font-weight: 700; overflow-wrap: anywhere; }
+  .board__total { font-size: clamp(2rem, 5vw, 4.25rem); font-weight: 800; font-variant-numeric: tabular-nums; }
+  .board__podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: end; margin-bottom: 2rem; }
+  .board__place { text-align: center; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1rem; background: var(--surface-card); }
+  .board__place--1 { order: 2; border: 3px solid var(--gold, #c9a227); padding: 2rem 1rem; }
+  .board__place--2 { order: 1; }
+  .board__place--3 { order: 3; }
+  .board__medal { font-size: clamp(2rem, 4vw, 3.5rem); }
+  .board__place strong { display: block; font-size: clamp(1.25rem, 3vw, 2.5rem); overflow-wrap: anywhere; }
+  .board__place span { font-size: clamp(1.1rem, 2.4vw, 2rem); font-variant-numeric: tabular-nums; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="board">
+  <header class="board__head">
+    <h1 class="board__title">{{ board.title or event.title }}</h1>
+    <p class="board__sub">
+      {% if board.status == 'finished' %}Final results{% elif board.rows %}{{ board.round }} · <span class="match-live">Live</span>{% else %}Scores appear here when the round starts{% endif %}
+      {% if board.title %} · {{ event.title }}{% endif %}
+    </p>
+  </header>
+
+  {% if board.status == 'finished' and podium %}
+  <section class="board__podium" aria-label="Podium">
+    {% for place in (1, 2, 3) %}
+    {% set at = podium|selectattr('rank', 'equalto', place)|list %}
+    {% if at %}
+    <div class="board__place board__place--{{ place }}">
+      <div class="board__medal"><i class="fas {{ 'fa-trophy' if place == 1 else 'fa-medal' }}" aria-hidden="true"></i> {{ {1: '1st', 2: '2nd', 3: '3rd'}[place] }}</div>
+      {% for r in at %}<strong>{{ r.team }}</strong>{% endfor %}
+      <span>{{ at[0].total }} points</span>
+    </div>
+    {% endif %}
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if board.rows %}
+  <ol class="board__rows" aria-label="Scores">
+    {% for r in board.rows %}
+    <li class="board__row{% if r.rank == 1 and r.total > 0 %} board__row--lead{% endif %}">
+      <span class="board__rank">{{ r.rank }}</span>
+      <span class="board__team">{{ r.team }}</span>
+      <span class="board__total">{{ r.total }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <div class="empty-state">
+    <i class="fas fa-bullhorn" aria-hidden="true"></i>
+    <h3>Stay tuned</h3>
+    <p>The organisers haven't started stage scoring for this event yet.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

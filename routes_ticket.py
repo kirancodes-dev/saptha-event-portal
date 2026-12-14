@@ -624,6 +624,17 @@ def verify_ticket(token):
                     can_checkin=False,
                     token=token
                 ), 409
+            reg_status = str(reg.get('status') or '').strip().lower()
+            if reg_status in ('cancelled', 'refunded'):   # never a green screen for a dead ticket
+                return render_template(
+                    'coordinator/verify_result.html',
+                    status='invalid',
+                    message=f'This registration was {reg_status}; no entry.',
+                    reg={'lead_name': lead_name, 'reg_id': reg_id},
+                    event={'title': event.get('title', 'Event') if event else 'Event'},
+                    can_checkin=False,
+                    token=token
+                ), 409
             if not payment_allows_entry(reg, event):
                 return render_template(
                     'coordinator/verify_result.html',
@@ -775,6 +786,8 @@ def api_verify(token):
         if reg:
             if not token_is_current(reg, extra):   # UPG-161
                 return jsonify({'status': 'transferred', 'message': TRANSFERRED_MESSAGE}), 409
+            if str(reg.get('status') or '').strip().lower() in ('cancelled', 'refunded'):
+                return jsonify({'status': 'cancelled', 'message': 'This registration was cancelled; no entry.'}), 409
             if not payment_allows_entry(reg, event):
                 return jsonify({'status': 'unpaid', 'message': 'Payment pending — entry not allowed'}), 402
 

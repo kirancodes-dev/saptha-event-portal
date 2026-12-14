@@ -692,7 +692,7 @@ def _organiser_for(event_id: str, event: dict) -> bool:
 
 
 @forms_bp.route('/register/<event_id>')
-@limiter.limit("60 per hour")
+@limiter.limit("600 per hour")   # per IP, and a whole campus shares one Wi-Fi NAT IP
 def registration_page(event_id):
     # Fetch event
     event_doc = db.collection('events').document(event_id).get()
@@ -803,7 +803,7 @@ def _ticket_types_offered(event, event_id):
 # 4. SUBMIT FORM
 # =========================================================
 @forms_bp.route('/submit/<event_id>', methods=['POST'])
-@limiter.limit("20 per hour", exempt_when=_adding_by_hand)   # a SPOC adds many teams (UPG-244)
+@limiter.limit("200 per hour", exempt_when=_adding_by_hand)   # per IP (one campus NAT); a SPOC adding many teams is exempt (UPG-244)
 def submit_form(event_id):
     sub_key = ''
     organiser = False

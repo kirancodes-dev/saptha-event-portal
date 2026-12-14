@@ -11,6 +11,13 @@ from unittest.mock import MagicMock, patch
 # Ensure project root is on path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# The app keeps the university's calendar in IST (services_certificates._ist_today).
+# Tests that set an event "today" with datetime.date.today() must use the same
+# calendar, or between 18:30 and 24:00 UTC "today" is already over in IST.
+os.environ["TZ"] = "Asia/Kolkata"
+if hasattr(__import__("time"), "tzset"):
+    __import__("time").tzset()
+
 # Ensure tests run with non-production development settings and no HTTPS redirects
 os.environ.setdefault("FLASK_ENV", "development")
 os.environ["FORCE_HTTPS"] = "false"

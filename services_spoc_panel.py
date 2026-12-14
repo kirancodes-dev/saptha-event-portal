@@ -89,6 +89,8 @@ def kinds(event: dict) -> dict:
         'rounds': unknown or bool(spec.get('competitive')) or spec.get('group') in ('competition', 'cultural'),
         'sports': spec.get('group') == 'sports' or event.get('category') == 'Sports' or bool(event.get('tournament')),
         'placement': bool(spec.get('placement')) or bool(event.get('is_placement')),
+        # The stage manager (UPG-275): a cultural competition, or any event with a running order
+        'cultural': spec is TYPES['cultural_competition'] or bool(event.get('stage')),
     }
 
 

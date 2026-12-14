@@ -173,6 +173,8 @@ def dashboard():
         import services_tech   # online test, challenges, submission page (UPG-294)
         r['tech_links'] = [link for link in services_tech.participant_links(dict(evt, id=r.get('event_id')), r['is_lead'])
                            if not (r['hackathon_page'] and link['href'].startswith('/hackathon/'))]
+        import services_cultural   # what a cultural act performs, and its place in the order (UPG-279)
+        r['stage_entry'] = services_cultural.is_cultural(evt)
         # A member's own attendance where the gate recorded it, else the team's
         mine = None if r['is_lead'] else next((m for m in r.get('members') or [] if _mine(m, me)), None)
         r['my_attendance'] = str((mine or {}).get('attendance') or '').strip() or r.get('attendance')

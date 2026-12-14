@@ -256,7 +256,6 @@ def test_api_logout_also_ends_the_refresh_token(real_app):
     assert c.post('/api/v1/auth/refresh', json={'refresh_token': tokens['refresh_token']}).status_code == 401
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-02: any EventCoordinator downloads any event's ticket manifest via API")
 def test_api_ticket_manifest_only_for_the_events_staff(real_app):
     flask_app, db = real_app
     _, _, _, _, event_id, _ = _setup_event(flask_app, db)
@@ -267,7 +266,6 @@ def test_api_ticket_manifest_only_for_the_events_staff(real_app):
     assert c.get(f'/api/v1/events/{event_id}/ticket-manifest', headers=_bearer(tokens)).status_code == 403
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-03: any Judge scores any registration via POST /api/v1/events/<id>/scores")
 def test_api_scores_only_from_the_events_judges(real_app):
     flask_app, db = real_app
     _, _, _, _, event_id, reg_id = _setup_event(flask_app, db)
@@ -280,7 +278,6 @@ def test_api_scores_only_from_the_events_judges(real_app):
     assert resp.status_code == 403
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-01: any Volunteer/Judge cancels any registration via the API workflow")
 def test_api_volunteer_cannot_cancel_other_registrations(real_app):
     flask_app, db = real_app
     _, _, _, _, _, reg_id = _setup_event(flask_app, db)
@@ -304,7 +301,6 @@ def test_api_hides_draft_events_from_the_public(real_app):
     assert flask_app.test_client().get(f'/api/v1/events/{event_id}').status_code == 404
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-04: an API score breakdown crashes results/exports (ZeroDivisionError, services_leaderboard.py:60)")
 def test_api_score_does_not_break_results_and_exports(real_app):
     flask_app, db = real_app
     spoc, spoc_c, _, _, event_id, reg_id = _setup_event(flask_app, db)

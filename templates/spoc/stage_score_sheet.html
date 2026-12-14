@@ -1,14 +1,11 @@
-<!DOCTYPE html>
+{% extends "layouts/fullscreen.html" %}
 {#- The judges' printable score sheet (UPG-278): one row an act, in running order, one column a criterion. -#}
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+{% block head %}
 <meta name="robots" content="noindex, nofollow">
 <title>Score sheet — {{ event.title }} | SapthaEvent</title>
 <link rel="stylesheet" href="/static/css/score_sheet.css">
-</head>
-<body>
+{% endblock %}
+{% block body %}
 <header class="sheet-head">
   <h1>{{ event.title }}</h1>
   <p>Judge's score sheet{% if discipline %} · {{ discipline }}{% endif %}{% if event.date %} · {{ event.date }}{% endif %}{% if limit %} · Time on stage {{ limit // 60 }}:{{ '%02d'|format(limit % 60) }}{% endif %}</p>
@@ -32,5 +29,4 @@
   </tbody>
 </table>
 <p class="foot">Enter the same marks online on the judge's page so the leaderboard and certificates follow. Printed from SapthaEvent.</p>
-</body>
-</html>
+{% endblock %}

@@ -239,8 +239,6 @@ def test_spoc_creates_new_pr56_types_and_room_clash(real_app):
 
 # ── confirmed bugs: tests assert the CORRECT behaviour ─────────────────────
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-11: a played knockout match set back to live keeps its winner in the next match, "
-                                       "which can then be scored and is silently re-filled")
 def test_knockout_match_set_back_to_live_takes_winner_out_of_next_match(vb):
     flask_app, db, spoc_c, coord_c, eid, teams = vb
     spoc_c.post(f'/tournament/{eid}/generate', data={'sport': 'volleyball', 'format': 'knockout'})
@@ -260,7 +258,6 @@ def test_badminton_refuses_30_27():
         R.match_from_sets(R.rules_for('badminton'), [{'home': 30, 'away': 27}, {'home': 21, 'away': 10}])
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-06: /spoc/api/checkin admits a cancelled registration")
 def test_cancelled_team_cannot_check_in(real_app):
     flask_app, db = real_app
     spoc = f"{_unique('spoc')}@test.edu"
@@ -275,8 +272,6 @@ def test_cancelled_team_cannot_check_in(real_app):
     assert db.collection('registrations').document(rid).get().to_dict().get('attendance') != 'Present'
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-12: publishing a sports tournament's results ignores its podium "
-                                       "(no final_rank, no winner/runner-up certificates)")
 def test_publish_results_uses_tournament_podium(vb):
     flask_app, db, spoc_c, coord_c, eid, teams = vb
     spoc_c.post(f'/tournament/{eid}/generate', data={'sport': 'volleyball', 'format': 'knockout'})

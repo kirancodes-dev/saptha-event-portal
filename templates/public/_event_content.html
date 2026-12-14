@@ -129,7 +129,7 @@
         </section>
         {% endif %}
 
-        {#- UPG-292, UPG-293: athletics results and chess standings have their own public pages -#}
+        {#- UPG-298, UPG-299: athletics results and chess standings have their own public pages -#}
         {% if event.get('athletics') or event.get('chess') %}
         <section class="panel" id="sport-results">
             {% if event.get('athletics') %}<a href="/athletics/results/{{ event.id }}" class="btn btn-outline-primary me-2 mb-1"><i class="fas fa-person-running" aria-hidden="true"></i> Athletics start lists, results &amp; medals</a>{% endif %}

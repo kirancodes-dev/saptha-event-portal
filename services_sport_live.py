@@ -1,6 +1,6 @@
 """
 services_sport_live.py — live scoring from the ground for goals and points
-sports (UPG-290): football, futsal, hockey, handball, netball, basketball,
+sports (UPG-296): football, futsal, hockey, handball, netball, basketball,
 kabaddi, kho-kho, tug of war and the rest. (Volleyball and the other sets
 sports are scored rally by rally in services_sports.score_point; cricket ball
 by ball in services_sport_cricket.)

@@ -1,5 +1,5 @@
 {% extends "base_classic.html" %}
-{#- The ball-by-ball cricket scorer (UPG-291): the toss, 0 1 2 3 4 6, wicket, wide, no-ball, Undo, End innings. Works on a phone, no script. -#}
+{#- The ball-by-ball cricket scorer (UPG-297): the toss, 0 1 2 3 4 6, wicket, wide, no-ball, Undo, End innings. Works on a phone, no script. -#}
 {% block title %}Score {{ m.label or m.id }} — {{ event.title }}{% endblock %}
 {% block page_title %}Cricket · {{ m.label or ('Round ' ~ m.round) }}{% endblock %}
 {% block page_sub %}{{ event.title }} · Match {{ m.id|upper }}{% if m.venue %} · {{ m.venue }}{% endif %} · {{ rules.overs }} overs a side{% endblock %}

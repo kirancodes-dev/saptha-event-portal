@@ -1,5 +1,5 @@
 {% extends "base_classic.html" %}
-{#- An athletics meet (UPG-292): events, entrants, heats and lanes, marks, finals and medals. -#}
+{#- An athletics meet (UPG-298): events, entrants, heats and lanes, marks, finals and medals. -#}
 {% block title %}Athletics — {{ event.title }}{% endblock %}
 {% block page_title %}Athletics meet{% endblock %}
 {% block page_sub %}{{ event.title }} · Confirmed athletes: <strong>{{ registered }}</strong>{% if meet.disciplines %} · Events: <strong>{{ meet.disciplines|length }}</strong>{% endif %}{% endblock %}

@@ -1,5 +1,5 @@
 {% extends "base_classic.html" %}
-{#- The live scorer for goals and points sports (UPG-290): one tap per goal or point (+2, +3 where the sport scores so), Undo, End match. Works on a phone, no script. -#}
+{#- The live scorer for goals and points sports (UPG-296): one tap per goal or point (+2, +3 where the sport scores so), Undo, End match. Works on a phone, no script. -#}
 {% block title %}Score {{ m.label or m.id }} — {{ event.title }}{% endblock %}
 {% block page_title %}{{ rules.name }} · {{ m.label or ('Round ' ~ m.round) }}{% endblock %}
 {% block page_sub %}{{ event.title }} · Match {{ m.id|upper }}{% if m.venue %} · {{ m.venue }}{% endif %}{% endblock %}

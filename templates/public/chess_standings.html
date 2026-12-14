@@ -1,6 +1,6 @@
 {% extends "base_classic.html" %}
 {% from "includes/_chess_macros.html" import standings, pairing_row %}
-{#- Public chess standings and pairings (UPG-293); refreshes itself while a round is on. -#}
+{#- Public chess standings and pairings (UPG-299); refreshes itself while a round is on. -#}
 {% set app_active = 'events' %}
 {% block robots %}index, follow{% endblock %}
 {% block extra_css %}{% if live %}<meta http-equiv="refresh" content="30">{% endif %}{% endblock %}

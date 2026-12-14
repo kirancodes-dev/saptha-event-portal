@@ -63,7 +63,7 @@ PROFILES: Dict[str, Dict[str, Any]] = {
     'kabaddi':      dict(name='Kabaddi', kind='points', draws=True, roster=(7, 12), on_court=7, unit='points'),
     'kho_kho':      dict(name='Kho-Kho', kind='points', draws=False, roster=(9, 15), on_court=9, unit='points'),
     'cricket':      dict(name='Cricket', kind='points', draws=True, roster=(11, 15), on_court=11, unit='runs',
-                         scoring='cricket', overs=10, wickets=10),   # UPG-291: innings, margins, NRR
+                         scoring='cricket', overs=10, wickets=10),   # UPG-297: innings, margins, NRR
     'chess':        dict(name='Chess', kind='points', draws=True, roster=(1, 5), on_court=1, unit='points'),
     'carrom':       dict(name='Carrom', kind='points', draws=False, roster=(1, 2), on_court=1, unit='points'),
     'tennis':       dict(name='Tennis', kind='points', draws=False, roster=(1, 2), on_court=1, unit='games'),
@@ -80,7 +80,7 @@ PROFILES: Dict[str, Dict[str, Any]] = {
 _ALIASES = {'table tennis': 'table_tennis', 'kho-kho': 'kho_kho', 'kho kho': 'kho_kho', 'tt': 'table_tennis',
             'e-sports': 'esports', 'soccer': 'football', 'beach volley': 'beach_volleyball'}
 
-# UPG-290: what one tap adds on the live scorer of a goals or points sport
+# UPG-296: what one tap adds on the live scorer of a goals or points sport
 INCREMENTS = {'basketball': (1, 2, 3), 'kabaddi': (1, 2, 3), 'handball': (1,), 'netball': (1,),
               'kho_kho': (1, 2), 'ball_badminton': (1,), 'tennis': (1,), 'esports': (1,), 'carrom': (1, 2, 3)}
 
@@ -142,7 +142,7 @@ def rules_for(sport: str, overrides: Optional[Dict[str, Any]] = None) -> Dict[st
                      points_system=system)
     elif 'draws' in o:
         rules['draws'] = o['draws'] in (True, 'yes', 'on', '1', 1)
-    if rules.get('scoring') == 'cricket':          # UPG-291: overs a side, wickets that end an innings
+    if rules.get('scoring') == 'cricket':          # UPG-297: overs a side, wickets that end an innings
         overs = _int(o.get('overs'), rules['overs'])
         wickets = _int(o.get('wickets'), rules['wickets'])
         if not overs or not 1 <= overs <= 50:

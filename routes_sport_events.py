@@ -1,7 +1,7 @@
 """
 routes_sport_events.py — individual sports events: an athletics meet with
-heats, finals and a medal table (UPG-292), and a Swiss-system chess
-tournament (UPG-293).
+heats, finals and a medal table (UPG-298), and a Swiss-system chess
+tournament (UPG-299).
 
 Staff pages (/athletics/<event>, /chess/<event>): the SPOC (whoever may edit
 the event) sets the meet or the tournament up from the confirmed

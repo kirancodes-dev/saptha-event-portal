@@ -325,8 +325,8 @@ from routes_impact         import impact_bp          # noqa: E402  (UPG-145)
 from routes_reach          import reach_bp           # noqa: E402  (UPG-146)
 from routes_whatsapp       import whatsapp_bp, webhook as whatsapp_webhook  # noqa: E402  (UPG-147)
 from routes_sports         import sports_bp          # noqa: E402  (UPG-13)
-from routes_sports_live    import sports_live_bp     # noqa: E402  (UPG-290, UPG-291)
-from routes_sport_events   import sport_events_bp    # noqa: E402  (UPG-292, UPG-293)
+from routes_sports_live    import sports_live_bp     # noqa: E402  (UPG-296, UPG-297)
+from routes_sport_events   import sport_events_bp    # noqa: E402  (UPG-298, UPG-299)
 from routes_push           import push_bp           # noqa: E402
 from routes_checkin        import checkin_bp        # noqa: E402
 from routes_spoc           import spoc_bp           # noqa: E402

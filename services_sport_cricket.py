@@ -1,5 +1,5 @@
 """
-services_sport_cricket.py — cricket in a sports tournament (UPG-291).
+services_sport_cricket.py — cricket in a sports tournament (UPG-297).
 
 A cricket match is two innings of a set number of overs (10 by default, as
 most college matches are; T20 and others by choice). Each side's innings is

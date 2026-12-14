@@ -517,7 +517,7 @@ def standings(tournament: dict, group: str = None) -> list:
         return sorted(rows.values(), key=lambda r: (-r['points'], -r['won'],
                                                     -rules_mod.ratio(r['sets_won'], r['sets_lost']),
                                                     -rules_mod.ratio(r['for'], r['against']), r['name']))
-    if rules_mod.is_cricket(rules):     # UPG-291: points, wins, then net run rate
+    if rules_mod.is_cricket(rules):     # UPG-297: points, wins, then net run rate
         import services_sport_cricket
         return services_sport_cricket.add_nrr(tournament, list(rows.values()), group)
     return sorted(rows.values(), key=lambda r: (-r['points'], -(r['for'] - r['against']), -r['for'], r['name']))

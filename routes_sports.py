@@ -172,7 +172,7 @@ def scorer(event_id, match_id):
     except services_sports.TournamentError:
         abort(404)
     rules = services_sports.rules_of(t)
-    if rules['kind'] != 'sets':        # every other sport has its own live scorer (UPG-290, UPG-291)
+    if rules['kind'] != 'sets':        # every other sport has its own live scorer (UPG-296, UPG-297)
         return redirect(f'/tournament/{event_id}/match/{match_id}/live')
     sets = m.get('sets') or []
     state = services_sport_rules.live_state(rules, sets)

@@ -212,7 +212,7 @@ Traced in code and, where marked, run in the sandbox against three SPOC-created 
 | Workshop | Same as seminar; preset applied (`routes_spoc.py:154`); Own type with trainer, prerequisites, what to bring (UPG-73) | Same; paid workshops: payments are verified safely since BLK-03 and confirmed with Razorpay since UPG-94, not yet run against Razorpay test mode | + UPG-30 |
 | Guest lecture | Same as seminar (no own template); Own type (UPG-73) | Speaker invite and attendance list | Seminar items |
 | Hackathon | Create, judges, project submission page, rubric scoring (UPG-04), leaderboard, QR check-in (UPG-02), winner and participation certificates (UPG-06), team registration with invite codes (UPG-08); Own type: duration, themes, judging criteria, rounds, prizes in the wizard (UPG-73); its own suggested judging criteria; robotics, CTF, ideathon and design challenge types beside it (UPG-272, UPG-273); qualifying rounds with shortlists by top N or cut-off, round history, result emails and the student's round status (UPG-149); one email per new team registration, to the lead, under a daily email limit, with one-time password links (UPG-152); problem statements published after registration, now or at a set time (UPG-190); a submission form the SPOC builds, open between two times, editable until the deadline, with deadline extensions (UPG-191); participants emailed only at registration, for passwords and the final result, the rest on the team's hackathon page with stages, countdowns and updates (UPG-195, UPG-196); each listed member gets one link to confirm and get a login, so they see their own certificate (UPG-207); the college's own certificate design (UPG-206); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | WhatsApp group (link in the registration email) | AI scoring of submissions (UPG-192), the SPOC's ranking and top-N shortlist (UPG-193), the finale and results email (UPG-194); UPG-198, UPG-199 |
-| Sports | Create, registration (teams since UPG-08), leaderboard page, fixtures & standings: knockout and league, results by the SPOC or an assigned coordinator, public fixtures page (UPG-13, tested); sport rules, set-by-set results and a courtside live scorer, FIVB tables, team lists, groups then knockout with third place, a live public page and courts scheduled in one step (UPG-266 to UPG-270); 7 more sports and the sport sets the team size (UPG-271, UPG-274); marathon / walkathon / cyclothon type (UPG-273); a live scorer for goals and points sports (UPG-290); cricket with overs, a ball-by-ball scorer and NRR (UPG-291); athletics heats, finals and a medal table (UPG-292); Swiss chess (UPG-293); tournament and fixtures pages on the design system (UPG-63); Tournament (sport, format, gender category), athletics and e-sports types; a sports meet is a fest with sub-events (UPG-73, UPG-74); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | Whiteboard/Excel replaced | — |
+| Sports | Create, registration (teams since UPG-08), leaderboard page, fixtures & standings: knockout and league, results by the SPOC or an assigned coordinator, public fixtures page (UPG-13, tested); sport rules, set-by-set results and a courtside live scorer, FIVB tables, team lists, groups then knockout with third place, a live public page and courts scheduled in one step (UPG-266 to UPG-270); 7 more sports and the sport sets the team size (UPG-271, UPG-274); marathon / walkathon / cyclothon type (UPG-273); a live scorer for goals and points sports (UPG-296); cricket with overs, a ball-by-ball scorer and NRR (UPG-297); athletics heats, finals and a medal table (UPG-298); Swiss chess (UPG-299); tournament and fixtures pages on the design system (UPG-63); Tournament (sport, format, gender category), athletics and e-sports types; a sports meet is a fest with sub-events (UPG-73, UPG-74); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | Whiteboard/Excel replaced | — |
 | Cultural | Template exists (`services_templates.py:494`); judging as hackathon; certificates (UPG-06); Cultural competition (discipline, solo/group, time on stage) and show/concert types; judging criteria suggested per discipline (UPG-272); battle of bands, mime, rangoli disciplines and a fun event / treasure hunt type (UPG-273); a cultural fest holds them as sub-events (UPG-73, UPG-74) | Slots, judging sheets | — (rubric judging done, UPG-04) |
 | Club activities | Org units can be clubs (`routes_admin.py:812`); Club activity type (UPG-73) | Membership lists, recurring meetings, attendance across the year | Membership not yet listed (activity points ledger done, UPG-11) |
 | Placement drives | Company details, eligibility from the roster (branch, year, CGPA, backlogs) checked at registration, rounds with shortlist/reject notices and per-round exports (UPG-57, tested); Placement drive type with company and eligibility in the wizard (UPG-73) | Company communication | — |
@@ -5527,7 +5527,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   1. ✅ The sizes reach the page (`tests/test_event_types_more.py::test_picking_a_sport_can_set_the_team_size`). The handler is browser-only, not run here.
 - **Tests changed:** none.
 
-#### UPG-290 — Live scoring for every sport: goals and points with +1/+2/+3 taps, undo and end the match
+#### UPG-296 — Live scoring for every sport: goals and points with +1/+2/+3 taps, undo and end the match
 - **Status:** DONE
 - **Last verified:** 2026-12-14, on branch `claude/sports-all-events` off `7bc2de0` [T]
 - **Problem:** Found 2026-12-14 for the owner's sports request: only sets sports had a live scorer; football, kabaddi, basketball and the rest took a typed score at the end.
@@ -5538,7 +5538,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   3. ✅ Through the pages, staff only (`::test_football_live_scorer_through_the_pages`).
 - **Tests changed:** none.
 
-#### UPG-291 — Cricket: overs and wickets, a ball-by-ball scorer, results in runs or wickets, super over and net run rate
+#### UPG-297 — Cricket: overs and wickets, a ball-by-ball scorer, results in runs or wickets, super over and net run rate
 - **Status:** DONE
 - **Last verified:** 2026-12-14, on branch `claude/sports-all-events` off `7bc2de0` [T]
 - **Problem:** Kinnu (owner), 2026-12-14: "full colllage event management" … "one for tech and one for cultural and one for sports". Cricket was scored like football (one number per side), with no overs, wickets or NRR.
@@ -5551,7 +5551,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   5. ✅ Through the pages, staff only (`::test_cricket_set_up_result_form_and_live_scorer_through_the_pages`).
 - **Tests changed:** none.
 
-#### UPG-292 — Athletics meets: events, heats with lanes, Q and q to the final, marks, medals and a medal table
+#### UPG-298 — Athletics meets: events, heats with lanes, Q and q to the final, marks, medals and a medal table
 - **Status:** DONE
 - **Last verified:** 2026-12-14, on branch `claude/sports-all-events` off `7bc2de0` [T]
 - **Problem:** Kinnu (owner), 2026-12-14: "full colllage event management" … "one for tech and one for cultural and one for sports". An athletics event could only be set up as a bracket.
@@ -5563,7 +5563,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   4. ✅ Through the pages: the coordinator enters marks, only the SPOC draws, another SPOC gets 403, the public page shows medals (`::test_an_athletics_meet_through_the_pages`); the dashboard links (`::test_the_spoc_dashboard_links_each_sport_to_its_own_tools`).
 - **Tests changed:** none.
 
-#### UPG-293 — Chess: a Swiss tournament with pairings, byes, results and Buchholz tie-breaks
+#### UPG-299 — Chess: a Swiss tournament with pairings, byes, results and Buchholz tie-breaks
 - **Status:** DONE
 - **Last verified:** 2026-12-14, on branch `claude/sports-all-events` off `7bc2de0` [T]
 - **Problem:** Kinnu (owner), 2026-12-14: "full colllage event management" … "one for tech and one for cultural and one for sports". Chess could only be a knockout or a round robin, which does not fit 30 players in one day.

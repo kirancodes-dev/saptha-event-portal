@@ -212,6 +212,7 @@ Traced in code and, where marked, run in the sandbox against three SPOC-created 
 | Workshop | Same as seminar; preset applied (`routes_spoc.py:154`); Own type with trainer, prerequisites, what to bring (UPG-73) | Same; paid workshops: payments are verified safely since BLK-03 and confirmed with Razorpay since UPG-94, not yet run against Razorpay test mode | + UPG-30 |
 | Guest lecture | Same as seminar (no own template); Own type (UPG-73) | Speaker invite and attendance list | Seminar items |
 | Hackathon | Create, judges, project submission page, rubric scoring (UPG-04), leaderboard, QR check-in (UPG-02), winner and participation certificates (UPG-06), team registration with invite codes (UPG-08); Own type: duration, themes, judging criteria, rounds, prizes in the wizard (UPG-73); its own suggested judging criteria; robotics, CTF, ideathon and design challenge types beside it (UPG-272, UPG-273); qualifying rounds with shortlists by top N or cut-off, round history, result emails and the student's round status (UPG-149); one email per new team registration, to the lead, under a daily email limit, with one-time password links (UPG-152); problem statements published after registration, now or at a set time (UPG-190); a submission form the SPOC builds, open between two times, editable until the deadline, with deadline extensions (UPG-191); participants emailed only at registration, for passwords and the final result, the rest on the team's hackathon page with stages, countdowns and updates (UPG-195, UPG-196); each listed member gets one link to confirm and get a login, so they see their own certificate (UPG-207); the college's own certificate design (UPG-206); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | WhatsApp group (link in the registration email) | AI scoring of submissions (UPG-192), the SPOC's ranking and top-N shortlist (UPG-193), the finale and results email (UPG-194); UPG-198, UPG-199 |
+| Quiz, coding contest, CTF, paper presentation, ideathon, design challenge, project expo, robotics | Own types in the wizard (UPG-73, UPG-273); an online test with a window and shortlist (UPG-290); a challenge board with a public scoreboard (UPG-291); stage scoring with a live board (UPG-292); the submission page for papers, pitches, designs and expos (UPG-293); a public tech events page and a tools page per event (UPG-294); score import from outside platforms (UPG-295) | Outside coding platforms (their scores are imported) | A link to `/tech` from the home page and menu |
 | Sports | Create, registration (teams since UPG-08), leaderboard page, fixtures & standings: knockout and league, results by the SPOC or an assigned coordinator, public fixtures page (UPG-13, tested); sport rules, set-by-set results and a courtside live scorer, FIVB tables, team lists, groups then knockout with third place, a live public page and courts scheduled in one step (UPG-266 to UPG-270); 7 more sports and the sport sets the team size (UPG-271, UPG-274); marathon / walkathon / cyclothon type (UPG-273); tournament and fixtures pages on the design system (UPG-63); Tournament (sport, format, gender category), athletics and e-sports types; a sports meet is a fest with sub-events (UPG-73, UPG-74); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | Whiteboard/Excel replaced | — |
 | Cultural | Template exists (`services_templates.py:494`); judging as hackathon; certificates (UPG-06); Cultural competition (discipline, solo/group, time on stage) and show/concert types; judging criteria suggested per discipline (UPG-272); battle of bands, mime, rangoli disciplines and a fun event / treasure hunt type (UPG-273); a cultural fest holds them as sub-events (UPG-73, UPG-74) | Slots, judging sheets | — (rubric judging done, UPG-04) |
 | Club activities | Org units can be clubs (`routes_admin.py:812`); Club activity type (UPG-73) | Membership lists, recurring meetings, attendance across the year | Membership not yet listed (activity points ledger done, UPG-11) |
@@ -5527,3 +5528,77 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   1. ✅ The sizes reach the page (`tests/test_event_types_more.py::test_picking_a_sport_can_set_the_team_size`). The handler is browser-only, not run here.
 - **Tests changed:** none.
 
+#### UPG-290 — An online test for tech events: MCQ rounds with a time window, negative marks and a shortlist
+- **Status:** DONE
+- **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
+- **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request. A quiz prelim or a coding contest's screening round had no way to run in the app; the SPOC used outside forms.
+- **What was built:** `services_tech_test.py`, `routes_tech_test.py`, `templates/tech/test_manage.html`, `test_intro.html`, `test_take.html`, `test_result.html`, `static/js/pages/tech__test.js`. The SPOC writes questions (one by one or pasted in bulk, with the right option, points and negative marks), sets the window in the event's time zone, a duration, shuffling and whether results show, and publishes. A registered lead or member starts the attempt once per team; answers save as they go; the test submits itself at the deadline (a short grace period counts); the page never carries the answers. Ranking by score then earlier submission; the marks become the round's scores (`tech-online-test`) and the top N go through (`services_rounds.advance_to`); results CSV.
+- **Acceptance criteria:**
+  1. ✅ Questions are added, edited, moved, deleted and pasted in bulk with the skipped blocks explained (`tests/test_tech_test.py::test_parse_bulk_takes_good_blocks_and_explains_skipped_ones`, `::test_staff_can_add_edit_move_and_delete_a_question`).
+  2. ✅ Marking with negative marks never goes below zero (`::test_marking_adds_points_subtracts_negative_marks_and_never_goes_below_zero`).
+  3. ✅ Only the team takes it, inside the window, once; a member continues the lead's attempt (`::test_start_is_refused_before_the_window_and_when_unpublished`, `::test_a_team_member_continues_the_attempt_the_lead_started`, `::test_saving_after_the_deadline_or_after_submitting_is_refused`).
+  4. ✅ Answers never reach the page before submission (`::test_the_page_never_carries_the_answers_before_submission`).
+  5. ✅ Marks feed the leaderboard and the top N go through (`::test_using_the_marks_as_scores_feeds_the_leaderboard`, `::test_sending_the_top_n_through_advances_them_and_eliminates_the_rest`).
+- **Tests:** 21 tests in `tests/test_tech_test.py`.
+- **Tests changed:** none.
+
+#### UPG-291 — A challenge board for coding contests, hackathon side quests and CTFs, with a public scoreboard
+- **Status:** DONE
+- **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
+- **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request. CTF and coding contests had a type in the wizard (UPG-273) but nothing to answer or score.
+- **What was built:** `services_tech_challenges.py`, `routes_tech_challenges.py`, `templates/tech/challenges_manage.html`, `challenges_board.html`, `challenges_scoreboard.html`, `static/js/pages/tech__challenges.js`. The SPOC adds challenges (category, points, the answer kept only as an HMAC hash, case rule), releases them, sets the window and a freeze time. Teams answer from their board; wrong answers say nothing about closeness; tries are limited per minute. Public scoreboard (`/tech/<id>/scoreboard`, also JSON) with ties to the earlier last solve and first blood, hidden after the freeze to the public only; scores pushed as `tech-challenges` and the top N go through; CSV.
+- **Acceptance criteria:**
+  1. ✅ The answer is stored only as a hash and matched by the case rule (`tests/test_tech_challenges.py::test_the_flag_is_kept_only_as_a_hash`, `::test_case_insensitive_by_default_and_case_sensitive_when_set`).
+  2. ✅ Unreleased challenges and answers outside the window are refused (`::test_an_unreleased_challenge_is_refused_and_hidden`, `::test_answers_outside_the_window_are_refused`).
+  3. ✅ Scoreboard order, freeze and no emails on the public page (`::test_scoreboard_order_ties_go_to_the_earlier_last_solve_and_first_blood`, `::test_freeze_hides_later_solves_on_the_public_board_but_staff_see_them`, `::test_the_public_scoreboard_needs_no_login_and_shows_no_emails`).
+  4. ✅ Scores reach the leaderboard and the top N go through (`::test_the_scoreboard_becomes_the_rounds_scores_and_the_leaderboard_ranks_it`, `::test_send_the_top_n_through_eliminates_the_rest`).
+- **Tests:** 22 tests in `tests/test_tech_challenges.py`.
+- **Tests changed:** none.
+
+#### UPG-292 — Stage scoring for quiz finals and robotics runs: a scoring console and a live public board
+- **Status:** DONE
+- **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
+- **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request. A quiz final or robo race was scored on paper and typed in later.
+- **What was built:** `services_tech_quizmaster.py`, `routes_tech_stage.py`, `templates/tech/stage_setup.html`, `stage_console.html`, `stage_board.html`. The SPOC or an assigned coordinator picks the finalists (at least two active registrations of the event), sets point buttons, then adds or takes away points per team and round, with undo; finish and reopen; a public board (`/tech/<id>/stage/board`, refreshes, JSON) with shared ranks for ties; totals pushed as `tech-stage-score`.
+- **Acceptance criteria:**
+  1. ✅ Setup takes only this event's active registrations, at least two (`tests/test_tech_stage.py::test_setup_page_lists_active_registrations_and_needs_two_finalists`, `::test_setup_refuses_a_registration_from_another_event_or_an_inactive_one`).
+  2. ✅ Points, negatives, per-round totals and undo (`::test_points_update_totals_and_the_per_round_split_including_negatives`, `::test_undo_removes_only_the_last_entry`).
+  3. ✅ Only staff and assigned coordinators score (`::test_a_student_gets_403_on_every_staff_route`, `::test_an_assigned_coordinator_can_score_but_an_unassigned_one_cannot`).
+  4. ✅ The public board shows team names and no emails; totals reach the leaderboard (`::test_the_board_is_public_with_team_names_and_no_emails`, `::test_push_writes_stage_scores_that_the_leaderboard_ranks`).
+- **Tests:** 21 tests in `tests/test_tech_stage.py`.
+- **Tests changed:** none.
+
+#### UPG-293 — Paper presentations, ideathons, design challenges and project expos use the submission page
+- **Status:** DONE
+- **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
+- **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request. The submission page (UPG-190, UPG-191) opened for hackathons only, so a paper presentation had nowhere to upload.
+- **What was built:** `services_spoc_panel.kinds` turns the submission tools on for any type whose tools include `submissions` (`services_tech.TOOLS_BY_TYPE`); `routes_hackathon._portal_context` names the page after the event's type; the SPOC panel's link reads "Submissions: problems, form, deadline"; the lead's dashboard links the page.
+- **Acceptance criteria:**
+  1. ✅ A paper presentation's SPOC panel offers the submission page and its lead reaches it, titled for the type (`tests/test_tech_events.py::test_the_spoc_panel_offers_tech_tools_and_the_submission_page_for_a_paper_presentation`, `::test_a_paper_presentation_team_lead_gets_the_submission_page`).
+- **Tests:** Covered in `tests/test_tech_events.py`.
+- **Tests changed:** none.
+
+#### UPG-294 — A tech events page, a tools page per event and links from the dashboards
+- **Status:** DONE
+- **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
+- **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request: a separate place for tech events.
+- **What was built:** `services_tech.py`, `routes_tech.py`, `templates/tech/index.html`, `templates/tech/tools.html`. `/tech` lists listed tech events with their public links (no login); `/tech/<id>/tools` gives the event's staff a card per tool (state, links to share). Each type gets its own tools (hackathon: submissions, test, challenges; coding contest: test, challenges, score import; quiz: test, stage scoring; paper presentation, ideathon, design, project expo: submissions; robotics: stage scoring; CTF: challenges; workshop and club activity: test; a custom event every tool when its category is Technical). The SPOC console links the tools page; the participant dashboard links the test and the challenge board once they're open.
+- **Acceptance criteria:**
+  1. ✅ Each type gets its tools (`tests/test_tech_events.py::test_each_kind_of_event_gets_its_tools`, `::test_a_custom_event_gets_every_tool_only_when_it_is_technical`).
+  2. ✅ `/tech` lists tech events only, without login (`::test_the_tech_events_page_lists_tech_events_only_and_needs_no_login`).
+  3. ✅ The tools page is staff-only and links every tool; the console links it (`::test_the_tools_page_is_for_staff_and_links_every_tool`, `::test_the_spoc_console_links_the_tech_tools`).
+  4. ✅ A member sees the test once published (`::test_a_member_sees_the_online_test_on_their_dashboard_once_it_is_published`).
+- **Tests:** Covered in `tests/test_tech_events.py`. Not linked yet from the home page or the menu (the home page is being redesigned in UPG-275).
+- **Tests changed:** none.
+
+#### UPG-295 — Import scores from an outside coding platform, keeping the judges' scores
+- **Status:** DONE
+- **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
+- **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request. Coding rounds often run on HackerRank or similar; the scores had to be typed in one by one.
+- **What was built:** `services_tech.parse_import` reads pasted lines (comma, tab or semicolon; a header line skipped) matching a lead's or member's email, or a team or lead name, with a score from 0 to 100000; the higher of two for the same team; the unmatched lines listed. `services_tech.push_scores` writes one score per tool key and replaces only that key's old scores, so judges' scores stay. `/tech/<id>/tools/import` (staff only), audit-logged `TECH_SCORES_IMPORTED`.
+- **Acceptance criteria:**
+  1. ✅ Matching and problems reported (`tests/test_tech_events.py::test_import_matches_emails_members_and_team_names_and_reports_the_rest`).
+  2. ✅ Imported scores become the event's and rank on the leaderboard (`::test_imported_platform_scores_become_the_events_scores`).
+  3. ✅ Judges' scores are kept (`::test_push_keeps_the_judges_scores`); a student gets 403 on the import (`::test_the_tools_page_is_for_staff_and_links_every_tool`).
+- **Tests:** Covered in `tests/test_tech_events.py`.
+- **Tests changed:** none.

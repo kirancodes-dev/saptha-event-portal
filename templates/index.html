@@ -303,7 +303,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 <script src="/static/js/escape.js"></script>
 {% endblock %}
 {% block body %}
-{#- Home page refresh (UPG-275): live and today's matches from each event's
+{#- Home page refresh (UPG-281): live and today's matches from each event's
     tournament (services_sports), and upcoming counts per category, all from
     the events the route already loaded. Nothing here is invented. -#}
 {%- set live_matches = [] -%}
@@ -492,7 +492,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 
 
 {% if live_matches or today_matches %}
-<!-- ═══ LIVE SCORES (UPG-275): matches being scored courtside right now, then today's fixtures ═══ -->
+<!-- ═══ LIVE SCORES (UPG-281): matches being scored courtside right now, then today's fixtures ═══ -->
 <section class="live-strip" id="live-now" aria-labelledby="live-now-h" data-live="{{ 'true' if live_matches else 'false' }}">
   <div class="container-xl px-3">
     <div class="live-strip__head">
@@ -534,7 +534,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 </section>
 {% endif %}
 
-<!-- ═══ BROWSE BY CATEGORY (UPG-275): upcoming counts from the events above ═══ -->
+<!-- ═══ BROWSE BY CATEGORY (UPG-281): upcoming counts from the events above ═══ -->
 <section class="cat-section" id="categories" aria-labelledby="cat-h">
   <div class="container-xl px-3">
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
@@ -769,7 +769,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
   </div>
 </section>
 
-<!-- ═══ JOIN IN THREE STEPS (UPG-275): what the portal really does, no timings or figures ═══ -->
+<!-- ═══ JOIN IN THREE STEPS (UPG-281): what the portal really does, no timings or figures ═══ -->
 <section class="hiw-section section-block" id="join" aria-labelledby="join-h">
   <div class="container-xl px-3">
     <div class="text-center mb-4">

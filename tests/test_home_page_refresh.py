@@ -1,5 +1,5 @@
 """
-tests/test_home_page_refresh.py — UPG-275: the home page shows live volleyball
+tests/test_home_page_refresh.py — UPG-281: the home page shows live volleyball
 (and any sport) scores from each event's tournament, today's fixtures, upcoming
 counts per category, a three-step guide and a fixtures link on tournament cards;
 it still invents nothing and needs no inline script.

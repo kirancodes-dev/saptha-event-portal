@@ -32,6 +32,17 @@ from services_certificate import CertificateService
 from auth_jwt import create_access_token
 
 
+def _register(event_id, email, name):
+    """A ticket belongs to a registration (tickets.registrationId is a foreign
+    key), so make one first; a ticket for a made-up registration is refused
+    whenever foreign keys are enforced, as they are in production."""
+    reg_id = str(uuid.uuid4())
+    db.collection("registrations").document(reg_id).set({
+        "event_id": event_id, "lead_email": email, "lead_name": name, "status": "confirmed",
+    })
+    return reg_id
+
+
 @pytest.fixture
 def client():
     app.config["TESTING"] = True
@@ -156,9 +167,11 @@ class TestConferenceUniversalFlow:
         event_id = event["id"]
 
         # B. Issue VIP Conference Ticket with HMAC Anti-Replay Token
+        reg_id = _register(event_id, "dr.speaker@mit.edu", "Dr. Jane Speaker")
         ticket = TicketService.issue_ticket(
             db,
             event_id=event_id,
+            registration_id=reg_id,
             user_id="dr.speaker@mit.edu",
             ticket_type="VIP",
             price=2500.0,
@@ -211,6 +224,7 @@ class TestWorkshopUniversalFlow:
         ticket = TicketService.issue_ticket(
             db,
             event_id=event_id,
+            registration_id=_register(event_id, "student-rust@snpsu.edu.in", "Rust Student"),
             user_id="student-rust@snpsu.edu.in",
             ticket_type="Student",
             price=0.0

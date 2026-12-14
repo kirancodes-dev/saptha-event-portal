@@ -517,6 +517,9 @@ def standings(tournament: dict, group: str = None) -> list:
         return sorted(rows.values(), key=lambda r: (-r['points'], -r['won'],
                                                     -rules_mod.ratio(r['sets_won'], r['sets_lost']),
                                                     -rules_mod.ratio(r['for'], r['against']), r['name']))
+    if rules_mod.is_cricket(rules):     # UPG-291: points, wins, then net run rate
+        import services_sport_cricket
+        return services_sport_cricket.add_nrr(tournament, list(rows.values()), group)
     return sorted(rows.values(), key=lambda r: (-r['points'], -(r['for'] - r['against']), -r['for'], r['name']))
 
 
@@ -555,7 +558,7 @@ def qualifiers_slots(tournament: dict) -> list:
     for place in range(adv):
         same_place = [tables[g][place] for g in letters if len(tables[g]) > place]
         same_place.sort(key=lambda r: (-r['points'], -r['won'], -rules_mod.ratio(r['sets_won'], r['sets_lost']),
-                                       -(r['for'] - r['against']), -r['for'], r['name']))
+                                       -r.get('nrr', 0), -(r['for'] - r['against']), -r['for'], r['name']))
         seeded += [r['id'] for r in same_place]
     size = 2 ** math.ceil(math.log2(len(seeded)))
     return [seeded[s - 1] if s <= len(seeded) else None for s in seed_positions(size)]

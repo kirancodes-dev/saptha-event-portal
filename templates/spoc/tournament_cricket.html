@@ -1,0 +1,132 @@
+{% extends "base_classic.html" %}
+{#- The ball-by-ball cricket scorer (UPG-291): the toss, 0 1 2 3 4 6, wicket, wide, no-ball, Undo, End innings. Works on a phone, no script. -#}
+{% block title %}Score {{ m.label or m.id }} — {{ event.title }}{% endblock %}
+{% block page_title %}Cricket · {{ m.label or ('Round ' ~ m.round) }}{% endblock %}
+{% block page_sub %}{{ event.title }} · Match {{ m.id|upper }}{% if m.venue %} · {{ m.venue }}{% endif %} · {{ rules.overs }} overs a side{% endblock %}
+{% block page_actions %}
+<a href="/tournament/{{ event.id }}#{{ m.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> All matches</a>
+{% endblock %}
+
+{% macro inn_line(side) -%}
+{%- set inn = c[side] -%}
+{{ inn.runs }}/{{ inn.wickets }} <span class="fs-6 text-muted">({{ show_overs(inn.balls) }} ov)</span>
+{%- endmacro %}
+
+{% block content %}
+<div class="scorer">
+  {% if m.status == 'played' %}
+  <div class="alert alert-success" role="status"><strong>Match over.</strong> {{ c.summary }}. To change it, use "Correct the result" on the matches page.</div>
+  {% endif %}
+
+  {% if not c.first %}
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h6">Who bats first?</h2>
+      <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/cricket/start" class="d-grid gap-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% for side in ('home', 'away') %}
+        <button type="submit" name="first" value="{{ side }}" class="btn btn-primary py-3 fw-bold">{{ names.get(m[side], m[side]) }} bat first</button>
+        {% endfor %}
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <div class="scorer__board mb-2">
+    {% for side in (c.first, other(c.first)) %}
+    <div class="scorer__side{% if state and state.batting == side and m.status != 'played' %} border-primary{% endif %}">
+      <div class="scorer__name">{{ names.get(m[side], m[side]) }}</div>
+      <div class="scorer__points fs-1">{{ inn_line(side) }}</div>
+      <div class="scorer__sets">{% if loop.first %}Batted first{% else %}Chasing{% endif %}{% if state and state.batting == side and m.status != 'played' %} · <span class="match-live">Batting</span>{% endif %}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% if state and m.status != 'played' %}
+  <p class="text-center mb-3" aria-live="polite">
+    {% if state.over %}<strong>{{ c.summary or 'Innings over' }}.</strong>
+    {% elif state.now == 2 %}<strong>{{ names.get(m[state.batting], m[state.batting]) }} need {{ state.need }} from {{ state.balls_left }} ball{{ '' if state.balls_left == 1 else 's' }}</strong> (target {{ state.target }})
+    {% else %}First innings · {{ show_overs(c[state.batting].balls) }} of {{ rules.overs }} overs{% endif %}
+  </p>
+  {% endif %}
+
+  {% if m.status != 'played' and state and not state.over %}
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h6 mb-2">This ball</h2>
+      <div class="row g-2">
+        {% for r in (0, 1, 2, 3, 4, 6) %}
+        <div class="col-4">
+          <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/cricket/ball">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="runs" value="{{ r }}">
+            <button type="submit" class="btn {% if r in (4, 6) %}btn-success{% else %}btn-primary{% endif %} w-100 py-3 fs-4 fw-bold">{{ r }}<span class="visually-hidden"> run{{ '' if r == 1 else 's' }}</span></button>
+          </form>
+        </div>
+        {% endfor %}
+        <div class="col-4">
+          <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/cricket/ball">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="wicket" value="yes">
+            <button type="submit" class="btn btn-danger w-100 py-3 fw-bold">Wicket</button>
+          </form>
+        </div>
+        <div class="col-4">
+          <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/cricket/ball">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="extra" value="wd">
+            <button type="submit" class="btn btn-warning w-100 py-3 fw-bold">Wide +1</button>
+          </form>
+        </div>
+        <div class="col-4">
+          <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/cricket/ball">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="extra" value="nb">
+            <button type="submit" class="btn btn-warning w-100 py-3 fw-bold">No-ball +1</button>
+          </form>
+        </div>
+      </div>
+      <p class="small text-muted mt-2 mb-0">Wides and no-balls add a run and aren't counted in the over. An innings ends by itself at {{ rules.wickets }} wickets or {{ rules.overs }} overs; the chase ends at the target.</p>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if m.status != 'played' %}
+  <div class="d-flex gap-2 mb-3">
+    <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/cricket/undo" class="flex-fill">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline-secondary w-100"><i class="fas fa-rotate-left" aria-hidden="true"></i> Undo the last ball</button>
+    </form>
+    {% if state and state.now == 1 %}
+    <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/cricket/end-innings" class="flex-fill">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline-danger w-100">End the first innings now</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if state and state.over %}
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h6">The scores are level: match tied</h2>
+      <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/cricket/finish">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if knockout %}
+        <label class="form-label small mb-1" for="so-winner">Who won the super over</label>
+        <select id="so-winner" name="winner" class="form-select mb-2" required>
+          <option value="{{ m.home }}">{{ names.get(m.home, m.home) }}</option>
+          <option value="{{ m.away }}">{{ names.get(m.away, m.away) }}</option>
+        </select>
+        <button type="submit" class="btn btn-success w-100">Save the tie and the super-over winner</button>
+        {% else %}
+        <button type="submit" class="btn btn-success w-100">Save the tie (points shared)</button>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+  {% endif %}
+  {% endif %}
+
+  {% if recent %}
+  <p class="small text-muted">Last balls: {% for e in recent %}<span class="badge {% if e.wicket %}bg-danger{% elif e.extra %}bg-warning text-dark{% elif e.runs in (4, 6) %}bg-success{% else %}bg-secondary{% endif %}">{% if e.wicket %}W{% elif e.extra %}{{ e.extra }}{% else %}{{ e.runs }}{% endif %}</span> {% endfor %}</p>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

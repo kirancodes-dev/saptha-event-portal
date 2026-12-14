@@ -49,7 +49,7 @@
         if (!fresh) {                       // nothing live or on court today any more
           strip.setAttribute('data-live', 'false');
           var note = document.getElementById('live-now-note');
-          if (note) note.textContent = 'No match is live right now.';
+          if (note) note.textContent = 'Nothing is live right now.';
           return;
         }
         var list = strip.querySelector('.live-strip__list');

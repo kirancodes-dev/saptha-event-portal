@@ -72,9 +72,14 @@
 .live-card__name { font-weight: 700; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .live-card__score { flex: 0 0 auto; font-family: var(--font-heading); font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 8px; }
 .live-card__sets { font-size: 0.78rem; min-width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; background: var(--brand-gold); color: var(--brand-navy-900); }
+.live-card__act { font-weight: 700; font-size: var(--fs-sm); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .live-card__foot { margin-top: auto; padding-top: 4px; font-size: var(--fs-xs); color: var(--text-on-brand-muted); font-weight: 600; }
 
 /* ── Browse by category ─────────────────────────────── */
+.cat-more { margin-top: 14px; font-size: var(--fs-sm); }
+.cat-more__link { font-weight: 700; color: var(--brand-ink); text-decoration: none; }
+.cat-more__link:hover, .cat-more__link:focus-visible { text-decoration: underline; }
+.cat-more__link i { color: var(--brand-gold-700); }
 .cat-section { padding: 40px 0 8px; }
 .cat-all { font-weight: 700; color: var(--brand-ink); text-decoration: none; }
 .cat-all:hover { text-decoration: underline; }
@@ -121,6 +126,7 @@
 }
 .ev-fixtures i { color: var(--brand-gold-700); }
 .ev-fixtures:hover { text-decoration: underline; }
+.ev-fixtures + .ev-fixtures { margin-top: -6px; }
 
 /* ── Your ticket in three steps ─────────────────────── */
 .join-steps .step-card { position: relative; }

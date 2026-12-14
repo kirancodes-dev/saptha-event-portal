@@ -310,7 +310,18 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 {%- set today_matches = [] -%}
 {%- set cat_counts = {'Technical': 0, 'Cultural': 0, 'Sports': 0, 'Management': 0} -%}
 {%- set live_event_ids = [] -%}
+{#- UPG-282: an act on stage right now (services_cultural.now_next) counts as live too. -#}
+{%- set on_stage = [] -%}
 {%- for ev in events -%}
+  {%- set st = ev.get('stage') -%}
+  {%- if st is mapping -%}
+    {%- for a in st.get('acts') or [] if a is mapping and a.get('status') == 'on_stage' -%}
+      {%- if loop.first -%}
+        {%- set _ = on_stage.append({'event': ev, 'act': a}) -%}
+        {%- if ev.id not in live_event_ids %}{% set _ = live_event_ids.append(ev.id) %}{% endif -%}
+      {%- endif -%}
+    {%- endfor -%}
+  {%- endif -%}
   {%- if ev.get('date', '') >= current_date and ev.get('category') in cat_counts -%}
     {%- set _ = cat_counts.update({ev.category: cat_counts[ev.category] + 1}) -%}
   {%- endif -%}
@@ -360,8 +371,8 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
     </div>
     <div class="collapse navbar-collapse" id="mainNav">
       <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1 py-3 py-lg-0">
-        {% if live_matches or today_matches %}
-        <li class="nav-item"><a class="nav-link nav-live" href="#live-now">{% if live_matches %}<span class="live-dot" aria-hidden="true"></span>Live scores{% else %}Today's matches{% endif %}</a></li>
+        {% if live_matches or today_matches or on_stage %}
+        <li class="nav-item"><a class="nav-link nav-live" href="#live-now">{% if live_matches or on_stage %}<span class="live-dot" aria-hidden="true"></span>Live scores{% else %}Today's matches{% endif %}</a></li>
         {% endif %}
         <li class="nav-item"><a class="nav-link" href="#events" data-i18n="nav_events">Events</a></li>
         <li class="nav-item"><a class="nav-link" href="#categories">Categories</a></li>
@@ -491,18 +502,31 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 </section>
 
 
-{% if live_matches or today_matches %}
+{% if live_matches or today_matches or on_stage %}
 <!-- ═══ LIVE SCORES (UPG-281): matches being scored courtside right now, then today's fixtures ═══ -->
-<section class="live-strip" id="live-now" aria-labelledby="live-now-h" data-live="{{ 'true' if live_matches else 'false' }}">
+<section class="live-strip" id="live-now" aria-labelledby="live-now-h" data-live="{{ 'true' if live_matches or on_stage else 'false' }}">
   <div class="container-xl px-3">
     <div class="live-strip__head">
       <h2 class="live-strip__title" id="live-now-h">
-        {% if live_matches %}<span class="live-dot" aria-hidden="true"></span>Live now{% else %}<i class="fas fa-calendar-day me-2" aria-hidden="true"></i>Today's matches{% endif %}
+        {% if live_matches or on_stage %}<span class="live-dot" aria-hidden="true"></span>Live now{% else %}<i class="fas fa-calendar-day me-2" aria-hidden="true"></i>Today's matches{% endif %}
       </h2>
-      {% if live_matches %}<p class="live-strip__note mb-0" id="live-now-note">Scores update on their own while a match is live.</p>{% endif %}
+      {% if live_matches or on_stage %}<p class="live-strip__note mb-0" id="live-now-note">This updates on its own while something is live.</p>{% endif %}
     </div>
     <ul class="live-strip__list list-unstyled m-0" aria-live="polite">
-      {% for row in (live_matches + today_matches)[:8] %}
+      {% for row in on_stage[:4] %}
+      <li class="live-card live-card--live live-card--stage">
+        <a class="live-card__link" href="/cultural/lineup/{{ row.event.id }}">
+          <span class="live-card__top">
+            <span class="live-card__sport">On stage</span>
+            <span class="live-card__badge">Live</span>
+          </span>
+          <span class="live-card__event">{{ row.event.get('title', 'Stage event') }}</span>
+          <span class="live-card__act">{{ row.act.get('name') or 'Performing now' }}</span>
+          <span class="live-card__foot">Running order<i class="fas fa-arrow-right ms-1" aria-hidden="true"></i></span>
+        </a>
+      </li>
+      {% endfor %}
+      {% for row in (live_matches + today_matches)[:(8 - on_stage[:4]|length)] %}
       {%- set m = row.m -%}
       {%- set cur = m.sets[-1] if m.get('sets') and m.status == 'live' else none -%}
       <li class="live-card{% if m.status == 'live' %} live-card--live{% endif %}">
@@ -560,6 +584,10 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
       </button>
       {% endfor %}
     </div>
+    {#- UPG-282: the tech events page (routes_tech.listing). Cultural and sports have no page of their own yet. -#}
+    <p class="cat-more mb-0">
+      <a class="cat-more__link" href="/tech"><i class="fas fa-laptop-code me-1" aria-hidden="true"></i>All tech events, with their live scoreboards<i class="fas fa-arrow-right ms-1" aria-hidden="true"></i></a>
+    </p>
   </div>
 </section>
 
@@ -704,11 +732,23 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
               {% endif %}
               <span><i class="fas fa-users"></i>{{ 'Team' if event.get('is_team_event') else 'Individual' }}</span>
             </div>
-            {% if event.get('tournament') is mapping and event.tournament.get('matches') %}
-            <a class="ev-fixtures" href="/tournament/fixtures/{{ event.id }}" data-h-click="index:19">
-              <i class="fas fa-trophy" aria-hidden="true"></i> Fixtures, scores and table
+            {#- UPG-282: each public page this event has (tournament, stage line-up, athletics, chess, tech boards). -#}
+            {%- set pub = [] -%}
+            {%- if event.get('tournament') is mapping and event.tournament.get('matches') -%}{%- set _ = pub.append(('/tournament/fixtures/' ~ event.id, 'fa-trophy', 'Fixtures, scores and table')) -%}{%- endif -%}
+            {%- if event.get('stage') is mapping and event.stage.get('acts') -%}{%- set _ = pub.append(('/cultural/lineup/' ~ event.id, 'fa-list-ol', 'Running order')) -%}{%- endif -%}
+            {%- if event.get('athletics') is mapping and event.athletics.get('disciplines') -%}{%- set _ = pub.append(('/athletics/results/' ~ event.id, 'fa-stopwatch', 'Heats and results')) -%}{%- endif -%}
+            {%- if event.get('chess') is mapping and event.chess.get('players') -%}{%- set _ = pub.append(('/chess/standings/' ~ event.id, 'fa-chess', 'Pairings and standings')) -%}{%- endif -%}
+            {%- set tch = event.get('tech') if event.get('tech') is mapping else {} -%}
+            {%- set chal = tch.get('challenges') if tch.get('challenges') is mapping else {} -%}
+            {%- set chal_set = chal.get('settings') if chal.get('settings') is mapping else {} -%}
+            {%- if chal.get('items') and chal_set.get('scoreboard_public', true) -%}{%- set _ = pub.append(('/tech/' ~ event.id ~ '/scoreboard', 'fa-ranking-star', 'Live scoreboard')) -%}{%- endif -%}
+            {%- set qm = tch.get('quizmaster') if tch.get('quizmaster') is mapping else {} -%}
+            {%- if qm.get('teams') -%}{%- set _ = pub.append(('/tech/' ~ event.id ~ '/stage/board', 'fa-tv', 'Stage scoreboard')) -%}{%- endif -%}
+            {% for href, icon, label in pub %}
+            <a class="ev-fixtures" href="{{ href }}" data-h-click="index:19">
+              <i class="fas {{ icon }}" aria-hidden="true"></i> {{ label }}
             </a>
-            {% endif %}
+            {% endfor %}
             <div class="ev-footer">
               <div>
                 {% if event.get('entry_fee') and event.entry_fee|int > 0 %}

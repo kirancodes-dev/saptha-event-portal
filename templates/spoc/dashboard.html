@@ -1781,6 +1781,11 @@ h1, h2, h3, h4, h5, h6 {
                       <i class="fas fa-medal"></i> Sports Tournament: Fixtures &amp; Standings
                     </a>
                     {% endif %}
+                    {% if kinds.cultural %}
+                    <a href="/cultural/{{ event.id }}" class="action-btn btn-outline justify-content-start">
+                      <i class="fas fa-masks-theater"></i> Stage Manager: Running Order, Timing &amp; Awards
+                    </a>
+                    {% endif %}
                   </div>
                 </div>
               </div>

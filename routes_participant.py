@@ -170,6 +170,8 @@ def dashboard():
         import services_hackathon   # the team lead's hackathon page (UPG-196)
         r['is_lead'] = reg_id in led_ids
         r['hackathon_page'] = services_hackathon.is_hackathon(evt) and r['is_lead']
+        import services_cultural   # what a cultural act performs, and its place in the order (UPG-279)
+        r['stage_entry'] = services_cultural.is_cultural(evt)
         # A member's own attendance where the gate recorded it, else the team's
         mine = None if r['is_lead'] else next((m for m in r.get('members') or [] if _mine(m, me)), None)
         r['my_attendance'] = str((mine or {}).get('attendance') or '').strip() or r.get('attendance')

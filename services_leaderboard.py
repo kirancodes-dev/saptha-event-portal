@@ -38,7 +38,20 @@ def score_of(reg: dict) -> tuple:
     values = [v for v in (judge_score(e) for e in (reg.get('scores') or {}).values()) if v is not None]
     if not values:
         return None, 0
-    return round(sum(values) / len(values), 2), len(values)
+    average = round(sum(values) / len(values), 2)
+    penalty = penalty_of(reg)
+    if penalty:   # a cultural act's time penalty (UPG-277) comes off its average
+        average = round(max(average - penalty, 0.0), 2)
+    return average, len(values)
+
+
+def penalty_of(reg: dict) -> float:
+    """Points taken off a registration's score (a cultural act over its time, UPG-277); 0 if none."""
+    try:
+        value = float(reg.get('penalty') or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    return value if value > 0 else 0.0
 
 
 def _criteria(reg: dict) -> dict:

@@ -129,6 +129,17 @@
         </section>
         {% endif %}
 
+        <!-- Cultural running order (UPG-276) -->
+        {% set _stage = event.get('stage') or {} %}
+        {% if _stage.get('acts') %}
+        <section class="panel" id="lineup">
+            <h2 class="ev-section-title"><i class="fas fa-masks-theater" aria-hidden="true"></i>Line-up</h2>
+            <p class="mb-2">{{ _stage.get('acts')|length }} acts{% if _stage.get('start') %}, from {{ _stage.get('start') }}{% endif %}.
+            {% for a in _stage.get('acts') if a.get('status') == 'on_stage' %}On stage now: <strong>{{ a.get('name') }}</strong>.{% endfor %}</p>
+            <a href="/cultural/lineup/{{ event.id }}" class="btn btn-outline-primary btn-sm"><i class="fas fa-list-ol" aria-hidden="true"></i> See the running order</a>
+        </section>
+        {% endif %}
+
         {% if event.rules %}
         <section class="panel">
             <h2 class="ev-section-title"><i class="fas fa-list-check" aria-hidden="true"></i>Rules &amp; guidelines</h2>

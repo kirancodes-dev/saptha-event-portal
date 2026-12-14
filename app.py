@@ -325,6 +325,7 @@ from routes_impact         import impact_bp          # noqa: E402  (UPG-145)
 from routes_reach          import reach_bp           # noqa: E402  (UPG-146)
 from routes_whatsapp       import whatsapp_bp, webhook as whatsapp_webhook  # noqa: E402  (UPG-147)
 from routes_sports         import sports_bp          # noqa: E402  (UPG-13)
+from routes_cultural       import cultural_bp        # noqa: E402  (UPG-275)
 from routes_push           import push_bp           # noqa: E402
 from routes_checkin        import checkin_bp        # noqa: E402
 from routes_spoc           import spoc_bp           # noqa: E402
@@ -360,6 +361,7 @@ app.register_blueprint(whatsapp_bp)
 from services_reach import powered_by as _powered_by, share_meta as _share_meta  # noqa: E402  (UPG-146)
 app.jinja_env.globals.update(powered_by=_powered_by, share_meta=_share_meta)
 app.register_blueprint(sports_bp)
+app.register_blueprint(cultural_bp)
 app.register_blueprint(push_bp)
 app.register_blueprint(checkin_bp)
 app.register_blueprint(spoc_bp)

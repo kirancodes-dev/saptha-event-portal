@@ -379,6 +379,9 @@
             <a href="/hackathon/{{ reg.event_id }}" class="btn btn-gold btn-sm" data-hackathon-page><i class="fas fa-code" aria-hidden="true"></i> Hackathon page</a>
             {% endif %}
             <a href="/ticket/{{ reg.id }}" class="btn btn-primary btn-sm"><i class="fas fa-qrcode" aria-hidden="true"></i> View ticket</a>
+            {% if reg.stage_entry %}
+            <a href="/cultural/{{ reg.event_id }}/entry/{{ reg.id }}" class="btn btn-gold btn-sm" data-stage-entry><i class="fas fa-masks-theater" aria-hidden="true"></i> My performance</a>
+            {% endif %}
             {% if reg.may_edit %}
             <a href="/participant/registration/{{ reg.id }}/edit" class="btn btn-outline-primary btn-sm" data-edit-details><i class="fas fa-pen" aria-hidden="true"></i> Edit details</a>
             {% endif %}

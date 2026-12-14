@@ -26,7 +26,7 @@ store): tech_attempts, tech_solves and tech_tries.
 from __future__ import annotations
 
 import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 # The tools, by event type. A type not listed gets none; "custom" gets them all.
 TOOLS_BY_TYPE: Dict[str, Tuple[str, ...]] = {

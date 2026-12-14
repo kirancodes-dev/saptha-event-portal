@@ -244,8 +244,10 @@ def vb(real_app):
             'event_id': event_id, 'team_name': name, 'lead_name': f'{name} lead',
             'lead_email': f"{_unique('cap')}@test.edu", 'status': 'Confirmed',
             'registered_at': f'2026-10-01 10:00:{i:02d}'})
-    return {'app': flask_app, 'db': db, 'owner': owner, 'event_id': event_id,
+    yield {'app': flask_app, 'db': db, 'owner': owner, 'event_id': event_id,
             'coord': _login(flask_app, coord, 'EventCoordinator'), 'other': _login(flask_app, other, 'ClubSPOC')}
+    # Leave no match live behind: the home page counts live matches across events
+    db.collection('events').document(event_id).update({'tournament': {}})
 
 
 def _tour(d):

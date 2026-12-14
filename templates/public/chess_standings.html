@@ -1,0 +1,35 @@
+{% extends "base_classic.html" %}
+{% from "includes/_chess_macros.html" import standings, pairing_row %}
+{#- Public chess standings and pairings (UPG-299); refreshes itself while a round is on. -#}
+{% set app_active = 'events' %}
+{% block robots %}index, follow{% endblock %}
+{% block extra_css %}{% if live %}<meta http-equiv="refresh" content="30">{% endif %}{% endblock %}
+{% block title %}Chess standings — {{ event.title }}{% endblock %}
+{% block breadcrumbs %}
+<ol class="crumbs" aria-label="Breadcrumb">
+  <li><a href="/events">Events</a></li>
+  <li><a href="/event/{{ event.id }}">{{ event.title }}</a></li>
+  <li><span aria-current="page">Standings</span></li>
+</ol>
+{% endblock %}
+{% block page_title %}{{ event.title }}{% endblock %}
+{% block page_sub %}<i class="fas fa-chess me-1" aria-hidden="true"></i> Swiss system{% if c.rounds_planned %} · round {{ c.rounds|length }} of {{ c.rounds_planned }}{% endif %}{% endblock %}
+{% block page_actions %}<a href="/event/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Event details</a>{% endblock %}
+{% block content %}
+<div class="panel">
+  {% if not c.rounds %}
+  <div class="empty-state border-0"><i class="fas fa-chess" aria-hidden="true"></i><h3>Round 1 not yet paired</h3><p>Pairings and standings appear here once the organisers pair the first round.</p></div>
+  {% else %}
+  {% if chess.finished(c) %}<p><span class="se-badge se-badge--gold se-badge--plain fs-6"><i class="fas fa-trophy" aria-hidden="true"></i> Winner: {{ table[0].name }}</span></p>{% endif %}
+  <h2 class="h5">Standings</h2>
+  {{ standings(table, chess) }}
+  {% for rnd in c.rounds|reverse %}
+  <h2 class="h6 mt-4">Round {{ rnd.no }}</h2>
+  <div class="table-responsive"><table class="table table-sm align-middle table-tight mb-0">
+    <thead><tr><th scope="col">Board</th><th scope="col">White</th><th scope="col">Black</th><th scope="col">Result</th></tr></thead>
+    <tbody>{% for g in rnd.pairings %}<tr>{{ pairing_row(g, names) }}<td>{% if g.black %}{{ g.result or 'Playing' }}{% else %}1-bye{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endfor %}
+  {% endif %}
+</div>
+{% endblock %}

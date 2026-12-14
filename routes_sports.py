@@ -98,7 +98,8 @@ def generate(event_id):
         return _back(event_id)
     points = {k: _int(request.form.get(f'points_{k}'), services_sports.DEFAULT_POINTS[k])
               for k in ('win', 'draw', 'loss')}
-    choices = {k: request.form.get(k) for k in ('best_of', 'set_points', 'decider_points', 'cap', 'points_system')
+    choices = {k: request.form.get(k) for k in ('best_of', 'set_points', 'decider_points', 'cap', 'points_system',
+                                                   'overs', 'wickets')
                if request.form.get(k) not in (None, '')}
     sport = request.form.get('sport') or _defaults(event)['sport']
     try:
@@ -171,9 +172,8 @@ def scorer(event_id, match_id):
     except services_sports.TournamentError:
         abort(404)
     rules = services_sports.rules_of(t)
-    if rules['kind'] != 'sets':
-        flash("Point-by-point scoring is for sets sports such as volleyball; enter the score below.", "info")
-        return _back(event_id, match_id)
+    if rules['kind'] != 'sets':        # every other sport has its own live scorer (UPG-296, UPG-297)
+        return redirect(f'/tournament/{event_id}/match/{match_id}/live')
     sets = m.get('sets') or []
     state = services_sport_rules.live_state(rules, sets)
     playing = state['current'] is not None

@@ -1782,9 +1782,21 @@ h1, h2, h3, h4, h5, h6 {
                     </a>
                     {% endif %}
                     {% if kinds.sports %}
+                    {% if event.event_type != 'athletics' %}
                     <a href="/tournament/{{ event.id }}" class="action-btn btn-outline justify-content-start">
                       <i class="fas fa-medal"></i> Sports Tournament: Fixtures &amp; Standings
                     </a>
+                    {% endif %}
+                    {% if event.event_type in ('athletics', 'run_ride') or event.athletics %}
+                    <a href="/athletics/{{ event.id }}" class="action-btn btn-outline justify-content-start">
+                      <i class="fas fa-person-running"></i> Athletics: Heats, Finals &amp; Medals
+                    </a>
+                    {% endif %}
+                    {% if (event.details or {}).sport == 'Chess' or event.chess %}
+                    <a href="/chess/{{ event.id }}" class="action-btn btn-outline justify-content-start">
+                      <i class="fas fa-chess"></i> Chess: Swiss Rounds &amp; Standings
+                    </a>
+                    {% endif %}
                     {% endif %}
                     {% if kinds.cultural %}
                     <a href="/cultural/{{ event.id }}" class="action-btn btn-outline justify-content-start">

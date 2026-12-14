@@ -27,6 +27,10 @@
         <th scope="col"><abbr title="Sets lost">SL</abbr></th>
         <th scope="col"><abbr title="Sets ratio (won ÷ lost)">Set ratio</abbr></th>
         <th scope="col"><abbr title="Points ratio (scored ÷ conceded)">Pt ratio</abbr></th>
+        {% elif rows and rows[0].nrr_show is defined %}
+        <th scope="col"><abbr title="Runs scored">Runs</abbr></th>
+        <th scope="col"><abbr title="Runs conceded">Agst</abbr></th>
+        <th scope="col"><abbr title="Net run rate">NRR</abbr></th>
         {% else %}
         <th scope="col"><abbr title="Scored">F</abbr></th>
         <th scope="col"><abbr title="Conceded">A</abbr></th>
@@ -49,6 +53,10 @@
         <td>{{ row.sets_lost }}</td>
         <td>{{ row.set_ratio }}</td>
         <td>{{ row.point_ratio }}</td>
+        {% elif row.nrr_show is defined %}
+        <td>{{ row.for }}</td>
+        <td>{{ row.against }}</td>
+        <td>{{ row.nrr_show }}</td>
         {% else %}
         <td>{{ row.for }}</td>
         <td>{{ row.against }}</td>
@@ -77,6 +85,9 @@
     <span class="match-score">{{ m[side ~ '_score'] if m[side ~ '_score'] is not none else '–' }}</span>
   </div>
   {% endfor %}
+  {% if m.cricket and m.cricket.first %}
+  <div class="match-sets mt-1">{% for side in ('home', 'away') %}{{ m.cricket[side].runs }}/{{ m.cricket[side].wickets }} ({{ (m.cricket[side].balls // 6) ~ ('.' ~ (m.cricket[side].balls % 6) if m.cricket[side].balls % 6 else '') }} ov){% if loop.first %} v {% endif %}{% endfor %}{% if m.cricket.summary %} · <strong>{{ m.cricket.summary }}</strong>{% endif %}</div>
+  {% endif %}
   {% if m.sets %}
   <div class="match-sets mt-1">Sets: {% for s in m.sets %}{{ s.home }}–{{ s.away }}{% if not loop.last %}, {% endif %}{% endfor %}</div>
   {% endif %}

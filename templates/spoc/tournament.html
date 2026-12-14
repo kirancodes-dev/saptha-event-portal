@@ -13,6 +13,9 @@
 
 {% block content %}
 {% set kind = rules.kind %}
+{% if rules.sport == 'chess' %}
+<div class="alert alert-info small">Individual chess? Run it as a Swiss tournament instead: <a href="/chess/{{ event.id }}">Swiss rounds and standings</a>. This page suits team chess on boards.</div>
+{% endif %}
 {% if t %}
 <nav class="card mb-3" aria-label="On this page">
   <div class="card-body py-2 small d-flex flex-wrap gap-3">
@@ -87,16 +90,60 @@
                             <span class="badge fs-6">{{ m[side ~ '_score'] if m[side ~ '_score'] is not none else '-' }}</span>
                         </div>
                         {% endfor %}
+                        {% if m.cricket and m.cricket.first %}<div class="match-sets">{% for side in (m.cricket.first, 'away' if m.cricket.first == 'home' else 'home') %}{{ names.get(m[side], m[side]) }} {{ m.cricket[side].runs }}/{{ m.cricket[side].wickets }} ({{ (m.cricket[side].balls // 6) ~ ('.' ~ (m.cricket[side].balls % 6) if m.cricket[side].balls % 6 else '') }} ov){% if loop.first %} · {% endif %}{% endfor %}{% if m.cricket.summary %}<br><strong>{{ m.cricket.summary }}</strong>{% endif %}</div>{% endif %}
                         {% if m.sets %}<div class="match-sets">Sets: {% for s in m.sets %}{{ s.home }}–{{ s.away }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
                         {% if m.venue or m.date or m.time %}<div class="small text-muted mt-1">{{ when(m) }}</div>{% endif %}
                     </div>
 
                     {% if m.status != 'bye' and m.home and m.away %}
-                    {% if kind == 'sets' and m.status != 'played' %}
-                    <a href="/tournament/{{ event.id }}/match/{{ m.id }}/score" class="btn btn-sm btn-primary w-100 mb-2"><i class="fas fa-volleyball" aria-hidden="true"></i> {% if m.status == 'live' %}Carry on scoring live{% else %}Score live from the court{% endif %}</a>
+                    {% if m.status != 'played' %}
+                    <a href="/tournament/{{ event.id }}/match/{{ m.id }}/{{ 'score' if kind == 'sets' else 'live' }}" class="btn btn-sm btn-primary w-100 mb-2"><i class="fas {{ 'fa-volleyball' if kind == 'sets' else 'fa-stopwatch' }}" aria-hidden="true"></i> {% if m.status == 'live' %}Carry on scoring live{% else %}Score live from the ground{% endif %}</a>
                     {% endif %}
                     <details class="mb-2">
                         <summary class="small text-primary cursor-pointer">{% if m.status == 'played' %}Correct the result{% else %}Enter the result{% endif %}</summary>
+                        {% if rules.scoring == 'cricket' %}
+                        {% set ck = m.cricket or {} %}
+                        <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/cricket/result" class="mt-2 p-2 border-top">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <div class="row g-1 align-items-center small fw-semibold mb-1">
+                                <div class="col-3"></div><div class="col-3">Runs</div><div class="col-3">Wickets</div><div class="col-3">Overs</div>
+                            </div>
+                            {% for side in ('home', 'away') %}
+                            {% set inn = ck.get(side) or {} %}
+                            <div class="row g-1 align-items-center mb-1">
+                                <div class="col-3 small text-truncate">{{ team(m[side], names) }}</div>
+                                <div class="col-3"><input type="number" min="0" max="999" name="{{ side }}_runs" class="form-control form-control-sm" value="{{ inn.runs if inn else '' }}" required aria-label="{{ names.get(m[side], m[side]) }} runs"></div>
+                                <div class="col-3"><input type="number" min="0" max="{{ rules.wickets }}" name="{{ side }}_wickets" class="form-control form-control-sm" value="{{ inn.wickets if inn else '' }}" required aria-label="{{ names.get(m[side], m[side]) }} wickets"></div>
+                                <div class="col-3"><input type="text" inputmode="decimal" name="{{ side }}_overs" class="form-control form-control-sm" value="{{ ((inn.balls // 6) ~ ('.' ~ (inn.balls % 6) if inn.balls % 6 else '')) if inn else '' }}" placeholder="{{ rules.overs }}" required aria-label="{{ names.get(m[side], m[side]) }} overs, as 9.4"></div>
+                            </div>
+                            {% endfor %}
+                            <div class="row g-2 mt-1">
+                                <div class="col-6">
+                                    <label class="form-label small mb-1" for="bf-{{ m.id }}">Batted first</label>
+                                    <select id="bf-{{ m.id }}" name="first" class="form-select form-select-sm">
+                                        <option value="home" {% if ck.first != 'away' %}selected{% endif %}>{{ names.get(m.home, m.home) }}</option>
+                                        <option value="away" {% if ck.first == 'away' %}selected{% endif %}>{{ names.get(m.away, m.away) }}</option>
+                                    </select>
+                                </div>
+                                {% if t.format == 'knockout' or m.stage == 'knockout' %}
+                                <div class="col-6">
+                                    <label class="form-label small mb-1" for="so-{{ m.id }}">If tied, super-over winner</label>
+                                    <select id="so-{{ m.id }}" name="winner" class="form-select form-select-sm">
+                                        <option value="">Not tied</option>
+                                        <option value="{{ m.home }}" {% if m.winner == m.home %}selected{% endif %}>{{ names.get(m.home, m.home) }}</option>
+                                        <option value="{{ m.away }}" {% if m.winner == m.away %}selected{% endif %}>{{ names.get(m.away, m.away) }}</option>
+                                    </select>
+                                </div>
+                                {% endif %}
+                            </div>
+                            <div class="form-check mt-2">
+                                <input class="form-check-input" type="checkbox" name="reduced" value="yes" id="red-{{ m.id }}" {% if ck.reduced %}checked{% endif %}>
+                                <label class="form-check-label small" for="red-{{ m.id }}">Overs were reduced (rain, light): an innings may have ended early</label>
+                            </div>
+                            <p class="small text-muted mb-1">Overs as 9.4 for 9 overs and 4 balls. {{ rules.overs }} overs a side, all out at {{ rules.wickets }} wickets.</p>
+                            <button type="submit" class="btn btn-sm btn-success w-100 mt-1">Save result</button>
+                        </form>
+                        {% else %}
                         <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/result" class="mt-2 p-2 border-top">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             {% if kind == 'sets' %}
@@ -142,6 +189,7 @@
                             {% endif %}
                             <button type="submit" class="btn btn-sm btn-success w-100 mt-2">Save result</button>
                         </form>
+                        {% endif %}
                     </details>
                     {% endif %}
 
@@ -329,6 +377,21 @@
                                 <option value="wins">Points per win (below)</option>
                             </select>
                         </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="col-12 border rounded p-2">
+                    <legend class="small fw-semibold float-none w-auto px-1 mb-0">Cricket</legend>
+                    <div class="row g-2">
+                        <div class="col-md-2 col-6">
+                            <label for="overs" class="form-label small mb-1">Overs a side</label>
+                            <input type="number" id="overs" name="overs" min="1" max="50" class="form-control form-control-sm" placeholder="10" value="{{ t.rules.overs if t and t.rules and t.rules.overs else '' }}">
+                        </div>
+                        <div class="col-md-2 col-6">
+                            <label for="wickets" class="form-label small mb-1">All out at (wickets)</label>
+                            <input type="number" id="wickets" name="wickets" min="1" max="10" class="form-control form-control-sm" placeholder="10" value="{{ t.rules.wickets if t and t.rules and t.rules.wickets else '' }}">
+                        </div>
+                        <p class="small text-muted col-md-8 col-12 mb-0 align-self-end">Tables rank on points, then wins, then net run rate. Cricket leagues usually give 2 points a win and 1 for a tie.</p>
                     </div>
                 </fieldset>
 

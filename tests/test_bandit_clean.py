@@ -1,6 +1,6 @@
 """
 tests/test_bandit_clean.py — UPG-113: CI's security step
-(`bandit -r . -x tests/,__pycache__/ -ll -q`, .github/workflows/ci.yml) passes:
+(`bandit -r . -x ./tests,./__pycache__ -ll -q`, .github/workflows/ci.yml) passes:
 no Medium or High finding in any tracked file outside tests/. Run over the
 tracked files, so local untracked copies of the repo don't count.
 """

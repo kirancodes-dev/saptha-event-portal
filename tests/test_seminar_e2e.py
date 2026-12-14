@@ -16,7 +16,16 @@ Focuses on the non-competition "seminar" lifecycle and guards:
      - Attended user who provides feedback receives certificate successfully.
 """
 
+import datetime
+
 from routes_ticket import generate_ticket_token
+
+
+def _day(days_ahead):
+    """A date this many days from today: the events are always upcoming and
+    their registration deadline still open, whenever the tests run (they
+    were fixed November 2026 dates, which passed)."""
+    return (datetime.date.today() + datetime.timedelta(days=days_ahead)).isoformat()
 
 
 def _setup_users(mock_db):
@@ -80,9 +89,9 @@ def test_seminar_full_lifecycle_and_certificate_guards(client, mock_db):
         "category": "Technical",
         "description": "Comprehensive seminar on universal event architecture",
         "rules": "Be on time and respectful.",
-        "date": "2026-11-20",
+        "date": _day(30),
         "time": "10:00",
-        "reg_deadline": "2026-11-19",
+        "reg_deadline": _day(29),
         "venue": "Auditorium Hall B",
         "template_id": "seminar",
         "max_participants": "10",
@@ -318,9 +327,9 @@ def test_capacity_waitlist_and_promotion_guard(client, mock_db):
         "category": "Technical",
         "description": "Limited seats masterclass",
         "rules": "Laptops required",
-        "date": "2026-11-25",
+        "date": _day(35),
         "time": "14:00",
-        "reg_deadline": "2026-11-24",
+        "reg_deadline": _day(34),
         "venue": "Lab 3",
         "template_id": "workshop",
         "max_participants": "1",
@@ -421,9 +430,9 @@ def test_workflow_state_transition_guards(client, mock_db):
         "category": "Technical",
         "description": "Testing state machine transitions",
         "rules": "No state skipping",
-        "date": "2026-11-30",
+        "date": _day(40),
         "time": "11:00",
-        "reg_deadline": "2026-11-29",
+        "reg_deadline": _day(39),
         "venue": "Hall C",
         "template_id": "seminar",
         "max_participants": "50",

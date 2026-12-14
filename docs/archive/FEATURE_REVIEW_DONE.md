@@ -214,7 +214,7 @@ Traced in code and, where marked, run in the sandbox against three SPOC-created 
 | Hackathon | Create, judges, project submission page, rubric scoring (UPG-04), leaderboard, QR check-in (UPG-02), winner and participation certificates (UPG-06), team registration with invite codes (UPG-08); Own type: duration, themes, judging criteria, rounds, prizes in the wizard (UPG-73); its own suggested judging criteria; robotics, CTF, ideathon and design challenge types beside it (UPG-272, UPG-273); qualifying rounds with shortlists by top N or cut-off, round history, result emails and the student's round status (UPG-149); one email per new team registration, to the lead, under a daily email limit, with one-time password links (UPG-152); problem statements published after registration, now or at a set time (UPG-190); a submission form the SPOC builds, open between two times, editable until the deadline, with deadline extensions (UPG-191); participants emailed only at registration, for passwords and the final result, the rest on the team's hackathon page with stages, countdowns and updates (UPG-195, UPG-196); each listed member gets one link to confirm and get a login, so they see their own certificate (UPG-207); the college's own certificate design (UPG-206); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | WhatsApp group (link in the registration email) | AI scoring of submissions (UPG-192), the SPOC's ranking and top-N shortlist (UPG-193), the finale and results email (UPG-194); UPG-198, UPG-199 |
 | Quiz, coding contest, CTF, paper presentation, ideathon, design challenge, project expo, robotics | Own types in the wizard (UPG-73, UPG-273); an online test with a window and shortlist (UPG-290); a challenge board with a public scoreboard (UPG-291); stage scoring with a live board (UPG-292); the submission page for papers, pitches, designs and expos (UPG-293); a public tech events page and a tools page per event (UPG-294); score import from outside platforms (UPG-295) | Outside coding platforms (their scores are imported) | A link to `/tech` from the home page and menu |
 | Sports | Create, registration (teams since UPG-08), leaderboard page, fixtures & standings: knockout and league, results by the SPOC or an assigned coordinator, public fixtures page (UPG-13, tested); sport rules, set-by-set results and a courtside live scorer, FIVB tables, team lists, groups then knockout with third place, a live public page and courts scheduled in one step (UPG-266 to UPG-270); 7 more sports and the sport sets the team size (UPG-271, UPG-274); marathon / walkathon / cyclothon type (UPG-273); a live scorer for goals and points sports (UPG-296); cricket with overs, a ball-by-ball scorer and NRR (UPG-297); athletics heats, finals and a medal table (UPG-298); Swiss chess (UPG-299); tournament and fixtures pages on the design system (UPG-63); Tournament (sport, format, gender category), athletics and e-sports types; a sports meet is a fest with sub-events (UPG-73, UPG-74); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | Whiteboard/Excel replaced | — |
-| Cultural | Template exists (`services_templates.py:494`); judging as hackathon; certificates (UPG-06); Cultural competition (discipline, solo/group, time on stage) and show/concert types; judging criteria suggested per discipline (UPG-272); battle of bands, mime, rangoli disciplines and a fun event / treasure hunt type (UPG-273); a cultural fest holds them as sub-events (UPG-73, UPG-74) | Slots, judging sheets | — (rubric judging done, UPG-04) |
+| Cultural | Template exists (`services_templates.py:494`); judging as hackathon; certificates (UPG-06); Cultural competition (discipline, solo/group, time on stage) and show/concert types; judging criteria suggested per discipline (UPG-272); battle of bands, mime, rangoli disciplines and a fun event / treasure hunt type (UPG-273); a cultural fest holds them as sub-events (UPG-73, UPG-74); running order with slots by draw or by hand (UPG-275), public line-up (UPG-276), backstage timing with penalties (UPG-277), printable judges' sheets (UPG-278), performers' details (UPG-279), special awards and their certificates (UPG-280) | — | — (rubric judging done, UPG-04) |
 | Club activities | Org units can be clubs (`routes_admin.py:812`); Club activity type (UPG-73) | Membership lists, recurring meetings, attendance across the year | Membership not yet listed (activity points ledger done, UPG-11) |
 | Placement drives | Company details, eligibility from the roster (branch, year, CGPA, backlogs) checked at registration, rounds with shortlist/reject notices and per-round exports (UPG-57, tested); Placement drive type with company and eligibility in the wizard (UPG-73) | Company communication | — |
 | FDPs | Faculty-only events: faculty register with designation and institution (UPG-12, tested); hours credited in the ledger and the department export (UPG-11, tested); FDP type: faculty and external by default, resource persons, multi-day dates (UPG-73) Since 2026-11-02: Session check-in with hours per attended session in the ledger (UPG-159). | Faculty registration, multi-day attendance, hours on certificate | Completion certificates with the hours, designation and institution (UPG-130, UPG-131), issued through the one path (UPG-138) |
@@ -5526,6 +5526,66 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 - **What was built:** `TYPES['sports_tournament']['sport_rosters']` (from the sport profiles) and a change handler in `static/js/pages/spoc__create_event.js` that sets participation and team size (volleyball 6 to 14, beach volleyball 2 to 3) and says so; the SPOC can change it.
 - **Acceptance criteria:**
   1. ✅ The sizes reach the page (`tests/test_event_types_more.py::test_picking_a_sport_can_set_the_team_size`). The handler is browser-only, not run here.
+- **Tests changed:** none.
+
+#### UPG-275 — A cultural competition has a running order with slots
+- **Status:** DONE
+- **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
+- **Why:** Owner, 2026-12-14: "full college event management" with a separate stream for cultural events; the event-type table listed slots as missing.
+- **What was built:** `services_cultural.build/schedule/sync/move` and `/cultural/<event>/order`, `/times`, `/sync`: a draw of lots with a recorded draw number (the same number gives the same order), registration order or by hand; each act's slot from a start time, minutes per act and a changeover; late registrations join at the end and cancelled ones leave.
+- **Acceptance criteria:**
+  1. ✅ Draw reproducible from its number (`test_a_draw_of_lots_is_reproducible_from_its_number_and_covers_every_act`, `test_the_organiser_makes_a_drawn_running_order_and_only_staff_see_the_stage`).
+  2. ✅ Slots with changeover, bad times refused (`test_registration_order_and_slots_with_changeover`).
+  3. ✅ Moves reslot; new registrations join, cancelled leave (`test_moving_an_act_reslots_the_order_and_new_registrations_join_at_the_end`, `test_new_registrations_are_added_to_the_order_on_request`).
+- **Tests changed:** none.
+
+#### UPG-276 — A public line-up shows who is on stage and who is next
+- **Status:** DONE
+- **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
+- **Why:** Found 2026-12-14: nothing told the audience or the next act what was happening on stage.
+- **What was built:** `/cultural/lineup/<event>` (`templates/public/stage_lineup.html`): on stage now, up next, the full order; reloads every 20 seconds with no script while the show is on; the event page links to it; hidden for drafts.
+- **Acceptance criteria:**
+  1. ✅ On stage and next shown, refresh while live, link on the event page, 404 for a draft (`test_the_public_line_up_shows_who_is_on_and_next_and_awards_only_when_shown`).
+- **Tests changed:** none.
+
+#### UPG-277 — Backstage runs the stage and times each act, with a penalty off the score
+- **Status:** DONE
+- **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
+- **Why:** Found 2026-12-14: the "time on stage" the wizard asks for was never used.
+- **What was built:** `/cultural/<event>/act/<id>/start|finish|no-show|reset|move` (SPOC or assigned coordinator): one act on stage at a time; the time on stage is measured; past the limit and a grace, each started minute costs the set points, kept as the registration's `penalty` and taken off its average judge score in `services_leaderboard.score_of`, so every board agrees.
+- **Acceptance criteria:**
+  1. ✅ One act on stage, next call finishes the last (`test_one_act_on_stage_at_a_time_and_the_next_call_finishes_the_last`).
+  2. ✅ Penalty per started minute after the grace (`test_going_over_the_limit_past_the_grace_costs_points_per_started_minute`, `test_finishing_an_act_records_its_time_and_penalty`).
+  3. ✅ Penalty off the leaderboard score (`test_a_penalty_comes_off_the_average_judge_score_on_every_board`, `test_backstage_runs_the_show_and_a_late_finish_costs_points_on_the_leaderboard`).
+  4. ✅ No-show and undo (`test_a_no_show_loses_its_slot_and_can_be_undone`).
+- **Tests changed:** none.
+
+#### UPG-278 — Judges' printable score sheet in running order
+- **Status:** DONE
+- **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
+- **Why:** Found 2026-12-14: the event-type table listed judging sheets as missing.
+- **What was built:** `/cultural/<event>/score-sheet` (`templates/spoc/stage_score_sheet.html`, `static/css/score_sheet.css`): one row an act in running order, one column a criterion (the event's own, else the discipline's), total and remarks; staff and judges assigned to the event.
+- **Acceptance criteria:**
+  1. ✅ Criteria and order on the sheet, permissions (`test_judges_and_staff_print_the_score_sheet_in_running_order`, `test_the_score_sheet_uses_the_events_criteria_else_the_disciplines`).
+- **Tests changed:** none.
+
+#### UPG-279 — Performers say what they perform
+- **Status:** DONE
+- **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
+- **Why:** Found 2026-12-14: the sound desk and stage crew had no way to get tracks, lengths and props.
+- **What was built:** `/cultural/<event>/entry/<registration>` (`templates/participant/stage_entry.html`) and a My performance button on the student dashboard: title, artist, language, length (checked against the time limit), a track link (https only), accompanists, props; the act's place and slot; locked once on stage. Shown on the stage manager.
+- **Acceptance criteria:**
+  1. ✅ Checked, saved, shown to staff, locked after performing, strangers refused (`test_a_performer_fills_in_what_they_perform_and_strangers_cannot`, `test_performance_details_are_checked_against_the_time_limit_and_the_link`).
+- **Tests changed:** none.
+
+#### UPG-280 — Special awards with their certificates
+- **Status:** DONE
+- **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
+- **Why:** Owner, 2026-12-14: results and certificates for cultural events.
+- **What was built:** Special awards on the stage manager (Best choreography, Best costume, … or any title), one act each, shown on the public line-up when the organiser chooses; Issue certificates gives everyone on the act a special-mention certificate naming the award through `services_certificates.award` (once each).
+- **Acceptance criteria:**
+  1. ✅ Awards set and removed (`test_awards_name_one_act_each_and_can_be_removed`).
+  2. ✅ Certificates for every member, once (`test_a_special_award_becomes_special_mention_certificates_for_the_act`).
 - **Tests changed:** none.
 
 #### UPG-290 — An online test for tech events: MCQ rounds with a time window, negative marks and a shortlist

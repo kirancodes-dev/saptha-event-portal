@@ -308,8 +308,6 @@ def test_student_cannot_reach_staff_pages_or_other_students_data(real_app):
 
 # ──────────────────────────── confirmed bugs (xfail) ──────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-05: cancelling twice frees two seats (registration_count decremented "
-                                        "again for an already-cancelled registration)")
 def test_cancelling_twice_frees_only_one_seat(real_app):
     flask_app, db = real_app
     _, spoc = _spoc(db, flask_app)
@@ -355,7 +353,6 @@ def test_a_student_is_on_one_team_per_event(real_app):
     assert len(teams_with_member) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-09: a team member's certificate shows the team lead's name")
 def test_team_members_certificate_has_their_own_name(real_app):
     flask_app, db = real_app
     _, spoc = _spoc(db, flask_app)
@@ -385,7 +382,6 @@ def test_legacy_public_register_applies_the_same_rules(real_app):
     assert not db.collection('users').document(email).get().exists
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-07: the ticket check page says 'Ticket Valid' for a cancelled registration")
 def test_cancelled_ticket_is_not_shown_valid_at_the_door(real_app):
     flask_app, db = real_app
     spoc_email, spoc = _spoc(db, flask_app)

@@ -1,0 +1,52 @@
+{% extends "base_classic.html" %}
+{#- Before a team starts the online test (UPG-290): the window, duration,
+    instructions, question count and the Start button. -#}
+{% block title %}{{ s.title }} — {{ event.title }}{% endblock %}
+{% block page_title %}{{ s.title }}{% endblock %}
+{% block page_sub %}{{ event.title }} · Team <strong>{{ team }}</strong>{% endblock %}
+{% block page_actions %}<a href="/participant/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Dashboard</a>{% endblock %}
+{% block extra_css %}
+<style>
+.tt-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px 22px;margin-bottom:18px;max-width:760px;}
+.tt-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px;}
+.tt-fact{background:#f8fafc;border-radius:10px;padding:10px 12px;}
+.tt-fact__k{font-size:12px;color:#64748b;text-transform:uppercase;letter-spacing:.3px;}
+.tt-fact__v{font-weight:700;color:#1a2557;}
+.tt-instructions{white-space:pre-line;color:#334155;}
+.tt-msg{border-radius:10px;padding:12px 14px;font-weight:600;}
+.tt-msg--wait{background:#e0f2fe;color:#075985;}
+.tt-msg--closed{background:#fef2f2;color:#991b1b;}
+</style>
+{% endblock %}
+{% block content %}
+<section class="tt-card" aria-labelledby="introHead">
+  <h2 id="introHead" class="h5 mb-3">About this test</h2>
+  {% if state in ('unpublished', 'not_set') %}
+    <p class="tt-msg tt-msg--wait mb-0">The test isn't open yet. The organisers will share when it opens; come back to this page then.</p>
+  {% else %}
+  <div class="tt-facts">
+    <div class="tt-fact"><div class="tt-fact__k">Opens</div><div class="tt-fact__v">{{ show(s.opens_at) }}</div></div>
+    <div class="tt-fact"><div class="tt-fact__k">Closes</div><div class="tt-fact__v">{{ show(s.closes_at) }}</div></div>
+    <div class="tt-fact"><div class="tt-fact__k">Time allowed</div><div class="tt-fact__v">{{ s.duration_minutes }} minute{{ '' if s.duration_minutes == 1 else 's' }}</div></div>
+    <div class="tt-fact"><div class="tt-fact__k">Questions</div><div class="tt-fact__v">{{ count }} · {{ num(max_score) }} mark{{ '' if max_score == 1 else 's' }}</div></div>
+    {% if s.negative_marks %}<div class="tt-fact"><div class="tt-fact__k">Wrong answer</div><div class="tt-fact__v">−{{ num(s.negative_marks) }} mark{{ '' if s.negative_marks == 1 else 's' }}</div></div>{% endif %}
+  </div>
+  {% if s.instructions %}<h3 class="h6">Instructions</h3><p class="tt-instructions">{{ s.instructions }}</p>{% endif %}
+  <ul class="small text-secondary">
+    <li>Your team takes the test once. Any member can start it, and any member can continue it.</li>
+    <li>The timer starts when you press Start and runs until {{ s.duration_minutes }} minutes later, or the closing time if that comes first.</li>
+    <li>Answers save as you choose them. When time is up the test is submitted for you.</li>
+  </ul>
+  {% if state == 'open' %}
+    <form method="POST" action="/tech/{{ event.id }}/test/start">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-primary btn-lg" type="submit"><i class="fas fa-play" aria-hidden="true"></i> Start the test</button>
+    </form>
+  {% elif state == 'before' %}
+    <p class="tt-msg tt-msg--wait mb-0">The test opens {{ show(s.opens_at) }}. The Start button appears here then.</p>
+  {% else %}
+    <p class="tt-msg tt-msg--closed mb-0">The test closed {{ show(s.closes_at) }}. Your team didn't take it.</p>
+  {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

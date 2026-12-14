@@ -41,7 +41,7 @@ def _now():
 
 def _settings():
     cfg = current_app.config
-    return (int(cfg.get('LOGIN_THROTTLE_IP_LIMIT', 5)),
+    return (int(cfg.get('LOGIN_THROTTLE_IP_LIMIT', 50)),
             int(cfg.get('LOGIN_THROTTLE_ACCOUNT_LIMIT', 5)),
             int(cfg.get('LOGIN_THROTTLE_WINDOW', 60)),
             int(cfg.get('LOGIN_THROTTLE_ACCOUNT_HOURLY_LIMIT', 20)))

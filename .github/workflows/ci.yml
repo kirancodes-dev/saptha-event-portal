@@ -97,6 +97,12 @@ jobs:
           pip install --upgrade pip
           pip install -r requirements-dev.txt
 
+      # pyrefly.toml reads the packages from .venv/bin/python (the developer's
+      # venv); point .venv at this runner's Python so the type-check test
+      # (tests/test_type_check_config.py) resolves flask and the rest
+      - name: Link .venv to the runner's Python
+        run: ln -sfn "$(python -c 'import sys; print(sys.prefix)')" .venv
+
       - name: Run tests
         run: pytest tests/ -v --cov=. --cov-report=xml --cov-report=term-missing
 
@@ -141,5 +147,7 @@ jobs:
       - name: Install bandit
         run: pip install bandit==1.9.4
 
+      # Bandit reports paths as ./tests/..., so the exclusions are written the
+      # same way; "tests/" stopped matching and the tests' findings failed the job
       - name: Run bandit
-        run: bandit -r . -x tests/,__pycache__/ -ll -q
+        run: bandit -r . -x ./tests,./__pycache__ -ll -q

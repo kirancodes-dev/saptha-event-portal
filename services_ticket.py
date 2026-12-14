@@ -227,10 +227,12 @@ class TicketService:
         token_or_ticket_id: str,
         *,
         actor_id: str = "scanner_guard",
+        event_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Verify and check in a ticket token or ticket ID.
-        Guarantees anti-replay protection.
+        Guarantees anti-replay protection. With `event_id`, a ticket for any
+        other event is refused (a scanner set up for one event).
         """
         token_or_ticket_id = token_or_ticket_id.strip()
 
@@ -271,6 +273,15 @@ class TicketService:
                     break
             except Exception:
                 pass
+
+        if event_id:
+            ticket_event = (ticket_data or {}).get("event_id") or (payload.get("eid") if verified_offline else None)
+            if ticket_event != event_id:
+                return {
+                    "status": "invalid",
+                    "message": "This ticket is for another event",
+                    "ticket": None,
+                }
 
         if not ticket_data:
             if verified_offline:

@@ -16,6 +16,9 @@ efc668a73dd163d74af61f18c312f885ca980bd6:tests/test_checkin_security.py:generic-
 # report generator: a table cell ("API Gateway", <module name>), not a key
 7f4e6c3b1a0e4b104d28e28608eeeb2ee83812d1:generate_workflow_report.py:generic-api-key:240
 2649424295fd60808b7c56b2baf34bf120197ec5:functions/saptha_app/generate_workflow_report.py:generic-api-key:263
+# tests: a made-up link token for the log-redaction test (an email in base64
+# and a dummy signature), not a credential
+e8086e267cb26079413a7b84106a2fcf4262e480:tests/test_low_email_auth.py:generic-api-key:386
 
 # ── Real values that remain in old commits (history can't be scrubbed without
 #    --replace-text, which was not used). ──────────────────────────────────

@@ -335,8 +335,6 @@ def test_student_can_register_again_after_cancelling(real_app):
     assert any(r['status'].lower() == 'confirmed' for _, r in _regs(db, event_id, email))
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-08: a member of one team can lead or be listed in another team "
-                                        "for the same event via the registration form")
 def test_a_student_is_on_one_team_per_event(real_app):
     flask_app, db = real_app
     _, spoc = _spoc(db, flask_app)

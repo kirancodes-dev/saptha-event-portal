@@ -53,6 +53,18 @@ def _today():
     return datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30))).date()
 
 
+def _ist_date(stamp) -> str:
+    """The IST calendar day of a stored UTC timestamp, so "once a day" means the
+    college's day and not UTC's (they differ from 18:30 to midnight UTC)."""
+    try:
+        when = datetime.datetime.fromisoformat(str(stamp))
+    except (TypeError, ValueError):
+        return str(stamp or '')[:10]
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=datetime.timezone.utc)
+    return when.astimezone(datetime.timezone(datetime.timedelta(hours=5, minutes=30))).date().isoformat()
+
+
 def report_days() -> int:
     return max(1, int(os.environ.get('NAAC_REPORT_DAYS', '7')))
 
@@ -334,7 +346,7 @@ def daily_reminders(db) -> dict:
         if not row['overdue']:
             continue
         last = [r for r in get_report(db, row['id']).get('reminders') or [] if r.get('by') == 'system']
-        if last and str(last[-1].get('at', ''))[:10] == today:
+        if last and _ist_date(last[-1].get('at')) == today:
             skipped += 1
             continue
         sent += 1 if remind(db, row['id'], 'system') else 0

@@ -78,9 +78,11 @@ def test_anonymous_traffic_creates_no_sessions_and_logs_nobody_out(sql_app):
     assert _rows() == before  # a plain page view stores no session
 
     # 600 different visitors on a page with a form token (the old file store
-    # pruned past 500 and logged real users out)
+    # pruned past 500 and logged real users out). The sign-in page has one and,
+    # unlike the home page, doesn't list every event in the shared test
+    # database, so the run doesn't slow down as other tests add events.
     for _ in range(600):
-        flask_app.test_client().get('/')
+        flask_app.test_client().get('/login')
     assert _rows() >= before + 600
     with client.session_transaction() as sess:
         assert sess.get('user_id') == email

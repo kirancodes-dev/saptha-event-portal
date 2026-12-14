@@ -308,6 +308,7 @@ class TestEvaluationAndCertificateEndpoints:
         mock_db.collection("events").document(event_id).set({
             "id": event_id,
             "title": "Hackathon API Test",
+            "judges": ["judge@saptha.org"],  # only the event's own judges score (QA Q-03)
             "evaluation_config": {
                 "type": "rubric",
                 "criteria": [{"key": "innovation", "max_score": 10, "weight": 100}]

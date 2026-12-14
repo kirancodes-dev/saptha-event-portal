@@ -264,8 +264,6 @@ def listing(db, *, viewer_dept: str = '', is_admin: bool = False) -> List[dict]:
     out = []
     for doc in db.collection('events').stream():
         ev = doc.to_dict() or {}
-        if ev.get('parent_event_id') and not is_listed(ev, viewer_dept=viewer_dept, is_admin=is_admin):
-            continue
         if not is_tech(ev) or not is_listed(ev, viewer_dept=viewer_dept, is_admin=is_admin):
             continue
         spec = get_type(str(ev.get('event_type') or ''))
@@ -273,6 +271,81 @@ def listing(db, *, viewer_dept: str = '', is_admin: bool = False) -> List[dict]:
                     'venue': ev.get('venue') or '', 'kind': spec['name'], 'icon': spec.get('icon') or 'fa-code',
                     'mode': ev.get('mode') or '', 'fee': ev.get('entry_fee') or 0,
                     'challenges_live': bool(part(ev, 'challenges').get('items')),
-                    'stage_live': bool(part(ev, 'quizmaster').get('teams'))})
+                    'stage_live': bool(part(ev, 'quizmaster').get('teams')),
+                    'event': dict(ev, id=doc.id)})
     out.sort(key=lambda e: (e['date'] or '9999', e['title'].lower()))
     return out
+
+
+# ── Where each person goes (UPG-294) ────────────────────────────────────────
+
+def participant_links(event: dict, is_lead: bool = True) -> List[dict]:
+    """The tech pages a registered participant can open now: [{label, href, icon}]."""
+    eid = str(event.get('id') or '')
+    links = []
+    if has_tool(event, 'submissions') and is_lead:
+        links.append({'label': 'Submission page', 'href': f'/hackathon/{eid}', 'icon': 'fa-upload'})
+    test = part(event, 'test')
+    if has_tool(event, 'test') and (test.get('settings') or {}).get('published'):
+        links.append({'label': 'Online test', 'href': f'/tech/{eid}/test', 'icon': 'fa-list-check'})
+    board = part(event, 'challenges')
+    if has_tool(event, 'challenges') and any(c.get('released') for c in board.get('items') or []):
+        links.append({'label': 'Challenges', 'href': f'/tech/{eid}/challenges', 'icon': 'fa-flag-checkered'})
+    return links
+
+
+def public_links(event: dict) -> List[dict]:
+    """Boards anyone can watch (projector, phones in the hall)."""
+    eid = str(event.get('id') or '')
+    links = []
+    board = part(event, 'challenges')
+    settings = board.get('settings') or {}
+    if board.get('items') and settings.get('scoreboard_public', True):
+        links.append({'label': 'Live scoreboard', 'href': f'/tech/{eid}/scoreboard', 'icon': 'fa-ranking-star'})
+    if part(event, 'quizmaster').get('teams'):
+        links.append({'label': 'Stage scoreboard', 'href': f'/tech/{eid}/stage/board', 'icon': 'fa-tv'})
+    return links
+
+
+# ── Scores from a contest platform (UPG-295) ────────────────────────────────
+
+def parse_import(text: str, regs: List[Tuple[str, dict]]) -> Tuple[Dict[str, float], List[str]]:
+    """Lines of "email or team name, score" (comma, tab or semicolon; a header
+    line is skipped) → ({reg_id: score}, [problems]). An email matches a lead
+    or member; a name matches a team or lead name, ignoring case. A team named
+    twice keeps its higher score."""
+    by_email, by_name = {}, {}
+    for rid, reg in regs:
+        for e in emails_of(reg):
+            by_email.setdefault(e, rid)
+        for n in (reg.get('team_name'), reg.get('lead_name')):
+            if str(n or '').strip():
+                by_name.setdefault(str(n).strip().lower(), rid)
+    scores: Dict[str, float] = {}
+    problems: List[str] = []
+    for no, raw in enumerate(str(text or '').splitlines(), 1):
+        line = raw.strip()
+        if not line:
+            continue
+        sep = '\t' if '\t' in line else (';' if ';' in line else ',')
+        cells = [c.strip().strip('"') for c in line.split(sep)]
+        if len(cells) < 2:
+            problems.append(f"Line {no}: needs a name or email and a score.")
+            continue
+        who, value = cells[0], cells[-1]
+        try:
+            score = float(value)
+        except ValueError:
+            if no == 1:
+                continue   # a header row
+            problems.append(f"Line {no}: “{value[:30]}” isn't a number.")
+            continue
+        if score < 0 or score > 100000:
+            problems.append(f"Line {no}: the score must be between 0 and 100000.")
+            continue
+        rid = by_email.get(who.lower()) or by_name.get(who.lower())
+        if not rid:
+            problems.append(f"Line {no}: no registered team or person matches “{who[:60]}”.")
+            continue
+        scores[rid] = max(score, scores.get(rid, score))
+    return scores, problems

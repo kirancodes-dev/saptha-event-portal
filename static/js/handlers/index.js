@@ -164,4 +164,11 @@ Object.assign(window.SE_H = window.SE_H || {}, {
   "index:54": function (event) { with (document) { with (this.form || {}) { with (this) {
     this.parentElement.style.display='none'
   } } } },
+  // UPG-275: the category section's "See all events" shows every event
+  "index:60": function (event) {
+    var all = document.querySelector('.ftab');
+    if (all) setCategoryFilter('all', all);
+    var events = document.getElementById('events');
+    if (events) events.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  },
 });

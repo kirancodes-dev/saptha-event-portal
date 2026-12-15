@@ -167,10 +167,11 @@ def _ist(day, clock):
 
 # ═══ UPG-197: the login page ═══════════════════════════════════════════════
 
-def test_the_login_page_offers_only_five_roles(real_app):
+def test_the_login_page_offers_the_five_roles_and_volunteer(real_app):
     # UPG-197 hid the older staff roles behind "Other staff role"; the owner
-    # then asked for the five only (UPG-204, 2026-11-06), so the menu has no
-    # other option, group or button
+    # then asked for the five only (UPG-204, 2026-11-06). Volunteer came back
+    # (UPG-300) because volunteers couldn't sign in without it; there's still
+    # no other option, group or button
     flask_app, db = real_app
     page = flask_app.test_client().get('/login').get_data(as_text=True)
     found = re.search(r'<select name="role" id="roleSelect".*?</select>', page, re.S)
@@ -179,8 +180,9 @@ def test_the_login_page_offers_only_five_roles(real_app):
     assert '<optgroup' not in select
     options = re.findall(r'<option value="(\w*)"[^>]*>([^<]+)</option>', select)
     assert options == [('', 'Choose your role...'), ('SuperAdmin', 'Admin'), ('ClubSPOC', 'SPOC'),
-                       ('EventCoordinator', 'Event coordinator'), ('Judge', 'Judge'), ('Student', 'Student')]
-    for gone in ('otherRolesBtn', 'otherRoles', 'Other staff role', 'Volunteer', 'IQACCoordinator', 'DepartmentAdmin'):
+                       ('EventCoordinator', 'Event coordinator'), ('Judge', 'Judge'), ('Student', 'Student'),
+                       ('Volunteer', 'Volunteer')]
+    for gone in ('otherRolesBtn', 'otherRoles', 'Other staff role', 'IQACCoordinator', 'DepartmentAdmin'):
         assert gone not in page, gone
     js = open('static/js/pages/login.js', encoding='utf-8').read()
     assert 'otherRoles' not in js

@@ -799,6 +799,34 @@ def api_transition_event_workflow(event_id):
         return api_error("server_error", str(e), status=500)
 
 
+def _api_event_access(db, event_id, permission):
+    """(event dict or None, allowed) for the token's user on one event, by the
+    same rule the web uses (services_permission.can): staff only on events
+    they own or are assigned to; Super Admin everywhere."""
+    import services_permission
+    doc = db.collection("events").document(str(event_id or "")).get()
+    if not doc.exists:
+        return None, False
+    event = doc.to_dict() or {}
+    event["id"] = doc.id
+    user = {"user_id": g.jwt_user.get("sub", ""), "role": g.jwt_user.get("role", ""), "category": "General"}
+    return event, bool(services_permission.can(user, permission, event, db=db))
+
+
+# States that change a registration's place at the event (cancel, restore,
+# payment, waitlist) are the organisers'; check-in is the door staff's;
+# rounds and results are the judges'.
+_SEAT_STATES = {"applied", "pending_payment", "waitlisted", "confirmed", "cancelled"}
+
+
+def _transition_permission(target_state):
+    if target_state == "checked_in":
+        return ("check_in", "manage_registrations")
+    if target_state in _SEAT_STATES:
+        return ("manage_registrations",)
+    return ("score", "manage_registrations")
+
+
 @api_v1_bp.route("/registrations/<reg_id>/workflow-transition", methods=["POST"])
 @jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer", "Judge", "Volunteer"])
 def api_transition_participant_workflow(reg_id):
@@ -816,6 +844,21 @@ def api_transition_participant_workflow(reg_id):
     db = _db()
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
+
+    reg_doc = db.collection("registrations").document(reg_id).get()
+    if not reg_doc.exists:
+        return api_error("not_found", "Registration not found", status=404)
+    reg_event = (reg_doc.to_dict() or {}).get("event_id")
+    allowed = False
+    for perm in _transition_permission(target_state):
+        event, ok = _api_event_access(db, reg_event, perm)
+        if event is None:
+            return api_error("not_found", "Event not found", status=404)
+        if ok:
+            allowed = True
+            break
+    if not allowed:
+        return api_error("forbidden", "You are not on this event's staff", status=403)
 
     try:
         updated = WorkflowEngine.transition_participant(
@@ -863,10 +906,11 @@ def api_get_ticket_manifest(event_id):
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
 
-    event_doc = db.collection("events").document(event_id).get()
-    if not event_doc.exists:
+    event_data, allowed = _api_event_access(db, event_id, "check_in")
+    if event_data is None:
         return api_error("not_found", "Event not found", status=404)
-    event_data = event_doc.to_dict()
+    if not allowed:
+        return api_error("forbidden", "You are not on this event's staff", status=403)
 
     tickets = []
     try:
@@ -941,6 +985,12 @@ def api_sync_checkin_batch(event_id):
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
 
+    event_data, allowed = _api_event_access(db, event_id, "check_in")
+    if event_data is None:
+        return api_error("not_found", "Event not found", status=404)
+    if not allowed:
+        return api_error("forbidden", "You are not on this event's staff", status=403)
+
     # Sort check-ins chronologically by scanned_at to enforce 'earliest timestamp wins'
     checkins.sort(key=lambda x: x.get("scanned_at", ""))
 
@@ -950,12 +1000,12 @@ def api_sync_checkin_batch(event_id):
 
     for item in checkins:
         token_or_id = item.get("token_or_id") or item.get("ticket_id") or item.get("ticket_code")
-        actor_id = item.get("actor_id") or g.jwt_user.get("sub", "offline_scanner")
+        actor_id = g.jwt_user.get("sub", "offline_scanner")   # never a name the client chose
         if not token_or_id:
             continue
 
         try:
-            res = TicketService.checkin_ticket(db, token_or_id, actor_id=actor_id)
+            res = TicketService.checkin_ticket(db, token_or_id, actor_id=actor_id, event_id=event_id)
             if res["status"] == "success":
                 synced.append({
                     "ticket_id": token_or_id,
@@ -1010,6 +1060,15 @@ def api_submit_score(event_id):
 
     if not registration_id:
         return api_error("missing_fields", "registration_id is required", status=400)
+
+    event_data, allowed = _api_event_access(db, event_id, "score")
+    if event_data is None:
+        return api_error("not_found", "Event not found", status=404)
+    if not allowed:
+        return api_error("forbidden", "You are not a judge of this event", status=403)
+    reg_doc = db.collection("registrations").document(str(registration_id)).get()
+    if not reg_doc.exists or (reg_doc.to_dict() or {}).get("event_id") != event_id:
+        return api_error("not_found", "Registration not found in this event", status=404)
 
     judge_id = g.jwt_user.get("sub", "anonymous_judge")
     judge_name = g.jwt_user.get("name") or judge_id

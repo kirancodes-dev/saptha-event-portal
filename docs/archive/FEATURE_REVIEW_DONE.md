@@ -211,9 +211,10 @@ Traced in code and, where marked, run in the sandbox against three SPOC-created 
 | Seminar | Create from template, approval, free registration (any form, UPG-01), ticket, QR and manual check-in (UPG-02), certificates (UPG-06), attendance export and event report (UPG-03), feedback (UPG-05), calendar; waitlist promotion issues a signed ticket and notification for a newly available free seat (UPG-62); Own type with speaker details (UPG-73) Since 2026-11-02: Live polls and Q&A for checked-in attendees (UPG-160); name badges (UPG-158); share links with sources (UPG-162). | — | — |
 | Workshop | Same as seminar; preset applied (`routes_spoc.py:154`); Own type with trainer, prerequisites, what to bring (UPG-73) | Same; paid workshops: payments are verified safely since BLK-03 and confirmed with Razorpay since UPG-94, not yet run against Razorpay test mode | + UPG-30 |
 | Guest lecture | Same as seminar (no own template); Own type (UPG-73) | Speaker invite and attendance list | Seminar items |
-| Hackathon | Create, judges, project submission page, rubric scoring (UPG-04), leaderboard, QR check-in (UPG-02), winner and participation certificates (UPG-06), team registration with invite codes (UPG-08); Own type: duration, themes, judging criteria, rounds, prizes in the wizard (UPG-73); qualifying rounds with shortlists by top N or cut-off, round history, result emails and the student's round status (UPG-149); one email per new team registration, to the lead, under a daily email limit, with one-time password links (UPG-152); problem statements published after registration, now or at a set time (UPG-190); a submission form the SPOC builds, open between two times, editable until the deadline, with deadline extensions (UPG-191); participants emailed only at registration, for passwords and the final result, the rest on the team's hackathon page with stages, countdowns and updates (UPG-195, UPG-196); each listed member gets one link to confirm and get a login, so they see their own certificate (UPG-207); the college's own certificate design (UPG-206); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | WhatsApp group (link in the registration email) | AI scoring of submissions (UPG-192), the SPOC's ranking and top-N shortlist (UPG-193), the finale and results email (UPG-194); UPG-198, UPG-199 |
-| Sports | Create, registration (teams since UPG-08), leaderboard page, fixtures & standings: knockout and league, results by the SPOC or an assigned coordinator, public fixtures page (UPG-13, tested); tournament and fixtures pages on the design system (UPG-63); Tournament (sport, format, gender category), athletics and e-sports types; a sports meet is a fest with sub-events (UPG-73, UPG-74); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | Whiteboard/Excel replaced | — |
-| Cultural | Template exists (`services_templates.py:494`); judging as hackathon; certificates (UPG-06); Cultural competition (discipline, solo/group, time on stage) and show/concert types; a cultural fest holds them as sub-events (UPG-73, UPG-74) | Slots, judging sheets | — (rubric judging done, UPG-04) |
+| Hackathon | Create, judges, project submission page, rubric scoring (UPG-04), leaderboard, QR check-in (UPG-02), winner and participation certificates (UPG-06), team registration with invite codes (UPG-08); Own type: duration, themes, judging criteria, rounds, prizes in the wizard (UPG-73); its own suggested judging criteria; robotics, CTF, ideathon and design challenge types beside it (UPG-272, UPG-273); qualifying rounds with shortlists by top N or cut-off, round history, result emails and the student's round status (UPG-149); one email per new team registration, to the lead, under a daily email limit, with one-time password links (UPG-152); problem statements published after registration, now or at a set time (UPG-190); a submission form the SPOC builds, open between two times, editable until the deadline, with deadline extensions (UPG-191); participants emailed only at registration, for passwords and the final result, the rest on the team's hackathon page with stages, countdowns and updates (UPG-195, UPG-196); each listed member gets one link to confirm and get a login, so they see their own certificate (UPG-207); the college's own certificate design (UPG-206); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | WhatsApp group (link in the registration email) | AI scoring of submissions (UPG-192), the SPOC's ranking and top-N shortlist (UPG-193), the finale and results email (UPG-194); UPG-198, UPG-199 |
+| Quiz, coding contest, CTF, paper presentation, ideathon, design challenge, project expo, robotics | Own types in the wizard (UPG-73, UPG-273); an online test with a window and shortlist (UPG-290); a challenge board with a public scoreboard (UPG-291); stage scoring with a live board (UPG-292); the submission page for papers, pitches, designs and expos (UPG-293); a public tech events page and a tools page per event (UPG-294); score import from outside platforms (UPG-295) | Outside coding platforms (their scores are imported) | A link to `/tech` from the home page and menu |
+| Sports | Create, registration (teams since UPG-08), leaderboard page, fixtures & standings: knockout and league, results by the SPOC or an assigned coordinator, public fixtures page (UPG-13, tested); sport rules, set-by-set results and a courtside live scorer, FIVB tables, team lists, groups then knockout with third place, a live public page and courts scheduled in one step (UPG-266 to UPG-270); 7 more sports and the sport sets the team size (UPG-271, UPG-274); marathon / walkathon / cyclothon type (UPG-273); a live scorer for goals and points sports (UPG-296); cricket with overs, a ball-by-ball scorer and NRR (UPG-297); athletics heats, finals and a medal table (UPG-298); Swiss chess (UPG-299); tournament and fixtures pages on the design system (UPG-63); Tournament (sport, format, gender category), athletics and e-sports types; a sports meet is a fest with sub-events (UPG-73, UPG-74); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | Whiteboard/Excel replaced | — |
+| Cultural | Template exists (`services_templates.py:494`); judging as hackathon; certificates (UPG-06); Cultural competition (discipline, solo/group, time on stage) and show/concert types; judging criteria suggested per discipline (UPG-272); battle of bands, mime, rangoli disciplines and a fun event / treasure hunt type (UPG-273); a cultural fest holds them as sub-events (UPG-73, UPG-74); running order with slots by draw or by hand (UPG-275), public line-up (UPG-276), backstage timing with penalties (UPG-277), printable judges' sheets (UPG-278), performers' details (UPG-279), special awards and their certificates (UPG-280) | — | — (rubric judging done, UPG-04) |
 | Club activities | Org units can be clubs (`routes_admin.py:812`); Club activity type (UPG-73) | Membership lists, recurring meetings, attendance across the year | Membership not yet listed (activity points ledger done, UPG-11) |
 | Placement drives | Company details, eligibility from the roster (branch, year, CGPA, backlogs) checked at registration, rounds with shortlist/reject notices and per-round exports (UPG-57, tested); Placement drive type with company and eligibility in the wizard (UPG-73) | Company communication | — |
 | FDPs | Faculty-only events: faculty register with designation and institution (UPG-12, tested); hours credited in the ledger and the department export (UPG-11, tested); FDP type: faculty and external by default, resource persons, multi-day dates (UPG-73) Since 2026-11-02: Session check-in with hours per attended session in the ledger (UPG-159). | Faculty registration, multi-day attendance, hours on certificate | Completion certificates with the hours, designation and institution (UPG-130, UPG-131), issued through the one path (UPG-138) |
@@ -5440,3 +5441,271 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   1. The download holds only the filtered, searched teams, with every column and "What to fix".
   2. The WhatsApp message lists each team, its lead's phone and what to fix, and opens WhatsApp.
 - **Tests changed:** none; no tests written or run (owner's instruction). Checked: ruff, the template parses, the script parses.
+
+### Sports for volleyball first, and more kinds of event (owner, 2026-12-13)
+
+#### UPG-266 — Volleyball and other sets sports: set-by-set results, live scoring from the court, FIVB tables
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **Problem:** Owner, 2026-12-13: "make it capable of all possible events … in sports also do the best you can, volleyball is main needed now". A tournament (UPG-13) took one home and away score per match; volleyball needs sets to 25 (15 in the decider) won by 2, best of 3 or 5, a live score during the match and a table by points, set ratio and point ratio.
+- **What was built:** `services_sport_rules.py` (new, pure): a profile per sport (`PROFILES`, `:35`) with its kind (sets, goals or points), sets, points, cap, draws and team-list size; `rules_for` takes the SPOC's choices (best of 1/3/5, set and decider points, cap, FIVB or win/loss points); `check_set` (`:154`) refuses scores the rules don't allow (25-24, 27-24, over the cap); `match_from_sets`, `live_state`, `score_point`, `undo_point`; `match_points` (`:251`, FIVB: 3 for a 3-0/3-1 or 2-0 win, 2/1 after a decider). `services_sports.py`: a tournament stores its `rules`; `record_result` takes sets (tuples or dicts) and works out the score and winner, saves a live score, refuses a level score in a sport without draws and a correction once the next match has started; `score_point` (`:358`) adds or takes back one rally point and ends sets and the match by itself; `standings` (`:467`) ranks sets sports by points, matches won, set ratio, point ratio. Routes (`routes_sports.py:125-210`): result form with set rows, `GET /tournament/<id>/match/<m>/score` (the courtside scorer, `templates/spoc/tournament_scorer.html`: big +1 and Undo buttons per side, sets played, works without a script) and `POST …/point`, for the SPOC and the assigned coordinator. Old tournaments without rules keep working as "Other sport".
+- **Acceptance criteria:**
+  1. ✅ Volleyball defaults and set rules, incl. deuce, the 15-point decider and badminton's cap (`tests/test_volleyball_tournament.py::test_volleyball_defaults_are_best_of_three_to_25_with_a_15_point_decider`, `::test_a_set_must_reach_the_target_with_a_two_point_lead`, `::test_the_deciding_set_is_played_to_15`, `::test_badminton_caps_a_game_at_30`).
+  2. ✅ A match from sets refuses extra and missing sets; a sets sport needs set scores (`::test_a_match_result_from_sets_rejects_extra_and_missing_sets`, `::test_a_sets_sport_needs_set_scores_and_a_tie_cannot_stand_in_volleyball`).
+  3. ✅ Live scoring ends sets and the match, undo works, a finished match can't be scored (`::test_live_scoring_ends_sets_and_the_match_by_itself`).
+  4. ✅ FIVB points and the table by points, set ratio, point ratio (`::test_fivb_points_reward_a_straight_win_more_than_a_tie_break_win`, `::test_the_volleyball_table_ranks_by_points_then_set_and_point_ratio`).
+  5. ✅ Through the routes: a bad set is refused, sets saved, the coordinator scores live, the public page shows it (`::test_set_scores_through_the_result_form_and_the_courtside_scorer`); only event staff score (`::test_only_event_staff_can_score_draw_or_schedule`); an old tournament still works (`::test_an_old_tournament_without_a_sport_still_works`).
+- **Tests changed:** none (`tests/test_sports_tournament.py` passes unchanged).
+
+#### UPG-267 — Team lists for a tournament: players, jersey numbers, captain and libero, checked against the sport
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **Problem:** A team in a tournament was only its registration's name; volleyball scoresheets need each team's players, numbers, captain and liberos.
+- **What was built:** `POST /tournament/<id>/roster/<team>` (`routes_sports.py:269-290`, SPOC or assigned coordinator) saves a list (`services_sports.set_roster`, `:638`); `services_sport_rules.roster_problems` (`:275`) says what's still wrong (size for the sport, numbers 0-99 and unique, exactly one captain, liberos over the limit, a libero as captain) without refusing the save. The staff page's "Team lists" starts each list from the names the team registered.
+- **Acceptance criteria:**
+  1. ✅ The checks (`tests/test_volleyball_tournament.py::test_a_volleyball_team_list_needs_six_players_one_captain_and_a_libero_who_is_not_captain`).
+  2. ✅ The SPOC saves a list and sees what's left to fix (`::test_the_spoc_saves_a_team_list_and_sees_what_is_still_wrong`); others get 403 (`::test_only_event_staff_can_score_draw_or_schedule`).
+- **Tests changed:** none.
+
+#### UPG-268 — Groups, then a knockout, with a third-place match and a podium
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **Problem:** "League then knockout" was a wizard choice with nothing behind it; college volleyball usually plays pools, then semis, a final and a third-place match.
+- **What was built:** `generate(..., 'groups', groups=N, advance=K, third_place=…)` (`services_sports.py:231`) draws the groups by snake seeding and a league in each; `qualifiers_slots` (`:537`) seeds the knockout (A1 v B2, B1 v A2 when it fits, else by rank); `make_knockout` (`:564`, `POST /tournament/<id>/knockout`, SPOC only) once every group match is played; a third-place match is fed by the semi-final losers; `podium` (`:593`) and `champion` ignore the third-place match. The wizard's format is the page's default (`routes_sports.py:55`). The event page passes group tables and the podium (`app.py:995-1055`).
+- **Acceptance criteria:**
+  1. ✅ Groups, the crossover knockout, semi losers to third place, the podium (`tests/test_volleyball_tournament.py::test_groups_then_a_crossover_knockout_with_a_third_place_match`).
+  2. ✅ Through the routes, with the public page's group tables (`::test_auto_schedule_and_knockout_through_the_routes`, `::test_every_tournament_page_renders_mid_tournament`).
+- **Tests changed:** none.
+
+#### UPG-269 — The public fixtures page shows live scores, sets, groups and the podium, and refreshes during a live match
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **Problem:** Spectators and teams follow the fixtures page; it showed a final score and nothing during a match.
+- **What was built:** `templates/includes/_tournament_macros.html` (new: match card with live badge and set scores, standings for sets or goals sports), `templates/includes/tournament.html` ("Live now", podium, points table or group tables, group and knockout matches), `templates/public/tournament_fixtures.html` (refreshes every 20 seconds only while a match is live, says so), styles in `static/css/global.css` (live dot honours reduced motion).
+- **Acceptance criteria:**
+  1. ✅ A live match shows and the page refreshes (`tests/test_volleyball_tournament.py::test_set_scores_through_the_result_form_and_the_courtside_scorer`); group tables and set ratio show (`::test_auto_schedule_and_knockout_through_the_routes`); the event page renders mid-tournament (`::test_every_tournament_page_renders_mid_tournament`).
+- **Tests changed:** none.
+
+#### UPG-270 — Every match gets a time and a court in one step
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **Problem:** With 20 matches on 2 courts, the SPOC typed each match's date, time and venue.
+- **What was built:** `services_sports.auto_schedule` (`:397`, `POST /tournament/<id>/auto-schedule`, SPOC only): from a date, start time, minutes a match and the courts, fills slot by slot in round order; no team plays twice in a slot; a knockout match comes after those that feed it, the third-place match before the final; played or live matches keep their times.
+- **Acceptance criteria:**
+  1. ✅ No team on two courts at once; a date is needed (`tests/test_volleyball_tournament.py::test_auto_schedule_never_puts_a_team_on_two_courts_at_once`).
+  2. ✅ Feeders first, third place before the final (`::test_auto_schedule_plays_feeders_first_and_third_place_before_the_final`); through the route (`::test_auto_schedule_and_knockout_through_the_routes`).
+- **Tests changed:** none.
+
+#### UPG-271 — More sports in the wizard, each scored by its own rules
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **What was built:** `services_event_types.SPORTS` adds beach volleyball, futsal, ball badminton, squash, pickleball, netball and tug of war; each has a profile in `services_sport_rules.PROFILES` (beach volleyball 21/15, squash best of 5 to 11, pickleball to 11, futsal and netball goals, ball badminton and tug of war points without draws). Ball badminton was an alias of badminton (21 points, cap 30), which is a different game; it now has its own profile.
+- **Acceptance criteria:**
+  1. ✅ Every sport in the wizard has rules; the new ones score the right way (`tests/test_event_types_more.py::test_every_sport_in_the_wizard_has_its_own_rules`, `::test_new_sports_score_the_right_way`).
+- **Tests changed:** none.
+
+#### UPG-272 — Each judged kind of event suggests its own judging criteria (and each cultural discipline)
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **What was built:** `services_event_types.TYPE_RUBRICS` (hackathon, quiz, paper presentation, project expo, debate, case, robotics, ideathon, design challenge, cultural) and `CULTURAL_RUBRICS` (every discipline but Other: dance, music, drama, fashion show, art, photography, literary, comedy, film, battle of bands, mime, rangoli) with what judges look for; the wizard's button uses the discipline's set, then the type's, then the group's, and fills the descriptions.
+- **Acceptance criteria:**
+  1. ✅ The criteria exist and reach the wizard page (`tests/test_event_types_more.py::test_judged_types_suggest_their_own_criteria`, `::test_the_wizard_page_carries_the_criteria_for_the_script`). The button itself is browser-only, not run here.
+- **Tests changed:** none.
+
+#### UPG-273 — More kinds of event: robotics, CTF, ideathon, design challenge, fun events, runs and rides
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **What was built:** six types in `services_event_types.TYPES`: robotics competition (robo race, war, line follower, soccer, maze, drones; bot limits, power rules), capture the flag, ideathon / pitch, design challenge (UI/UX, poster, logo, CAD, video), fun event / treasure hunt, marathon / walkathon / cyclothon; and four cultural disciplines (battle of bands, mime / mad ads, rangoli / mehendi).
+- **Acceptance criteria:**
+  1. ✅ Each is created end to end with its details (`tests/test_event_creation.py`, which runs over every type) and sits in its group (`tests/test_event_types_more.py::test_new_event_types_are_in_the_wizard`).
+- **Tests changed:** none.
+
+#### UPG-274 — Picking a sport in the wizard sets the team size to that sport's
+- **Status:** DONE
+- **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
+- **What was built:** `TYPES['sports_tournament']['sport_rosters']` (from the sport profiles) and a change handler in `static/js/pages/spoc__create_event.js` that sets participation and team size (volleyball 6 to 14, beach volleyball 2 to 3) and says so; the SPOC can change it.
+- **Acceptance criteria:**
+  1. ✅ The sizes reach the page (`tests/test_event_types_more.py::test_picking_a_sport_can_set_the_team_size`). The handler is browser-only, not run here.
+- **Tests changed:** none.
+
+#### UPG-275 — A cultural competition has a running order with slots
+- **Status:** DONE
+- **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
+- **Why:** Owner, 2026-12-14: "full college event management" with a separate stream for cultural events; the event-type table listed slots as missing.
+- **What was built:** `services_cultural.build/schedule/sync/move` and `/cultural/<event>/order`, `/times`, `/sync`: a draw of lots with a recorded draw number (the same number gives the same order), registration order or by hand; each act's slot from a start time, minutes per act and a changeover; late registrations join at the end and cancelled ones leave.
+- **Acceptance criteria:**
+  1. ✅ Draw reproducible from its number (`test_a_draw_of_lots_is_reproducible_from_its_number_and_covers_every_act`, `test_the_organiser_makes_a_drawn_running_order_and_only_staff_see_the_stage`).
+  2. ✅ Slots with changeover, bad times refused (`test_registration_order_and_slots_with_changeover`).
+  3. ✅ Moves reslot; new registrations join, cancelled leave (`test_moving_an_act_reslots_the_order_and_new_registrations_join_at_the_end`, `test_new_registrations_are_added_to_the_order_on_request`).
+- **Tests changed:** none.
+
+#### UPG-276 — A public line-up shows who is on stage and who is next
+- **Status:** DONE
+- **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
+- **Why:** Found 2026-12-14: nothing told the audience or the next act what was happening on stage.
+- **What was built:** `/cultural/lineup/<event>` (`templates/public/stage_lineup.html`): on stage now, up next, the full order; reloads every 20 seconds with no script while the show is on; the event page links to it; hidden for drafts.
+- **Acceptance criteria:**
+  1. ✅ On stage and next shown, refresh while live, link on the event page, 404 for a draft (`test_the_public_line_up_shows_who_is_on_and_next_and_awards_only_when_shown`).
+- **Tests changed:** none.
+
+#### UPG-277 — Backstage runs the stage and times each act, with a penalty off the score
+- **Status:** DONE
+- **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
+- **Why:** Found 2026-12-14: the "time on stage" the wizard asks for was never used.
+- **What was built:** `/cultural/<event>/act/<id>/start|finish|no-show|reset|move` (SPOC or assigned coordinator): one act on stage at a time; the time on stage is measured; past the limit and a grace, each started minute costs the set points, kept as the registration's `penalty` and taken off its average judge score in `services_leaderboard.score_of`, so every board agrees.
+- **Acceptance criteria:**
+  1. ✅ One act on stage, next call finishes the last (`test_one_act_on_stage_at_a_time_and_the_next_call_finishes_the_last`).
+  2. ✅ Penalty per started minute after the grace (`test_going_over_the_limit_past_the_grace_costs_points_per_started_minute`, `test_finishing_an_act_records_its_time_and_penalty`).
+  3. ✅ Penalty off the leaderboard score (`test_a_penalty_comes_off_the_average_judge_score_on_every_board`, `test_backstage_runs_the_show_and_a_late_finish_costs_points_on_the_leaderboard`).
+  4. ✅ No-show and undo (`test_a_no_show_loses_its_slot_and_can_be_undone`).
+- **Tests changed:** none.
+
+#### UPG-278 — Judges' printable score sheet in running order
+- **Status:** DONE
+- **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
+- **Why:** Found 2026-12-14: the event-type table listed judging sheets as missing.
+- **What was built:** `/cultural/<event>/score-sheet` (`templates/spoc/stage_score_sheet.html`, `static/css/score_sheet.css`): one row an act in running order, one column a criterion (the event's own, else the discipline's), total and remarks; staff and judges assigned to the event.
+- **Acceptance criteria:**
+  1. ✅ Criteria and order on the sheet, permissions (`test_judges_and_staff_print_the_score_sheet_in_running_order`, `test_the_score_sheet_uses_the_events_criteria_else_the_disciplines`).
+- **Tests changed:** none.
+
+#### UPG-279 — Performers say what they perform
+- **Status:** DONE
+- **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
+- **Why:** Found 2026-12-14: the sound desk and stage crew had no way to get tracks, lengths and props.
+- **What was built:** `/cultural/<event>/entry/<registration>` (`templates/participant/stage_entry.html`) and a My performance button on the student dashboard: title, artist, language, length (checked against the time limit), a track link (https only), accompanists, props; the act's place and slot; locked once on stage. Shown on the stage manager.
+- **Acceptance criteria:**
+  1. ✅ Checked, saved, shown to staff, locked after performing, strangers refused (`test_a_performer_fills_in_what_they_perform_and_strangers_cannot`, `test_performance_details_are_checked_against_the_time_limit_and_the_link`).
+- **Tests changed:** none.
+
+#### UPG-280 — Special awards with their certificates
+- **Status:** DONE
+- **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
+- **Why:** Owner, 2026-12-14: results and certificates for cultural events.
+- **What was built:** Special awards on the stage manager (Best choreography, Best costume, … or any title), one act each, shown on the public line-up when the organiser chooses; Issue certificates gives everyone on the act a special-mention certificate naming the award through `services_certificates.award` (once each).
+- **Acceptance criteria:**
+  1. ✅ Awards set and removed (`test_awards_name_one_act_each_and_can_be_removed`).
+  2. ✅ Certificates for every member, once (`test_a_special_award_becomes_special_mention_certificates_for_the_act`).
+- **Tests changed:** none.
+
+#### UPG-290 — An online test for tech events: MCQ rounds with a time window, negative marks and a shortlist
+- **Status:** DONE
+- **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
+- **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request. A quiz prelim or a coding contest's screening round had no way to run in the app; the SPOC used outside forms.
+- **What was built:** `services_tech_test.py`, `routes_tech_test.py`, `templates/tech/test_manage.html`, `test_intro.html`, `test_take.html`, `test_result.html`, `static/js/pages/tech__test.js`. The SPOC writes questions (one by one or pasted in bulk, with the right option, points and negative marks), sets the window in the event's time zone, a duration, shuffling and whether results show, and publishes. A registered lead or member starts the attempt once per team; answers save as they go; the test submits itself at the deadline (a short grace period counts); the page never carries the answers. Ranking by score then earlier submission; the marks become the round's scores (`tech-online-test`) and the top N go through (`services_rounds.advance_to`); results CSV.
+- **Acceptance criteria:**
+  1. ✅ Questions are added, edited, moved, deleted and pasted in bulk with the skipped blocks explained (`tests/test_tech_test.py::test_parse_bulk_takes_good_blocks_and_explains_skipped_ones`, `::test_staff_can_add_edit_move_and_delete_a_question`).
+  2. ✅ Marking with negative marks never goes below zero (`::test_marking_adds_points_subtracts_negative_marks_and_never_goes_below_zero`).
+  3. ✅ Only the team takes it, inside the window, once; a member continues the lead's attempt (`::test_start_is_refused_before_the_window_and_when_unpublished`, `::test_a_team_member_continues_the_attempt_the_lead_started`, `::test_saving_after_the_deadline_or_after_submitting_is_refused`).
+  4. ✅ Answers never reach the page before submission (`::test_the_page_never_carries_the_answers_before_submission`).
+  5. ✅ Marks feed the leaderboard and the top N go through (`::test_using_the_marks_as_scores_feeds_the_leaderboard`, `::test_sending_the_top_n_through_advances_them_and_eliminates_the_rest`).
+- **Tests:** 21 tests in `tests/test_tech_test.py`.
+- **Tests changed:** none.
+
+#### UPG-291 — A challenge board for coding contests, hackathon side quests and CTFs, with a public scoreboard
+- **Status:** DONE
+- **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
+- **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request. CTF and coding contests had a type in the wizard (UPG-273) but nothing to answer or score.
+- **What was built:** `services_tech_challenges.py`, `routes_tech_challenges.py`, `templates/tech/challenges_manage.html`, `challenges_board.html`, `challenges_scoreboard.html`, `static/js/pages/tech__challenges.js`. The SPOC adds challenges (category, points, the answer kept only as an HMAC hash, case rule), releases them, sets the window and a freeze time. Teams answer from their board; wrong answers say nothing about closeness; tries are limited per minute. Public scoreboard (`/tech/<id>/scoreboard`, also JSON) with ties to the earlier last solve and first blood, hidden after the freeze to the public only; scores pushed as `tech-challenges` and the top N go through; CSV.
+- **Acceptance criteria:**
+  1. ✅ The answer is stored only as a hash and matched by the case rule (`tests/test_tech_challenges.py::test_the_flag_is_kept_only_as_a_hash`, `::test_case_insensitive_by_default_and_case_sensitive_when_set`).
+  2. ✅ Unreleased challenges and answers outside the window are refused (`::test_an_unreleased_challenge_is_refused_and_hidden`, `::test_answers_outside_the_window_are_refused`).
+  3. ✅ Scoreboard order, freeze and no emails on the public page (`::test_scoreboard_order_ties_go_to_the_earlier_last_solve_and_first_blood`, `::test_freeze_hides_later_solves_on_the_public_board_but_staff_see_them`, `::test_the_public_scoreboard_needs_no_login_and_shows_no_emails`).
+  4. ✅ Scores reach the leaderboard and the top N go through (`::test_the_scoreboard_becomes_the_rounds_scores_and_the_leaderboard_ranks_it`, `::test_send_the_top_n_through_eliminates_the_rest`).
+- **Tests:** 22 tests in `tests/test_tech_challenges.py`.
+- **Tests changed:** none.
+
+#### UPG-292 — Stage scoring for quiz finals and robotics runs: a scoring console and a live public board
+- **Status:** DONE
+- **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
+- **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request. A quiz final or robo race was scored on paper and typed in later.
+- **What was built:** `services_tech_quizmaster.py`, `routes_tech_stage.py`, `templates/tech/stage_setup.html`, `stage_console.html`, `stage_board.html`. The SPOC or an assigned coordinator picks the finalists (at least two active registrations of the event), sets point buttons, then adds or takes away points per team and round, with undo; finish and reopen; a public board (`/tech/<id>/stage/board`, refreshes, JSON) with shared ranks for ties; totals pushed as `tech-stage-score`.
+- **Acceptance criteria:**
+  1. ✅ Setup takes only this event's active registrations, at least two (`tests/test_tech_stage.py::test_setup_page_lists_active_registrations_and_needs_two_finalists`, `::test_setup_refuses_a_registration_from_another_event_or_an_inactive_one`).
+  2. ✅ Points, negatives, per-round totals and undo (`::test_points_update_totals_and_the_per_round_split_including_negatives`, `::test_undo_removes_only_the_last_entry`).
+  3. ✅ Only staff and assigned coordinators score (`::test_a_student_gets_403_on_every_staff_route`, `::test_an_assigned_coordinator_can_score_but_an_unassigned_one_cannot`).
+  4. ✅ The public board shows team names and no emails; totals reach the leaderboard (`::test_the_board_is_public_with_team_names_and_no_emails`, `::test_push_writes_stage_scores_that_the_leaderboard_ranks`).
+- **Tests:** 21 tests in `tests/test_tech_stage.py`.
+- **Tests changed:** none.
+
+#### UPG-293 — Paper presentations, ideathons, design challenges and project expos use the submission page
+- **Status:** DONE
+- **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
+- **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request. The submission page (UPG-190, UPG-191) opened for hackathons only, so a paper presentation had nowhere to upload.
+- **What was built:** `services_spoc_panel.kinds` turns the submission tools on for any type whose tools include `submissions` (`services_tech.TOOLS_BY_TYPE`); `routes_hackathon._portal_context` names the page after the event's type; the SPOC panel's link reads "Submissions: problems, form, deadline"; the lead's dashboard links the page.
+- **Acceptance criteria:**
+  1. ✅ A paper presentation's SPOC panel offers the submission page and its lead reaches it, titled for the type (`tests/test_tech_events.py::test_the_spoc_panel_offers_tech_tools_and_the_submission_page_for_a_paper_presentation`, `::test_a_paper_presentation_team_lead_gets_the_submission_page`).
+- **Tests:** Covered in `tests/test_tech_events.py`.
+- **Tests changed:** none.
+
+#### UPG-294 — A tech events page, a tools page per event and links from the dashboards
+- **Status:** DONE
+- **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
+- **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request: a separate place for tech events.
+- **What was built:** `services_tech.py`, `routes_tech.py`, `templates/tech/index.html`, `templates/tech/tools.html`. `/tech` lists listed tech events with their public links (no login); `/tech/<id>/tools` gives the event's staff a card per tool (state, links to share). Each type gets its own tools (hackathon: submissions, test, challenges; coding contest: test, challenges, score import; quiz: test, stage scoring; paper presentation, ideathon, design, project expo: submissions; robotics: stage scoring; CTF: challenges; workshop and club activity: test; a custom event every tool when its category is Technical). The SPOC console links the tools page; the participant dashboard links the test and the challenge board once they're open.
+- **Acceptance criteria:**
+  1. ✅ Each type gets its tools (`tests/test_tech_events.py::test_each_kind_of_event_gets_its_tools`, `::test_a_custom_event_gets_every_tool_only_when_it_is_technical`).
+  2. ✅ `/tech` lists tech events only, without login (`::test_the_tech_events_page_lists_tech_events_only_and_needs_no_login`).
+  3. ✅ The tools page is staff-only and links every tool; the console links it (`::test_the_tools_page_is_for_staff_and_links_every_tool`, `::test_the_spoc_console_links_the_tech_tools`).
+  4. ✅ A member sees the test once published (`::test_a_member_sees_the_online_test_on_their_dashboard_once_it_is_published`).
+- **Tests:** Covered in `tests/test_tech_events.py`. Not linked yet from the home page or the menu (the home page is being redesigned in UPG-275).
+- **Tests changed:** none.
+
+#### UPG-295 — Import scores from an outside coding platform, keeping the judges' scores
+- **Status:** DONE
+- **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
+- **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request. Coding rounds often run on HackerRank or similar; the scores had to be typed in one by one.
+- **What was built:** `services_tech.parse_import` reads pasted lines (comma, tab or semicolon; a header line skipped) matching a lead's or member's email, or a team or lead name, with a score from 0 to 100000; the higher of two for the same team; the unmatched lines listed. `services_tech.push_scores` writes one score per tool key and replaces only that key's old scores, so judges' scores stay. `/tech/<id>/tools/import` (staff only), audit-logged `TECH_SCORES_IMPORTED`.
+- **Acceptance criteria:**
+  1. ✅ Matching and problems reported (`tests/test_tech_events.py::test_import_matches_emails_members_and_team_names_and_reports_the_rest`).
+  2. ✅ Imported scores become the event's and rank on the leaderboard (`::test_imported_platform_scores_become_the_events_scores`).
+  3. ✅ Judges' scores are kept (`::test_push_keeps_the_judges_scores`); a student gets 403 on the import (`::test_the_tools_page_is_for_staff_and_links_every_tool`).
+- **Tests:** Covered in `tests/test_tech_events.py`.
+
+#### UPG-296 — Live scoring for every sport: goals and points with +1/+2/+3 taps, undo and end the match
+- **Status:** DONE
+- **Last verified:** 2026-12-14, on branch `claude/sports-all-events` off `7bc2de0` [T]
+- **Problem:** Found 2026-12-14 for the owner's sports request: only sets sports had a live scorer; football, kabaddi, basketball and the rest took a typed score at the end.
+- **What was built:** `services_sport_live.py` (new): `add` (`:60`) keeps a log of taps per match and the live score from it, `undo` (`:84`), `finish` (`:94`) saves the result through `services_sports.record_result` so a knockout winner moves on; sets sports and cricket are refused (they have their own scorers). `services_sport_rules.INCREMENTS` (`:84`): basketball and kabaddi score 1, 2 or 3, kho-kho 1 or 2, the rest 1. `routes_sports_live.py` (new): `GET /tournament/<id>/match/<m>/live` and `POST …/live/add|undo|finish` (`:66-118`) for the SPOC and the assigned coordinator; `templates/spoc/tournament_live.html`. The tournament page shows a live-scorer button for every sport; the old `/score` page sends non-sets sports here (`routes_sports.py`, `scorer`).
+- **Acceptance criteria:**
+  1. ✅ A goal is +1 and undo takes back the last tap (`tests/test_sports_live_cricket.py::test_a_football_goal_is_plus_one_and_undo_takes_back_the_last_tap`); basketball and kabaddi score 1, 2 or 3 (`::test_basketball_and_kabaddi_score_in_ones_twos_and_threes`).
+  2. ✅ Ending a match saves it and moves the knockout winner on (`::test_ending_a_live_match_saves_it_and_moves_the_knockout_winner_on`); a level basketball league match can't end, a sets sport has its own scorer (`::test_a_basketball_league_match_cant_end_level_and_a_sets_sport_has_its_own_scorer`); a football draw is shared (`::test_a_league_football_draw_is_shared_in_the_table`).
+  3. ✅ Through the pages, staff only (`::test_football_live_scorer_through_the_pages`).
+- **Tests changed:** none.
+
+#### UPG-297 — Cricket: overs and wickets, a ball-by-ball scorer, results in runs or wickets, super over and net run rate
+- **Status:** DONE
+- **Last verified:** 2026-12-14, on branch `claude/sports-all-events` off `7bc2de0` [T]
+- **Problem:** Kinnu (owner), 2026-12-14: "full colllage event management" … "one for tech and one for cultural and one for sports". Cricket was scored like football (one number per side), with no overs, wickets or NRR.
+- **What was built:** the cricket profile scores by `cricket` with 10 overs and 10 wickets by default, 1-50 overs and 1-10 wickets allowed (`services_sport_rules.py`). `services_sport_cricket.py` (new): `parse_overs` (`:50`, 7.3 is 45 balls, 7.6 refused), `innings`, `outcome` (`:93`: "won by 23 runs" or "by 4 wickets (7 balls left)", an unfinished innings is refused unless the overs were reduced), `record` (`:130`), the ball-by-ball scorer (`replay` `:158`, `start`, `ball` `:232` with wides and no-balls as +1 and no legal ball, `end_innings`, `undo` `:269`, `finish_tie` for the super over in a knockout) and `add_nrr` (`:309`: net run rate, all out counts as the full overs). Shared engine, minimal: `services_sports.standings` hands cricket tables to `add_nrr`, and `qualifiers_slots` also sorts by NRR. Routes `POST /tournament/<id>/match/<m>/cricket/start|ball|undo|end-innings|finish|result` (`routes_sports_live.py:121-200`); `templates/spoc/tournament_cricket.html`; a cricket result form and an overs/wickets choice on the tournament page; scores like "142/6 (20 ov)" on cards and the public page.
+- **Acceptance criteria:**
+  1. ✅ Defaults and other lengths (`tests/test_sports_live_cricket.py::test_cricket_defaults_to_ten_overs_and_ten_wickets_and_takes_other_lengths`); overs read the cricket way and impossible ones refused (`::test_overs_are_read_the_cricket_way`, `::test_impossible_overs_are_refused`).
+  2. ✅ Results in runs or wickets, an unfinished innings refused unless reduced, a tied knockout needs the super-over winner (`::test_results_are_said_the_cricket_way`, `::test_an_unfinished_innings_is_refused_unless_the_overs_were_reduced`, `::test_a_tied_knockout_needs_the_super_over_winner`).
+  3. ✅ Ball by ball ends the innings and the match by itself; undo takes back a ball and the toss (`::test_ball_by_ball_scoring_ends_innings_and_match_by_itself`, `::test_undo_takes_back_a_ball_and_the_toss`).
+  4. ✅ NRR ranks teams level on points (`::test_net_run_rate_ranks_teams_level_on_points_and_counts_all_out_as_full_overs`).
+  5. ✅ Through the pages, staff only (`::test_cricket_set_up_result_form_and_live_scorer_through_the_pages`).
+- **Tests changed:** none.
+
+#### UPG-298 — Athletics meets: events, heats with lanes, Q and q to the final, marks, medals and a medal table
+- **Status:** DONE
+- **Last verified:** 2026-12-14, on branch `claude/sports-all-events` off `7bc2de0` [T]
+- **Problem:** Kinnu (owner), 2026-12-14: "full colllage event management" … "one for tech and one for cultural and one for sports". An athletics event could only be set up as a bracket.
+- **What was built:** `services_athletics.py` (new, pure): events from the wizard's disciplines box, track or field by name (`kind_of` `:55`), bibs from 101 and the department from the registration (`people_from` `:80`); `parse_mark` (`:132`: 12.34, 1:02.45, 5.62 m); `draw` (`:246`: heats spread like a snake, fastest seeds in the middle lanes; a field event goes straight to one final); `record_marks` (`:190`, with DNS, DNF, DQ, NM; a heat can't change once the final is drawn); `qualifiers` and `make_final` (`:270-305`: the first N of each heat by place, Q, then the next fastest, q); `final_results` (`:308`, ties share a place and a medal) and `medal_table` (`:323`, golds first, by department). `routes_sport_events.py` (new, `:58-165`): `/athletics/<id>` for staff (set up, settings, draw, marks per heat, final), the public `/athletics/results/<id>` (refreshes while marks come in). The SPOC's dashboard links athletics events here, not to a bracket; the public event page links the results.
+- **Acceptance criteria:**
+  1. ✅ Events and people from the wizard and registrations (`tests/test_athletics_chess.py::test_events_from_the_wizard_box_and_track_or_field_by_name`); marks read and bad ones refused (`::test_marks_are_read_as_times_or_metres`, `::test_impossible_marks_are_refused`).
+  2. ✅ Heats and lanes (`::test_more_runners_than_lanes_run_heats_spread_like_a_snake_with_middle_lanes_first`); Q and q to the final, medals after the final (`::test_the_final_takes_q_by_place_and_q_by_time_and_medals_follow_the_final`); field events and shared places (`::test_field_events_rank_the_longest_mark_first_and_ties_share_a_place`); a set-up that can't fit the final is refused (`::test_a_heat_set_up_that_cant_fit_the_final_is_refused`).
+  3. ✅ Medal table by department (`::test_the_medal_table_counts_golds_first_by_department`).
+  4. ✅ Through the pages: the coordinator enters marks, only the SPOC draws, another SPOC gets 403, the public page shows medals (`::test_an_athletics_meet_through_the_pages`); the dashboard links (`::test_the_spoc_dashboard_links_each_sport_to_its_own_tools`).
+- **Tests changed:** none.
+
+#### UPG-299 — Chess: a Swiss tournament with pairings, byes, results and Buchholz tie-breaks
+- **Status:** DONE
+- **Last verified:** 2026-12-14, on branch `claude/sports-all-events` off `7bc2de0` [T]
+- **Problem:** Kinnu (owner), 2026-12-14: "full colllage event management" … "one for tech and one for cultural and one for sports". Chess could only be a knockout or a round robin, which does not fit 30 players in one day.
+- **What was built:** `services_chess.py` (new, pure): `suggested_rounds` (`:35`), `setup` (`:39`, seeded in registration order unless the SPOC reorders), `pair_next` (`:92`: round 1 top half against bottom half, then by score without rematches, colours balanced, the bye to the lowest player who hasn't had one), `record` (`:144`: 1-0, 0-1, ½-½; only the latest round can change), `standings` (`:163`: points, then Buchholz, then Sonneborn-Berger). `routes_sport_events.py` (`:167-260`): `/chess/<id>` for staff (set up, pair the next round, enter results), the public `/chess/standings/<id>`. The tournament page points chess events here; the dashboard and the public event page link it.
+- **Acceptance criteria:**
+  1. ✅ Round 1 and the bye (`tests/test_athletics_chess.py::test_round_one_pairs_top_half_against_bottom_half_and_an_odd_player_gets_a_bye`); no rematches and no second bye over 5 rounds of 9 (`::test_nobody_meets_the_same_opponent_twice_and_byes_dont_repeat`).
+  2. ✅ A round must be complete before the next; results are checked (`::test_a_round_must_be_complete_before_the_next_is_paired_and_results_are_checked`).
+  3. ✅ The table and Buchholz (`::test_the_top_seed_winning_everything_tops_the_table_and_buchholz_breaks_ties`).
+  4. ✅ Through the pages: starting again needs the box ticked, another SPOC gets 403, the public page shows the round (`::test_a_chess_swiss_through_the_pages`).
+- **Tests changed:** none.

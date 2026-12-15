@@ -78,14 +78,19 @@ def stage(event: dict) -> str:
 def kinds(event: dict) -> dict:
     """Which kind-specific tools the panel shows. An event of no known type
     (made before types, or "custom") shows them all, as before."""
+    import services_tech
     from services_event_types import TYPES, get_type
     spec = get_type(str(event.get('event_type') or ''))
     unknown = spec is TYPES['custom']
+    tech = services_tech.tools(event)   # UPG-294: tech tools, and the submission portal for every type that takes one
     return {
-        'hackathon': unknown or spec is TYPES['hackathon'],
+        'hackathon': unknown or spec is TYPES['hackathon'] or 'submissions' in tech,
+        'tech': bool(tech),
         'rounds': unknown or bool(spec.get('competitive')) or spec.get('group') in ('competition', 'cultural'),
         'sports': spec.get('group') == 'sports' or event.get('category') == 'Sports' or bool(event.get('tournament')),
         'placement': bool(spec.get('placement')) or bool(event.get('is_placement')),
+        # The stage manager (UPG-275): a cultural competition, or any event with a running order
+        'cultural': spec is TYPES['cultural_competition'] or bool(event.get('stage')),
     }
 
 

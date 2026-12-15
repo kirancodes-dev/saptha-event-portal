@@ -328,6 +328,26 @@ def submitted_members(form, lead_email: str, hi: int):
     return members, ''
 
 
+def on_a_team_for(event_id: str, emails) -> str:
+    """The first of emails already leading or listed on a live registration for
+    the event, else '' (QA Q-08: one person, one team per competition)."""
+    from services_registration_edit import cancelled
+    wanted = {str(e or '').strip().lower() for e in emails if str(e or '').strip()}
+    if not wanted:
+        return ''
+    for d in db.collection('registrations').where('event_id', '==', event_id).stream():
+        r = d.to_dict() or {}
+        if cancelled(r):
+            continue
+        people = {str(r.get('lead_email') or '').strip().lower()}
+        people |= {str((m or {}).get('email') or '').strip().lower() for m in r.get('members') or []
+                   if isinstance(m, dict)}
+        hit = wanted & people
+        if hit:
+            return sorted(hit)[0]
+    return ''
+
+
 def new_team_code(db_client) -> str:
     """A 6-character invite code no other registration uses."""
     import secrets
@@ -692,7 +712,7 @@ def _organiser_for(event_id: str, event: dict) -> bool:
 
 
 @forms_bp.route('/register/<event_id>')
-@limiter.limit("60 per hour")
+@limiter.limit("600 per hour")   # per IP, and a whole campus shares one Wi-Fi NAT IP
 def registration_page(event_id):
     # Fetch event
     event_doc = db.collection('events').document(event_id).get()
@@ -722,7 +742,7 @@ def registration_page(event_id):
                .where(filter=FieldFilter('event_id',   '==', event_id))
                .where(filter=FieldFilter('lead_email', '==', session['user_id']))
                .limit(1).stream())
-        is_registered = any(q)
+        is_registered = any(q) or bool(on_a_team_for(event_id, [session['user_id']]))
 
     # The event's form, plus team fields from its team limits (UPG-08)
     schema = registration_schema(event_id, event)
@@ -803,7 +823,7 @@ def _ticket_types_offered(event, event_id):
 # 4. SUBMIT FORM
 # =========================================================
 @forms_bp.route('/submit/<event_id>', methods=['POST'])
-@limiter.limit("20 per hour", exempt_when=_adding_by_hand)   # a SPOC adds many teams (UPG-244)
+@limiter.limit("200 per hour", exempt_when=_adding_by_hand)   # per IP (one campus NAT); a SPOC adding many teams is exempt (UPG-244)
 def submit_form(event_id):
     sub_key = ''
     organiser = False
@@ -932,6 +952,13 @@ def submit_form(event_id):
                 return redirect(form_url)
             flash("🚫 You have already registered for this event.", "warning")
             return redirect('/')
+        taken = on_a_team_for(event_id, [email] + [m.get('email') for m in (team_members or [])])
+        if taken:
+            if taken == email and not organiser:
+                flash("🚫 You're already on a team for this event, so you can't register another one.", "warning")
+                return redirect('/')
+            flash(f"{taken} is already on a team for this event; each person can be on one team only.", "danger")
+            return redirect(form_url)
 
         # DPDP: nobody is registered, and no account is created, without
         # agreeing to the privacy notice (UPG-22)

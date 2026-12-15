@@ -1756,14 +1756,19 @@ h1, h2, h3, h4, h5, h6 {
                   </div>
                 </div>
               </div>
-              {% if kinds.hackathon or kinds.rounds or kinds.placement or kinds.sports %}
+              {% if kinds.hackathon or kinds.rounds or kinds.placement or kinds.sports or kinds.tech %}
               <div class="col-md-6">
                 <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
                   <h5 class="tool-group-title">For this kind of event</h5>
                   <div class="d-flex flex-column gap-2">
                     {% if kinds.hackathon %}
                     <a href="/spoc/hackathon/{{ event.id }}" class="action-btn btn-blue-outline justify-content-start">
-                      <i class="fas fa-code"></i> Run hackathon: problems, submissions, deadline
+                      <i class="fas fa-code"></i> Submissions: problems, form, deadline
+                    </a>
+                    {% endif %}
+                    {% if kinds.tech %}
+                    <a href="/tech/{{ event.id }}/tools" class="action-btn btn-blue-outline justify-content-start" data-tech-tools>
+                      <i class="fas fa-microchip"></i> Tech tools: online test, challenges, stage scoring
                     </a>
                     {% endif %}
                     {% if kinds.rounds %}
@@ -1777,8 +1782,25 @@ h1, h2, h3, h4, h5, h6 {
                     </a>
                     {% endif %}
                     {% if kinds.sports %}
+                    {% if event.event_type != 'athletics' %}
                     <a href="/tournament/{{ event.id }}" class="action-btn btn-outline justify-content-start">
                       <i class="fas fa-medal"></i> Sports Tournament: Fixtures &amp; Standings
+                    </a>
+                    {% endif %}
+                    {% if event.event_type in ('athletics', 'run_ride') or event.athletics %}
+                    <a href="/athletics/{{ event.id }}" class="action-btn btn-outline justify-content-start">
+                      <i class="fas fa-person-running"></i> Athletics: Heats, Finals &amp; Medals
+                    </a>
+                    {% endif %}
+                    {% if (event.details or {}).sport == 'Chess' or event.chess %}
+                    <a href="/chess/{{ event.id }}" class="action-btn btn-outline justify-content-start">
+                      <i class="fas fa-chess"></i> Chess: Swiss Rounds &amp; Standings
+                    </a>
+                    {% endif %}
+                    {% endif %}
+                    {% if kinds.cultural %}
+                    <a href="/cultural/{{ event.id }}" class="action-btn btn-outline justify-content-start">
+                      <i class="fas fa-masks-theater"></i> Stage Manager: Running Order, Timing &amp; Awards
                     </a>
                     {% endif %}
                   </div>

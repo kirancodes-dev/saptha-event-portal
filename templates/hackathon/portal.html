@@ -1,7 +1,7 @@
 {% extends "base_classic.html" %}
 {#- The registered team's hackathon page (UPG-196): stages, problem statements,
     the submission form, updates and the team. Polls every 60 seconds. -#}
-{% block title %}{{ event.title }} — Hackathon{% endblock %}
+{% block title %}{{ event.title }} — {{ kind_name }}{% endblock %}
 {% block page_title %}{{ event.title }}{% endblock %}
 {% block page_sub %}Team <strong>{{ reg.team_name or reg.lead_name }}</strong> · this page is where every update appears{% endblock %}
 {% block page_actions %}<a href="/participant/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Dashboard</a>{% endblock %}
@@ -37,7 +37,7 @@
 
   {% if group_link %}
   <div class="hk-wa">
-    <div><strong><i class="fab fa-whatsapp" aria-hidden="true"></i> Join the hackathon's WhatsApp group</strong><br>
+    <div><strong><i class="fab fa-whatsapp" aria-hidden="true"></i> Join the event's WhatsApp group</strong><br>
       <span class="text-muted small">Quick announcements come there; everything official is on this page.</span></div>
     <a class="btn btn-success" href="{{ group_link }}" target="_blank" rel="noopener noreferrer">Join WhatsApp group</a>
   </div>
@@ -128,7 +128,7 @@
       <section class="hk-card" id="submission" aria-labelledby="subHead">
         <h2 id="subHead"><i class="fas fa-upload" aria-hidden="true"></i> Submission</h2>
         {% if reg.is_eliminated and window != 'closed' %}
-          <p class="text-muted mb-0">Submissions are closed to your team: it is no longer in the hackathon.</p>
+          <p class="text-muted mb-0">Submissions are closed to your team: it is no longer in the competition.</p>
         {% elif window == 'not_set' %}
           <p class="text-muted mb-0">The organisers haven't opened submissions yet. The form will appear here.</p>
         {% elif window == 'not_open' %}
@@ -139,7 +139,7 @@
           <div class="hk-open"><i class="fas fa-clock" aria-hidden="true"></i> Closes <strong>{{ closes }}</strong> · <span class="hk-countdown" data-countdown="{{ closes_iso }}"></span>
             {% if submission %}<br><span class="small">Submitted {{ show(submission.updated_at) }}. You can edit it until the deadline.</span>{% endif %}</div>
           {% if reg.is_eliminated %}
-            <p class="text-muted">Your team is no longer in the hackathon.</p>
+            <p class="text-muted">Your team is no longer in the competition.</p>
           {% else %}
           <form method="POST" action="/hackathon/{{ event.id }}/submit" enctype="multipart/form-data">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

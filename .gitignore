@@ -80,3 +80,5 @@ test_event_id.txt
 
 # Integrity-checked copies of the CDN files, for browser tests (tests/headless.py)
 tests/.cdn-cache/
+# scripts/record_demo.py's videos
+demo/

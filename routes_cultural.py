@@ -1,0 +1,336 @@
+"""
+routes_cultural.py — running a cultural competition (UPG-275 to UPG-279).
+
+/cultural/<event_id> is the stage manager. The SPOC (whoever may edit the
+event) makes the running order (a draw of lots, registration order or by
+hand) with each act's slot, sets the time penalty and names the special
+awards. The SPOC or an assigned coordinator (whoever may manage the event's
+registrations) runs the stage from backstage: on stage, done, no-show, and
+moves acts up or down; the time on stage and any penalty are recorded.
+
+/cultural/<event_id>/score-sheet is the judges' printable sheet, act by act in
+running order with the event's criteria; judges assigned to the event and
+staff may open it. /cultural/<event_id>/entry/<registration id> is where a
+performer says what they perform. /cultural/lineup/<event_id> is the public
+running order with who is on stage now and who is next (it refreshes itself
+while the show is on), and the special awards once the organiser shows them.
+"""
+from flask import Blueprint, abort, flash, redirect, render_template, request, session
+
+from models import db
+from utils import log_action, login_required
+
+cultural_bp = Blueprint('cultural', __name__, url_prefix='/cultural')
+
+
+def _event(event_id):
+    doc = db.collection('events').document(event_id).get()
+    if not doc.exists:
+        abort(404)
+    return dict(doc.to_dict() or {}, id=event_id)
+
+
+def _allowed(event, *permissions):
+    from services_permission import can
+    return any(can(session, p, event, db=db) for p in permissions)
+
+
+def _save(event_id, stage):
+    db.collection('events').document(event_id).update({'stage': stage})
+
+
+def _back(event_id, anchor=''):
+    return redirect(f'/cultural/{event_id}' + (f'#{anchor}' if anchor else ''))
+
+
+def _set_penalty(reg_id, penalty):
+    db.collection('registrations').document(reg_id).update({'penalty': float(penalty or 0)})
+
+
+@cultural_bp.route('/<event_id>')
+@login_required
+def manage(event_id):
+    import services_cultural as sc
+    event = _event(event_id)
+    if not _allowed(event, 'edit_event', 'manage_registrations'):
+        abort(403)
+    stage = event.get('stage') or {}
+    people = sc.performers(db, event_id)
+    in_order = {a['id'] for a in stage.get('acts') or []}
+    return render_template('spoc/stage.html', event=event, stage=stage, sc=sc,
+                           performers={p['id']: p for p in people},
+                           not_in_order=[p for p in people if p['id'] not in in_order],
+                           missing=[a for a in stage.get('acts') or [] if a['id'] not in {p['id'] for p in people}],
+                           nn=sc.now_next(stage), limit=sc.time_limit_seconds(event),
+                           discipline=sc.discipline(event), criteria=sc.criteria(event),
+                           can_setup=_allowed(event, 'edit_event'),
+                           can_certify=_allowed(event, 'issue_certificates'))
+
+
+@cultural_bp.route('/<event_id>/order', methods=['POST'])
+@login_required
+def make_order(event_id):
+    import services_cultural as sc
+    event = _event(event_id)
+    if not _allowed(event, 'edit_event'):
+        abort(403)
+    old = event.get('stage') or {}
+    if old.get('acts') and request.form.get('confirm_replace') != 'yes':
+        flash("There is a running order already. Tick the box to replace it.", "warning")
+        return _back(event_id, 'setup')
+    if any(a.get('status') in ('on_stage', 'done') for a in old.get('acts') or []) \
+            and request.form.get('confirm_replace') == 'yes' and request.form.get('confirm_started') != 'yes':
+        flash("Some acts have performed already. Tick both boxes to start the order again.", "warning")
+        return _back(event_id, 'setup')
+    try:
+        stage = sc.build(sc.performers(db, event_id), request.form.get('method', ''),
+                         seed=request.form.get('seed', ''), date=request.form.get('date') or event.get('date') or '',
+                         start=request.form.get('start', ''),
+                         minutes=request.form.get('minutes') or (sc.time_limit_seconds(event) / 60 or 0),
+                         changeover=request.form.get('changeover', 2), old=old)
+    except sc.StageError as exc:
+        flash(str(exc), "warning")
+        return _back(event_id, 'setup')
+    for a in old.get('acts') or []:            # a fresh order starts with no penalties
+        if a.get('penalty'):
+            _set_penalty(a['id'], 0)
+    _save(event_id, stage)
+    how = sc.ORDER_METHODS[stage['order_method']].lower()
+    log_action(db, "STAGE_ORDER", f"{session.get('user_id')} made the running order of {event_id} by {how}"
+                                  + (f" (draw {stage['seed']})" if stage.get('seed') else ''))
+    flash(f"Running order made for {len(stage['acts'])} acts by {how}."
+          + (f" Draw number {stage['seed']}: the same number always gives the same order." if stage.get('seed')
+             else ''), "success")
+    return _back(event_id, 'order')
+
+
+@cultural_bp.route('/<event_id>/times', methods=['POST'])
+@login_required
+def times(event_id):
+    import services_cultural as sc
+    event = _event(event_id)
+    if not _allowed(event, 'edit_event'):
+        abort(403)
+    stage = event.get('stage') or {}
+    if not stage.get('acts'):
+        flash("Make the running order first.", "warning")
+        return _back(event_id, 'setup')
+    try:
+        stage = sc.schedule(stage, date=request.form.get('date', ''), start=request.form.get('start', ''),
+                            minutes=request.form.get('minutes', 0), changeover=request.form.get('changeover', 2))
+    except sc.StageError as exc:
+        flash(str(exc), "warning")
+        return _back(event_id, 'setup')
+    _save(event_id, stage)
+    flash("Slots updated." if stage.get('start') else "Slots cleared.", "success")
+    return _back(event_id, 'order')
+
+
+@cultural_bp.route('/<event_id>/sync', methods=['POST'])
+@login_required
+def sync(event_id):
+    import services_cultural as sc
+    event = _event(event_id)
+    if not _allowed(event, 'edit_event', 'manage_registrations'):
+        abort(403)
+    stage, added, removed = sc.sync(event.get('stage') or {}, sc.performers(db, event_id))
+    _save(event_id, stage)
+    parts = []
+    if added:
+        parts.append(f"Added at the end: {', '.join(added)}.")
+    if removed:
+        parts.append(f"Taken out (cancelled): {', '.join(removed)}.")
+    flash(' '.join(parts) or "The running order already matches the registrations.", "success")
+    return _back(event_id, 'order')
+
+
+@cultural_bp.route('/<event_id>/rules', methods=['POST'])
+@login_required
+def rules(event_id):
+    import services_cultural as sc
+    event = _event(event_id)
+    if not _allowed(event, 'edit_event'):
+        abort(403)
+    stage = sc.set_rules(event.get('stage') or {}, request.form.get('grace_seconds'),
+                         request.form.get('penalty_per_minute'))
+    _save(event_id, stage)
+    flash("Time rules saved. They apply to acts that finish from now on.", "success")
+    return _back(event_id, 'setup')
+
+
+@cultural_bp.route('/<event_id>/act/<act_id>/<action>', methods=['POST'])
+@login_required
+def act(event_id, act_id, action):
+    import services_cultural as sc
+    event = _event(event_id)
+    if action not in ('start', 'finish', 'no-show', 'reset', 'move'):
+        abort(404)
+    if not _allowed(event, 'edit_event', 'manage_registrations'):
+        abort(403)
+    stage = event.get('stage') or {}
+    limit = sc.time_limit_seconds(event)
+    who = session.get('user_id')
+    try:
+        if action == 'start':
+            stage, finished = sc.start_act(stage, act_id, limit)
+            if finished:
+                _set_penalty(finished['id'], finished.get('penalty', 0))
+            name = stage['acts'][sc.position_of(stage, act_id) - 1]['name']
+            msg = f"{name} is on stage." + (f" {finished['name']} finished in "
+                                            f"{sc.duration_text(finished['seconds'])}." if finished else '')
+        elif action == 'finish':
+            stage, done = sc.finish_act(stage, act_id, limit)
+            _set_penalty(act_id, done.get('penalty', 0))
+            msg = f"{done['name']} finished in {sc.duration_text(done['seconds'])}."
+            if done.get('penalty'):
+                msg += f" Over the time limit by {sc.duration_text(done['overrun'])}: {done['penalty']:g} points off."
+        elif action == 'no-show':
+            stage = sc.no_show(stage, act_id)
+            _set_penalty(act_id, 0)
+            msg = "Marked as a no-show."
+        elif action == 'reset':
+            stage = sc.reset(stage, act_id)
+            _set_penalty(act_id, 0)
+            msg = "Act set back to waiting."
+        else:
+            position = request.form.get('position', '')
+            current = sc.position_of(stage, act_id) or 1
+            target = {'up': current - 1, 'down': current + 1}.get(request.form.get('direction', ''))
+            if target is None:
+                try:
+                    target = int(position)
+                except ValueError:
+                    raise sc.StageError("Enter the act's new place as a number.")
+            stage = sc.move(stage, act_id, target)
+            msg = "Running order updated."
+    except sc.StageError as exc:
+        flash(str(exc), "warning")
+        return _back(event_id, f'act-{act_id}')
+    _save(event_id, stage)
+    log_action(db, "STAGE_ACT", f"{who} {action} {act_id} at {event_id}")
+    flash(msg, "success")
+    return _back(event_id, 'now' if action in ('start', 'finish') else f'act-{act_id}')
+
+
+@cultural_bp.route('/<event_id>/awards', methods=['POST'])
+@login_required
+def awards(event_id):
+    import services_cultural as sc
+    event = _event(event_id)
+    if not _allowed(event, 'edit_event', 'publish_results'):
+        abort(403)
+    stage = event.get('stage') or {}
+    if request.form.get('show') in ('yes', 'no'):
+        stage = dict(stage, awards_public=request.form.get('show') == 'yes')
+        flash("Special awards are now on the public line-up." if stage['awards_public']
+              else "Special awards are hidden from the public line-up.", "success")
+    else:
+        try:
+            stage = sc.set_award(stage, request.form.get('title', ''), request.form.get('act', ''))
+        except sc.StageError as exc:
+            flash(str(exc), "warning")
+            return _back(event_id, 'awards')
+        flash("Award saved." if request.form.get('act') else "Award removed.", "success")
+    _save(event_id, stage)
+    return _back(event_id, 'awards')
+
+
+@cultural_bp.route('/<event_id>/awards/certificates', methods=['POST'])
+@login_required
+def award_certificates(event_id):
+    """Special-mention certificates, naming the award, for everyone on the act that won it."""
+    import services_certificates as certs
+    import services_cultural as sc
+    event = _event(event_id)
+    if not _allowed(event, 'issue_certificates'):
+        abort(403)
+    title = request.form.get('title', '')
+    award = next((a for a in sc.awards_named(event.get('stage') or {}) if a['title'] == title), None)
+    if award is None:
+        flash("Choose an award that has been given.", "warning")
+        return _back(event_id, 'awards')
+    issued, had, problems = 0, 0, []
+    for person in certs.registered_people(db, event_id):
+        if person['reg_id'] != award['id']:
+            continue
+        try:
+            cert = certs.award(db, event_id, person['person_key'], 'special_mention',
+                               f"for {award['title']} in", session.get('user_id', ''))
+        except certs.CertificateError as exc:
+            problems.append(str(exc))
+            break
+        if cert:
+            issued += 1
+        else:
+            had += 1
+    if problems:
+        flash(problems[0], "warning")
+    else:
+        flash(f"{award['title']}: {issued} certificate(s) issued and emailed"
+              + (f", {had} already had one." if had else "."), "success")
+    return _back(event_id, 'awards')
+
+
+@cultural_bp.route('/<event_id>/score-sheet')
+@login_required
+def score_sheet(event_id):
+    import services_cultural as sc
+    event = _event(event_id)
+    if not _allowed(event, 'edit_event', 'manage_registrations', 'score'):
+        abort(403)
+    stage = event.get('stage') or {}
+    people = {p['id']: p for p in sc.performers(db, event_id)}
+    acts = [a for a in stage.get('acts') or [] if a['status'] != 'no_show'] or \
+           [sc._act(p) for p in people.values()]
+    return render_template('spoc/stage_score_sheet.html', event=event, acts=acts, performers=people,
+                           criteria=sc.criteria(event), discipline=sc.discipline(event),
+                           total=sum(c[1] for c in sc.criteria(event)), limit=sc.time_limit_seconds(event))
+
+
+@cultural_bp.route('/<event_id>/entry/<reg_id>', methods=['GET', 'POST'])
+@login_required
+def entry(event_id, reg_id):
+    import services_cultural as sc
+    event = _event(event_id)
+    doc = db.collection('registrations').document(reg_id).get()
+    reg = doc.to_dict() or {} if doc.exists else None
+    if reg is None or reg.get('event_id') != event_id:
+        abort(404)
+    if not (sc.can_edit_entry(reg, session.get('user_id')) or _allowed(event, 'edit_event', 'manage_registrations')):
+        abort(403)
+    limit = sc.time_limit_seconds(event)
+    stage = event.get('stage') or {}
+    act_ = next((a for a in stage.get('acts') or [] if a['id'] == reg_id), None)
+    if request.method == 'POST':
+        if act_ and act_.get('status') in ('on_stage', 'done'):
+            flash("You have performed already, so these details can't change now.", "warning")
+            return redirect(f'/cultural/{event_id}/entry/{reg_id}')
+        try:
+            performance = sc.performance_from_form(request.form, limit)
+        except sc.StageError as exc:
+            flash(str(exc), "warning")
+            return render_template('participant/stage_entry.html', event=event, reg=reg, reg_id=reg_id,
+                                   p=request.form, limit=limit, act=act_, sc=sc,
+                                   position=sc.position_of(stage, reg_id)), 400
+        db.collection('registrations').document(reg_id).update({'performance': performance})
+        log_action(db, "STAGE_ENTRY", f"{session.get('user_id')} saved the performance of {reg_id} at {event_id}")
+        flash("Performance details saved. The organisers can see them now.", "success")
+        return redirect(f'/cultural/{event_id}/entry/{reg_id}')
+    return render_template('participant/stage_entry.html', event=event, reg=reg, reg_id=reg_id,
+                           p=reg.get('performance') or {}, limit=limit, act=act_, sc=sc,
+                           position=sc.position_of(stage, reg_id))
+
+
+@cultural_bp.route('/lineup/<event_id>')
+def lineup(event_id):
+    """The public running order: no login needed."""
+    import services_cultural as sc
+    event = _event(event_id)
+    if str(event.get('status') or '').lower() in ('draft', 'pending_approval', 'rejected'):
+        abort(404)
+    stage = event.get('stage') or {}
+    nn = sc.now_next(stage)
+    return render_template('public/stage_lineup.html', event=event, stage=stage, nn=nn, sc=sc,
+                           live=bool(nn['on_stage']) or (0 < nn['done'] < nn['total']),
+                           awards=sc.awards_named(stage) if stage.get('awards_public') else [],
+                           discipline=sc.discipline(event))

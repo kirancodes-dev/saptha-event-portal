@@ -1,0 +1,64 @@
+{% extends "base_classic.html" %}
+{#- The courtside scorer for a sets match (UPG-267): one tap per rally point, works on a phone, no script. -#}
+{% block title %}Score {{ m.label or m.id }} — {{ event.title }}{% endblock %}
+{% block page_title %}{{ rules.name }} · {{ m.label or ('Round ' ~ m.round) }}{% endblock %}
+{% block page_sub %}{{ event.title }} · Match {{ m.id|upper }}{% if m.venue %} · {{ m.venue }}{% endif %} · best of {{ rules.best_of }}{% endblock %}
+{% block page_actions %}
+<a href="/tournament/{{ event.id }}#{{ m.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> All matches</a>
+{% endblock %}
+
+{% block content %}
+<div class="scorer">
+  {% if m.status == 'played' %}
+  <div class="alert alert-success" role="status">
+    <strong>Match over.</strong> {{ names.get(m.winner, m.winner) }} win {{ [m.home_score, m.away_score]|max }}-{{ [m.home_score, m.away_score]|min }}.
+    To change a set, use "Correct the result" on the matches page.
+  </div>
+  {% else %}
+  <p class="text-center mb-2" aria-live="polite">
+    <strong>Set {{ set_no }}</strong>{% if target %} · to {{ target }}, win by {{ rules.win_by }}{% if rules.cap %}, cap {{ rules.cap }}{% endif %}{% endif %}
+    {% if set_no == rules.best_of and rules.best_of > 1 %} · <span class="match-live">Deciding set</span>{% endif %}
+  </p>
+  {% endif %}
+
+  <div class="scorer__board mb-3">
+    {% for side in ('home', 'away') %}
+    <div class="scorer__side">
+      <div class="scorer__name">{{ names.get(m[side], m[side]) }}</div>
+      <div class="scorer__points" aria-label="{{ names.get(m[side], m[side]) }}: {{ current[side] }} points in this set">{{ current[side] }}</div>
+      <div class="scorer__sets">Sets won: <strong>{{ state.home_sets if side == 'home' else state.away_sets }}</strong></div>
+      {% if m.status != 'played' %}
+      <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/point" class="mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="side" value="{{ side }}">
+        <button type="submit" class="btn btn-primary scorer__add">+1 <span class="visually-hidden">point to {{ names.get(m[side], m[side]) }}</span></button>
+      </form>
+      <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/point" class="mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="side" value="{{ side }}">
+        <input type="hidden" name="undo" value="yes">
+        <button type="submit" class="btn btn-sm btn-outline-secondary w-100">Undo a point</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if finished %}
+  <div class="card">
+    <div class="card-body">
+      <h2 class="h6">Sets played</h2>
+      <table class="table table-sm mb-0 table-tight">
+        <thead><tr><th scope="col">Set</th><th scope="col">{{ names.get(m.home, m.home) }}</th><th scope="col">{{ names.get(m.away, m.away) }}</th></tr></thead>
+        <tbody>
+        {% for s in finished %}
+        <tr><td>{{ loop.index }}</td><td{% if s.home > s.away %} class="fw-bold"{% endif %}>{{ s.home }}</td><td{% if s.away > s.home %} class="fw-bold"{% endif %}>{{ s.away }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+  <p class="small text-muted mt-3">Each tap saves at once and shows on the public fixtures page. A set ends by itself at {{ rules.set_points }}{% if rules.best_of > 1 %} ({{ rules.decider_points }} in the deciding set){% endif %} with a {{ rules.win_by }}-point lead, and the match ends when a side has won {{ rules.best_of // 2 + 1 }} set{{ 's' if rules.best_of > 1 }}.</p>
+</div>
+{% endblock %}

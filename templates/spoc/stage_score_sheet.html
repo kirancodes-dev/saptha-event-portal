@@ -1,0 +1,32 @@
+{% extends "layouts/fullscreen.html" %}
+{#- The judges' printable score sheet (UPG-278): one row an act, in running order, one column a criterion. -#}
+{% block head %}
+<meta name="robots" content="noindex, nofollow">
+<title>Score sheet — {{ event.title }} | SapthaEvent</title>
+<link rel="stylesheet" href="/static/css/score_sheet.css">
+{% endblock %}
+{% block body %}
+<header class="sheet-head">
+  <h1>{{ event.title }}</h1>
+  <p>Judge's score sheet{% if discipline %} · {{ discipline }}{% endif %}{% if event.date %} · {{ event.date }}{% endif %}{% if limit %} · Time on stage {{ limit // 60 }}:{{ '%02d'|format(limit % 60) }}{% endif %}</p>
+  <p class="judge-line">Judge: ______________________________ &nbsp; Signature: ______________________</p>
+</header>
+<table>
+  <caption>Score each criterion out of its maximum. Total out of {{ '%g'|format(total) }}.</caption>
+  <thead>
+    <tr><th scope="col">#</th><th scope="col">Slot</th><th scope="col">Act</th><th scope="col">Performing</th>
+    {% for name, mx in criteria %}<th scope="col">{{ name }}<br><small>/ {{ '%g'|format(mx) }}</small></th>{% endfor %}
+    <th scope="col">Total<br><small>/ {{ '%g'|format(total) }}</small></th><th scope="col">Remarks</th></tr>
+  </thead>
+  <tbody>
+  {% for a in acts %}
+  {% set perf = (performers.get(a.id) or {}).get('performance') or {} %}
+    <tr><td>{{ loop.index }}</td><td>{{ a.slot or '' }}</td><td><strong>{{ a.name }}</strong></td><td>{{ perf.title or '' }}</td>
+    {% for c in criteria %}<td class="blank"></td>{% endfor %}<td class="blank"></td><td class="remarks"></td></tr>
+  {% else %}
+    <tr><td colspan="{{ criteria|length + 6 }}">No acts yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="foot">Enter the same marks online on the judge's page so the leaderboard and certificates follow. Printed from SapthaEvent.</p>
+{% endblock %}

@@ -1,0 +1,152 @@
+{% extends "base_classic.html" %}
+{#- An athletics meet (UPG-298): events, entrants, heats and lanes, marks, finals and medals. -#}
+{% block title %}Athletics — {{ event.title }}{% endblock %}
+{% block page_title %}Athletics meet{% endblock %}
+{% block page_sub %}{{ event.title }} · Confirmed athletes: <strong>{{ registered }}</strong>{% if meet.disciplines %} · Events: <strong>{{ meet.disciplines|length }}</strong>{% endif %}{% endblock %}
+{% block page_actions %}
+<a href="/spoc/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Console</a>
+<a href="/athletics/results/{{ event.id }}" class="btn btn-outline-primary" target="_blank" rel="noopener"><i class="fas fa-external-link-alt" aria-hidden="true"></i> Public results page</a>
+{% endblock %}
+
+{% macro who(pid) -%}
+{%- set p = people.get(pid, {}) -%}
+<span class="badge bg-light text-dark border me-1">{{ p.bib }}</span>{{ p.name or pid }}{% if p.team %} <span class="small text-muted">· {{ p.team }}</span>{% endif %}
+{%- endmacro %}
+
+{% block content %}
+{% if meet.disciplines %}
+<nav class="card mb-3" aria-label="Events">
+  <div class="card-body py-2 small d-flex flex-wrap gap-3">
+    {% for d in meet.disciplines %}<a href="#{{ d.id }}">{{ d.name }} <span class="text-muted">({{ ath.progress(d) }})</span></a>{% endfor %}
+    {% if medals %}<a href="#medals">Medal table</a>{% endif %}
+    {% if can_setup %}<a href="#setup">Set-up</a>{% endif %}
+  </div>
+</nav>
+
+{% if medals %}
+<div class="card mb-3" id="medals">
+  <div class="card-body">
+    <h2 class="h5">Medal table</h2>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0 table-tight">
+      <thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">Gold</th><th scope="col">Silver</th><th scope="col">Bronze</th><th scope="col">Total</th></tr></thead>
+      <tbody>{% for r in medals %}<tr><td>{{ loop.index }}</td><td><strong>{{ r.name }}</strong></td><td>{{ r.gold }}</td><td>{{ r.silver }}</td><td>{{ r.bronze }}</td><td>{{ r.total }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+</div>
+{% endif %}
+
+{% for d in meet.disciplines %}
+<div class="card mb-3" id="{{ d.id }}">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+      <h2 class="h5 mb-0">{{ d.name }} <span class="badge bg-secondary">{{ 'Track: lowest time wins' if d.kind == 'track' else 'Field: longest mark wins' }}</span></h2>
+      <span class="badge {% if ath.progress(d) == 'Results final' %}bg-success{% elif ath.progress(d) == 'Not drawn' %}bg-light text-dark{% else %}bg-warning text-dark{% endif %}">{{ ath.progress(d) }}</span>
+    </div>
+
+    {% set results = ath.final_results(d) %}
+    {% if results %}
+    <div class="podium mb-3">
+      {% for e in results[:3] %}<div class="podium__place"><span class="small text-muted">{{ e.medal|capitalize }}</span><strong>{{ who(e.id) }}</strong><span class="small">{{ ath.show_mark(e.mark, d.kind) }}</span></div>{% endfor %}
+    </div>
+    {% endif %}
+
+    {% if can_setup %}
+    <details class="mb-2"{% if not d.rounds %} open{% endif %}>
+      <summary class="small text-primary cursor-pointer">Athletes{% if d.kind == 'track' %}, lanes and who goes through{% endif %} ({{ d.entrants|length }} entered)</summary>
+      <form method="POST" action="/athletics/{{ event.id }}/{{ d.id }}/settings" class="mt-2 p-2 border-top">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if d.kind == 'track' %}
+        <div class="row g-2 mb-2">
+          <div class="col-4"><label class="form-label small mb-1" for="ln-{{ d.id }}">Lanes</label><input type="number" min="2" max="12" id="ln-{{ d.id }}" name="lanes" value="{{ d.lanes }}" class="form-control form-control-sm"></div>
+          <div class="col-4"><label class="form-label small mb-1" for="ap-{{ d.id }}">First N of each heat (Q)</label><input type="number" min="1" max="12" id="ap-{{ d.id }}" name="advance_place" value="{{ d.advance_place }}" class="form-control form-control-sm"></div>
+          <div class="col-4"><label class="form-label small mb-1" for="at-{{ d.id }}">Then fastest (q)</label><input type="number" min="0" max="12" id="at-{{ d.id }}" name="advance_time" value="{{ d.advance_time }}" class="form-control form-control-sm"></div>
+        </div>
+        {% else %}
+        <input type="hidden" name="lanes" value="{{ d.lanes }}"><input type="hidden" name="advance_place" value="{{ d.advance_place }}"><input type="hidden" name="advance_time" value="{{ d.advance_time }}">
+        {% endif %}
+        {% if not d.rounds %}
+        <input type="hidden" name="set_entrants" value="yes">
+        <div class="row g-1 small mb-2">
+          {% for pid, p in people.items() %}
+          <div class="col-md-4 col-6"><div class="form-check"><input class="form-check-input" type="checkbox" name="entrant" value="{{ pid }}" id="e-{{ d.id }}-{{ loop.index }}" {% if pid in d.entrants %}checked{% endif %}><label class="form-check-label" for="e-{{ d.id }}-{{ loop.index }}">{{ p.bib }} · {{ p.name }}</label></div></div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="small text-muted mb-2">Drawn: to change who's in, enter no marks and draw again after saving.</p>
+        {% endif %}
+        <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+      </form>
+    </details>
+    {% if not ath.has_marks(d) %}
+    <form method="POST" action="/athletics/{{ event.id }}/{{ d.id }}/draw" class="mb-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-shuffle" aria-hidden="true"></i> {% if d.rounds %}Draw again{% else %}Draw {{ 'heats and lanes' if d.kind == 'track' and d.entrants|length > d.lanes else ('the final and lanes' if d.kind == 'track' else 'the order') }}{% endif %}</button>
+    </form>
+    {% endif %}
+    {% endif %}
+
+    {% for rnd in d.rounds %}
+    {% set ri = loop.index0 %}
+    <h3 class="h6 mt-3">{{ 'Heats' if rnd.stage == 'heats' else 'Final' }}</h3>
+    <div class="row g-3">
+      {% for heat in rnd.heats %}
+      <div class="col-lg-6 col-12">
+        <form method="POST" action="/athletics/{{ event.id }}/{{ d.id }}/{{ ri }}/{{ heat.no }}/marks" class="border rounded p-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="fw-semibold small mb-1">{% if rnd.stage == 'heats' %}Heat {{ heat.no }}{% else %}Final{% endif %}{% if ath.heat_done(heat) %} · <span class="text-success">entered</span>{% endif %}</div>
+          {% set ranked = ath.ranking(heat, d.kind) %}
+          {% set place = {} %}{% for e in ranked %}{% set _ = place.update({e.id: e.place}) %}{% endfor %}
+          <table class="table table-sm align-middle mb-2 table-tight">
+            <thead><tr><th scope="col">{{ 'Lane' if d.kind == 'track' else 'Order' }}</th><th scope="col">Athlete</th><th scope="col">{{ 'Time' if d.kind == 'track' else 'Best mark (m)' }}</th><th scope="col">Status</th><th scope="col">Pl.</th></tr></thead>
+            <tbody>
+            {% for e in heat.entries %}
+            <tr>
+              <td>{{ e.lane }}</td>
+              <td class="small">{{ who(e.id) }}{% if e.qualified %} <span class="badge bg-info text-dark">{{ e.qualified }}</span>{% endif %}<input type="hidden" name="athlete" value="{{ e.id }}"></td>
+              <td><input type="text" inputmode="decimal" name="mark_{{ e.id }}" value="{{ ath.show_mark(e.mark, d.kind)|replace(' m', '') if e.mark is not none else '' }}" class="form-control form-control-sm" placeholder="{{ '12.34' if d.kind == 'track' else '5.62' }}" aria-label="{{ people.get(e.id, {}).name }} mark"></td>
+              <td><select name="status_{{ e.id }}" class="form-select form-select-sm" aria-label="{{ people.get(e.id, {}).name }} status"><option value=""></option>{% for s in ath.STATUSES %}<option value="{{ s }}" {% if e.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></td>
+              <td>{{ place.get(e.id) or '' }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+          <button type="submit" class="btn btn-sm btn-success w-100">Save marks</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% if rnd.stage == 'heats' and can_setup %}
+    <form method="POST" action="/athletics/{{ event.id }}/{{ d.id }}/final" class="mt-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-flag-checkered" aria-hidden="true"></i> {% if d.rounds|length > 1 %}Draw the final again{% else %}Draw the final from the heats{% endif %}</button>
+      <span class="small text-muted ms-1">First {{ d.advance_place }} of each heat (Q), then the {{ d.advance_time }} fastest (q).</span>
+    </form>
+    {% endif %}
+    {% endfor %}
+    <p class="small text-muted mt-2 mb-0">Times as 12.34 or 1:02.45, distances in metres as 5.62. DNS didn't start, DNF didn't finish, DQ disqualified, NM no valid mark. Equal marks share a place.</p>
+  </div>
+</div>
+{% endfor %}
+{% endif %}
+
+{% if can_setup %}
+<div class="card mb-3" id="setup">
+  <div class="card-body">
+    <h2 class="h5">{% if meet.disciplines %}Events in this meet{% else %}Set up the meet{% endif %}</h2>
+    {% if registered < 2 %}
+    <p class="text-muted mb-0">At least 2 confirmed athletes are needed. Bib numbers are given in registration order from 101.</p>
+    {% else %}
+    <form method="POST" action="/athletics/{{ event.id }}/setup" class="row g-2 align-items-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-md-9">
+        <label for="events" class="form-label small mb-1">Events, separated by commas</label>
+        <textarea id="events" name="events" rows="2" class="form-control" required>{{ meet.disciplines|map(attribute='name')|join(', ') if meet.disciplines else suggested }}</textarea>
+        <p class="small text-muted mb-0">Jumps and throws are field events (longest mark wins); the rest are timed. Every confirmed athlete starts entered in every event; untick athletes per event. Events already set up keep their heats and marks.</p>
+      </div>
+      <div class="col-md-3"><button type="submit" class="btn btn-primary w-100">{% if meet.disciplines %}Update events{% else %}Set up the meet{% endif %}</button></div>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

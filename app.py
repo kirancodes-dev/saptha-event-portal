@@ -325,6 +325,9 @@ from routes_impact         import impact_bp          # noqa: E402  (UPG-145)
 from routes_reach          import reach_bp           # noqa: E402  (UPG-146)
 from routes_whatsapp       import whatsapp_bp, webhook as whatsapp_webhook  # noqa: E402  (UPG-147)
 from routes_sports         import sports_bp          # noqa: E402  (UPG-13)
+from routes_cultural       import cultural_bp        # noqa: E402  (UPG-275)
+from routes_sports_live    import sports_live_bp     # noqa: E402  (UPG-296, UPG-297)
+from routes_sport_events   import sport_events_bp    # noqa: E402  (UPG-298, UPG-299)
 from routes_push           import push_bp           # noqa: E402
 from routes_checkin        import checkin_bp        # noqa: E402
 from routes_spoc           import spoc_bp           # noqa: E402
@@ -360,6 +363,9 @@ app.register_blueprint(whatsapp_bp)
 from services_reach import powered_by as _powered_by, share_meta as _share_meta  # noqa: E402  (UPG-146)
 app.jinja_env.globals.update(powered_by=_powered_by, share_meta=_share_meta)
 app.register_blueprint(sports_bp)
+app.register_blueprint(cultural_bp)
+app.register_blueprint(sports_live_bp)
+app.register_blueprint(sport_events_bp)
 app.register_blueprint(push_bp)
 app.register_blueprint(checkin_bp)
 app.register_blueprint(spoc_bp)
@@ -391,6 +397,11 @@ from routes_onboarding      import onboarding_bp       # noqa: E402
 from routes_gamification    import gamification_bp     # noqa: E402
 from routes_exams           import exams_bp            # noqa: E402
 from routes_hackathon       import hackathon_bp        # noqa: E402
+from routes_tech            import tech_bp             # noqa: E402  (UPG-294)
+from routes_categories      import categories_bp       # noqa: E402  (UPG-283)
+from routes_tech_test       import tech_test_bp        # noqa: E402  (UPG-290)
+from routes_tech_challenges import tech_challenges_bp  # noqa: E402  (UPG-291)
+from routes_tech_stage      import tech_stage_bp       # noqa: E402  (UPG-292)
 
 app.register_blueprint(api_v1_bp)
 app.register_blueprint(notif_v2_bp)
@@ -409,6 +420,11 @@ app.register_blueprint(onboarding_bp)
 app.register_blueprint(gamification_bp)
 app.register_blueprint(exams_bp)
 app.register_blueprint(hackathon_bp)
+app.register_blueprint(tech_bp)
+app.register_blueprint(categories_bp)
+app.register_blueprint(tech_test_bp)
+app.register_blueprint(tech_challenges_bp)
+app.register_blueprint(tech_stage_bp)
 
 # Initialise internationalization helpers on app
 init_i18n(app)
@@ -992,13 +1008,15 @@ def event_details(event_id):
 
         # Tournament data if present (UPG-13)
         t = event.get('tournament') or {}
-        t_names, t_table, t_champ = {}, [], None
+        t_names, t_table, t_champ, t_groups, t_podium = {}, [], None, [], {}
         if t:
             try:
                 import services_sports
                 t_names = services_sports.names(t)
                 t_table = services_sports.standings(t) if t.get('format') == 'league' else []
                 t_champ = services_sports.champion(t)
+                t_groups = services_sports.group_tables(t) if t.get('format') == 'groups' else []  # UPG-268
+                t_podium = services_sports.podium(t)
             except Exception:
                 pass
 
@@ -1034,7 +1052,8 @@ def event_details(event_id):
             return render_template('public/event_fragment.html', event=event, spec=spec,
                                    parent_fest=parent_fest, fest_events=fest_events,
                                    is_registered=is_registered, reg_count=reg_count, fragment=True,
-                                   t=t, names=t_names, table=t_table, champion=t_champ, **page_args)
+                                   t=t, names=t_names, table=t_table, champion=t_champ,
+                                   group_tables=t_groups, podium=t_podium, **page_args)
 
         return render_template('public/event_details.html',
                                fragment=False, **page_args,
@@ -1047,7 +1066,9 @@ def event_details(event_id):
                                t=t,
                                names=t_names,
                                table=t_table,
-                               champion=t_champ)
+                               champion=t_champ,
+                               group_tables=t_groups,
+                               podium=t_podium)
     except Exception as exc:
         app.logger.error("Event details error: %s", exc)
         return render_template('500.html'), 500

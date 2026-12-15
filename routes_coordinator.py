@@ -1293,7 +1293,8 @@ def publish_results(event_id):
         ranked = for_event(db, event_id)
         leaderboard = [{'team_name': row['team_name'], 'lead_name': row['lead_name'],
                         'email': row['lead_email'], 'phone': _phone(regs.get(row['id'], {})),
-                        'score': row['score'], 'rank': row['rank']} for row in ranked]
+                        'score': row.get('score_text') or row['score'],   # "8.5", or a tournament's "Winner"
+                        'rank': row['rank']} for row in ranked]
 
         # Write final_rank + final_score to every scored registration
         for row in ranked:
@@ -1302,7 +1303,7 @@ def publish_results(event_id):
                 'final_rank':  row['rank'],
             })
 
-        winners = [w for w in leaderboard if w['rank'] <= 3]
+        winners = [w for w in leaderboard if w['rank'] is not None and w['rank'] <= 3]
         import services_hackathon
         portal = services_hackathon.portal_only(event_data)   # one result email per team lead (UPG-194)
         for winner in winners:
@@ -1325,19 +1326,24 @@ def publish_results(event_id):
         try:
             from flask import current_app
             import threading
+            # The thread has no request: take the app and the coordinator's
+            # details now, not through the request-bound proxies (UPG-203)
+            app = current_app._get_current_object()  # type: ignore[attr-defined]
+            who = {'user_id': session.get('user_id'), 'role': session.get('role'),
+                   'name': session.get('name'), 'category': session.get('category', 'General')}
+
             def _bg_summaries():
-                with current_app.app_context():
-                    from routes_ai_matching import generate_summaries as _gen
-                    with current_app.test_request_context(
-                            f'/ai/generate_summaries/{event_id}',
-                            method='POST'):
-                        from flask import session as _s
-                        _s['user_id'] = session.get('user_id')
-                        _s['role']    = session.get('role')
-                        _s['name']    = session.get('name')
-                        _s['category'] = session.get('category', 'General')
-                        _gen(event_id)
-            threading.Thread(target=_bg_summaries, daemon=True).start()
+                try:
+                    with app.app_context():
+                        from routes_ai_matching import generate_summaries as _gen
+                        with app.test_request_context(f'/ai/generate_summaries/{event_id}', method='POST'):
+                            from flask import session as _s
+                            _s.update(who)
+                            _gen(event_id)
+                except Exception:
+                    import logging as _log
+                    _log.getLogger(__name__).exception('Background summary generation failed for %s', event_id)
+            threading.Thread(target=_bg_summaries, daemon=True, name=f'summaries-{event_id}').start()
         except Exception as exc:
             import logging as _log
             _log.getLogger(__name__).warning('Background summary generation failed: %s', exc)

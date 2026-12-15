@@ -822,6 +822,19 @@ def api_checkin(event_id, reg_id):
     except Exception:
         pass
 
+    # The same refusals as every other scanner (routes_ticket.check_in)
+    reg_status = str(reg.get('status') or '').strip().lower()
+    if reg_status in ('cancelled', 'refunded'):
+        return jsonify({'status': 'cancelled', 'message': f'This registration was {reg_status}; no entry.'}), 409
+    if reg_status in ('waitlisted', 'pending', 'pending_payment'):
+        return jsonify({'status': 'not_confirmed', 'message': 'This registration is not confirmed yet; no entry.'}), 409
+    from routes_ticket import payment_allows_entry
+    import services_entry
+    if not payment_allows_entry(reg, event):
+        return jsonify({'status': 'unpaid', 'message': 'Payment pending; entry cannot be granted.'}), 402
+    if not services_entry.may_enter(event, reg):
+        return jsonify({'status': 'not_selected', 'message': services_entry.REFUSED}), 409
+
     if reg.get('is_eliminated'):
         return jsonify({
             'status': 'eliminated',
@@ -1114,6 +1127,11 @@ def publish_results(event_id):
             'results_published': True
         })
         flash("Results have been published to the student portal!", "success")
+        # Places on each registration, judge-scored or played (a tournament's podium)
+        from services_leaderboard import for_event
+        for row in for_event(db, event_id):
+            if row['rank'] is not None:
+                db.collection('registrations').document(row['id']).update({'final_rank': row['rank']})
         _push_results(event_id)
         import services_hackathon
         event = db.collection('events').document(event_id).get().to_dict() or {}

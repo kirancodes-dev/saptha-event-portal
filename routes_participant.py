@@ -170,6 +170,11 @@ def dashboard():
         import services_hackathon   # the team lead's hackathon page (UPG-196)
         r['is_lead'] = reg_id in led_ids
         r['hackathon_page'] = services_hackathon.is_hackathon(evt) and r['is_lead']
+        import services_tech   # online test, challenges, submission page (UPG-294)
+        r['tech_links'] = [link for link in services_tech.participant_links(dict(evt, id=r.get('event_id')), r['is_lead'])
+                           if not (r['hackathon_page'] and link['href'].startswith('/hackathon/'))]
+        import services_cultural   # what a cultural act performs, and its place in the order (UPG-279)
+        r['stage_entry'] = services_cultural.is_cultural(evt)
         # A member's own attendance where the gate recorded it, else the team's
         mine = None if r['is_lead'] else next((m for m in r.get('members') or [] if _mine(m, me)), None)
         r['my_attendance'] = str((mine or {}).get('attendance') or '').strip() or r.get('attendance')
@@ -375,8 +380,15 @@ def view_certificate(reg_id):
     own = [c for c in services_certificates.for_person([user_email or ''])
            if str(c['event_id']) == str(reg_data.get('event_id')) and c['status'] == 'valid']
     own.sort(key=lambda c: c['cert_type'] not in services_certificates.ATTENDED_TYPES)
+    # The viewer's own name: a team member's certificate is theirs, not the lead's
+    me = str(user_email or '').strip().lower()
+    holder = reg_data.get('lead_name')
+    if str(reg_data.get('lead_email') or '').strip().lower() != me:
+        member = next((m for m in (reg_data.get('members') or [])
+                       if isinstance(m, dict) and str(m.get('email') or '').strip().lower() == me), None)
+        holder = (member or {}).get('name') or session.get('name') or holder
     return render_template('participant/certificate.html',
-                            student_name=reg_data.get('lead_name'),
+                            student_name=holder,
                             event=event_data,
                             certificate_number=own[0]['number'] if own else '',
                             certificate_id=reg_data.get('certificate_id'))
@@ -721,15 +733,51 @@ def cancel_registration(reg_id):
         flash("Unauthorised.", "danger")
         return redirect('/participant/dashboard')
 
-    cancel_registration_record(reg_id, reg, session.get('user_id'))
+    if not cancel_registration_record(reg_id, reg, session.get('user_id')):
+        flash("This registration was already cancelled.", "info")
+        return redirect('/participant/dashboard')
     flash("Your registration has been cancelled.", "info")
     return redirect('/participant/dashboard')
 
 
+_CANCEL_LOCK = __import__('threading').Lock()
+
+
+def _claim_cancel(reg_id):
+    """True for exactly one caller that moves this registration to cancelled.
+    On the SQL database it is one conditional UPDATE, so parallel requests on
+    any worker can't both win; elsewhere a lock and a fresh read."""
+    try:
+        import db_adapter
+        if isinstance(db, db_adapter.SQLFirestoreAdapter):
+            from db_pg import get_session
+            from models_pg import Registration, RegistrationStatus
+            with get_session() as sql:
+                changed = (sql.query(Registration)
+                           .filter(Registration.id == db_adapter.to_uuid(reg_id),
+                                   Registration.status != RegistrationStatus.cancelled)
+                           .update({Registration.status: RegistrationStatus.cancelled},
+                                   synchronize_session=False))
+                sql.commit()
+            return changed == 1
+    except Exception:
+        current_app.logger.warning("Conditional cancel failed for %s; using a fresh read", reg_id, exc_info=True)
+    with _CANCEL_LOCK:
+        doc = db.collection('registrations').document(reg_id).get()
+        if not doc.exists or str((doc.to_dict() or {}).get('status') or '').lower() == 'cancelled':
+            return False
+        db.collection('registrations').document(reg_id).update({'status': 'Cancelled'})
+        return True
+
+
 def cancel_registration_record(reg_id, reg, actor, reason=''):
     """Cancel one registration: free its seat and promote the waitlist. The
-    participant's own cancel and the emailed cancel link share it (UPG-97)."""
+    participant's own cancel and the emailed cancel link share it (UPG-97).
+    Returns False, and changes nothing, when the registration was already
+    cancelled: a double click or a second tab must not free a second seat."""
     event_id = reg.get('event_id', '')
+    if not _claim_cancel(reg_id):
+        return False
 
     # Mark as cancelled
     updates = {'status': 'Cancelled'}
@@ -761,6 +809,7 @@ def cancel_registration_record(reg_id, reg, actor, reason=''):
         pass
 
     log_action(db, "REGISTRATION_CANCELLED", f"{actor} cancelled {reg_id}" + (f": {reason}" if reason else ''))
+    return True
 
 
 # =========================================================

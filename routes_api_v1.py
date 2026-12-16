@@ -389,7 +389,7 @@ def _save_api_draft(data):
 
 
 @api_v1_bp.route("/events", methods=["POST"])
-@jwt_roles_required(["ClubSPOC", "Admin", "Coordinator"])
+@jwt_roles_required(["ClubSPOC", "Admin", "EventCoordinator"])
 def api_create_event():
     """Create an event as a draft, with the wizard's checks (UPG-82).
 
@@ -401,15 +401,20 @@ def api_create_event():
 
 
 @api_v1_bp.route("/events/<event_id>", methods=["PUT"])
-@jwt_roles_required(["ClubSPOC", "Admin", "Coordinator"])
+@jwt_roles_required(["ClubSPOC", "Admin", "EventCoordinator"])
 def api_update_event(event_id):
     """Update an existing event."""
     db = _db()
     data = request.get_json(silent=True) or {}
 
-    doc = db.collection("events").document(event_id).get()
-    if not doc.exists:
-        return api_error("not_found", "Event not found", status=404)
+    _event, denied = _event_gate(db, event_id, "edit_event")
+    if denied:
+        return denied
+    # Publishing and closing go through the event's approval steps and the
+    # workflow endpoint, not a plain field edit
+    if "status" in data and g.jwt_user.get("role") not in ("SuperAdmin", "Admin"):
+        return api_error("status_via_workflow",
+                         "Change the status with /events/<id>/workflow-transition or the publish button", status=400)
 
     allowed_fields = [
         "title", "description", "category", "date", "deadline",
@@ -797,7 +802,7 @@ def api_get_template(template_id):
 
 
 @api_v1_bp.route("/events/from-template", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
 def api_create_event_from_template():
     """Create a draft from a catalogue template: the event type whose preset
     (or key) is the template, checked and saved like the wizard (UPG-82)."""
@@ -817,7 +822,7 @@ def api_create_event_from_template():
 
 
 @api_v1_bp.route("/events/<event_id>/workflow-transition", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
 def api_transition_event_workflow(event_id):
     """Execute guarded state transition on an event with audit trail."""
     from services_workflow import WorkflowEngine, WorkflowError
@@ -833,6 +838,12 @@ def api_transition_event_workflow(event_id):
     db = _db()
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
+    _event, denied = _event_gate(db, event_id, 'edit_event')
+    if denied:
+        return denied
+    # Publishing goes through the approval steps (UPG-503), as on the web
+    if target_state == "published" and g.jwt_user.get("role") not in ("SuperAdmin", "Admin"):
+        return api_error("needs_approval", "Publish from the event page, so its approval steps run", status=403)
 
     try:
         updated = WorkflowEngine.transition_event(
@@ -866,6 +877,21 @@ def _api_event_access(db, event_id, permission):
     return event, bool(services_permission.can(user, permission, event, db=db))
 
 
+def _event_gate(db, event_id, *permissions):
+    """(event, None) when the token's user may act on this event under one of
+    `permissions`, else (None, an error response): 404 for no such event, 403
+    for someone else's (QA Q-27: the API now takes the ClubSPOC role, so each
+    event-scoped endpoint checks the event as the web does)."""
+    event = None
+    for perm in permissions:
+        event, ok = _api_event_access(db, event_id, perm)
+        if event is None:
+            return None, api_error("not_found", "Event not found", status=404)
+        if ok:
+            return event, None
+    return None, api_error("forbidden", "This is not one of your events", status=403)
+
+
 # States that change a registration's place at the event (cancel, restore,
 # payment, waitlist) are the organisers'; check-in is the door staff's;
 # rounds and results are the judges'.
@@ -881,7 +907,7 @@ def _transition_permission(target_state):
 
 
 @api_v1_bp.route("/registrations/<reg_id>/workflow-transition", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer", "Judge", "Volunteer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer", "Judge", "Volunteer"])
 def api_transition_participant_workflow(reg_id):
     """Execute guarded participant state transition with audit trail."""
     from services_workflow import WorkflowEngine, WorkflowError
@@ -952,7 +978,7 @@ def api_get_workflow_history(entity_type, entity_id):
 # ═══════════════════════════════════════════════════════════════════════════
 
 @api_v1_bp.route("/events/<event_id>/ticket-manifest", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer", "EventCoordinator"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer", "EventCoordinator"])
 def api_get_ticket_manifest(event_id):
     """Download attendee & ticket manifest for offline scanner IndexedDB caching."""
     db = _db()
@@ -1021,7 +1047,7 @@ def api_get_ticket_manifest(event_id):
 
 
 @api_v1_bp.route("/events/<event_id>/checkin-batch", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer", "EventCoordinator"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer", "EventCoordinator"])
 def api_sync_checkin_batch(event_id):
     """
     Synchronize offline check-ins queue to server with deterministic conflict resolution.
@@ -1097,7 +1123,7 @@ def api_sync_checkin_batch(event_id):
 # ═══════════════════════════════════════════════════════════════════════════
 
 @api_v1_bp.route("/events/<event_id>/scores", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer", "Judge", "EventCoordinator"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer", "Judge", "EventCoordinator"])
 def api_submit_score(event_id):
     """Submit an evaluation / score for a participant in an event."""
     from services_evaluation import EvaluationEngine
@@ -1232,13 +1258,16 @@ def api_verify_certificate(cert_id):
 # ═══════════════════════════════════════════════════════════════════════════
 
 @api_v1_bp.route("/events/<event_id>/broadcast", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
 def api_broadcast_event_trigger(event_id):
     """Broadcast an automated notification trigger to all event participants."""
     from services_automation import NotificationAutomationEngine
     db = _db()
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
+    _event, denied = _event_gate(db, event_id, 'edit_event')
+    if denied:
+        return denied
 
     data = request.get_json(silent=True) or {}
     trigger_name = data.get("trigger_name") or data.get("trigger")
@@ -1342,13 +1371,16 @@ def api_currency_convert():
 
 
 @api_v1_bp.route("/events/<event_id>/payout-summary", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
 def api_event_payout_summary(event_id):
     """Aggregate financial ledger, revenue, and net payout for an event."""
     from services_finance import FinanceEngine
     db = _db()
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
+    _event, denied = _event_gate(db, event_id, 'edit_event')
+    if denied:
+        return denied
 
     summary = FinanceEngine.calculate_event_payout_summary(db, event_id)
     return api_success(summary)
@@ -1489,13 +1521,16 @@ def api_verify_security_nonce():
 # ═══════════════════════════════════════════════════════════════════════════
 
 @api_v1_bp.route("/analytics/events/<event_id>/funnel", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
 def api_event_conversion_funnel(event_id):
     """Retrieve registration-to-attendance conversion funnel metrics."""
     from services_analytics import AnalyticsService
     db = _db()
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
+    _event, denied = _event_gate(db, event_id, 'edit_event')
+    if denied:
+        return denied
 
     try:
         funnel = AnalyticsService.get_event_conversion_funnel(db, event_id)
@@ -1508,39 +1543,48 @@ def api_event_conversion_funnel(event_id):
 
 
 @api_v1_bp.route("/analytics/events/<event_id>/throughput", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer", "EventCoordinator"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer", "EventCoordinator"])
 def api_event_throughput(event_id):
     """Retrieve gate check-in scanner velocity and hourly peaks."""
     from services_analytics import AnalyticsService
     db = _db()
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
+    _event, denied = _event_gate(db, event_id, 'edit_event', 'check_in')
+    if denied:
+        return denied
 
     throughput = AnalyticsService.get_gate_throughput_velocity(db, event_id)
     return api_success(throughput)
 
 
 @api_v1_bp.route("/analytics/events/<event_id>/demographics", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
 def api_event_demographics(event_id):
     """Retrieve attendee institution, branch, and demographic distributions."""
     from services_analytics import AnalyticsService
     db = _db()
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
+    _event, denied = _event_gate(db, event_id, 'edit_event')
+    if denied:
+        return denied
 
     demographics = AnalyticsService.get_demographics_summary(db, event_id)
     return api_success(demographics)
 
 
 @api_v1_bp.route("/analytics/events/<event_id>/executive-summary", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
 def api_event_executive_summary(event_id):
     """Retrieve unified executive BI report card for an event."""
     from services_analytics import AnalyticsService
     db = _db()
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
+    _event, denied = _event_gate(db, event_id, 'edit_event')
+    if denied:
+        return denied
 
     try:
         summary = AnalyticsService.get_executive_summary(db, event_id)

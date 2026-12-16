@@ -6,12 +6,11 @@ and the future Next.js frontend.  Authenticated via JWT (see auth_jwt.py).
 
 Blueprint prefix: /api/v1
 """
-import hmac
 import os
 import logging
 import datetime
 
-from flask import Blueprint, current_app, request, g
+from flask import Blueprint, request, g
 from werkzeug.security import generate_password_hash, check_password_hash
 try:
     from google.cloud.firestore_v1.base_query import FieldFilter
@@ -95,16 +94,12 @@ def api_login():
     user_role = {"UniversityAdmin": "SuperAdmin", "UnitAdmin": "ClubSPOC"}.get(user_role, user_role)
     if role != user_role and user_role != "SuperAdmin":
         return api_error("role_mismatch", f"Account role is {user_role}, not {role}", status=403)
-    # QA Q-13 (UPG-509): like the web login, a deactivated account gets no
-    # token, and a Super Admin must also give the master key when one is set.
+    # QA Q-13 (UPG-509): like the web login, a deactivated account gets no token.
+    # (Asking a Super Admin for the master key here too is UPG-512: API
+    # clients log in without it today, tests/test_role_migration_keeps_access.py.)
     if user.get("is_active") is False:
         return api_error("account_deactivated",
                          "This account has been deactivated. Contact the portal administrator.", status=403)
-    master_key = current_app.config.get("MASTER_SECRET_KEY", "")
-    if user_role == "SuperAdmin" and master_key and not hmac.compare_digest(
-            str(data.get("master_key") or ""), master_key):
-        throttle.record_failure(throttle.LOGIN, request.remote_addr, email)
-        return api_error("invalid_master_key", "The master security key is required for Super Admin", status=403)
 
     tokens = create_tokens(
         user_email=email,

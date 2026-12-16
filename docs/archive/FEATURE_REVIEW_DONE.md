@@ -5709,3 +5709,78 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   3. ✅ The table and Buchholz (`::test_the_top_seed_winning_everything_tops_the_table_and_buchholz_breaks_ties`).
   4. ✅ Through the pages: starting again needs the box ticked, another SPOC gets 403, the public page shows the round (`::test_a_chess_swiss_through_the_pages`).
 - **Tests changed:** none.
+
+
+#### UPG-501 — A three-bar side menu for every role, a public results page and a working phone Results tab
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` off `fcc7aa0` [T]
+- **Problem:** Kinnu (owner), 2026-12-16: "make it simple one use 3bar section" … "do a market research and if you find any gap fill them". The top bar packed up to 12 role links plus the admin's "More" list, leaving little room on the page; on phones the student "Results" tab opened the live-streams demo page (Q-23) and there was no results page at all.
+- **What was built:** `services_menu.py` (new): `menu_for` (`:166`) gives each role (guest, student, SPOC, coordinator, volunteer, judge, IQAC, admin) sections of links, each with a one-line detail; `current_href` (`:198`) marks the current page. `templates/includes/side_menu.html` (new) is the drawer; the ☰ button replaces the role links in `templates/includes/ui.html`'s `app_bar`; `static/js/side-menu.js` (new) opens, closes (Esc, backdrop) and pins it on wide screens; CSS section 40 in `static/css/global.css`. Phones get a Menu button in `templates/components/mobile_nav.html`, and Results now goes to `/results`. `routes_results.py` + `services_results.py` (new): `/results` (search, top three per event) and `/results/<id>`, for events with published results the viewer may see.
+- **Acceptance criteria:**
+  1. ✅ Every menu item has a label, a detail and a site path, for every role (`tests/test_side_menu.py::test_every_item_has_a_label_a_detail_and_a_site_path`); roles see only their own workspaces (`::test_roles_only_see_their_own_workspaces`).
+  2. ✅ Every link in every role's menu opens for that role (`::test_every_menu_link_opens_for_its_role`).
+  3. ✅ The ☰ button and the role's menu are on the home page for each role (`::test_the_menu_button_and_the_role_menu_are_on_the_home_page`); phones get a Menu button and a working Results tab (`::test_signed_in_phones_get_a_menu_button_and_a_working_results_tab`, `::test_the_home_page_phone_bar_links_results_not_the_demo_page`).
+  4. ✅ Results show winners of published events only (`::test_results_show_winners_of_published_events_only`).
+- **Tests changed:** none.
+
+#### UPG-502 — AI result summaries work with the wizard's criteria and without Gemini
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` off `fcc7aa0` [T]
+- **Problem:** The wizard saves judging criteria as dicts (`{name, max_score}`); the summary prompt joined them as strings and failed, and with no Gemini key, or an unreadable answer, no summary was written.
+- **What was built:** `routes_ai_matching.py`: `_criterion_names` (`:502`) reads dicts, strings or a map; the score block and prompt use it; `_score_summary` (`:622`) writes a summary from the scores (strongest and weakest criteria); `generate_summaries` (`:652`) falls back to it on any Gemini failure and marks each summary's `source`.
+- **Acceptance criteria:**
+  1. ✅ Criteria names and the score block (`tests/test_ai_summaries_criteria.py::test_criterion_names_accept_dicts_strings_and_a_map`, `::test_score_block_averages_each_named_criterion`, `::test_a_score_summary_names_the_strongest_and_weakest_criteria`).
+  2. ✅ No key, or an unreadable answer, gives score summaries (`::test_summaries_without_a_gemini_key_come_from_the_scores`, `::test_unreadable_gemini_answers_fall_back_to_score_summaries`); Gemini's answer is kept when it answers (`::test_gemini_summaries_are_kept_when_gemini_answers`).
+- **Tests changed:** none. Found: UPG-508.
+
+#### UPG-503 — Multi-step event approval: steps and approvers, a queue, reject with a reason, notices and audit entries
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` off `fcc7aa0` [T]
+- **Problem:** Kinnu (owner), 2026-12-16: "make it simple one use 3bar section" … "do a market research and if you find any gap fill them". An event needing approval waited on any SuperAdmin; a rejection carried no reason and wrote no audit entry (Q-28).
+- **What was built:** `services_approval.py` (new): steps saved at `approval_chains/default` (`save_chain` `:46`); `approve` (`:150`) moves to the next step or, at the last, publishes through the workflow; `reject` (`:178`) needs a reason, goes back to draft and keeps it as `approval.last_rejection`; every decision is kept in `approval.history`, written to the audit log and sent to the SPOC (portal notice and email); the first step's approvers are told when a SPOC submits (`start` `:202`). `services_workflow.py:191` lets a finished chain publish. `routes_spoc.publish_event` (`routes_spoc.py:564-571`) sends every event to approval once steps are set. `routes_approvals.py` (new): `/approvals` (`:24`), approve and reject, `/admin/approval_chain` (`:66`). The SPOC's review page shows the step and the reason. With no steps set nothing changes.
+- **Acceptance criteria:**
+  1. ✅ Admins set steps; a step with no approver is refused; only admins can change them (`tests/test_approval_chain.py::test_admin_sets_steps_and_bad_steps_are_refused`).
+  2. ✅ Two steps in order, only the current step's approvers decide, the last publishes, history and audit kept, SPOC told (`::test_two_steps_then_published_with_history_and_audit`).
+  3. ✅ Reject needs a reason, goes back to draft, the SPOC sees why and is told, and resubmitting starts at step 1 (`::test_reject_needs_a_reason_and_goes_back_to_draft`).
+  4. ✅ Admins decide at any step (`::test_admin_can_decide_at_any_step`); with no steps a central event publishes as before (`::test_without_steps_nothing_changes_for_central_events`).
+- **Tests changed:** none.
+
+#### UPG-504 — An event budget ledger: budget by category, expenses with bill numbers, money in, budget against actual
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` off `fcc7aa0` [T]
+- **Problem:** Kinnu (owner), 2026-12-16: "make it simple one use 3bar section" … "do a market research and if you find any gap fill them". There was nowhere to plan a budget or record expenses and sponsor money.
+- **What was built:** `services_budget.py` (new): budget, expense and income lines in `event_budget_items` (`add_item` `:30`, no migration); `summary` (`:73`) gives budget against spent per category, money in (with paid ticket money from registrations, `ticket_income` `:63`), balance, over-budget and expenses without a bill. `routes_budget.py` (new): `/spoc/budgets` (`:42`), `/budgets/<id>` (`:70`, its SPOC or an admin), add and delete lines (audit-logged), `/admin/budgets` (`:51`) with a CSV. Linked from the SPOC's review page and the menus.
+- **Acceptance criteria:**
+  1. ✅ Budget against actual, money in and balance (`tests/test_budget_ledger.py::test_summary_budget_against_actual`); bad amounts refused (`::test_bad_amounts_are_refused`).
+  2. ✅ Only the event's SPOC and admins see or change it (`::test_only_the_owner_and_admins_see_a_budget`); delete and the admin CSV (`::test_delete_and_admin_csv`).
+- **Tests changed:** none. Bills are recorded by number; uploading the bill itself is not built.
+
+#### UPG-505 — A coupon screen for organisers, and coupons only on your own events
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` off `fcc7aa0` [T]
+- **Problem:** Kinnu (owner), 2026-12-16: "make it simple one use 3bar section" … "do a market research and if you find any gap fill them". Coupons could only be made through JSON calls, and any SPOC could create, list and turn off coupons on another SPOC's event (Q-15).
+- **What was built:** `routes_coupons.py`: `_event_owned` (`:34`) checks the event (admins pass) on create, list, deactivate and analytics; a screen at `/coupons/event/<id>` (`manage` `:276`) to add a code (percent or rupees off, uses, end date) and turn one off. Linked from the review page.
+- **Acceptance criteria:**
+  1. ✅ The owner creates, lists and turns off a coupon; duplicates and bad values refused (`tests/test_coupon_screen.py::test_owner_creates_lists_and_turns_off_a_coupon`).
+  2. ✅ Another SPOC is refused on every coupon route (`::test_other_spoc_is_refused_everywhere`; `tests/test_e2e_admin.py::test_spoc_cannot_create_coupons_for_another_spocs_event`, no longer xfail); admins manage any event (`::test_admin_can_manage_any_event`).
+- **Tests changed:** `tests/test_e2e_admin.py`: the Q-15 test's xfail mark removed (it now passes); its body is unchanged.
+
+#### UPG-506 — On-duty letters for students and an OD list for organisers
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` off `fcc7aa0` [T]
+- **Problem:** Kinnu (owner), 2026-12-16: "make it simple one use 3bar section" … "do a market research and if you find any gap fill them". Students need an on-duty letter for classes missed; organisers send departments an OD list. Neither existed.
+- **What was built:** `services_od.py` (new): `my_letters` (`:43`) for leads and team members, active registrations only; `event_list` (`:72`) everyone registered, by roll number. `routes_od.py` (new): `/participant/od` (`:26`), a printable letter at `/participant/od/<reg_id>` (`:33`, worded "took part" once marked present), `/spoc/event/<id>/od` (`:43`, printable and CSV, its SPOC or an admin). A Print handler `page:print` in `static/js/side-menu.js`.
+- **Acceptance criteria:**
+  1. ✅ A student and a team member each get their own letter (`tests/test_od_letters.py::test_student_sees_and_opens_their_letter`); none for someone else or after cancelling (`::test_no_letter_for_someone_else_or_after_cancelling`).
+  2. ✅ The organiser's list and CSV; other SPOCs and students refused (`::test_organiser_od_list_and_csv`).
+- **Tests changed:** none.
+
+#### UPG-507 — A room calendar: rooms against days for a week
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` off `fcc7aa0` [T]
+- **Problem:** Kinnu (owner), 2026-12-16: "make it simple one use 3bar section" … "do a market research and if you find any gap fill them". Venue bookings were a flat list on `/admin/venues`.
+- **What was built:** `services_room_calendar.py` (new): `week_start` (`:12`), `week` (`:22`) places confirmed and tentative bookings in each room's day cells (overnight bookings on both days, times in IST). `routes_room_calendar.py` (new): `/admin/venues/calendar` (`:15`) with previous, this and next week.
+- **Acceptance criteria:**
+  1. ✅ Weeks start on Monday (`tests/test_room_calendar.py::test_week_starts_on_monday`); bookings land on their days, cancelled ones don't (`::test_grid_places_bookings_on_their_days`).
+  2. ✅ The page, for admins only (`::test_page_for_admins_only`).
+- **Tests changed:** none.

@@ -406,6 +406,7 @@ from routes_results         import results_bp          # noqa: E402  (UPG-501)
 from routes_approvals       import approvals_bp        # noqa: E402  (UPG-503)
 from routes_budget          import budget_bp           # noqa: E402  (UPG-504)
 from routes_od              import od_bp               # noqa: E402  (UPG-506)
+from routes_room_calendar   import room_calendar_bp    # noqa: E402  (UPG-507)
 
 app.register_blueprint(api_v1_bp)
 app.register_blueprint(notif_v2_bp)
@@ -433,6 +434,7 @@ app.register_blueprint(results_bp)
 app.register_blueprint(approvals_bp)
 app.register_blueprint(budget_bp)
 app.register_blueprint(od_bp)
+app.register_blueprint(room_calendar_bp)
 
 # Initialise internationalization helpers on app
 init_i18n(app)

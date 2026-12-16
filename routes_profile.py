@@ -68,6 +68,15 @@ def update_profile():
         phone = request.form.get('phone', '').strip()
         usn   = request.form.get('usn', '').strip().upper()
 
+        # A name is required and a phone must be a phone number (QA Q-34, UPG-513)
+        from utils_validation import validate_phone
+        if not name:
+            flash("Your name can't be empty.", "warning")
+            return redirect('/profile/')
+        if phone and not validate_phone(phone):
+            flash("Enter a 10-digit mobile number, or leave the phone empty.", "warning")
+            return redirect('/profile/')
+
         update_data = {'name': name, 'phone': phone}
         if usn:
             update_data['usn'] = usn

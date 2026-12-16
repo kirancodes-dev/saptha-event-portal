@@ -967,14 +967,20 @@ def report():
         cat_counts = {}
         unique_staff = set()
 
+        # Count the registrations themselves; the registration_count counter can be stale (Q-18, UPG-513)
+        reg_counts = {}
+        for r in db.collection('registrations').stream():
+            eid = str((r.to_dict() or {}).get('event_id') or '')
+            reg_counts[eid] = reg_counts.get(eid, 0) + 1
+            total_regs += 1
         for e in db.collection('events').order_by('date').stream():
             d = e.to_dict()
             d['id'] = e.id
-            rc  = int(d.get('registration_count', 0) or 0)
+            rc  = reg_counts.get(str(e.id), 0)
+            d['registration_count'] = rc
             fee = int((d.get('fees') or {}).get('regular', 0) or d.get('entry_fee', 0) or 0)
             d['_fee'] = fee
             d['_revenue'] = fee * rc
-            total_regs    += rc
             total_revenue += fee * rc
             cat = d.get('category', 'Other')
             cat_counts[cat] = cat_counts.get(cat, 0) + 1
@@ -1327,6 +1333,8 @@ def create_building():
 
         bldg_slug = re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
         bldg_id = f"bldg_{bldg_slug}" if bldg_slug else f"bldg_{uuid.uuid4().hex[:8]}"
+        if db.collection('buildings').document(bldg_id).get().exists:   # same name elsewhere: keep both (Q-19)
+            bldg_id = f"{bldg_id}-{uuid.uuid4().hex[:6]}"
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         db.collection('buildings').document(bldg_id).set({
@@ -1363,6 +1371,12 @@ def create_room():
         facilities = [f.strip() for f in facilities_raw.split(',') if f.strip()]
         room_slug = re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
         room_id = f"room_{room_slug}" if room_slug else f"room_{uuid.uuid4().hex[:8]}"
+        clash = db.collection('rooms').document(room_id).get()
+        if clash.exists:
+            if (clash.to_dict() or {}).get('building_id') == building_id:
+                flash(f"'{name}' is already a room in this building. Edit it, or pick another name.", "warning")
+                return redirect('/admin/venues')
+            room_id = f"{room_id}-{uuid.uuid4().hex[:6]}"   # same name in another building: keep both (Q-19)
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         db.collection('rooms').document(room_id).set({

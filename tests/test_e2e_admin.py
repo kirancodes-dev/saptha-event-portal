@@ -9,8 +9,6 @@ CORRECT behaviour, marked xfail(strict=True) so it turns red the day the bug is 
 """
 import datetime
 
-import pytest
-
 from tests.test_integration_flow import PASSWORD, _create_event, _login, _unique, _user
 
 
@@ -334,7 +332,7 @@ def test_spoc_cannot_create_coupons_for_another_spocs_event(real_app):
     assert resp.status_code == 403
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-18: /admin/report totals come from the stale registration_count counter")
+# QA Q-18 fixed in UPG-513: this was an xfail until then
 def test_a4_report_counts_real_registrations(real_app):
     flask_app, db = real_app
     _, _, _, _, event_id, _ = _setup_event(flask_app, db)
@@ -348,7 +346,7 @@ def test_a4_report_counts_real_registrations(real_app):
     assert int(shown.group(1)) == real
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-19: creating a room with an existing room's name overwrites it")
+# QA Q-19 fixed in UPG-513: this was an xfail until then
 def test_new_room_with_same_name_does_not_overwrite_existing_room(real_app):
     flask_app, db = real_app
     _, admin_c = _admin(flask_app, db)
@@ -367,7 +365,7 @@ def test_new_room_with_same_name_does_not_overwrite_existing_room(real_app):
     assert len(rooms) == 2
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-16: a unit-scoped role assignment locks a SPOC out of their own central events")
+# QA Q-16 fixed in UPG-513: this was an xfail until then
 def test_unit_role_assignment_keeps_spoc_access_to_own_events(real_app):
     flask_app, db = real_app
     spoc, spoc_c, _, _, event_id, _ = _setup_event(flask_app, db)

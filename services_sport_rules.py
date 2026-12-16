@@ -187,6 +187,11 @@ def check_set(rules: Dict[str, Any], set_index: int, home: int, away: int) -> st
     hi, lo = max(home, away), min(home, away)
     if cap and hi > cap:
         raise RulesError(f"Set {n}: nobody can score past the cap of {cap}.")
+    if cap and hi == cap and hi > t and lo < cap - by:
+        # At the cap the set can only end from cap-1 all or a lead of `by` just before it: 30-29 or 30-28,
+        # never 30-27 (29-27 had already won it). QA Q-32, UPG-513
+        raise RulesError(f"Set {n} ({home}-{away}) would have ended earlier: it can only reach {cap} "
+                         f"from {cap - by}-{cap - by} or later.")
     if hi > t and not (cap and hi == cap) and hi - lo != by:
         # Past the target the set ends the moment the lead reaches `by`
         raise RulesError(f"Set {n} ({home}-{away}) would have ended earlier: past {t} a set ends at a "

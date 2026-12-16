@@ -253,7 +253,7 @@ def test_knockout_match_set_back_to_live_takes_winner_out_of_next_match(vb):
     assert _m(db, eid, 'm5')['home'] is None
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-32: badminton accepts impossible capped game scores such as 30-27")
+# QA Q-32 fixed in UPG-513: this was an xfail until then
 def test_badminton_refuses_30_27():
     import services_sport_rules as R
     with pytest.raises(R.RulesError):

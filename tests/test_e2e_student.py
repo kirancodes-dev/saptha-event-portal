@@ -405,7 +405,7 @@ def test_mobile_results_tab_opens_a_page(real_app):
     assert c.get(href).status_code == 200
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-34: profile update saves an empty name and an invalid phone")
+# QA Q-34 fixed in UPG-513: this was an xfail until then
 def test_profile_update_rejects_empty_name(real_app):
     flask_app, db = real_app
     email, c = _student(db, flask_app, name='Has A Name')

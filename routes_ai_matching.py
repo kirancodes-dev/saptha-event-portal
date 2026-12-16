@@ -499,11 +499,37 @@ def match_page(event_id):
 # ─── AI RESULT SUMMARIES ────────────────────────────────
 # =========================================================
 
+def _criterion_names(criteria) -> list:
+    """The criteria's names. Events made in the wizard store each criterion as
+    {name, description, max_score}; older ones as plain strings (UPG-502: a dict
+    criterion crashed the summaries with "unhashable type: 'dict'")."""
+    if isinstance(criteria, dict):
+        criteria = list(criteria.keys())
+    if not isinstance(criteria, (list, tuple)):
+        criteria = [criteria] if criteria else []
+    names = []
+    for c in criteria:
+        if isinstance(c, dict):
+            c = c.get('name') or c.get('title') or c.get('label') or ''
+        c = str(c or '').strip()
+        if c and c not in names:
+            names.append(c)
+    return names or ['Overall Score']
+
+
+def _num(value) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def _build_score_block(reg_data: dict, criteria: list) -> dict:
     """
     Given a registration dict and the event's judging_criteria list,
     returns a tidy dict ready for the Gemini prompt and for storage.
     """
+    criteria = _criterion_names(criteria)
     scores      = reg_data.get('scores', {})      # {judge_email: {details, total, remarks}}
     per_judge   = []
     all_totals  = []
@@ -512,8 +538,10 @@ def _build_score_block(reg_data: dict, criteria: list) -> dict:
     for judge_email, entry in scores.items():
         if not isinstance(entry, dict):
             continue
-        total   = float(entry.get('total', 0))
-        details = entry.get('details', {})   # {criterion: value}
+        total   = _num(entry.get('total', 0))
+        details = entry.get('details') or {}   # {criterion: value}
+        if not isinstance(details, dict):
+            details = {}
         remarks = (entry.get('remarks') or '').strip()
         per_judge.append({
             'judge':   entry.get('judge_name', judge_email),
@@ -530,7 +558,7 @@ def _build_score_block(reg_data: dict, criteria: list) -> dict:
     # Per-criterion averages across all judges
     crit_avgs = {}
     for c in criteria:
-        vals = [pj['details'].get(c, 0) for pj in per_judge if c in pj['details']]
+        vals = [_num(pj['details'].get(c, 0)) for pj in per_judge if c in pj['details']]
         crit_avgs[c] = round(sum(vals) / len(vals), 1) if vals else 0.0
 
     return {
@@ -548,6 +576,7 @@ def _build_summary_prompt(event_title: str, criteria: list,
     teams_data: list of dicts with reg_id, team_name, lead_name,
                 score_block, rank, project_title, project_domain
     """
+    criteria = _criterion_names(criteria)
     teams_block = ''
     for t in teams_data:
         sb = t['score_block']
@@ -588,6 +617,33 @@ For EVERY team, write a JSON object with this exact schema:
 Return a JSON array of these objects — one per team, in the same order as listed above.
 Return ONLY valid JSON. No prose, no markdown fences, no preamble.
 """
+
+
+def _score_summary(team: dict) -> dict:
+    """A plain summary from the scores alone, for when Gemini can't be used
+    (UPG-502): strongest and weakest criteria and the judges' remarks."""
+    sb = team['score_block']
+    avgs = sorted(((v, k) for k, v in (sb.get('crit_avgs') or {}).items()), reverse=True)
+    rank = team.get('rank')
+    strengths = [f"{k} ({v:g})" for v, k in avgs[:2] if v > 0] or ['Completed the evaluation']
+    improvements = [f"{k} ({v:g})" for v, k in avgs[-1:] if len(avgs) > 1] or ['Ask the judges for detailed feedback']
+    remarks = sb.get('remarks') or []
+    narrative = (f"Ranked #{rank} with an average of {sb.get('avg_total', 0):g} from "
+                 f"{sb.get('judge_count', 0)} judge{'s' if sb.get('judge_count', 0) != 1 else ''}.")
+    if avgs:
+        narrative += f" Strongest in {avgs[0][1]}"
+        narrative += f", with most room to grow in {avgs[-1][1]}." if len(avgs) > 1 else '.'
+    if remarks:
+        narrative += ' Judges said: ' + ' | '.join(remarks[:3])
+    return {
+        'reg_id':          team['reg_id'],
+        'headline':        f"Rank #{rank}, average score {sb.get('avg_total', 0):g}",
+        'strengths':       strengths,
+        'improvements':    improvements,
+        'narrative':       narrative,
+        'student_message': 'Thank you for taking part. Your scorecard shows where you shone and what to work on next.',
+        'source':          'scores',
+    }
 
 
 @ai_bp.route('/generate_summaries/<event_id>', methods=['POST'])
@@ -647,19 +703,28 @@ def generate_summaries(event_id):
         for i, t in enumerate(scored):
             t['rank'] = i + 1
 
-        # ── 2. Gemini batch call ──────────────────────────────────────
-        prompt   = _build_summary_prompt(event_title, criteria, scored, event_category)
-        client   = _gemini_client()
-        response = client.models.generate_content(
-            model='gemini-2.5-flash',
-            contents=prompt
-        )
-        raw = response.text.strip()
-        if raw.startswith('```'):
-            raw = raw.split('\n', 1)[1] if '\n' in raw else raw[3:]
-            raw = raw.rsplit('```', 1)[0].strip()
-
-        summaries = json.loads(raw)        # list of summary dicts
+        # ── 2. Gemini batch call; without Gemini (no key, quota, outage or
+        #       unreadable JSON) each team gets a summary from its scores (UPG-502)
+        summaries = None
+        source = 'gemini'
+        try:
+            prompt   = _build_summary_prompt(event_title, criteria, scored, event_category)
+            client   = _gemini_client()
+            response = client.models.generate_content(
+                model='gemini-2.5-flash',
+                contents=prompt
+            )
+            raw = response.text.strip()
+            if raw.startswith('```'):
+                raw = raw.split('\n', 1)[1] if '\n' in raw else raw[3:]
+                raw = raw.rsplit('```', 1)[0].strip()
+            summaries = json.loads(raw)        # list of summary dicts
+            if not isinstance(summaries, list):
+                raise ValueError('Gemini did not return a list')
+        except Exception as exc:
+            logger.warning('AI summaries: Gemini unavailable for %s (%s); using score summaries', event_id, exc)
+            source = 'scores'
+            summaries = [_score_summary(t) for t in scored]
 
         # ── 3. Index by reg_id for easy lookup ───────────────────────
         summary_map = {s['reg_id']: s for s in summaries if isinstance(s, dict)}
@@ -681,6 +746,7 @@ def generate_summaries(event_id):
                     'student_message': 'Great effort! Keep building and growing.',
                 }
 
+            summary.setdefault('source', source)
             summary['generated_at'] = now_ts
             summary['avg_score']    = t['score_block']['avg_total']
             summary['rank']         = t['rank']
@@ -704,6 +770,7 @@ def generate_summaries(event_id):
 
         return jsonify({
             'status':    'ok',
+            'source':    source,
             'count':     written,
             'summaries': [summary_map.get(t['reg_id'], {}) for t in scored],
             'teams':     scored,

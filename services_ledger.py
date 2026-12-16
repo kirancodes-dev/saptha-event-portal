@@ -25,3 +25,80 @@ def credit_for(registration: dict, event: dict, reg_id: str = ''):
         rid = reg_id or (registration or {}).get('reg_id') or ''
         return points, services_sessions.session_hours(str(rid), event)
     return points, float(event.get('activity_hours') or 0.0)
+
+
+def ledger_for(db, user_email: str) -> dict:
+    """The participant's whole ledger: every registration (as lead or member)
+    with what it earned, attended volunteer shifts, and the totals. The ledger
+    page and the transcript (UPG-179) both read this."""
+    user_email = (user_email or '').strip().lower()
+    # User's registrations
+    regs_stream = db.collection('registrations').where('lead_email', '==', user_email).stream()
+    registrations = [(r.id, r.to_dict() or {}) for r in regs_stream]
+
+    # Also check if participant is in team members of other registrations
+    all_regs = db.collection('registrations').stream()
+    found_ids = {r[0] for r in registrations}
+    for r in all_regs:
+        if r.id in found_ids:
+            continue
+        data = r.to_dict() or {}
+        members = data.get('members') or []
+        if any((m.get('email') or '').strip().lower() == user_email for m in members):
+            registrations.append((r.id, data))
+            found_ids.add(r.id)
+
+    events_map = {}
+    for e in db.collection('events').stream():
+        events_map[str(e.id)] = e.to_dict() or {}
+
+    entries = []
+    total_points = 0.0
+    total_hours = 0.0
+
+    # The person's certificates, one per event for the ledger (the attendance one first, UPG-125)
+    import services_certificates
+    issued = {}
+    for c in sorted(services_certificates.for_person([user_email]),
+                    key=lambda c: c['cert_type'] not in services_certificates.ATTENDED_TYPES):
+        issued.setdefault(str(c['event_id']), c)
+
+    for reg_id, reg in sorted(registrations, key=lambda x: str(x[1].get('registered_at') or ''), reverse=True):
+        event_id = str(reg.get('event_id') or '')
+        event = events_map.get(event_id, {})
+
+        attendance = str(reg.get('attendance') or '').strip()
+        is_present = attendance.lower() == 'present'
+
+        ev_points = float(event.get('activity_points') or 0.0)
+        ev_hours = float(event.get('activity_hours') or 0.0)
+
+        # Once per registration, from its current attendance (services_ledger)
+        points_earned, hours_earned = credit_for(reg, event, reg_id)
+
+        total_points += points_earned
+        total_hours += hours_earned
+
+        entries.append({
+            'reg_id': reg_id,
+            'event_id': event_id,
+            'event_title': event.get('title') or reg.get('event_title', 'Event'),
+            'category': event.get('category', 'General'),
+            'date': str(event.get('date') or reg.get('registered_at', '')),
+            'attendance': attendance or 'Pending',
+            'is_present': is_present,
+            'event_points': ev_points,
+            'event_hours': ev_hours,
+            'points_earned': points_earned,
+            'hours_earned': hours_earned,
+            'certificate_id': reg.get('certificate_id', ''),
+            'certificate_number': (issued.get(event_id) or {}).get('number', ''),
+        })
+
+    # Attended volunteer shifts add their hours, once each (UPG-167)
+    import services_volunteer
+    volunteer_rows = services_volunteer.ledger_entries(db, user_email)
+    total_hours += sum(v['hours'] for v in volunteer_rows)
+
+    return {'user_email': user_email, 'total_points': total_points, 'total_hours': total_hours,
+            'entries': entries, 'volunteer_shifts': volunteer_rows}

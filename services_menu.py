@@ -59,6 +59,7 @@ def _student():
             _i('/participant/my_events', 'fa-ticket-alt', 'My events', 'Tickets, QR codes, teams and changes'),
             _i('/certificates/mine', 'fa-award', 'Certificates', 'Download and share your certificates'),
             _i('/participant/activity_points', 'fa-star', 'Activity points', 'AICTE points and hours you earned'),
+            _i('/participant/transcript', 'fa-scroll', 'Transcript', 'One verified PDF of everything you did'),
             _i('/participant/od', 'fa-file-signature', 'On-duty letters', 'OD letters for events in class hours'),
             _i('/volunteer', 'fa-hands-helping', 'Volunteer', 'Sign up for shifts at events'),
         ]},

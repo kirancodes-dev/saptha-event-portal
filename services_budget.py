@@ -7,6 +7,10 @@ Each event keeps three kinds of lines in `event_budget_items`:
 
 summary() gives budget against actual per category and the balance. Ticket
 money is read from paid registrations, so the organiser doesn't type it twice.
+
+An expense can carry the bill itself (UPG-511): a PDF, JPEG or PNG of at most
+BILL_MB, stored privately (utils_storage.put_private) and served only to the
+event's organiser, admins and whoever may approve the event.
 """
 from __future__ import annotations
 
@@ -17,6 +21,13 @@ KINDS = ('budget', 'expense', 'income')
 CATEGORIES = ('Venue', 'Food', 'Prizes', 'Printing', 'Travel', 'Guests', 'Equipment', 'Marketing', 'Other')
 INCOME_SOURCES = ('Sponsor', 'Grant', 'Department', 'Other')
 PAID = ('paid', 'confirmed', 'success', 'completed', 'captured')
+BILL_MB = 5
+BILL_TYPES = {b'%PDF-': ('pdf', 'application/pdf'), b'\xff\xd8\xff': ('jpg', 'image/jpeg'),
+              b'\x89PNG\r\n\x1a\n': ('png', 'image/png')}
+
+
+class BillError(ValueError):
+    pass
 
 
 def _money(v):
@@ -49,6 +60,47 @@ def items(db, event_id):
             for d in db.collection('event_budget_items').where('event_id', '==', event_id).stream()]
     return sorted(rows, key=lambda r: (KINDS.index(r.get('kind')) if r.get('kind') in KINDS else 9,
                                        str(r.get('created_at') or '')))
+
+
+def bill_kind(data):
+    """(extension, content type) from the file's own first bytes, or None."""
+    for magic, kind in BILL_TYPES.items():
+        if data.startswith(magic):
+            return kind
+    return None
+
+
+def attach_bill(db, item, data, filename='', actor=''):
+    """Store the bill for an expense line and record it on the line."""
+    import hashlib
+    import secrets
+    from utils_storage import put_private
+    if (item or {}).get('kind') != 'expense':
+        raise BillError('Bills go on expense lines.')
+    if not data:
+        raise BillError('Choose the bill file.')
+    if len(data) > BILL_MB * 1024 * 1024:
+        raise BillError(f'The bill is larger than {BILL_MB} MB. Scan it at a lower resolution, or as a PDF.')
+    kind = bill_kind(data)
+    if not kind:
+        raise BillError('Upload the bill as a PDF, JPEG or PNG.')
+    ext, ctype = kind
+    key = f"budget-bills/{item['event_id']}/{item['id']}-{secrets.token_hex(6)}.{ext}"
+    put_private(data, key, ctype)
+    bill = {'key': key, 'type': ctype, 'ext': ext, 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest(),
+            'name': (filename or f'bill.{ext}').rsplit('/', 1)[-1][:120], 'uploaded_by': actor,
+            'uploaded_at': datetime.datetime.now(datetime.timezone.utc).isoformat()}
+    db.collection('event_budget_items').document(item['id']).update({'bill_file': bill})
+    item['bill_file'] = bill
+    return bill
+
+
+def read_bill(item):
+    from utils_storage import get_private
+    bill = (item or {}).get('bill_file') or {}
+    if not bill.get('key'):
+        return None
+    return get_private(bill['key'])
 
 
 def get_item(db, item_id):
@@ -91,4 +143,5 @@ def summary(db, event_id, rows=None):
     return {'categories': dict(sorted(cats.items())), 'income': income, 'tickets': tickets,
             'budget': budget, 'actual': actual, 'money_in': money_in,
             'balance': round(money_in - actual, 2), 'over_budget': actual > budget > 0,
-            'missing_bills': sum(1 for r in rows if r.get('kind') == 'expense' and not r.get('bill_no'))}
+            'missing_bills': sum(1 for r in rows if r.get('kind') == 'expense'
+                                 and not r.get('bill_no') and not r.get('bill_file'))}

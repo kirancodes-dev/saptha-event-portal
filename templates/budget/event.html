@@ -18,7 +18,7 @@
 {% endif %}
 <section class="panel mb-3">
   <h2 class="h6">Add a line</h2>
-  <form method="POST" action="/budgets/{{ ev.id }}/add" class="row g-2 align-items-end">
+  <form method="POST" action="/budgets/{{ ev.id }}/add" class="row g-2 align-items-end" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="col-6 col-md-2"><label class="form-label small" for="b-kind">Type</label>
       <select class="form-select" id="b-kind" name="kind"><option value="budget">Budget</option><option value="expense">Expense</option><option value="income">Money in</option></select></div>
@@ -28,6 +28,7 @@
     <div class="col-6 col-md-2"><label class="form-label small" for="b-amt">Amount (₹)</label><input class="form-control" id="b-amt" name="amount" inputmode="decimal" required></div>
     <div class="col-6 col-md-2"><label class="form-label small" for="b-bill">Bill or receipt no.</label><input class="form-control" id="b-bill" name="bill_no" maxlength="120"></div>
     <div class="col-12 col-md-1"><button class="btn btn-primary w-100" type="submit">Add</button></div>
+    <div class="col-12 col-md-4"><label class="form-label small" for="b-file">Bill file, for expenses (PDF, JPEG or PNG, up to 5 MB)</label><input class="form-control" type="file" id="b-file" name="bill_file" accept="application/pdf,image/jpeg,image/png"></div>
   </form>
 </section>
 <section class="panel">
@@ -37,7 +38,12 @@
   {% for l in lines %}
     <li class="d-flex justify-content-between align-items-center border-bottom py-2">
       <span><span class="badge bg-{{ {'budget': 'secondary', 'expense': 'danger', 'income': 'success'}[l.kind] }}">{{ {'budget': 'Budget', 'expense': 'Spent', 'income': 'In'}[l.kind] }}</span>
-        {{ l.label }} <span class="text-muted small">· {{ l.category }}{% if l.bill_no %} · bill {{ l.bill_no }}{% elif l.kind == 'expense' %} · <span class="text-warning">no bill yet</span>{% endif %}</span></span>
+        {{ l.label }} <span class="text-muted small">· {{ l.category }}{% if l.bill_no %} · bill {{ l.bill_no }}{% endif %}{% if l.bill_file %} · <a href="/budgets/item/{{ l.id }}/bill" class="bill-link">bill file</a>{% elif l.kind == 'expense' and not l.bill_no %} · <span class="text-warning">no bill yet</span>{% endif %}</span>
+        {% if l.kind == 'expense' and not l.bill_file %}<form method="POST" action="/budgets/item/{{ l.id }}/bill" enctype="multipart/form-data" class="d-flex gap-1 mt-1 bill-attach">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="visually-hidden" for="bill-{{ l.id }}">Bill file for {{ l.label }}</label>
+          <input class="form-control form-control-sm" type="file" id="bill-{{ l.id }}" name="bill_file" accept="application/pdf,image/jpeg,image/png" required>
+          <button class="btn btn-sm btn-outline-secondary" type="submit">Attach bill</button></form>{% endif %}</span>
       <span class="d-flex gap-2 align-items-center"><strong>₹{{ '{:,.2f}'.format(l.amount) }}</strong>
         <form method="POST" action="/budgets/item/{{ l.id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-link text-danger" type="submit" aria-label="Remove {{ l.label }}"><i class="fas fa-trash" aria-hidden="true"></i></button></form></span>
     </li>

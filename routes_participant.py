@@ -1223,6 +1223,11 @@ def participation_ledger():
             'certificate_number': (issued.get(event_id) or {}).get('number', ''),
         })
 
+    # Attended volunteer shifts add their hours, once each (UPG-167)
+    import services_volunteer
+    volunteer_rows = services_volunteer.ledger_entries(db, user_email)
+    total_hours += sum(v['hours'] for v in volunteer_rows)
+
     is_json = (
         request.path.endswith('/api/ledger') or
         request.args.get('format') == 'json' or
@@ -1235,6 +1240,7 @@ def participation_ledger():
             'total_points': total_points,
             'total_hours': total_hours,
             'entries': entries,
+            'volunteer_shifts': volunteer_rows,
         })
 
     user_doc = db.collection('users').document(user_email).get()
@@ -1247,6 +1253,7 @@ def participation_ledger():
         total_points=total_points,
         total_hours=total_hours,
         entries=entries,
+        volunteer_rows=volunteer_rows,
         current_page='ledger',
     )
 

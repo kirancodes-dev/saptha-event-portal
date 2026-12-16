@@ -101,4 +101,14 @@
             </table>
         </div>
     </div>
+    {% if volunteer_rows %}
+    <section class="panel mt-3" id="volunteer-hours">
+        <h2 class="h6">Volunteer shifts</h2>
+        <ul class="list-unstyled mb-0">
+        {% for v in volunteer_rows %}
+            <li class="d-flex justify-content-between border-bottom py-2"><span>{{ v.role }} · {{ v.event_title }} <span class="text-muted small">· {{ v.date }}</span></span><strong>{{ v.hours }} h</strong></li>
+        {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
 {% endblock %}

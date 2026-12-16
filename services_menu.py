@@ -58,6 +58,7 @@ def _student():
             _i('/certificates/mine', 'fa-award', 'Certificates', 'Download and share your certificates'),
             _i('/participant/activity_points', 'fa-star', 'Activity points', 'AICTE points and hours you earned'),
             _i('/participant/od', 'fa-file-signature', 'On-duty letters', 'OD letters for events in class hours'),
+            _i('/volunteer', 'fa-hands-helping', 'Volunteer', 'Sign up for shifts at events'),
         ]},
         _DISCOVER,
         _ACCOUNT,
@@ -95,6 +96,7 @@ def _volunteer():
     return [
         {'title': 'Event day', 'items': [
             _i('/coordinator/scanner', 'fa-qrcode', 'Scanner', 'Check people in with their QR ticket'),
+            _i('/volunteer', 'fa-hands-helping', 'Shifts', 'Your shifts and open volunteer slots'),
         ]},
         _DISCOVER,
         _ACCOUNT,

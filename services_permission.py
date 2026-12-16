@@ -317,10 +317,20 @@ def can(user, permission: str, target=None, db=None) -> bool:
         if permission != 'check_in':
             return False
         if target_event_data:
+            import services_volunteer
+            if services_volunteer.rota_entry(target_event_data, user_id):
+                # A shift volunteer scans only during their shift (UPG-167)
+                return services_volunteer.in_shift(target_event_data, user_id)
             # Only at events they're staff on (BLK-18)
             return (user_id in target_event_data.get('coordinators', []) or
                     any(s.get('email') == user_id for s in target_event_data.get('staff', [])))
         return True
+
+    elif norm_session_role in ('Student', 'Participant') and permission == 'check_in' and target_event_data:
+        # A student approved for a volunteer shift checks people in at that
+        # event, during the shift, and nowhere else (UPG-167)
+        import services_volunteer
+        return services_volunteer.in_shift(target_event_data, user_id)
 
     return False
 

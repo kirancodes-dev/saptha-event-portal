@@ -19,6 +19,8 @@
 <a href="/spoc/event/{{ ev.id }}/od" class="btn btn-outline-primary"><i class="fas fa-file-signature" aria-hidden="true"></i> OD list</a>
 <a href="/coupons/event/{{ ev.id }}" class="btn btn-outline-primary"><i class="fas fa-ticket" aria-hidden="true"></i> Coupons</a>
 <a href="/naac/events/{{ ev.id }}/report" class="btn btn-outline-primary"><i class="fas fa-file-lines" aria-hidden="true"></i> NAAC report</a>
+<a href="/spoc/event/{{ ev.id }}/volunteers" class="btn btn-outline-primary"><i class="fas fa-hands-helping" aria-hidden="true"></i> Volunteers</a>
+<a href="/event/{{ ev.id }}/gallery/manage" class="btn btn-outline-primary"><i class="fas fa-images" aria-hidden="true"></i> Photos</a>
 <a href="/reach/events/{{ ev.id }}/listing-kit" class="btn btn-outline-primary"><i class="fas fa-bullhorn" aria-hidden="true"></i> Listing kit</a>
 <form method="POST" action="/reach/events/{{ ev.id }}/audience" class="d-inline">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

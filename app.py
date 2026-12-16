@@ -404,6 +404,7 @@ from routes_tech_challenges import tech_challenges_bp  # noqa: E402  (UPG-291)
 from routes_tech_stage      import tech_stage_bp       # noqa: E402  (UPG-292)
 from routes_results         import results_bp          # noqa: E402  (UPG-501)
 from routes_approvals       import approvals_bp        # noqa: E402  (UPG-503)
+from routes_budget          import budget_bp           # noqa: E402  (UPG-504)
 
 app.register_blueprint(api_v1_bp)
 app.register_blueprint(notif_v2_bp)
@@ -429,6 +430,7 @@ app.register_blueprint(tech_challenges_bp)
 app.register_blueprint(tech_stage_bp)
 app.register_blueprint(results_bp)
 app.register_blueprint(approvals_bp)
+app.register_blueprint(budget_bp)
 
 # Initialise internationalization helpers on app
 init_i18n(app)

@@ -396,7 +396,7 @@ def test_cancelled_ticket_is_not_shown_valid_at_the_door(real_app):
     assert 'Ticket Valid' not in body and 'Mark attendance' not in body
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-23: the mobile bottom bar's Results tab links to /live/streams, a 404")
+# QA Q-23 fixed in UPG-501: this was an xfail until then
 def test_mobile_results_tab_opens_a_page(real_app):
     flask_app, db = real_app
     _, c = _student(db, flask_app)

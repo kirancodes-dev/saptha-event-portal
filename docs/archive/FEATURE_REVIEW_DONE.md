@@ -5720,8 +5720,8 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   1. ✅ Every menu item has a label, a detail and a site path, for every role (`tests/test_side_menu.py::test_every_item_has_a_label_a_detail_and_a_site_path`); roles see only their own workspaces (`::test_roles_only_see_their_own_workspaces`).
   2. ✅ Every link in every role's menu opens for that role (`::test_every_menu_link_opens_for_its_role`).
   3. ✅ The ☰ button and the role's menu are on the home page for each role (`::test_the_menu_button_and_the_role_menu_are_on_the_home_page`); phones get a Menu button and a working Results tab (`::test_signed_in_phones_get_a_menu_button_and_a_working_results_tab`, `::test_the_home_page_phone_bar_links_results_not_the_demo_page`).
-  4. ✅ Results show winners of published events only (`::test_results_show_winners_of_published_events_only`).
-- **Tests changed:** none.
+  4. ✅ Results show winners of published events only (`::test_results_show_winners_of_published_events_only`); the Q-23 test passes (`tests/test_e2e_student.py::test_mobile_results_tab_opens_a_page`).
+- **Tests changed:** `tests/test_e2e_student.py`: the Q-23 test's xfail mark removed (it now passes); its body is unchanged.
 
 #### UPG-502 — AI result summaries work with the wizard's criteria and without Gemini
 - **Status:** DONE

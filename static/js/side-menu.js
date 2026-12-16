@@ -91,7 +91,9 @@
       applyPin(on);
       if (!on) close();
       return false;
-    }
+    },
+    // A Print button on any page (OD letters and lists, UPG-506)
+    'page:print': function () { window.print(); return false; }
   });
 
   document.addEventListener('keydown', function (ev) {

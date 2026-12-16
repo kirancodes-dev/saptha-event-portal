@@ -402,6 +402,7 @@ from routes_categories      import categories_bp       # noqa: E402  (UPG-283)
 from routes_tech_test       import tech_test_bp        # noqa: E402  (UPG-290)
 from routes_tech_challenges import tech_challenges_bp  # noqa: E402  (UPG-291)
 from routes_tech_stage      import tech_stage_bp       # noqa: E402  (UPG-292)
+from routes_results         import results_bp          # noqa: E402  (UPG-501)
 
 app.register_blueprint(api_v1_bp)
 app.register_blueprint(notif_v2_bp)
@@ -425,6 +426,7 @@ app.register_blueprint(categories_bp)
 app.register_blueprint(tech_test_bp)
 app.register_blueprint(tech_challenges_bp)
 app.register_blueprint(tech_stage_bp)
+app.register_blueprint(results_bp)
 
 # Initialise internationalization helpers on app
 init_i18n(app)
@@ -455,6 +457,12 @@ csrf.exempt(razorpay_webhook)
 csrf.exempt(cron_bp)
 # The WhatsApp provider calls its webhook with its own signature, not a session (UPG-147)
 csrf.exempt(whatsapp_webhook)
+
+
+# The three-bar side menu, one per role (UPG-501, templates/includes/side_menu.html)
+import services_menu as _services_menu  # noqa: E402
+app.jinja_env.globals['side_menu'] = lambda role, signed_in, path=None: _services_menu.menu_for(role, signed_in)
+app.jinja_env.globals['side_menu_current'] = _services_menu.current_href
 
 
 @app.context_processor

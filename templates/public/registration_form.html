@@ -400,6 +400,23 @@
         </fieldset>
         {% endif %}
 
+        {# A stay for outstation participants (UPG-181) #}
+        {% if event.accommodation and event.accommodation.enabled and not organiser %}
+        <fieldset class="reg-section" data-section="stay" id="stay">
+          <legend>Accommodation</legend>
+          {% if event.accommodation.note %}<p class="small text-muted">{{ event.accommodation.note }}</p>{% endif %}
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="stay_needed" name="stay_needed" value="yes">
+            <label class="form-check-label" for="stay_needed">I need a place to stay{% if event.accommodation.check_in %} ({{ event.accommodation.check_in }} to {{ event.accommodation.check_out }}){% endif %}</label>
+          </div>
+          <div class="row g-2 mt-1">
+            <div class="col-sm-4"><label class="form-label small" for="stay_gender">Room for</label>
+              <select class="form-select" id="stay_gender" name="stay_gender"><option value="female">Women</option><option value="male">Men</option></select></div>
+            <div class="col-sm-8"><label class="form-label small" for="stay_note">Anything the hospitality team should know</label>
+              <input class="form-control" id="stay_note" name="stay_note" maxlength="300"></div>
+          </div>
+        </fieldset>
+        {% endif %}
         {# 4. Declaration: consent (UPG-22) and WhatsApp (UPG-147) #}
         {% set step.n = step.n + 1 %}
         <fieldset class="reg-section reg-declare" data-section="declaration">

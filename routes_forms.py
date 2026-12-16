@@ -1056,6 +1056,10 @@ def submit_form(event_id):
         if request.form.get('whatsapp_opt_in') == 'yes':   # saved with the time (UPG-147)
             reg_data.update(whatsapp_opt_in=True,
                             whatsapp_opt_in_at=datetime.datetime.now(datetime.timezone.utc).isoformat())
+        import services_stay   # a stay request goes with the registration (UPG-181)
+        stay = services_stay.request_from_form(event_data, request.form)
+        if stay:
+            reg_data['stay'] = stay
         if without_login:
             reg_data['registered_without_login'] = True   # its emails carry a cancel link (UPG-97)
         record_consent(db, email, reg_data['privacy_consent'])

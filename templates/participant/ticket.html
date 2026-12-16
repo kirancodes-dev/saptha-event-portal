@@ -362,6 +362,12 @@
                             &nbsp;·&nbsp;
                             <i class="fas fa-map-marker-alt me-1"></i>{{ venue_label(event) }}
                         </div>
+                        {# The allotted stay (UPG-181) #}
+                        {% if reg.stay and reg.stay.status in ('allotted', 'checked_in') %}
+                        <div class="event-meta" id="ticket-stay"><i class="fas fa-bed me-1" aria-hidden="true"></i>Stay: {{ reg.stay.block_name }}{% if reg.stay.room %}, room {{ reg.stay.room }}{% endif %}{% if event.accommodation and event.accommodation.check_in %} · {{ event.accommodation.check_in }} to {{ event.accommodation.check_out }}{% endif %}</div>
+                        {% elif reg.stay and reg.stay.status == 'requested' %}
+                        <div class="event-meta" id="ticket-stay"><i class="fas fa-bed me-1" aria-hidden="true"></i>Stay requested; the hospitality team will allot a room.</div>
+                        {% endif %}
                     </div>
 
                     <!-- Tear line -->

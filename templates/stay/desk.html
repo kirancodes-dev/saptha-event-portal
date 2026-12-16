@@ -1,0 +1,57 @@
+{% extends "base_classic.html" %}
+{#- The accommodation desk: blocks, requests and allotments (UPG-181) -#}
+{% block title %}Accommodation · {{ ev.title }}{% endblock %}
+{% block page_sub %}Stay requests from registrations. Only the hospitality team sees this page.{% endblock %}
+{% block page_actions %}<a href="/spoc/event/{{ ev.id }}/review" class="btn btn-secondary">Event</a>
+<a href="/spoc/event/{{ ev.id }}/stay.csv" class="btn btn-outline-primary"><i class="fas fa-file-csv" aria-hidden="true"></i> Export for the hostel office</a>{% endblock %}
+{% block content %}
+{% if organiser %}
+<section class="panel mb-3" id="stay-settings">
+  <h2 class="h6">Offer a stay</h2>
+  <form method="post" action="/spoc/event/{{ ev.id }}/stay/settings" class="row g-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-12 form-check ms-2"><input class="form-check-input" type="checkbox" id="s-on" name="enabled" {{ 'checked' if acc.enabled }}>
+      <label class="form-check-label" for="s-on">Participants can ask for a stay when they register</label></div>
+    <div class="col-sm-3"><label class="form-label small" for="s-in">Check-in</label><input type="date" class="form-control" id="s-in" name="check_in" value="{{ acc.check_in or '' }}"></div>
+    <div class="col-sm-3"><label class="form-label small" for="s-out">Check-out</label><input type="date" class="form-control" id="s-out" name="check_out" value="{{ acc.check_out or '' }}"></div>
+    <div class="col-sm-6"><label class="form-label small" for="s-note">Note for participants</label><input class="form-control" id="s-note" name="note" value="{{ acc.note or '' }}" maxlength="300"></div>
+    <div class="col-12"><label class="form-label small" for="s-blocks">Blocks, one per line: name, female / male / any, beds</label>
+      <textarea class="form-control" id="s-blocks" name="blocks" rows="3" placeholder="Girls hostel A, female, 20">{% for b in blocks %}{{ b.name }}, {{ b.gender }}, {{ b.beds }}
+{% endfor %}</textarea></div>
+    <div class="col-12"><button class="btn btn-primary">Save</button></div>
+  </form>
+</section>
+{% endif %}
+<section class="panel mb-3" id="stay-blocks">
+  <h2 class="h6">Blocks</h2>
+  {% for b in blocks %}<div>{{ b.name }} · {{ genders[b.gender] }} · {{ taken[b.id] }} of {{ b.beds }} beds used</div>
+  {% else %}<p class="text-muted mb-0">No blocks yet.</p>{% endfor %}
+</section>
+<section class="panel" id="stay-requests">
+  <h2 class="h6">Requests ({{ requests|length }})</h2>
+  {% for r in requests %}{% set s = r.stay %}
+  <div class="border-bottom py-2">
+    <div class="d-flex flex-wrap justify-content-between gap-2">
+      <span><strong>{{ r.lead_name or r.lead_email }}</strong> <span class="text-muted small">{{ r.lead_email }} · {{ r.lead_phone or '' }} · {{ r.institution or '' }} · {{ genders.get(s.gender, '') }}{% if s.note %} · {{ s.note }}{% endif %}</span></span>
+      <span class="badge bg-secondary">{{ s.status|replace('_', ' ') }}{% if s.block_name %} · {{ s.block_name }} {{ s.room }}{% endif %}</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-1">
+      {% if s.status == 'requested' %}
+      <form method="post" action="/spoc/event/{{ ev.id }}/stay/{{ r.id }}/allot" class="d-flex gap-1">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="visually-hidden" for="b-{{ r.id }}">Block</label>
+        <select class="form-select form-select-sm" id="b-{{ r.id }}" name="block_id">{% for b in blocks %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select>
+        <label class="visually-hidden" for="r-{{ r.id }}">Room</label>
+        <input class="form-control form-control-sm" id="r-{{ r.id }}" name="room" placeholder="Room" maxlength="40">
+        <button class="btn btn-sm btn-primary">Allot</button>
+      </form>
+      {% endif %}
+      {% for action, label in [('check_in', 'Checked in'), ('check_out', 'Checked out'), ('release', 'Release')] %}
+      {% if (action == 'check_in' and s.status == 'allotted') or (action == 'check_out' and s.status == 'checked_in') or (action == 'release' and s.status == 'allotted') %}
+      <form method="post" action="/spoc/event/{{ ev.id }}/stay/{{ r.id }}/{{ action }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary">{{ label }}</button></form>
+      {% endif %}{% endfor %}
+    </div>
+  </div>
+  {% else %}<p class="text-muted mb-0">No stay requests yet.</p>{% endfor %}
+</section>
+{% endblock %}

@@ -410,6 +410,7 @@ from routes_room_calendar   import room_calendar_bp    # noqa: E402  (UPG-507)
 from routes_volunteer      import volunteer_bp        # noqa: E402  (UPG-167)
 from routes_gallery        import gallery_bp          # noqa: E402  (UPG-170)
 from routes_clubs          import clubs_bp            # noqa: E402  (UPG-182)
+from routes_stay           import stay_bp             # noqa: E402  (UPG-181)
 
 app.register_blueprint(api_v1_bp)
 app.register_blueprint(notif_v2_bp)
@@ -441,6 +442,7 @@ app.register_blueprint(room_calendar_bp)
 app.register_blueprint(volunteer_bp)
 app.register_blueprint(gallery_bp)
 app.register_blueprint(clubs_bp)
+app.register_blueprint(stay_bp)
 
 # Initialise internationalization helpers on app
 init_i18n(app)

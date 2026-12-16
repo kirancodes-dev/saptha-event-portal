@@ -114,7 +114,7 @@
   {# ── Dropdown ── #}
   {% elif field.type == 'select' %}
   <div class="form-group">
-    <label for="{{ field.id }}">{{ field.label }}{% if field.required %}<span class="req">*</span>{% endif %}</label>
+    <label for="{{ field.id }}">{{ _label(field) }}{% if field.required %}<span class="req">*</span>{% endif %}</label>
     {% if field.help_text %}<div class="help-text">{{ field.help_text }}</div>{% endif %}
     <div class="select-wrap">
       <select class="form-select" id="{{ field.id }}" name="{{ field.id }}"
@@ -176,7 +176,7 @@
   {# ── Textarea ── #}
   {% elif field.type == 'textarea' %}
   <div class="form-group wide">
-    <label for="{{ field.id }}">{{ field.label }}{% if field.required %}<span class="req">*</span>{% endif %}</label>
+    <label for="{{ field.id }}">{{ _label(field) }}{% if field.required %}<span class="req">*</span>{% endif %}</label>
     {% if field.help_text %}<div class="help-text">{{ field.help_text }}</div>{% endif %}
     <textarea class="form-control" id="{{ field.id }}" name="{{ field.id }}"
               placeholder="{{ field.placeholder }}"
@@ -187,7 +187,7 @@
   {# ── All other inputs (text, email, tel, number, date, url) ── #}
   {% else %}
   <div class="form-group">
-    <label for="{{ field.id }}">{{ field.label }}{% if field.required %}<span class="req">*</span>{% endif %}</label>
+    <label for="{{ field.id }}">{{ _label(field) }}{% if field.required %}<span class="req">*</span>{% endif %}</label>
     {% if field.help_text %}<div class="help-text">{{ field.help_text }}</div>{% endif %}
     <input type="{{ field.type }}"
            class="form-control"
@@ -207,16 +207,16 @@
 
 {% block content %}
 <div class="reg-wrap">
-  <a href="{{ back_url or '/event/' ~ event.id }}" class="btn btn-link px-0 mb-3"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back</a>
+  <a href="{{ back_url or '/event/' ~ event.id }}" class="btn btn-link px-0 mb-3"><i class="fas fa-arrow-left" aria-hidden="true"></i> {{ _t('reg_back') }}</a>
 
   {% if is_registered %}
   <!-- ── Already registered ── -->
   <div class="panel already-card">
     <i class="fas fa-check-circle big" aria-hidden="true"></i>
-    <h1 class="h4">You're already registered</h1>
+    <h1 class="h4">{{ _t('reg_already_title') }}</h1>
     <p class="text-muted">You have already registered for <strong>{{ event.title }}</strong>.</p>
     <a href="/participant/dashboard" class="btn btn-primary mt-2">
-      <i class="fas fa-ticket-alt" aria-hidden="true"></i> View my tickets
+      <i class="fas fa-ticket-alt" aria-hidden="true"></i> {{ _t('reg_view_tickets') }}
     </a>
   </div>
 
@@ -230,31 +230,31 @@
       <h1>{{ event.title }}</h1>
       <ul class="reg-facts">
         {% if event.get('date') %}
-        <li><i class="fas fa-calendar-alt" aria-hidden="true"></i><span><span class="k">Date</span><span class="v">{{ event.date }}{% if event.get('time') %} · {{ event.time }}{% endif %}</span></span></li>
+        <li><i class="fas fa-calendar-alt" aria-hidden="true"></i><span><span class="k">{{ _t('reg_date') }}</span><span class="v">{{ event.date }}{% if event.get('time') %} · {{ event.time }}{% endif %}</span></span></li>
         {% endif %}
         {% if event.get('venue') %}
-        <li><i class="fas fa-map-marker-alt" aria-hidden="true"></i><span><span class="k">Venue</span><span class="v">{{ event.venue }}</span></span></li>
+        <li><i class="fas fa-map-marker-alt" aria-hidden="true"></i><span><span class="k">{{ _t('reg_venue') }}</span><span class="v">{{ event.venue }}</span></span></li>
         {% endif %}
-        <li><i class="fas fa-rupee-sign" aria-hidden="true"></i><span><span class="k">Entry fee</span><span class="v">{% if paid %}₹{{ event.entry_fee }}{% else %}Free{% endif %}</span></span></li>
+        <li><i class="fas fa-rupee-sign" aria-hidden="true"></i><span><span class="k">{{ _t('reg_entry_fee') }}</span><span class="v">{% if paid %}₹{{ event.entry_fee }}{% else %}{{ _t('fee_free') }}{% endif %}</span></span></li>
         {% if team_size and team_size[1] > 1 %}
-        <li><i class="fas fa-users" aria-hidden="true"></i><span><span class="k">Team size</span><span class="v">{{ team_size[0] }}–{{ team_size[1] }} people</span></span></li>
+        <li><i class="fas fa-users" aria-hidden="true"></i><span><span class="k">{{ _t('reg_team_size') }}</span><span class="v">{{ team_size[0] }}–{{ team_size[1] }} {{ _t('reg_people') }}</span></span></li>
         {% endif %}
         {% if (event.get('total_rounds') or 1)|int > 1 %}
         <li><i class="fas fa-layer-group" aria-hidden="true"></i><span><span class="k">Format</span><span class="v">{{ event.total_rounds|int }} rounds</span></span></li>
         {% endif %}
         {% if event.get('reg_deadline') %}
-        <li><i class="fas fa-hourglass-half" aria-hidden="true"></i><span><span class="k">Register by</span><span class="v">{{ event.reg_deadline }}</span></span></li>
+        <li><i class="fas fa-hourglass-half" aria-hidden="true"></i><span><span class="k">{{ _t('reg_register_by') }}</span><span class="v">{{ event.reg_deadline }}</span></span></li>
         {% endif %}
       </ul>
-      <p class="note"><i class="fas fa-lock" aria-hidden="true"></i><span>Your details are used only to run this event.</span></p>
+      <p class="note"><i class="fas fa-lock" aria-hidden="true"></i><span>{{ _t('reg_privacy_note') }}</span></p>
     </aside>
 
     <!-- ── Registration form ── -->
     <section class="reg-sheet" aria-labelledby="reg-form-title">
       <header class="reg-sheet__head">
-        <h2 id="reg-form-title">{{ schema.form_title or 'Registration Form' }}</h2>
+        <h2 id="reg-form-title">{{ schema.form_title or _t('reg_form_title') }}</h2>
         {% if schema and schema.form_desc %}<p>{{ schema.form_desc }}</p>{% endif %}
-        <div class="req-note"><span aria-hidden="true">*</span> Indicates a required question</div>
+        <div class="req-note"><span aria-hidden="true">*</span> {{ _t('reg_required_note') }}</div>
       </header>
 
       {% if organiser %}
@@ -286,8 +286,8 @@
         {% if sections.participant or ptypes != ['student'] %}
         {% set step.n = step.n + 1 %}
         <fieldset class="reg-section" data-section="participant">
-          <legend><span class="reg-step">{{ step.n }}</span> Participant details</legend>
-          <p class="section-hint">Exactly as they should appear on your ticket and certificate.</p>
+          <legend><span class="reg-step">{{ step.n }}</span> {{ _t('reg_participant_details') }}</legend>
+          <p class="section-hint">{{ _t('reg_participant_hint') }}</p>
           {% if ptypes != ['student'] %}
             {% set chosen = values.get('participant_type') or ptypes[0] %}
             {% if ptypes|length > 1 %}
@@ -335,7 +335,7 @@
         {% if ticket_types %}
         {% set step.n = step.n + 1 %}
         <fieldset class="reg-section" data-section="ticket">
-          <legend><span class="reg-step">{{ step.n }}</span> Ticket</legend>
+          <legend><span class="reg-step">{{ step.n }}</span> {{ _t('reg_ticket') }}</legend>
           <div class="form-group">
             <span class="group-label" id="ticket_type-label">Choose your ticket<span class="req">*</span></span>
             <div class="choice-list mt-1" role="radiogroup" aria-labelledby="ticket_type-label"
@@ -369,7 +369,7 @@
         {% if sections.details %}
         {% set step.n = step.n + 1 %}
         <fieldset class="reg-section" data-section="details">
-          <legend><span class="reg-step">{{ step.n }}</span> Registration details</legend>
+          <legend><span class="reg-step">{{ step.n }}</span> {{ _t('reg_details') }}</legend>
           <div class="reg-grid">
             {% for field in sections.details %}{{ render_field(field) }}{% endfor %}
           </div>
@@ -380,7 +380,7 @@
         {% if sections.team %}
         {% set step.n = step.n + 1 %}
         <fieldset class="reg-section" data-section="team">
-          <legend><span class="reg-step">{{ step.n }}</span> Team</legend>
+          <legend><span class="reg-step">{{ step.n }}</span> {{ _t('reg_team') }}</legend>
           <p class="section-hint">You are the team lead (member 1). Add each member's name and email so they get their own notices.</p>
           <div class="reg-grid">
             {% for field in team_blocks.general %}{{ render_field(field) }}{% endfor %}
@@ -403,11 +403,11 @@
         {# A stay for outstation participants (UPG-181) #}
         {% if event.accommodation and event.accommodation.enabled and not organiser %}
         <fieldset class="reg-section" data-section="stay" id="stay">
-          <legend>Accommodation</legend>
+          <legend>{{ _t('reg_stay') }}</legend>
           {% if event.accommodation.note %}<p class="small text-muted">{{ event.accommodation.note }}</p>{% endif %}
           <div class="form-check">
             <input class="form-check-input" type="checkbox" id="stay_needed" name="stay_needed" value="yes">
-            <label class="form-check-label" for="stay_needed">I need a place to stay{% if event.accommodation.check_in %} ({{ event.accommodation.check_in }} to {{ event.accommodation.check_out }}){% endif %}</label>
+            <label class="form-check-label" for="stay_needed">{{ _t('reg_stay_needed') }}{% if event.accommodation.check_in %} ({{ event.accommodation.check_in }} to {{ event.accommodation.check_out }}){% endif %}</label>
           </div>
           <div class="row g-2 mt-1">
             <div class="col-sm-4"><label class="form-label small" for="stay_gender">Room for</label>
@@ -420,37 +420,36 @@
         {# 4. Declaration: consent (UPG-22) and WhatsApp (UPG-147) #}
         {% set step.n = step.n + 1 %}
         <fieldset class="reg-section reg-declare" data-section="declaration">
-          <legend><span class="reg-step">{{ step.n }}</span> Declaration</legend>
+          <legend><span class="reg-step">{{ step.n }}</span> {{ _t('reg_declaration') }}</legend>
           <div class="form-check">
             <input class="form-check-input" type="checkbox" id="privacy_consent" name="privacy_consent" value="yes" required
                    {% if field_errors.get('privacy_consent') %}aria-invalid="true" aria-describedby="privacy_consent-error"{% endif %}>
             <label class="form-check-label" for="privacy_consent">
               {% if organiser %}The team has read the <a href="/privacy" target="_blank" rel="noopener">privacy notice</a> and agreed that
-              SapthaEvent uses their details to run this event.{% else %}I have read the <a href="/privacy" target="_blank" rel="noopener">privacy notice</a> and agree that
-              SapthaEvent uses my details to run this event.{% endif %}<span class="req">*</span>
+              SapthaEvent uses their details to run this event.{% else %}{{ _t('reg_consent')|replace('{link}', '<a href="/privacy" target="_blank" rel="noopener">' ~ _t('reg_privacy_notice') ~ '</a>')|safe }}{% endif %}<span class="req">*</span>
             </label>
             {% if field_errors.get('privacy_consent') %}<div class="field-error" id="privacy_consent-error" role="alert">{{ field_errors['privacy_consent'] }}</div>{% endif %}
           </div>
           <div class="form-check">
             <input class="form-check-input" type="checkbox" id="whatsapp_opt_in" name="whatsapp_opt_in" value="yes">
             <label class="form-check-label" for="whatsapp_opt_in">
-              Send me updates about this event on WhatsApp (reply STOP any time to stop).
+              {{ _t('reg_whatsapp') }}
             </label>
           </div>
         </fieldset>
 
         <div class="reg-submit">
-          <small>Check your details before you submit; your ticket is emailed to you.</small>
+          <small>{{ _t('reg_check_note') }}</small>
           <button type="submit" class="btn btn-gold btn-lg" id="submit-btn" data-no-loader>
             <i class="fas fa-paper-plane" aria-hidden="true"></i>
             {% if organiser %}
               Add this team
             {% elif is_waitlist %}
-              Join the waitlist (event is full)
+              {{ _t('reg_submit_waitlist') }}
             {% elif paid %}
-              Continue to payment — ₹{{ event.entry_fee }}
+              {{ _t('reg_submit_pay') }} — ₹{{ event.entry_fee }}
             {% else %}
-              Register now — free
+              {{ _t('reg_submit_free') }}
             {% endif %}
           </button>
         </div>

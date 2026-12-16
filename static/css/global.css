@@ -2107,6 +2107,9 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
 }
 .site-footer a { color: var(--text-muted); text-decoration: underline; }
 .site-footer--fixed { border-top: 0; }
+/* The language switch (UPG-173) */
+.site-footer__langs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 6px; }
+.site-footer__langs a, .site-footer__langs strong { padding: 6px 2px; }
 
 /* Event detail modal on the home page */
 .event-modal-banner { width: 100%; height: 220px; object-fit: cover; border-radius: var(--radius-sm); margin-bottom: 1.1rem; }

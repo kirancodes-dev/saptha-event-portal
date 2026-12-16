@@ -286,7 +286,7 @@ def test_publish_results_uses_tournament_podium(vb):
     assert db.collection('registrations').document(champ).get().to_dict().get('final_rank') == 1
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-21: /spoc/add_judge appoints a Student account as a judge (and it gets a judge certificate)")
+# QA Q-21 fixed in UPG-510: this was an xfail until then
 def test_add_judge_refuses_a_student_account(real_app):
     flask_app, db = real_app
     spoc, stu = f"{_unique('spoc')}@test.edu", f"{_unique('stu')}@test.edu"
@@ -299,7 +299,7 @@ def test_add_judge_refuses_a_student_account(real_app):
     assert not any(s.get('email') == stu and s.get('role') == 'Judge' for s in staff)
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-22: coordinator broadcast emails cancelled teams too")
+# QA Q-22 fixed in UPG-510: this was an xfail until then
 def test_broadcast_skips_cancelled_teams(real_app, monkeypatch):
     flask_app, db = real_app
     spoc = f"{_unique('spoc')}@test.edu"

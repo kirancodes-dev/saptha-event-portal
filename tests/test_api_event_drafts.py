@@ -61,8 +61,12 @@ def test_the_api_refuses_with_the_wizards_own_errors(spoc, body):
 
 
 def test_from_template_is_a_draft_too_and_unknown_templates_are_refused(spoc):
+    # A real Super Admin account: since UPG-509 a token whose role differs
+    # from its account's (here it was the SPOC's email) is refused (QA Q-13)
+    admin_email = f"{_unique('apiadmin')}@test.edu"
+    _user(spoc['db'], admin_email, 'SuperAdmin')
     with spoc['app'].app_context():
-        admin = create_tokens(user_email=spoc['email'], role='SuperAdmin')['access_token']
+        admin = create_tokens(user_email=admin_email, role='SuperAdmin')['access_token']
     headers = {'Authorization': f'Bearer {admin}'}
     client = spoc['app'].test_client()
     resp = client.post('/api/v1/events/from-template', headers=headers, json={

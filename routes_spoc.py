@@ -1765,6 +1765,10 @@ def upload_judges_csv(event_id):
     return redirect(f'/spoc/dashboard#event-{event_id}')
 
 
+JUDGE_ACCOUNT_ROLES = {'Judge', 'ClubSPOC', 'SPOC', 'UnitAdmin', 'EventOrganizer', 'EventCoordinator',
+                       'Coordinator', 'SuperAdmin', 'Super Admin', 'UniversityAdmin', 'Admin'}
+
+
 @spoc_bp.route('/add_judge/<event_id>', methods=['POST'])
 @login_required
 @role_required('ClubSPOC')
@@ -1785,6 +1789,18 @@ def add_judge(event_id):
         return redirect(f'/spoc/dashboard#event-{event_id}')
 
     existing = list(db.collection('users').where('email', '==', email).limit(1).stream())
+    if not existing:
+        by_id = db.collection('users').document(email).get()
+        existing = [by_id] if by_id.exists else []
+    if existing:
+        # QA Q-21 (UPG-510): like assign_coordinator, only staff accounts can judge;
+        # a student (who would then get a judge certificate) is refused.
+        user_role = str(getattr((existing[0].to_dict() or {}).get('role', ''), 'value',
+                                (existing[0].to_dict() or {}).get('role', '')) or '')
+        if user_role not in JUDGE_ACCOUNT_ROLES:
+            flash(f"{email} is registered as '{user_role or 'no role'}', so they can't be a judge. "
+                  "Ask the Super Admin to change their role first.", "warning")
+            return redirect(f'/spoc/dashboard#event-{event_id}')
     if not existing:
         # New judge: a one-time set-password link, never a password (UPG-33)
         create_unverified_account(db, email, name, role='Judge', expertise=expertise)

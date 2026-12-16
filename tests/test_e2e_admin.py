@@ -212,7 +212,7 @@ def test_api_student_sees_only_own_registrations_and_no_admin_endpoints(real_app
 
 # ── confirmed bugs: these assert the correct behaviour ──────────────────────
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-14: a demoted SPOC keeps SPOC powers in an open session")
+# QA fixed in UPG-509: this was an xfail until then
 def test_role_change_takes_effect_on_open_sessions(real_app):
     flask_app, db = real_app
     _, admin_c = _admin(flask_app, db)
@@ -223,7 +223,7 @@ def test_role_change_takes_effect_on_open_sessions(real_app):
     assert spoc_c.get('/spoc/create_event').status_code != 200
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-14: a deleted account's open session keeps working")
+# QA fixed in UPG-509: this was an xfail until then
 def test_deleting_an_account_ends_its_open_session(real_app):
     flask_app, db = real_app
     _, admin_c = _admin(flask_app, db)
@@ -235,7 +235,7 @@ def test_deleting_an_account_ends_its_open_session(real_app):
     assert open_session.get('/coordinator/dashboard').status_code != 200
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-13: API login gives a JWT to a deactivated account")
+# QA fixed in UPG-509: this was an xfail until then
 def test_api_refuses_deactivated_accounts(real_app):
     flask_app, db = real_app
     _, admin_c = _admin(flask_app, db)
@@ -245,7 +245,7 @@ def test_api_refuses_deactivated_accounts(real_app):
     assert _api_token(flask_app.test_client(), judge, 'Judge').status_code in (401, 403)
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-26: API refresh token still works after logout")
+# QA fixed in UPG-509: this was an xfail until then
 def test_api_logout_also_ends_the_refresh_token(real_app):
     flask_app, db = real_app
     student = f"{_unique('stu')}@test.edu"
@@ -290,7 +290,7 @@ def test_api_volunteer_cannot_cancel_other_registrations(real_app):
     assert db.collection('registrations').document(reg_id).get().to_dict()['status'] != 'cancelled'
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-25: anonymous GET /api/v1/events/<draft id> shows draft events")
+# QA fixed in UPG-509: this was an xfail until then
 def test_api_hides_draft_events_from_the_public(real_app):
     flask_app, db = real_app
     spoc = f"{_unique('spoc')}@test.edu"

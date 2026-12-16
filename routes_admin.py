@@ -309,6 +309,8 @@ def delete_user(email):
         return redirect('/admin/users')
     try:
         db.collection('users').document(email).delete()
+        import auth_jwt
+        auth_jwt.revoke_subject(email)   # its API tokens stop too (QA Q-13, UPG-509)
         log_action(db, "USER_DELETED",
                    f"User {email} deleted by {session.get('user_id')}")
         flash(f"User {email} deleted.", "warning")

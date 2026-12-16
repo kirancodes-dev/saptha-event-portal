@@ -328,6 +328,11 @@ def submitted_members(form, lead_email: str, hi: int):
     return members, ''
 
 
+def _cancelled(reg: dict) -> bool:
+    from services_registration_edit import cancelled
+    return cancelled(reg)
+
+
 def on_a_team_for(event_id: str, emails) -> str:
     """The first of emails already leading or listed on a live registration for
     the event, else '' (QA Q-08: one person, one team per competition)."""
@@ -741,8 +746,10 @@ def registration_page(event_id):
         q = (db.collection('registrations')
                .where(filter=FieldFilter('event_id',   '==', event_id))
                .where(filter=FieldFilter('lead_email', '==', session['user_id']))
-               .limit(1).stream())
-        is_registered = any(q) or bool(on_a_team_for(event_id, [session['user_id']]))
+               .stream())
+        # A cancelled registration doesn't count: they may register again (QA Q-20, UPG-510)
+        is_registered = (any(not _cancelled(d.to_dict() or {}) for d in q)
+                         or bool(on_a_team_for(event_id, [session['user_id']])))
 
     # The event's form, plus team fields from its team limits (UPG-08)
     schema = registration_schema(event_id, event)
@@ -940,12 +947,12 @@ def submit_form(event_id):
                 return redirect(form_url)
 
         # Duplicate check
-        existing = list(
+        existing = [d for d in
             db.collection('registrations')
               .where(filter=FieldFilter('event_id',   '==', event_id))
               .where(filter=FieldFilter('lead_email', '==', email))
-              .limit(1).stream()
-        )
+              .stream()
+            if not _cancelled(d.to_dict() or {})]   # QA Q-20 (UPG-510)
         if existing:
             if organiser:
                 flash(f"{email} is already registered for this event; nothing was added.", "warning")

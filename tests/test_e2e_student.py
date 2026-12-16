@@ -321,7 +321,7 @@ def test_cancelling_twice_frees_only_one_seat(real_app):
     assert _count(db, event_id) == after_register - 1
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-20: a student who cancelled can never register again for the event")
+# QA Q-20 fixed in UPG-510: this was an xfail until then
 def test_student_can_register_again_after_cancelling(real_app):
     flask_app, db = real_app
     _, spoc = _spoc(db, flask_app)

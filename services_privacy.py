@@ -175,6 +175,8 @@ def anonymise_account(db, email: str) -> dict:
 
     db.collection('user_consent').document(email).delete()
     db.collection('users').document(email).delete()   # no account: no login, no reset link
+    import auth_jwt
+    auth_jwt.revoke_subject(email)   # open sessions and API tokens end too (UPG-509)
     return counts
 
 

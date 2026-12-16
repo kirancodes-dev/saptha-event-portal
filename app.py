@@ -1402,13 +1402,29 @@ def end_sessions_of_deactivated_accounts():
     except Exception:
         logger.exception("Account check failed for %s", email)
         return None   # a database hiccup shouldn't sign everyone out
-    if user.get('is_active') is not False:
+    # QA Q-14 (UPG-509): a deleted account, or one whose role was changed,
+    # also loses its open session, not only a deactivated one.
+    from routes_auth import _login_role
+    import auth_jwt
+    # A deleted account leaves a record (auth_jwt.revoke_subject); sessions
+    # made in tests without an account document stay as they were.
+    if not doc.exists and auth_jwt.subject_revoked(email):
+        reason, code, message = ("SESSION_ENDED_DELETED", 'account_deleted',
+                                 'This account no longer exists. Contact the portal administrator.')
+    elif isinstance(user, dict) and user.get('is_active') is False:
+        reason, code, message = ("SESSION_ENDED_DEACTIVATED", 'account_deactivated',
+                                 'This account has been deactivated. Contact the portal administrator.')
+    elif (isinstance(user, dict) and isinstance(getattr(user.get('role'), 'value', user.get('role')), str)
+          and _login_role(user.get('role')) and _login_role(session.get('role')) != _login_role(user.get('role'))):
+        reason, code, message = ("SESSION_ENDED_ROLE_CHANGED", 'role_changed',
+                                 'Your role on this account was changed. Please log in again.')
+    else:
         return None
     session.clear()
-    log_action(db, "SESSION_ENDED_DEACTIVATED", f"Open session of deactivated account {email} ended")
+    log_action(db, reason, f"Open session of {email} ended ({code})")
     if request.path.startswith('/api/') or request.accept_mimetypes.best == 'application/json':
-        return jsonify({'error': 'account_deactivated'}), 401
-    flash('This account has been deactivated. Contact the portal administrator.', 'danger')
+        return jsonify({'error': code}), 401
+    flash(message, 'danger')
     return redirect('/login')
 
 

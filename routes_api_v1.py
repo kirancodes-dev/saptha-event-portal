@@ -6,11 +6,12 @@ and the future Next.js frontend.  Authenticated via JWT (see auth_jwt.py).
 
 Blueprint prefix: /api/v1
 """
+import hmac
 import os
 import logging
 import datetime
 
-from flask import Blueprint, request, g
+from flask import Blueprint, current_app, request, g
 from werkzeug.security import generate_password_hash, check_password_hash
 try:
     from google.cloud.firestore_v1.base_query import FieldFilter
@@ -94,6 +95,16 @@ def api_login():
     user_role = {"UniversityAdmin": "SuperAdmin", "UnitAdmin": "ClubSPOC"}.get(user_role, user_role)
     if role != user_role and user_role != "SuperAdmin":
         return api_error("role_mismatch", f"Account role is {user_role}, not {role}", status=403)
+    # QA Q-13 (UPG-509): like the web login, a deactivated account gets no
+    # token, and a Super Admin must also give the master key when one is set.
+    if user.get("is_active") is False:
+        return api_error("account_deactivated",
+                         "This account has been deactivated. Contact the portal administrator.", status=403)
+    master_key = current_app.config.get("MASTER_SECRET_KEY", "")
+    if user_role == "SuperAdmin" and master_key and not hmac.compare_digest(
+            str(data.get("master_key") or ""), master_key):
+        throttle.record_failure(throttle.LOGIN, request.remote_addr, email)
+        return api_error("invalid_master_key", "The master security key is required for Super Admin", status=403)
 
     tokens = create_tokens(
         user_email=email,
@@ -174,6 +185,12 @@ def api_refresh():
     if not refresh:
         return api_error("missing_token", "Refresh token required")
 
+    from auth_jwt import account_problem, decode_token
+    payload = decode_token(refresh)
+    if payload and payload.get("type") == "refresh":
+        problem = account_problem(payload, require_account=True)
+        if problem:
+            return api_error(problem, "This account can no longer refresh its tokens", status=401)
     tokens = refresh_access_token(refresh)
     if not tokens:
         return api_error("invalid_token", "Refresh token is invalid or expired", status=401)
@@ -222,6 +239,8 @@ def api_list_events():
         ev["id"] = doc.id
         if search and search not in (ev.get("title", "").lower()):
             continue
+        if not _may_see_unpublished(ev):   # ?status=draft lists only the caller's own (QA Q-25)
+            continue
         all_events.append(ev)
 
     # Sort by date descending
@@ -263,8 +282,42 @@ def api_get_event(event_id):
         return api_error("not_found", "Event not found", status=404)
 
     ev = doc.to_dict()
+    if not _may_see_unpublished(ev):
+        return api_error("not_found", "Event not found", status=404)   # QA Q-25
     ev["id"] = event_id
     return api_success(ev)
+
+
+# QA Q-25 (UPG-509): events that aren't public yet are seen only by their
+# owner and the Super Admin, never by an anonymous caller.
+UNPUBLISHED_STATUSES = ("draft", "pending_approval", "pending", "rejected")
+
+
+def _caller():
+    """(email, role) of the signed-in caller, from a Bearer token or the session; ('', '') if none."""
+    from flask import session
+    from auth_jwt import _extract_token, account_problem, decode_token
+    token = _extract_token()
+    if token:
+        payload = decode_token(token)
+        if payload and payload.get("type") == "access" and not account_problem(payload):
+            return str(payload.get("sub") or "").lower(), str(payload.get("role") or "")
+        return "", ""
+    return str(session.get("user_id") or "").lower(), str(session.get("role") or "")
+
+
+def _may_see_unpublished(ev) -> bool:
+    if str((ev or {}).get("status") or "").strip().lower() not in UNPUBLISHED_STATUSES:
+        return True
+    email, role = _caller()
+    if not email:
+        return False
+    if role in ("SuperAdmin", "Super Admin", "UniversityAdmin", "Admin"):
+        return True
+    organizer = ev.get("organizer") if isinstance(ev.get("organizer"), dict) else {}
+    owners = {str(ev.get(k) or "").lower() for k in ("created_by", "spoc_id", "spoc_email")}
+    owners.add(str(organizer.get("email") or "").lower())
+    return email in owners
 
 
 # ── Creating events: the wizard's checks, saved as a draft (UPG-82) ───────────

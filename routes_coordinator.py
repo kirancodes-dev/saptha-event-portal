@@ -1250,7 +1250,8 @@ def broadcast_message(event_id):
         import services_entry   # teams not on the SPOC's entry list hear nothing more (UPG-214)
         regs        = [r for r in db.collection('registrations')
                        .where(filter=_ff('event_id', '==', event_id)).stream()
-                       if not services_entry.left_out(event_doc.to_dict() or {}, r.to_dict() or {})]
+                       if not services_entry.left_out(event_doc.to_dict() or {}, r.to_dict() or {})
+                       and not services_entry.inactive(r.to_dict() or {})]   # QA Q-22 (UPG-510)
         email_list  = list({r.to_dict().get('lead_email') for r in regs
                             if r.to_dict().get('lead_email')})
         phone_list  = list({_phone(r.to_dict()) for r in regs if _phone(r.to_dict())})

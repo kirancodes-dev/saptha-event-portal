@@ -113,3 +113,19 @@ def test_gemini_summaries_are_kept_when_gemini_answers(scored_event, monkeypatch
     assert resp.status_code == 200 and resp.get_json()['source'] == 'gemini'
     doc = db.collection('registrations').document(regs[0]).get().to_dict()
     assert doc['ai_summary']['headline'] == 'Great work' and doc['ai_summary']['source'] == 'gemini'
+
+
+# UPG-508: another SPOC can't run or read the AI tools of an event that isn't theirs
+def test_another_spoc_cannot_generate_or_read_ai_summaries(scored_event):
+    flask_app, db, spoc, event_id, regs = scored_event
+    other_email = f"{_unique('otherspoc')}@test.edu"
+    _user(db, other_email, 'ClubSPOC', name='Other Spoc')
+    other = _login(flask_app, other_email, 'ClubSPOC')
+    assert other.post(f'/ai/generate_summaries/{event_id}').status_code == 403
+    assert other.get(f'/ai/summaries/{event_id}').status_code == 403
+    assert other.post(f'/ai/regenerate_summary/{regs[0]}').status_code == 403
+    assert other.get(f'/ai/results_page/{event_id}').status_code == 403
+    assert other.post(f'/ai/match_judges/{event_id}').status_code == 403
+    assert not (db.collection('registrations').document(regs[0]).get().to_dict() or {}).get('ai_summary')
+    # the event's own SPOC still can
+    assert spoc.post(f'/ai/generate_summaries/{event_id}').status_code == 200

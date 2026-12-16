@@ -53,7 +53,7 @@ import json
 import logging
 import os
 
-from flask import Blueprint, current_app, jsonify, redirect, render_template, request, session
+from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request, session
 try:
     from google import genai
 except ImportError:
@@ -70,6 +70,33 @@ logger   = logging.getLogger(__name__)
 ai_bp    = Blueprint('ai', __name__, url_prefix='/ai')
 
 COORD_ROLES = ['ClubSPOC', 'Coordinator', 'SuperAdmin', 'Super Admin']
+
+
+def _may_run_ai_for(event_id) -> bool:
+    """Only the event's own SPOC, its coordinators or an admin (UPG-508)."""
+    if session.get('role') in ('SuperAdmin', 'Super Admin', 'UniversityAdmin', 'Admin'):
+        return True
+    doc = db.collection('events').document(str(event_id)).get() if event_id else None
+    if not doc or not doc.exists:
+        return True   # the route answers its own "not found"
+    from services_permission import can
+    return can(session, 'view_analytics', dict(doc.to_dict() or {}, id=doc.id), db=db)
+
+
+@ai_bp.before_request
+def _event_scope():
+    """Every per-event AI page and action is limited to that event's staff (UPG-508)."""
+    args = request.view_args or {}
+    event_id = args.get('event_id')
+    if not event_id and args.get('reg_id'):
+        reg = db.collection('registrations').document(args['reg_id']).get()
+        event_id = (reg.to_dict() or {}).get('event_id') if reg.exists else None
+    if not session.get('user_id') or not event_id or _may_run_ai_for(event_id):
+        return None
+    log_action(db, 'AI_SCOPE_DENIED', f"{session.get('user_id')} refused AI tools for event {event_id}")
+    if request.method == 'GET' and not request.path.startswith(('/ai/match_status', '/ai/summaries')):
+        abort(403)
+    return jsonify({'status': 'error', 'message': 'This event is not yours'}), 403
 
 
 # ── helpers ──────────────────────────────────────────────

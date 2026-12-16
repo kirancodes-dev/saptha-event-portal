@@ -321,7 +321,7 @@ def test_api_score_does_not_break_results_and_exports(real_app):
     assert admin_c.get('/admin/analytics/export/registrations').status_code == 200
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-15: a SPOC creates coupons on another SPOC's event")
+# QA Q-15 fixed in UPG-505: this was an xfail until then
 def test_spoc_cannot_create_coupons_for_another_spocs_event(real_app):
     flask_app, db = real_app
     _, _, _, _, event_id, _ = _setup_event(flask_app, db)

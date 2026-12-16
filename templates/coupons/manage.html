@@ -1,0 +1,35 @@
+{% extends "base_classic.html" %}
+{#- Coupons for one event (UPG-505) -#}
+{% from "includes/ui.html" import empty_state %}
+{% block title %}Coupons: {{ ev.title }}{% endblock %}
+{% block page_sub %}Discount codes for paid registration. Students type the code at checkout.{% endblock %}
+{% block page_actions %}<a href="/spoc/event/{{ ev.id }}/review" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to the event</a>{% endblock %}
+{% block content %}
+<section class="panel mb-3">
+  <h2 class="h6">New coupon</h2>
+  <form method="POST" action="/coupons/event/{{ ev.id }}/new" class="row g-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-12 col-md-3"><label class="form-label small" for="c-code">Code (blank makes one)</label><input class="form-control text-uppercase" id="c-code" name="code" maxlength="24" placeholder="EARLYBIRD"></div>
+    <div class="col-6 col-md-2"><label class="form-label small" for="c-type">Type</label><select class="form-select" id="c-type" name="discount_type"><option value="percentage">Percent off</option><option value="fixed">Rupees off</option></select></div>
+    <div class="col-6 col-md-2"><label class="form-label small" for="c-val">Discount</label><input class="form-control" id="c-val" name="discount_value" inputmode="decimal" required></div>
+    <div class="col-6 col-md-2"><label class="form-label small" for="c-max">Uses allowed</label><input class="form-control" id="c-max" name="max_uses" inputmode="numeric" value="50"></div>
+    <div class="col-6 col-md-2"><label class="form-label small" for="c-until">Valid until</label><input class="form-control" type="date" id="c-until" name="valid_until"></div>
+    <div class="col-12 col-md-1"><button class="btn btn-primary w-100" type="submit">Add</button></div>
+  </form>
+</section>
+{% if coupons %}
+<div class="table-responsive"><table class="table align-middle">
+  <thead><tr><th scope="col">Code</th><th scope="col">Discount</th><th scope="col">Used</th><th scope="col">Valid until</th><th scope="col"></th></tr></thead>
+  <tbody>{% for c in coupons %}
+    <tr class="{{ '' if c.is_active else 'text-muted' }}">
+      <td><code>{{ c.code }}</code>{% if not c.is_active %} <span class="badge bg-secondary">Off</span>{% endif %}</td>
+      <td>{{ ('%g%%' % c.discount_value) if c.discount_type == 'percentage' else ('₹%g' % c.discount_value) }}</td>
+      <td>{{ c.current_uses or 0 }} of {{ c.max_uses }}</td>
+      <td>{{ c.valid_until or 'No end date' }}</td>
+      <td>{% if c.is_active %}<form method="POST" action="/coupons/event/{{ ev.id }}/{{ c.id }}/off"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger" type="submit">Turn off</button></form>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}
+{{ empty_state('fa-ticket', 'No coupons yet', 'Add one above, for early birds or a partner college.') }}
+{% endif %}
+{% endblock %}

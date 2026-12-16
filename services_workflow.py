@@ -187,7 +187,10 @@ class WorkflowEngine:
 
                 # 2. Pending Approval to Published: must be approved by authorized role
                 if c_state == "pending_approval" and t_state == "published":
-                    if actor and can(actor, "approve_event", event_data, db=db):
+                    approval = event_data.get("approval") if isinstance(event_data.get("approval"), dict) else {}
+                    if approval.get("chain_done"):
+                        pass  # Every step of the approval chain approved (UPG-503)
+                    elif actor and can(actor, "approve_event", event_data, db=db):
                         pass  # Approved, continue to room check
                     else:
                         return False, "Approval required: Actor is not authorized to approve this event for publication."

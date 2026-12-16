@@ -55,10 +55,16 @@
 {% endblock %}
 
 {% block content %}
+{%- set approval = ev.approval if ev.approval is mapping else {} %}
+{% if status == 'draft' and approval.last_rejection %}
+<div class="callout callout--danger mb-3" id="rejection-note"><i class="fas fa-rotate-left me-1" aria-hidden="true"></i> <strong>Sent back by {{ approval.last_rejection.step_name }}.</strong> {{ approval.last_rejection.reason }} Make the changes, then publish again.</div>
+{% endif %}
 {% if status == 'draft' %}
 <div class="callout callout--brand mb-3"><i class="fas fa-eye-slash me-1" aria-hidden="true"></i> <strong>Only you can see this draft.</strong> Nobody can find it or register until you publish it.</div>
 {% elif status == 'pending_approval' %}
-<div class="callout callout--warning mb-3"><i class="fas fa-hourglass-half me-1" aria-hidden="true"></i> <strong>Waiting for approval.</strong> It goes live once your unit approves it.</div>
+{%- set step_i = (approval.step or 0) | int %}
+<div class="callout callout--warning mb-3" id="approval-status"><i class="fas fa-hourglass-half me-1" aria-hidden="true"></i> <strong>Waiting for approval.</strong>
+{% if approval_chain %} Step {{ step_i + 1 }} of {{ approval_chain|length }}: {{ approval_chain[step_i if step_i < approval_chain|length else 0].name }}. It goes live after the last step.{% else %} It goes live once your unit approves it.{% endif %}</div>
 {% elif status == 'published' and not ev.is_fest %}
 <div class="callout callout--info mb-3"><i class="fas fa-circle-info me-1" aria-hidden="true"></i> <strong>Published, registration not open yet.</strong> Open registration when you're ready.</div>
 {% endif %}

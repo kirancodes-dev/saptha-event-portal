@@ -468,10 +468,11 @@ def review_event(event_id):
         p_doc = db.collection('events').document(ev['parent_event_id']).get()
         parent = dict(p_doc.to_dict() or {}, id=p_doc.id) if p_doc.exists else None
     from services_event_types import type_label
+    import services_approval
     return render_template('spoc/review_event.html', ev=ev, spec=get_type(ev.get('event_type')),
                            type_label=type_label,
                            checklist=_review_checklist(ev, sub_events), sub_events=sub_events,
-                           parent=parent)
+                           parent=parent, approval_chain=services_approval.get_chain(db))
 
 
 @spoc_bp.route('/event/<event_id>/setup', methods=['GET', 'POST'])
@@ -560,11 +561,18 @@ def publish_event(event_id):
     try:
         if status == 'draft':
             unit = str(ev.get('org_unit_id') or '').lower()
-            needs_approval = unit not in ('', 'central', 'none') and not can(session, 'approve_event', ev, db=db)
+            import services_approval
+            chain = services_approval.get_chain(db)
+            needs_approval = bool(chain) or (
+                unit not in ('', 'central', 'none') and not can(session, 'approve_event', ev, db=db))
             if needs_approval:
                 WorkflowEngine.transition_event(db, event_id=event_id, target_state='pending_approval',
                                                 actor_id=actor, actor=session, metadata={'source': 'review'})
-                flash("Sent for approval. It goes live once your unit approves it.", "success")
+                services_approval.start(db, event_id)
+                if chain:
+                    flash(f"Sent for approval. {len(chain)} step(s), starting with {chain[0]['name']}.", "success")
+                else:
+                    flash("Sent for approval. It goes live once your unit approves it.", "success")
                 return redirect(f'/spoc/event/{event_id}/review')
             WorkflowEngine.transition_event(db, event_id=event_id, target_state='published',
                                             actor_id=actor, actor=session, metadata={'source': 'review'})

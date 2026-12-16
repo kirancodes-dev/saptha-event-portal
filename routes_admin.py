@@ -1438,6 +1438,17 @@ def edit_room(room_id):
 @login_required
 @role_required(SUPER_ROLES)
 def delete_room(room_id):
+    # Deleting a room removes its bookings with it (QA Q-30), so a room that
+    # still has bookings is kept until they are moved or cancelled
+    try:
+        live = [b for b in db.collection('venue_bookings').where('room_id', '==', room_id).stream()
+                if str((b.to_dict() or {}).get('status') or '').lower() not in ('cancelled', 'released')]
+    except Exception:
+        live = []
+    if live:
+        flash(f"This room has {len(live)} booking{'s' if len(live) != 1 else ''}. Move or cancel "
+              f"{'them' if len(live) != 1 else 'it'} on the room calendar first, then delete the room.", "warning")
+        return redirect('/admin/venues')
     try:
         db.collection('rooms').document(room_id).delete()
         log_action(db, "ROOM_DELETED", f"Room {room_id} deleted by {session.get('user_id')}")
@@ -1716,8 +1727,11 @@ def set_attendance(reg_id):
     if not snap.exists:
         flash("Registration not found.", "warning")
         return _back('/admin/registrations')
+    import services_entry
+    if value == 'Present' and services_entry.inactive(snap.to_dict() or {}):   # QA Q-29
+        flash("This registration is cancelled, so it can't be marked present.", "warning")
+        return _back('/admin/registrations')
     if value == 'Present':   # the SPOC's entry list (UPG-214)
-        import services_entry
         reg = snap.to_dict() or {}
         ev = db.collection('events').document(str(reg.get('event_id') or '')).get()
         if ev.exists and not services_entry.may_enter(ev.to_dict() or {}, reg):
@@ -1733,6 +1747,24 @@ def set_attendance(reg_id):
     return _back('/admin/registrations')
 
 
+def _tell_cancelled(reg, reason):
+    """Email the team lead that the office cancelled their registration."""
+    to = str(reg.get('lead_email') or '').strip()
+    if not to:
+        return
+    ev = db.collection('events').document(str(reg.get('event_id') or '')).get()
+    title = ((ev.to_dict() or {}).get('title') if ev.exists else '') or 'the event'
+    try:
+        from utils_email import send_email_notification
+        send_email_notification(to, f"Your registration for {title} was cancelled",
+                                f"Hello {reg.get('lead_name') or ''},\n\nThe university office cancelled your "
+                                f"registration for {title}.\nReason: {reason}\n\nIf you paid, the refund is "
+                                f"handled separately. Reply to the event's organiser if this looks wrong.",
+                                event_name=title)
+    except Exception:
+        current_app.logger.warning("Could not email the cancel notice for %s", reg.get('event_id'), exc_info=True)
+
+
 @admin_bp.route('/registrations/<reg_id>/cancel', methods=['POST'])
 @login_required
 @role_required(SUPER_ROLES)
@@ -1742,14 +1774,22 @@ def cancel_registration(reg_id):
         flash("Give a reason for cancelling.", "warning")
         return _back('/admin/registrations')
     ref = db.collection('registrations').document(reg_id)
-    if not ref.get().exists:
+    snap = ref.get()
+    if not snap.exists:
         flash("Registration not found.", "warning")
         return _back('/admin/registrations')
+    reg = snap.to_dict() or {}
+    # The same cancel as the student's own: frees the seat once and promotes
+    # the waitlist (QA Q-29: the admin's cancel did neither and told nobody)
+    from routes_participant import cancel_registration_record
+    if not cancel_registration_record(reg_id, reg, session.get('user_id'), reason):
+        flash("This registration was already cancelled.", "info")
+        return _back('/admin/registrations')
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    ref.update({'status': 'cancelled', 'cancel_reason': reason, 'cancelled_at': now,
-                'cancelled_by': session.get('user_id')})
-    log_action(db, "REGISTRATION_CANCELLED", f"{reg_id} cancelled by {session.get('user_id')}: {reason}")
-    flash("Registration cancelled. If it was paid, refund it from Payments.", "success")
+    ref.update({'status': 'cancelled', 'cancelled_at': now, 'cancelled_by': session.get('user_id')})
+    _tell_cancelled(reg, reason)
+    flash("Registration cancelled and the team lead told by email. If it was paid, refund it from Payments.",
+          "success")
     return _back('/admin/registrations')
 
 

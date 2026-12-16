@@ -47,6 +47,7 @@ from app import app  # noqa: E402
 import models  # noqa: E402
 import utils_email  # noqa: E402
 import utils_whatsapp  # noqa: E402
+import services_signatories  # noqa: E402
 
 utils_email._send = lambda *a, **k: True
 utils_whatsapp._send = lambda *a, **k: True
@@ -61,6 +62,17 @@ DOMAIN = 'snpsu.test'          # reserved: mail to it is never delivered (RFC 26
 
 
 # ── Clean slate ────────────────────────────────────────────────────────────
+
+
+def _demo_signature() -> bytes:
+    """A plain pen stroke, used as the showcase principal's signature."""
+    import io
+    from PIL import Image, ImageDraw
+    image = Image.new('RGB', (400, 150), 'white')
+    ImageDraw.Draw(image).line([(40, 110), (200, 40), (360, 100)], fill='navy', width=6)
+    buf = io.BytesIO()
+    image.save(buf, format='PNG')
+    return buf.getvalue()
 
 def wipe():
     """Delete every row of every table except the migration record."""
@@ -663,6 +675,11 @@ def main():
                 db.collection('events').document(ev['id']).update({'results_published': True})
             else:
                 db.collection('events').document(ev['id']).update({'status': 'completed'})
+            # No certificate goes out without a signed signatory (UPG-123), so the
+            # showcase signs as the principal first, then issues (Q-31, UPG-517).
+            if not services_signatories.ready(services_signatories.listing(db, ev['id'])):
+                services_signatories.add(db, ev['id'], name='Dr. A. Kumar', title='Principal',
+                                         image=_demo_signature(), actor=ev['owner'])
             client.post(f"/spoc/bulk_certs/{ev['id']}")
             if ev['kind'] in ('workshop', 'seminar', 'hackathon', 'cultural_competition'):
                 for rid, doc, lead in ev['past_regs']:

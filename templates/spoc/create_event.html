@@ -161,6 +161,7 @@
             <select class="form-select" id="f-visibility" name="visibility">
               <option value="Public" {{ 'selected' if val('visibility','Public') == 'Public' }}>Everyone (listed publicly)</option>
               <option value="Department" {{ 'selected' if val('visibility') == 'Department' }}>My department only</option>
+              <option value="Members" {{ 'selected' if val('visibility') == 'Members' }}>My club's members only</option>
               <option value="Private" {{ 'selected' if val('visibility') == 'Private' }}>Only people with the link</option>
             </select>
           </div>

@@ -1,0 +1,41 @@
+{% extends "base_classic.html" %}
+{#- A club's page: about, office-bearers, events, join (UPG-182) -#}
+{% block title %}{{ club.name or 'Club' }}{% endblock %}
+{% block page_sub %}{{ club.description or 'A club on campus.' }}{% endblock %}
+{% block page_actions %}
+{% if lead %}<a href="/clubs/{{ club.id }}/manage" class="btn btn-outline-primary"><i class="fas fa-users-gear" aria-hidden="true"></i> Manage the club</a>
+<a href="/clubs/{{ club.id }}/report" class="btn btn-outline-primary"><i class="fas fa-file-lines" aria-hidden="true"></i> Activity report</a>{% endif %}
+{% endblock %}
+{% block content %}
+<section class="panel mb-3" id="membership">
+  {% if member %}
+  <p class="mb-0"><i class="fas fa-check-circle text-success" aria-hidden="true"></i> You are a member. Members-only events of this club are open to you.</p>
+  {% elif pending %}
+  <p class="mb-0">Your request to join is with the club coordinator.</p>
+  {% elif session.get('user_id') %}
+  <form method="post" action="/clubs/{{ club.id }}/join" class="d-flex flex-wrap gap-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="flex-grow-1"><label class="form-label small" for="join-note">Why you'd like to join (optional)</label>
+      <input class="form-control" id="join-note" name="note" maxlength="300"></div>
+    <button class="btn btn-primary">Ask to join</button>
+  </form>
+  {% else %}
+  <p class="mb-0"><a href="/login">Log in</a> to ask to join this club.</p>
+  {% endif %}
+</section>
+<section class="panel mb-3" id="bearers">
+  <h2 class="h6">Office-bearers</h2>
+  {% if bearers %}<ul class="list-unstyled mb-0">{% for b in bearers %}<li><strong>{{ b.title }}</strong> · {{ b.email }}</li>{% endfor %}</ul>
+  {% else %}<p class="text-muted mb-0">Not named yet for this year.</p>{% endif %}
+</section>
+<section class="panel mb-3" id="upcoming">
+  <h2 class="h6">Upcoming events</h2>
+  {% for e in upcoming %}<div class="border-bottom py-1"><a href="/event/{{ e.id }}">{{ e.title }}</a> <span class="text-muted small">· {{ e.date }}{% if e.visibility in ('Members', 'members') %} · members only{% endif %}</span></div>
+  {% else %}<p class="text-muted mb-0">Nothing coming up.</p>{% endfor %}
+</section>
+<section class="panel" id="past">
+  <h2 class="h6">Past events</h2>
+  {% for e in past %}<div class="border-bottom py-1"><a href="/event/{{ e.id }}">{{ e.title }}</a> <span class="text-muted small">· {{ e.date }}</span></div>
+  {% else %}<p class="text-muted mb-0">None yet.</p>{% endfor %}
+</section>
+{% endblock %}

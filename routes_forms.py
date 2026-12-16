@@ -731,6 +731,10 @@ def registration_page(event_id):
     if registration_closed(event) and not organiser:
         return render_template('public/registration_closed.html', event=event)
 
+    import services_clubs   # a club's members-only event takes its members only (UPG-182)
+    if not organiser and not services_clubs.may_join_event(db, event, session):
+        abort(403)
+
     import services_share   # the share link the visitor came from, kept on the form (UPG-162)
     share_src = services_share.capture(session, event_id, event, request.args)
 
@@ -843,6 +847,9 @@ def submit_form(event_id):
         event_data = event_doc.to_dict()
         organiser = _organiser_for(event_id, event_data)   # the hosting SPOC adds a team (UPG-244)
         form_url = f'/forms/register/{event_id}' + (f'?add={ADD_TEAM}' if organiser else '')
+        import services_clubs   # a club's members-only event takes its members only (UPG-182)
+        if not organiser and not services_clubs.may_join_event(db, event_data, session):
+            abort(403)
 
         schema = registration_schema(event_id, event_data)
 

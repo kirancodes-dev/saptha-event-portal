@@ -307,6 +307,11 @@ def _caller():
 
 
 def _may_see_unpublished(ev) -> bool:
+    import services_clubs   # a club's members-only event: members, its coordinator, admins (UPG-182)
+    if services_clubs.is_members_only(ev):
+        email, role = _caller()
+        if not services_clubs.may_join_event(_db(), ev, {"user_id": email, "role": role}):
+            return False
     if str((ev or {}).get("status") or "").strip().lower() not in UNPUBLISHED_STATUSES:
         return True
     email, role = _caller()

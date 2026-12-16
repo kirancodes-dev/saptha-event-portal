@@ -25,6 +25,7 @@ _DISCOVER = {'title': 'Discover', 'items': [
     _i('/events', 'fa-compass', 'Events', 'Everything open for registration'),
     _i('/calendar', 'fa-calendar-alt', 'Calendar', 'Events by date, add them to your calendar'),
     _i('/results', 'fa-trophy', 'Results', 'Winners of finished events'),
+    _i('/clubs', 'fa-people-group', 'Clubs', 'Club pages, members and how to join'),
 ]}
 
 _ACCOUNT = {'title': 'Account', 'items': [
@@ -43,6 +44,7 @@ def _guest():
             _i('/open-events', 'fa-globe', 'Open events', 'Events outside students can join'),
             _i('/calendar', 'fa-calendar-alt', 'Calendar', 'Events by date'),
             _i('/results', 'fa-trophy', 'Results', 'Winners of finished events'),
+            _i('/clubs', 'fa-people-group', 'Clubs', 'Club pages and how to join'),
         ]},
         {'title': 'Account', 'items': [
             _i('/login', 'fa-sign-in-alt', 'Log in', 'Students, organisers and staff'),

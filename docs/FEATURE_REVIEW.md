@@ -205,22 +205,22 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-164 | Hackathon project gallery and a people's choice vote | TODO | A public gallery of submitted projects and a one-person-one-vote audience award. |
 | UPG-165 | Mentor office hours for hackathons | TODO | Mentors publish slots; teams book them; no-shows and load are visible to the organiser. |
 | UPG-166 | Judges declare conflicts of interest | TODO | Judges mark teams they know; those teams are scored by others and the ranking stays fair. |
-| UPG-167 | Volunteer sign-up and shift rota | TODO | Students apply to volunteer; organisers approve and assign shifts; hours go to the ledger. |
+| UPG-167 | Volunteer sign-up and shift rota | DONE | Students apply to volunteer; organisers approve and assign shifts; hours go to the ledger. |
 | UPG-168 | Event budget, expenses and approval | TODO | A budget with the event proposal, expenses with bills, and a budget-vs-actual report. |
 | UPG-169 | Sponsor tiers, deliverables and sponsor reports | TODO | Sponsors per event with tiers, logos on pages and certificates, and a post-event report for them. |
-| UPG-170 | Event photo gallery | TODO | Organisers upload event photos; attendees see, download and share them; photos feed NAAC evidence. |
+| UPG-170 | Event photo gallery | DONE | Organisers upload event photos; attendees see, download and share them; photos feed NAAC evidence. |
 | UPG-171 | Outgoing webhooks and a Google Sheets sync | TODO | Send registrations, check-ins and results to other tools as they happen; a live Sheet per event. |
 | UPG-172 | A registration widget for other websites | TODO | One snippet puts an event's card and register button on a department or club site. |
-| UPG-173 | Kannada and Hindi interface | TODO | Switch on the existing `hi` and `kn` translations and finish them for the student journey. |
+| UPG-173 | Kannada and Hindi interface | DONE | Switch on the existing `hi` and `kn` translations and finish them for the student journey. |
 | UPG-174 | Teammate matching on real profiles | TODO | Replace the hidden mock matchmaker with opt-in skill profiles and suggestions from real students. |
 | UPG-175 | AI writing help for organisers | TODO | Draft the event description, rules and social posts in the wizard; the post-event summary in the report. |
 | UPG-176 | Live stream and recordings on the event page (replaces the invented live pages) | TODO | Embed a YouTube/Meet stream on the event page during the event and the recording after. |
 | UPG-177 | Reserved seating for auditorium events | TODO | A seat map per venue; attendees pick seats; the ticket shows the seat. |
 | UPG-178 | Merchandise and add-ons at checkout | TODO | Fest T-shirts, lunch coupons and kits sold with the ticket and collected by QR. |
-| UPG-179 | A verified co-curricular transcript for every student | TODO | One PDF with every event, role, rank, hours, points and certificate, verifiable by QR. |
+| UPG-179 | A verified co-curricular transcript for every student | DONE | One PDF with every event, role, rank, hours, points and certificate, verifiable by QR. |
 | UPG-180 | Inter-college championship points for fests | TODO | A college-wise points table across a fest's sub-events, live on the projector. |
-| UPG-181 | Accommodation and travel desk for outstation participants | TODO | Request a stay at registration; organisers allot rooms; participants get the details on their ticket. |
-| UPG-182 | Clubs: members, office-bearers and club pages | TODO | Each club has a page, a member list with join requests, office-bearers and its activity report. |
+| UPG-181 | Accommodation and travel desk for outstation participants | DONE | Request a stay at registration; organisers allot rooms; participants get the details on their ticket. |
+| UPG-182 | Clubs: members, office-bearers and club pages | DONE | Each club has a page, a member list with join requests, office-bearers and its activity report. |
 | UPG-183 | On-duty (OD) attendance letters for participants | TODO | Automatic OD lists and letters to class teachers for students who attended during class hours. |
 | UPG-184 | Accessibility check to WCAG 2.1 AA | TODO | An automated and manual accessibility pass of the public and student pages, with fixes. |
 | UPG-185 | A weekly "what's on" digest | TODO | One opt-in weekly email/WhatsApp/push of upcoming events for each student's department and interests. |
@@ -336,7 +336,14 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-505 | A coupon screen for organisers, and coupons only on your own events | DONE | Kinnu (owner), 2026-12-16: "make it simple one use 3bar section" … "do a market research and if you find any gap fill them". Coupons were JSON-only, and any SPOC could manage another SPOC's coupons (Q-15). |
 | UPG-506 | On-duty letters for students and an OD list for organisers | DONE | Kinnu (owner), 2026-12-16: "make it simple one use 3bar section" … "do a market research and if you find any gap fill them". Indian colleges need OD letters for class hours missed; nothing produced them. |
 | UPG-507 | A room calendar: rooms against days for a week | DONE | Kinnu (owner), 2026-12-16: "make it simple one use 3bar section" … "do a market research and if you find any gap fill them". Bookings were a flat list; nobody could see which rooms were free. |
-| UPG-508 | AI result summaries can be generated by any SPOC for any event | TODO | Found building UPG-502: `generate_summaries` checks the role, not whether the SPOC runs the event. |
+| UPG-508 | AI result summaries can be generated by any SPOC for any event | DONE | Found building UPG-502: `generate_summaries` checks the role, not whether the SPOC runs the event. |
+| UPG-509 | Accounts that change lose their sessions and tokens; the API hides drafts | DONE | Kinnu (owner), 2026-12-16: "not it ready for all event". Deleted, deactivated or role-changed accounts kept sessions and tokens; drafts leaked through the API. |
+| UPG-510 | Event-day fixes: signing up again after cancelling, real judges, broadcasts | DONE | Kinnu (owner), 2026-12-16: "not it ready for all event". QA Q-20, Q-21, Q-22. |
+| UPG-511 | The bill file on a budget expense | DONE | Kinnu (owner), 2026-12-16: "not it ready for all event". Expenses had only a bill number. |
+| UPG-512 | A second factor for API logins with admin rights | TODO | Found building UPG-509; waits on D-15. |
+| UPG-513 | Five open QA bugs: unit roles, the admin report, rooms, badminton, the profile | DONE | Kinnu (owner), 2026-12-16: "not it ready for all event". QA Q-16, Q-18, Q-19, Q-32, Q-34. |
+| UPG-514 | Every event type end to end; individual events never ask for a squad | DONE | Kinnu (owner), 2026-12-16: "not it ready for all event". All 33 types checked; athletics asked a runner for a squad roster. |
+| UPG-515 | The legacy public registration route skips team size, consent and placement checks (Q-10) | TODO | Found in QA; the fix needs the owner’s choice because three existing tests post to the route without consent. |
 
 ## Open items
 
@@ -568,19 +575,6 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
   3. Test: the organiser sees each declared conflict.
 - **Re-verified 2026-11-05 (rule 8, end of hackathon Phase 1, UPG-190/191/195/196/197; uncommitted on `57a5922`):** still TODO; the judging code is unchanged by Phase 1. UPG-194 (finale judging) should build on it.
 
-#### UPG-167 — Volunteer sign-up and shift rota
-- **Status:** TODO
-- **Last verified:** 2026-11-02, on `57a5922` plus UPG-152's uncommitted work [C, market analysis 2026-11-02]
-- **Problem:** Market: Whova, Sched and Hasgeek run volunteer sign-ups and shifts (9 of 38 mention volunteer tools). SapthaEvent's volunteers are appointed by staff only (UPG-120); there's no application, shift or volunteer-hours flow.
-- **Who benefits:** fest and event organisers, student volunteers (activity points/NSS hours).
-- **What to build:** a volunteer call per event with roles and shifts (time, place, count); students apply; the organiser approves and assigns; volunteers see their shifts and get reminders; shift check-in on the scanner; hours and points credited to the UPG-11 ledger; a volunteer certificate type.
-- **Effort:** M · **Depends on:** none · **Risk:** volunteer accounts get check-in rights only for their assigned event and shifts (BLK-18).
-- **Acceptance criteria:**
-  1. Test: a full shift refuses more volunteers.
-  2. Test: an approved volunteer can check in only at their event, during their shift window.
-  3. Test: attended shifts credit hours to the ledger once.
-  4. Test: a rejected applicant has no staff access.
-
 #### UPG-168 — Event budget, expenses and approval
 - **Status:** TODO
 - **Last verified:** 2026-11-02, on `57a5922` plus UPG-152's uncommitted work [C, market analysis 2026-11-02]
@@ -606,19 +600,6 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
   2. Test: the sponsor report's numbers equal the event's real counts.
   3. Test: a sponsor with `certificate_logo` appears on that event's certificates and no others.
 
-#### UPG-170 — Event photo gallery
-- **Status:** TODO
-- **Last verified:** 2026-11-02, on `57a5922` plus UPG-152's uncommitted work [C, market analysis 2026-11-02]
-- **Problem:** Market: KonfHub (AI gallery), Whova, Accelevents and District show event photos. SapthaEvent lets coordinators paste media URLs only (`routes_coordinator.py:1041-1053`, corrected 2026-11-12 by the rule 8 check for UPG-239 to UPG-241; it cited `:310-322`, which no longer pointed at it).
-- **Who benefits:** attendees, the college's social media team, IQAC (geotagged photos are NAAC evidence).
-- **What to build:** photo upload by the event's staff (resized, re-encoded, EXIF stripped except date, private bucket with signed links, UPG-21); a gallery on the event page after the event; attendees download and share; selected photos attach to the NAAC post-event report (UPG-144); staff can remove any photo; a takedown request link.
-- **Effort:** M · **Depends on:** none · **Risk:** faces of students are personal data: organiser-only uploads, takedown, no face recognition (DPDP).
-- **Acceptance criteria:**
-  1. Test: an uploaded photo is re-encoded with GPS removed and served through a signed link.
-  2. Test: only the event's staff can upload or delete (others 403).
-  3. Test: a photo selected as evidence appears in the NAAC report export.
-  4. Test: a takedown request reaches the organiser and hides the photo once accepted.
-
 #### UPG-171 — Outgoing webhooks and a Google Sheets sync
 - **Status:** TODO
 - **Last verified:** 2026-11-02, on `57a5922` plus UPG-152's uncommitted work [C, market analysis 2026-11-02]
@@ -643,18 +624,6 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
   1. Test: the embed page answers with a `frame-ancestors *` (or allow-list) policy and other pages still deny framing.
   2. Test: a campus-only event's embed shows nothing to anonymous visitors.
   3. Test: the unit embed lists only that unit's open events.
-
-#### UPG-173 — Kannada and Hindi interface
-- **Status:** TODO
-- **Last verified:** 2026-11-02, on `57a5922` plus UPG-152's uncommitted work [C, market analysis 2026-11-02]
-- **Problem:** Market: 11 of 38 platforms offer several languages; almost no Indian campus platform offers Kannada. SapthaEvent has `i18n.py` with `hi` and `kn` dictionaries (`i18n.py:146,212`) but only `en` is enabled (`SUPPORTED_LOCALES`, `i18n.py:12`).
-- **Who benefits:** students and parents more comfortable in Kannada or Hindi; outreach events.
-- **What to build:** enable `kn` and `hi`; translate the student journey (home, event page, registration form, ticket, feedback, certificates page, emails' fixed text); a language switch in the app bar; event content stays in the organiser's language; dates and numbers formatted per locale.
-- **Effort:** M · **Depends on:** none · **Risk:** layout: Kannada text is longer; check 375px pages (UPG-28).
-- **Acceptance criteria:**
-  1. Test: choosing Kannada shows the registration form's labels in Kannada and keeps the choice across pages.
-  2. Test: every string key in `en` exists in `kn` and `hi` for the student journey templates.
-  3. Test (headless, 375px): the Kannada registration form has no sideways scroll.
 
 #### UPG-174 — Teammate matching on real profiles
 - **Status:** TODO
@@ -718,18 +687,6 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
   2. Test: an out-of-stock add-on is refused at completion.
   3. Test: collection is recorded once per item.
 
-#### UPG-179 — A verified co-curricular transcript for every student
-- **Status:** TODO
-- **Last verified:** 2026-11-02, on `57a5922` plus UPG-152's uncommitted work [C, market analysis 2026-11-02]
-- **Problem:** Beyond the Indian market: CampusGroups and Anthology Engage offer co-curricular transcripts in the US; Indian platforms don't. SapthaEvent already has the parts: the ledger (UPG-11), certificates and verification (UPG-122–UPG-128) and the portfolio page (`routes_portfolio.py:38`).
-- **Who benefits:** students (placements, higher studies), placement cell, IQAC.
-- **What to build:** a transcript PDF per student and academic year: events attended, roles (participant, volunteer, organiser, winner), hours and points by category, certificates with numbers; a verification QR/URL like `/verify`; the student chooses what's public; the placement cell can download transcripts of shortlisted students with consent.
-- **Effort:** M · **Depends on:** none · **Risk:** only verified records (checked-in, issued certificates); no self-reported entries.
-- **Acceptance criteria:**
-  1. Test: the transcript lists exactly the student's attended events, ledger hours and issued certificates.
-  2. Test: its verification URL shows valid and the same totals; a tampered number shows not found.
-  3. Test: another student can't download it (403).
-
 #### UPG-180 — Inter-college championship points for fests
 - **Status:** TODO
 - **Last verified:** 2026-11-02, on `57a5922` plus UPG-152's uncommitted work [C, market analysis 2026-11-02]
@@ -741,30 +698,6 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
   1. Test: publishing a sub-event's results adds the configured points to each winner's college once.
   2. Test: re-publishing or correcting results updates the table, not double-counts.
   3. Test: the college table sums correctly across sub-events and ties share points as configured.
-
-#### UPG-181 — Accommodation and travel desk for outstation participants
-- **Status:** TODO
-- **Last verified:** 2026-11-02, on `57a5922` plus UPG-152's uncommitted work [C, market analysis 2026-11-02]
-- **Problem:** Beyond the market: Indian inter-college fests and conferences house outstation students; no platform read handles it. SapthaEvent only suggests an "accommodation" question in the form builder (`routes_forms.py:1355`; was `:1251` before Phase 1).
-- **Who benefits:** outstation and external participants, fest hospitality teams.
-- **What to build:** an accommodation option per event (dates, fee or free, gender-wise blocks); participants request it at registration; the hospitality team allots rooms/beds and marks check-in/out; details on the ticket and confirmation; exports for the hostel office.
-- **Effort:** M · **Depends on:** UPG-155 for a priced stay (free stays work without) · **Risk:** personal safety: gender-wise allotment and contact details only to the hospitality team.
-- **Acceptance criteria:**
-  1. Test: a request is stored with the registration and listed for the hospitality team only.
-  2. Test: a full block refuses more allotments.
-  3. Test: the ticket shows the allotted room after allotment.
-
-#### UPG-182 — Clubs: members, office-bearers and club pages
-- **Status:** TODO
-- **Last verified:** 2026-11-02, on `57a5922` plus UPG-152's uncommitted work [C, market analysis 2026-11-02]
-- **Problem:** Market: campus platforms (CampusGroups, Anthology Engage, Presence) are built around clubs and memberships. SapthaEvent's org units can be clubs (`routes_admin.py`), but the event-type table notes "Membership not yet listed".
-- **Who benefits:** club coordinators, students, student affairs.
-- **What to build:** a public club page (about, office-bearers, upcoming and past events); join requests approved by the club's coordinator; members get club-only events and announcements; office-bearer roles per academic year; a yearly club activity report for IQAC.
-- **Effort:** M · **Depends on:** none · **Risk:** members-only events must respect the existing visibility checks (UPG-73).
-- **Acceptance criteria:**
-  1. Test: a join request becomes a membership only when the club coordinator approves.
-  2. Test: a members-only event is hidden from and refuses non-members.
-  3. Test: the club report counts the club's events and attendance correctly.
 
 #### UPG-183 — On-duty (OD) attendance letters for participants
 - **Status:** TODO
@@ -1018,14 +951,23 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 - **Acceptance criteria:**
   1. Test: a bounce event for a member's address marks the member and notifies the lead; a request without the shared secret is refused.
 
-#### UPG-508 — AI result summaries can be generated by any SPOC for any event
-- **Status:** TODO
-- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` [C, found building UPG-502]
-- **Problem:** `routes_ai_matching.generate_summaries` (`routes_ai_matching.py:652`) is limited to the SPOC and admin roles but never checks that the SPOC runs the event, so one SPOC can write (and overwrite) summaries on another SPOC's registrations.
-- **What to build:** check `can(session, 'edit_event', event)` (admins pass) before reading the scores; 403 otherwise.
-- **Effort:** S · **Depends on:** none · **Risk:** low.
+#### UPG-512 — A second factor for API logins with admin rights
+- **Status:** TODO (waits on D-15)
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` [C]
+- **Problem:** a SuperAdmin can get API tokens with only an email and password. A master-key check was tried in UPG-509 and taken out because an existing test logs in without one.
+- **What to build:** after D-15: a second factor (a master key from the environment, or an emailed code) for SuperAdmin API logins, with the migration test updated by the owner's decision.
+- **Effort:** S · **Depends on:** D-15 · **Risk:** scripts that log in as SuperAdmin through the API need the new step.
 - **Acceptance criteria:**
-  1. Test: another SPOC gets 403 and no summary is written; the event's SPOC and an admin still get summaries.
+  1. Test: a SuperAdmin API login without the second factor is refused; with it, tokens are issued; other roles are unchanged.
+
+#### UPG-515 — The legacy public registration route skips team size, consent and placement checks (Q-10)
+- **Status:** TODO
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` [T] [T]
+- **Problem:** `POST /participant/public_register/<id>` (`routes_participant.py`) registers only the lead, never asks for privacy consent and skips placement eligibility. No page in the app links to it, but it still answers. `tests/test_e2e_student.py::test_legacy_public_register_applies_the_same_rules` is a strict xfail for it. Three existing tests (`test_registration_no_auto_login.py`, `test_registration_closed.py`, `test_guest_registration.py`) post to it without consent, so requiring consent changes them.
+- **What to build:** the owner's choice: retire the route (redirect to `/forms/register/<id>`) or run it through the form's checks; either way those three tests change with the owner's agreement.
+- **Effort:** S · **Depends on:** the owner's choice · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: the Q-10 test passes without its xfail mark.
 
 ## Open decisions
 
@@ -1039,6 +981,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | D-12 | **Certificate design and member confirmation defaults (2026-11-09).** Proposed for UPG-206: own design for participation certificates only; the number and a small QR always printed (corner chosen); the name box defaults to 47% from the top, centred, 60% wide, 40 pt bold. Proposed for UPG-207: on by default for team events, including portal-mode hackathons (one extra email per member); a waiting member's certificate is still issued; 3 resends per member per 24 hours. | UPG-206, UPG-207 (only if changed) | Open: the owner confirms or changes any of these. **Built with these defaults (2026-11-09)**, except that the design is used for the event's attendance certificate (completion or extension for workshops and NSS events, participation elsewhere); the organiser turns member confirmation off per event on the registrations page. |
 | D-13 | **UPG-238, the waitlist's screening round.** (a) Questions: multiple choice scored automatically only, or also short answers the SPOC marks by hand? (b) People not accepted after the round: stay waiting, or told they weren't selected and taken off? (c) Team events: the lead answers for the team, or each member answers and the team's score is the average? (d) Watch for tab switching (as `/exams` does) or not? (e) Ties at the Nth place: all tied accepted, or the earlier joiner? | UPG-238 | **Decided (owner, 2026-11-12):** the proposed defaults: (a) multiple choice only; (b) stay waiting, nobody told; (c) the lead answers; (d) no; (e) the earlier joiner. Built in UPG-238. The round was removed at the owner's request on 2026-11-12 (UPG-246). |
 | D-14 | **UPG-255, the paid mail plan.** Which plan (Brevo Starter assumed), and which domain to send from (a verified domain sender, not a `@gmail.com` address)? | UPG-255's switch-over and UPG-258; not the code | Open (2026-11-14). UPG-255's code is built (DONE); the switch-over steps are in `docs/DEPLOY.md`, "A paid mail plan". |
+| D-15 | **UPG-512: a second factor for SuperAdmin API logins?** A master key from the environment, or an emailed one-time code. Either changes `tests/test_role_migration_keeps_access.py::test_api_login_works_for_migrated_accounts`, which logs in with a password only. | UPG-512 | Open (2026-12-16) |
 
 *Decided decisions: `docs/archive/FEATURE_REVIEW_DONE.md` ("Decisions needed").*
 
@@ -1046,7 +989,6 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 
 | Date | Commit | Item ID | What changed |
 |---|---|---|---|
-| 2026-11-10 | (docs) | UPG-225, UPG-227 | **Deployed** by the owner from Cloud Shell: `b10f553` live as revision `saptha-00015-h7z` (the name's number is lower than the previous `saptha-00016-den`, which is the rollback), 100% of traffic, after a Cloud SQL backup; no migration, no new setting. Both service URLs answer: login 200, `/health/ready` ready, the lead's and the organisers' edit pages exist (302 to login when signed out). |
 | 2026-11-10 | (uncommitted, on `3a07c55`) | UPG-229, UPG-226 | **The SPOC's registrations list as a clear table, with Edit, Cancel and Delete (owner's request, with a screenshot; owner chose both Cancel and a permanent Delete):** one thing per column (team with lead and USN, members with short confirmation badges, contact, status badges, login, actions); Cancel in a dialog asking the reason (UPG-211 unchanged); Delete, the hosting SPOC only, in a dialog with a confirming tick, refused for a team checked in, paid, certified or with hackathon work; a team not yet cancelled is cancelled first (seat, count, waitlist) and told; its records go with it, the audit log keeps who deleted what, accounts stay. UPG-226: the list shows and searches `lead_usn` and members' USNs. 7 tests (`tests/test_registration_table.py`). Tests changed: none. Full pytest: 1,494 passed, 8 skipped. |
 | 2026-11-10 | (docs) | UPG-229, UPG-226 | **Deployed** by the owner from Cloud Shell: `2555456` live as revision `saptha-00016-k2b`, 100% of traffic (rollback `saptha-00015-h7z`), after a Cloud SQL backup; no migration. Both service URLs answer: login 200, `/health/ready` ready, the new `delete_team` action exists (405 to a GET; an unknown action 404). |
 | 2026-11-11 | (uncommitted, on `89c4cf9`) | UPG-230, UPG-231, UPG-232 | **The waitlist on the SPOC's page, and every detail the form asked (owner's request):** UPG-230, the registrations page shows a Waitlist card (a count in the header, the seats and whether full; each person waiting in line order with place, team or name, USN, members, contact, when they joined and whether accepting asks a fee) and the hosting SPOC accepts anyone on it, whatever their place, in a dialog that warns when no seat is free; accepting registers them as the automatic promotion does (now one shared `promote_entry`: a free event confirms with a ticket, a paid one holds the seat with a pay link; a portal notice and, outside portal mode, an email), audit-logged; coordinators see the list without Accept, another SPOC gets 403; the SPOC dashboard's link reads "Registrations, Waitlist & Teams". UPG-231, each registration and each waitlist entry has a Details button (and "Show or hide all details") opening everything the form gave: the lead (name, USN and phone, also from questions added by hand, department, year, type, ticket type, team code), each member's name, USN, email and phone, and every question on the form by its label with its answer ("Not answered" when blank; answers to questions since removed are labelled so), read with the export's rules (`services_export.FormDetails`). **New items UPG-232** (the old JSON waitlist routes check the role, not the event) and UPG-233 (below). Rule 8 check of open items citing the changed files: none changed status; UPG-209 now also covers the SPOC's Accept; line numbers updated for UPG-189, UPG-203, UPG-209, UPG-215 and UPG-221. 10 tests (`tests/test_spoc_waitlist.py`). Tests changed: none. Full pytest on SQLite: 1,495 passed, 8 skipped; 7 errors were the run's own `-p no:logging` (no `caplog`), passing when rerun normally; the phone-width layout test caught the new header badge pushing Export CSV off a 375px screen, fixed (the header wraps) and passing; `test_entry_selection`'s admin login fails on `89c4cf9` too: **new item UPG-233**. Ruff clean. Not deployed. |
@@ -1066,3 +1008,4 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | 2026-12-14 | (branch `claude/sports-all-events`) | UPG-296 to UPG-299 | **Every sport scored its own way (owner's request):** a live scorer with +1/+2/+3 taps for football, kabaddi, basketball and the rest (UPG-296); cricket with overs and wickets, a ball-by-ball scorer, results in runs or wickets, super over and NRR (UPG-297); athletics with heats, lanes, Q and q to the final, marks, medals and a medal table (UPG-298); a Swiss chess tournament with Buchholz (UPG-299). Shared files touched, minimal: `services_sports.py` (cricket tables get NRR), `routes_sports.py` (overs and wickets choices; `/score` sends non-sets sports to `/live`), `app.py` (two blueprints), the SPOC dashboard, the public event page and the tournament macros. 45 tests (`tests/test_sports_live_cricket.py`, `tests/test_athletics_chess.py`). Tests changed: none. FULLRUN ruff clean. |
 | 2026-12-14 | (`a478dc1`, merged into `claude/volleyball-and-event-types`) | UPG-275 to UPG-280 | **Cultural competitions on the day (owner's request):** running order by draw of lots, registration order or by hand with slots (UPG-275); a public line-up with on stage now and up next (UPG-276); backstage control with the time on stage and a time penalty off the score on every board (UPG-277); the judges' printable score sheet (UPG-278); performers' details (UPG-279); special awards with special-mention certificates (UPG-280). `services_cultural.py`, `routes_cultural.py`, guide `docs/guides/CULTURAL_EVENTS.md`. 23 tests (`tests/test_cultural_stage.py`). Tests changed: none. Full pytest: 1,669 passed, 41 skipped, 18 xfailed, 4 failed, none in cultural code: a fixtures link in templates/spoc/tournament.html, the NAAC daily reminder, the pyrefly config (fails on master too), and the home page live-scores test, which passes alone. ruff clean. |
 | 2026-12-16 | (branch `claude/simple-menu-and-gaps`, off `fcc7aa0`) | UPG-501 to UPG-508 | **A simpler layout and the top market gaps (owner's request: "use 3bar section" … "do a market research and if you find any gap fill them"):** a ☰ side menu per role with a line under every link, pinnable, a Menu button on phones, and `/results` (UPG-501, fixes Q-23); AI summaries read the wizard's criteria and fall back to score summaries without Gemini (UPG-502); multi-step approval with a queue, reasons, notices and audit entries (UPG-503, Q-28); a budget ledger (UPG-504); a coupon screen and coupons only on your own events (UPG-505, fixes Q-15); OD letters and an OD list (UPG-506); a room calendar (UPG-507). Market research in the project files (`market/`). **New item** UPG-508. 51 new tests (counting parameters) in 7 files. Tests changed: the Q-15 and Q-23 tests lose their xfail marks (bodies unchanged). Full pytest in 4 parts on SQLite: 1,870 passed, 41 skipped, 14 xfailed, 1 failed: the pyrefly config test, which needs a local `.venv` and fails without these changes too. ruff clean. |
+| 2026-12-16 | (branch `claude/simple-menu-and-gaps`, PR #65) | UPG-167, UPG-170, UPG-173, UPG-179, UPG-181, UPG-182, UPG-508 to UPG-515, D-15 | **Ready for every kind of event (owner's message: "not it ready for all event"):** API and session holes closed (UPG-509, with UPG-508); event-day QA fixes (UPG-510); volunteer shifts (UPG-167); an event photo gallery (UPG-170); club pages and members-only events (UPG-182); an accommodation desk (UPG-181); Kannada and Hindi for the student journey (UPG-173); a verified transcript PDF (UPG-179); bill files on expenses (UPG-511); five more QA bugs (UPG-513); and all 33 event types checked end to end, which found and fixed athletics asking for a squad (UPG-514). **New items** UPG-512 and UPG-515, **new decision** D-15. Tests changed: 13 QA tests lose their xfail marks (bodies unchanged); `test_api_event_drafts.py` makes its admin token for a real SuperAdmin account (UPG-509); `test_e2e_admin.py` drops an unused import. The UPG-173 phone-width test skips without the Playwright Chromium browser. Full pytest: 1,944 passed, 42 skipped, 1 xfailed (Q-10), 1 failed (`test_type_check_config.py`, pyrefly, fails without these changes too). |

@@ -727,6 +727,9 @@ def generate_summaries(event_id):
 
         # Sort by avg_total to assign ranks
         scored.sort(key=lambda x: x['score_block']['avg_total'], reverse=True)
+        from services_leaderboard import for_event
+        places = {str(row['id']): (row['score'], row['rank']) for row in for_event(db, event_id)
+                  if row.get('rank') is not None}
         for i, t in enumerate(scored):
             t['rank'] = i + 1
 
@@ -779,11 +782,14 @@ def generate_summaries(event_id):
             summary['rank']         = t['rank']
             summary['crit_avgs']    = t['score_block']['crit_avgs']
 
-            db.collection('registrations').document(rid).update({
-                'ai_summary':   summary,
-                'final_rank':   t['rank'],
-                'final_score':  t['score_block']['avg_total'],
-            })
+            # The place and score every board shows (UPG-84), never this
+            # list's own: published results ran this in the background and
+            # overwrote shared places and decimals a moment later (UPG-527)
+            shared = places.get(str(rid))
+            update = {'ai_summary': summary}
+            if shared:
+                update['final_score'], update['final_rank'] = shared
+            db.collection('registrations').document(rid).update(update)
             written += 1
 
         # ── 5. Mark event as summarised ───────────────────────────────

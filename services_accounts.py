@@ -111,6 +111,9 @@ def create_unverified_account(db, email: str, name: str, phone: str = '',
     return True
 
 
+UNUSABLE_HASH = 'pbkdf2:sha256:1000'
+
+
 def _write_unverified(db, email, name, phone, role, fields):
     db.collection('users').document(email).set({
         'email':                email,
@@ -118,7 +121,11 @@ def _write_unverified(db, email, name, phone, role, fields):
         'role':                 role,
         'category':             'General',
         'phone':                phone,
-        'password':             generate_password_hash(secrets.token_urlsafe(32), method='pbkdf2:sha256'),
+        # A random 32-byte secret nobody knows, replaced by the set-password link.
+        # Its strength is the secret itself, so 1,000 rounds are plenty; the
+        # default million took ~0.35 s of CPU per new account and slowed every
+        # other request in the worker during a registration rush (UPG-523).
+        'password':             generate_password_hash(secrets.token_urlsafe(32), method=UNUSABLE_HASH),
         'created_at':           datetime.datetime.now().strftime('%Y-%m-%d'),
         'needs_password_reset': True,
         'email_verified':       False,

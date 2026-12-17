@@ -6020,3 +6020,22 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 - **Acceptance criteria:**
   1. ✅ `tests/test_api_admin_code.py` (4 tests).
 - **Tests changed (owner's decision D-15):** `tests/test_role_migration_keeps_access.py::test_api_login_works_for_migrated_accounts` reads the code from the email and finishes the second step.
+
+#### UPG-523 — Event-day load: registering, check-in and submissions at the same moment
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "I need it work to all the events without any lags and all, without anything to change while event is going". A load test (`scripts/load_test.py`) found three slow spots: (a) every registration that creates an account hashed a random placeholder password with 1,000,000 PBKDF2 rounds (about 0.35 s); (b) checking whether someone is already on a team read every registration of the event and loaded each one's members by a separate query, so registering took 0.05 s at an empty event, 0.19 s at 200 teams and 0.82 s at 1,000; (c) every list of registrations loaded each team's members and scores one query at a time (601 queries for 300 teams), and `_record_to_dict` looped over the whole field map for every column.
+- **What was built:** `services_accounts.UNUSABLE_HASH` hashes the placeholder password cheaply (nobody can sign in with it; the set-password link replaces it). `SQLFirestoreAdapter.registrations_with_people(event_id, emails)` finds only the teams that name those addresses as lead or member, and `routes_forms.on_a_team_for` uses it (the full scan stays as the fallback for Firestore). `SQLQuery.stream` loads members and scores for the whole list in two queries (`selectinload`). A reverse field map replaces the per-column loop. `scripts/load_test.py` runs the real app behind a threaded HTTP server with 4 request slots (gunicorn's 2 workers × 2 threads) and sends bursts of registrations, QR check-ins and hackathon submissions, counting database reads and writes per request.
+- **Results (one process on SQLite, 300 people, 50 at once):** registering 0.05 s a team at any size (was 0.82 s at 1,000 teams); every registration, check-in and submission succeeded; the event page 203 → 39 ms; the registrations list for 300 teams 206 → 66 ms; the organiser dashboard 703 → 191 ms (alone).
+- **Acceptance criteria:**
+  1. ✅ `tests/test_event_day_load.py` (3 tests): the finder gives the same answers as the old scan with at most one read per ask; registering at 400 teams is no slower than at an empty event (within 3×); the placeholder hash is cheap.
+- **Tests changed:** none.
+
+#### UPG-527 — Published results change a moment later when the AI summaries run
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Found by the full test run on 2026-12-17: `tests/test_analytics_and_leaderboards.py::test_publishing_results_keeps_decimals_and_shared_places` failed about 1 run in 4, also before this round. Publishing results starts the AI summaries in a background thread, and `routes_ai_matching.generate_summaries` wrote its own rank and average to every team: a judge's missing total counted as 0 (89.75 became 45) and tied teams got separate places. Whichever finished last won, so the boards could change a few seconds after the results were published.
+- **What was built:** the summaries write the place and score from the shared ranking (`services_leaderboard.for_event`, UPG-84), the same as every board; a team without a place keeps what it had.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_results_stay_published.py`: after publishing, running the summaries leaves 89.75 and joint 1st place on all three tied teams, and the summaries are still written. It fails without the fix.
+- **Tests changed:** none.

@@ -340,7 +340,18 @@ def on_a_team_for(event_id: str, emails) -> str:
     wanted = {str(e or '').strip().lower() for e in emails if str(e or '').strip()}
     if not wanted:
         return ''
-    for d in db.collection('registrations').where('event_id', '==', event_id).stream():
+    # The SQL database looks the people up directly; elsewhere every
+    # registration of the event is read (UPG-523)
+    finder = getattr(db, 'registrations_with_people', None)
+    docs = None
+    if callable(finder):
+        try:
+            docs = finder(event_id, wanted)
+        except Exception as exc:
+            current_app.logger.warning("Team lookup fell back to reading every registration: %s", exc)
+    if docs is None:
+        docs = db.collection('registrations').where('event_id', '==', event_id).stream()
+    for d in docs:
         r = d.to_dict() or {}
         if cancelled(r):
             continue

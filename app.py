@@ -492,6 +492,29 @@ app.jinja_env.globals['side_menu'] = _side_menu
 app.jinja_env.globals['side_menu_current'] = _services_menu.current_href
 
 
+# A path at the top of every page that doesn't set its own (UPG-530)
+def _breadcrumbs_for(title=''):
+    import services_breadcrumbs
+    from flask import request, session
+    path = request.path
+    sections = _side_menu(session.get('role', ''), session.get('user_id'), path)
+    event = None
+    event_id = services_breadcrumbs.event_id_in(path)
+    if event_id:
+        try:
+            from models import db as _db
+            doc = _db.collection('events').document(event_id).get()
+            if doc.exists:
+                event = dict(doc.to_dict() or {}, id=doc.id)
+        except Exception:
+            event = None
+    return services_breadcrumbs.trail(sections, path, title, event,
+                                      _services_menu.current_href(sections, path))
+
+
+app.jinja_env.globals['breadcrumbs_for'] = _breadcrumbs_for
+
+
 @app.context_processor
 def inject_auth_features():
     google_configured = bool(

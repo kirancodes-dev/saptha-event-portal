@@ -61,7 +61,10 @@
         {% if not hide_page_head %}
         <div class="page-head">
             <div class="page-head__text">
-                {% block breadcrumbs %}{% endblock %}
+                {% block breadcrumbs %}{% set _trail = breadcrumbs_for(self.title()) %}{% if _trail %}
+                <ol class="crumbs" aria-label="Breadcrumb" data-auto-crumbs>
+                    {% for label, href in _trail %}<li>{% if href %}<a href="{{ href }}">{{ label }}</a>{% else %}<span aria-current="page">{{ label }}</span>{% endif %}</li>{% endfor %}
+                </ol>{% endif %}{% endblock %}
                 <h1 class="page-head__title" id="page-title">{% block page_title %}{{ self.title() }}{% endblock %}</h1>
                 {% set _sub = self.page_sub() %}
                 {% if _sub | trim %}<p class="page-head__sub">{{ _sub }}</p>{% endif %}

@@ -6,7 +6,11 @@ flows with a caption on screen, and saves the video to demo/ as
 saptha-demo.webm (plus a phone-size clip, saptha-demo-phone.webm).
 
 Run it on a laptop where the app already runs on http://localhost:5001 with the
-showcase seed and the SEED_*_PASSWORD values set (see the user guide):
+showcase seed. The script signs everyone in with one password, so seed with the
+same value in SEED_STUDENT_PASSWORD, SEED_CLUBSPOC_PASSWORD,
+SEED_EVENTCOORDINATOR_PASSWORD, SEED_JUDGE_PASSWORD, SEED_SUPERADMIN_PASSWORD and
+SEED_VOLUNTEER_PASSWORD (any role left out gets a random password), and set
+MASTER_SECRET_KEY in .env for the admin scene (see the user guide):
 
     pip install playwright
     playwright install chromium
@@ -99,7 +103,7 @@ class Demo:
         self.pause(1)
 
     def menu(self, href, caption):
-        """Open the three-bar menu (UPG-501) if it's closed, then pick the item linking to `href`."""
+        """Open the three-dot menu (UPG-501, UPG-528) if it's closed, then pick the item linking to `href`."""
         p = self.p
         link = p.locator(f'#side-menu a[href="{href}"]').first
         if not link.is_visible():
@@ -172,7 +176,7 @@ class Demo:
 
     def side_menu(self):
         self.login('meera.reddy@snpsu.test', 'Student')
-        self.menu('/participant/transcript', 'Everything is in the three-bar menu: the transcript, one verified PDF')
+        self.menu('/participant/transcript', 'Everything is in the three-dot menu: the transcript, one verified PDF')
         self.menu('/volunteer', 'Volunteer shifts: apply, get approved, hours go to the record')
         self.menu('/clubs', 'Clubs: join, see members and the club\'s events')
         self.login('sports.spoc@snpsu.test', 'ClubSPOC')
@@ -291,7 +295,7 @@ def main():
         d.scene('Home and the event pages', d.home)
         d.scene('A team registers for volleyball', d.register_team)
         d.scene('Student dashboard', d.student)
-        d.scene('The three-bar menu', d.side_menu)
+        d.scene('The three-dot menu', d.side_menu)
         d.scene('SPOC creates an event', d.spoc_wizard)
         d.scene('Volleyball tournament', d.volleyball)
         d.scene('Cultural SPOC', d.cultural)

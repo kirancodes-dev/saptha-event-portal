@@ -551,8 +551,27 @@ def reset_token(token):
         flash("Something went wrong. Please try again.", "danger")
         return redirect('/forgot_password')
 # =========================================================
-@auth_bp.route('/logout')
+def _started_here() -> bool:
+    """True when the request didn't come from another site (UPG-521, QA Q-40).
+
+    Browsers send Sec-Fetch-Site; older ones and scripts send only a Referer,
+    or nothing. A link or image on another site can't pass this check."""
+    from urllib.parse import urlparse
+    site = (request.headers.get('Sec-Fetch-Site') or '').lower()
+    if site and site not in ('same-origin', 'none'):
+        return False
+    ref = request.headers.get('Referer')
+    if ref and urlparse(ref).netloc.lower() != (request.host or '').lower():
+        return False
+    return True
+
+
+@auth_bp.route('/logout', methods=['GET', 'POST'])
 def logout():
+    # A logout link on another site, or an <img src=/logout>, asks first (UPG-521).
+    # POST is CSRF-checked, so the button on the confirm page always works.
+    if request.method == 'GET' and session.get('user_id') and not _started_here():
+        return render_template('auth/logout_confirm.html')
     user = session.get('user_id', 'unknown')
     log_action("LOGOUT", f"{user} logged out")
     session.clear()
@@ -564,7 +583,7 @@ def logout():
 # 7. EMAIL DIAGNOSTIC — SuperAdmin only
 #    Usage: /diag/email?to=you@example.com
 # =========================================================
-@auth_bp.route('/diag/email')
+@auth_bp.route('/diag/email', methods=['GET', 'POST'])
 def diag_email():
     import os as _os
 
@@ -595,10 +614,15 @@ def diag_email():
         provider = "Brevo backup"
         from_addr = _os.environ.get('MAIL_FROM_BACKUP', '').strip() or from_addr
     send = utils_email.send_via_backup if via_backup else utils_email._send
+    # A link on another site can't make this send mail (UPG-521, QA Q-40):
+    # it shows the settings and sends nothing.
+    sends = request.method == 'POST' or _started_here()
     ok = send(
         to, "SapthaEvent — Email Diagnostic",
         "<p>If you can read this, email delivery is working. ✅</p>"
-    )
+    ) if sends else False
+    if not sends:
+        utils_email.LAST_EMAIL_ERROR = "Not sent: open this from SapthaEvent's own pages to send a test email."
     if via_backup and not ok and not utils_email.LAST_EMAIL_ERROR:
         utils_email.LAST_EMAIL_ERROR = ("BREVO_BACKUP_API_KEY isn't set" if not _quota.backup_configured()
                                         else "the backup account's daily limit is reached")

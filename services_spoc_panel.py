@@ -83,6 +83,17 @@ def kinds(event: dict) -> dict:
     spec = get_type(str(event.get('event_type') or ''))
     unknown = spec is TYPES['custom']
     tech = services_tech.tools(event)   # UPG-294: tech tools, and the submission portal for every type that takes one
+    chosen = event.get('features')
+    if isinstance(chosen, list):   # UPG-531: the SPOC picked the tools; the type was only a preset
+        on = set(chosen)
+        return {
+            'hackathon': 'hackathon' in on,
+            'tech': bool(tech),
+            'rounds': 'rounds' in on,
+            'sports': 'sports' in on,
+            'placement': 'placement' in on,
+            'cultural': 'cultural' in on,
+        }
     return {
         'hackathon': unknown or spec is TYPES['hackathon'] or 'submissions' in tech,
         'tech': bool(tech),

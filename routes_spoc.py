@@ -253,7 +253,7 @@ def _form_outline(ev):
 
 
 def _render_wizard(values=None, errors=None, parent=None, status=200, editing=None):
-    from services_event_types import grouped, suggested_questions, CATEGORIES, TYPES
+    from services_event_types import grouped, suggested_questions, CATEGORIES, TYPES, FEATURES, default_features
     profile = {}
     try:
         u_doc = db.collection('users').document(session.get('user_id', '')).get()
@@ -266,6 +266,8 @@ def _render_wizard(values=None, errors=None, parent=None, status=200, editing=No
                            parent=parent, fests=[] if editing else _my_fests(), editing=editing,
                            profile_phone=profile.get('phone', ''),
                            suggestions=suggestions,                                   # UPG-219
+                           features=FEATURES,                                         # UPG-531
+                           feature_defaults={k: default_features(t) for k, t in TYPES.items()},
                            form_outline=_form_outline(editing) if editing else None,  # UPG-219
                            today=datetime.date.today().isoformat()), status
 

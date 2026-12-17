@@ -355,6 +355,27 @@ def _sport_rosters():
 TYPES['sports_tournament']['sport_rosters'] = _sport_rosters()
 
 # Events made before UPG-73 used these keys
+# UPG-531: the tools an event uses are the SPOC's to pick. Each type is only a
+# preset: the wizard ticks its tools and the SPOC adds or removes any of them.
+# An event saved without a `features` list (made before this) keeps showing
+# the tools its type implies, as before.
+FEATURES = (
+    ('hackathon', 'Project submissions and judging', 'Teams send their work and judges score it'),
+    ('rounds', 'Rounds and scores', 'Prelims, finals and a leaderboard'),
+    ('sports', 'Fixtures and match scores', 'Brackets, leagues and live scores'),
+    ('cultural', 'Stage running order', 'Who performs when, with a score sheet'),
+    ('placement', 'Placement drive', 'Companies, their rounds and offers'),
+)
+FEATURE_KEYS = tuple(k for k, _, _ in FEATURES)
+
+
+def default_features(spec: Dict[str, Any]) -> List[str]:
+    """The tools a type's preset ticks in the wizard."""
+    from services_spoc_panel import kinds
+    shown = kinds({'event_type': spec['key'], 'category': spec.get('category')})
+    return [k for k in FEATURE_KEYS if shown.get(k)]
+
+
 LEGACY_TYPES = {'competition': 'custom', 'sports': 'sports_tournament', 'cultural': 'cultural_competition'}
 
 
@@ -700,6 +721,8 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
     data['competitive'] = competitive
     if deadline and deadline < today and not spec['fest']:
         warnings.append('Registration has already closed (the last date to register has passed).')
+    if form.get('features_set'):   # the wizard sent its tool checkboxes (UPG-531)
+        data['features'] = [k for k in FEATURE_KEYS if k in getlist('features')]
     return data, errors, warnings
 
 
@@ -767,6 +790,7 @@ def form_values(event: dict) -> Dict[str, Any]:
     placement = ev.get('placement') or {}
     values: Dict[str, Any] = {
         'event_type': spec['key'],
+        'features': ev.get('features') if isinstance(ev.get('features'), list) else default_features(spec),  # UPG-531
         'title': ev.get('title', ''), 'category': ev.get('category', spec['category']),
         'visibility': ev.get('visibility', 'Public'), 'description': ev.get('description', ''),
         'rules': ev.get('rules', ''), 'banner_url': ev.get('banner_url', ''),

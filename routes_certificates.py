@@ -7,7 +7,7 @@ with the real signatories and sample data. Whoever may edit the event manages
 the signatories and the template (services_permission: edit_event); the
 signature images are served only to the event's staff, never at a public URL.
 """
-from flask import Blueprint, Response, abort, flash, redirect, render_template, request, session
+from flask import Blueprint, Response, abort, flash, redirect, render_template, jsonify, request, session
 
 from models import db
 from utils import login_required
@@ -296,6 +296,51 @@ def remove_design(event_id):
     flash("Your design is removed; the built-in template is used again. Certificates already issued keep theirs.",
           'success')
     return redirect(f'/certificates/events/{event_id}#design')
+
+
+# ── The certificate designer (UPG-532) ──────────────────────────────────────
+
+@certificates_bp.route('/events/<event_id>/designer')
+@login_required
+def designer(event_id):
+    """Build the certificate in the portal: text, logos, shapes, crop, erase,
+    shadows and outlines, layers, group, and name placeholders."""
+    import services_certificate_design as design
+    import services_certificates as certs
+    event = _event_or_abort(event_id, 'edit_event')
+    people = [design.values(p.get('name') or '', p) for p in certs.registered_people(db, event_id)[:500]]
+    return render_template('certificates/designer.html', event=event, people=people,
+                           has_layout=bool((event.get(design.LAYOUT_FIELD) or {}).get('layout_key')),
+                           has_design=design.get(event) is not None, labels=design.LABELS,
+                           samples=_sample_values(event))
+
+
+@certificates_bp.route('/events/<event_id>/designer/layout.json')
+@login_required
+def designer_layout(event_id):
+    import services_certificate_design as design
+    event = _event_or_abort(event_id, 'edit_event')
+    layout = design.saved_layout(event)
+    if layout is None:
+        abort(404)
+    resp = jsonify(layout)
+    resp.headers['Cache-Control'] = 'private, no-store'
+    return resp
+
+
+@certificates_bp.route('/events/<event_id>/designer', methods=['POST'])
+@login_required
+def designer_save(event_id):
+    import services_certificate_design as design
+    _event_or_abort(event_id, 'edit_event')
+    if (request.content_length or 0) > 20 * 1024 * 1024:
+        return jsonify(ok=False, error="The design is too large to save. Use smaller pictures."), 413
+    try:
+        design.save_from_designer(db, event_id, request.get_json(silent=True) or {},
+                                  actor=session.get('user_id', ''))
+    except design.DesignError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    return jsonify(ok=True, next=f'/certificates/events/{event_id}#design')
 
 
 @certificates_bp.route('/events/<event_id>/design.jpg')

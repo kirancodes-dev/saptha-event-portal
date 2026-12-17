@@ -1,0 +1,34 @@
+/* The certificate designer (UPG-532) */
+.cdz-bar { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; background: var(--surface-card, #fff);
+  border: 1px solid var(--border, #e3e6ee); border-radius: 8px; padding: .5rem .75rem; margin-bottom: .75rem;
+  position: sticky; top: calc(56px + env(safe-area-inset-top, 0px)); z-index: 5; }
+.cdz-group { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+.cdz-group + .cdz-group { border-left: 1px solid var(--border, #e3e6ee); padding-left: .75rem; }
+.cdz-inline { display: inline-flex; align-items: center; gap: .35rem; }
+.cdz-inline input[type=color] { width: 2rem; height: 1.8rem; padding: 0; border: 1px solid var(--border, #ccd); border-radius: 4px; }
+.cdz-preview-bar { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.cdz-preview-bar[hidden] { display: none; }
+.cdz-main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: .75rem; align-items: start; }
+.cdz-stage { background: #e9edf4; border-radius: 8px; padding: 12px; overflow: auto; min-height: 320px;
+  display: flex; justify-content: center; touch-action: none; }
+.cdz-stage .canvas-container { box-shadow: 0 2px 14px rgba(16, 24, 40, .18); }
+.cdz-side { display: flex; flex-direction: column; gap: .75rem; }
+.cdz-panel { background: var(--surface-card, #fff); border: 1px solid var(--border, #e3e6ee); border-radius: 8px; padding: .6rem .75rem; }
+.cdz-h { font-size: .95rem; font-weight: 700; margin: 0 0 .5rem; }
+.cdz-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
+.cdz-row label { flex: 1 1 5rem; }
+.cdz-crop-bar { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin-bottom: .5rem; }
+.cdz-crop-bar[hidden], [data-erase-size][hidden], [data-shadow-opts][hidden] { display: none; }
+.cdz-layers { list-style: none; padding: 0; margin: 0; max-height: 18rem; overflow: auto; }
+.cdz-layers li { display: flex; align-items: center; gap: .25rem; padding: .2rem .3rem; border-radius: 4px; font-size: .82rem; }
+.cdz-layers li.is-active { background: rgba(37, 99, 235, .1); }
+.cdz-layers li .cdz-layer-name { flex: 1; text-align: left; background: none; border: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cdz-layers li button.cdz-mini { border: 0; background: none; padding: 0 .2rem; color: var(--text-muted, #667); }
+@media (max-width: 991.98px) {
+  .cdz-main { grid-template-columns: 1fr; }
+  .cdz-group + .cdz-group { border-left: 0; padding-left: 0; }
+}
+/* iOS: 16px inputs so Safari doesn't zoom in when one gets focus (UPG-536) */
+@supports (-webkit-touch-callout: none) {
+  .cdz input, .cdz select { font-size: 16px; }
+}

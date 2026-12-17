@@ -97,6 +97,10 @@
 <div class="card mb-3" id="design">
     <div class="card-body">
         <h2 class="h5">Your own certificate design</h2>
+        {% if can_edit %}
+        <p class="mb-2"><a href="/certificates/events/{{ event.id }}/designer" class="btn btn-primary btn-sm" data-open-designer><i class="fas fa-pen-ruler me-1" aria-hidden="true"></i>Design it here</a>
+            <span class="small text-muted ms-1">Text, logos, borders, crop, erase, shadows and layers, with a placeholder for each person's name. Or upload a finished design below.</span></p>
+        {% endif %}
         <p class="text-muted small mb-2">Upload your finished {{ design_type }} with the logos, border and signatures already on it.
             The app writes each person's name where you place it, plus the certificate number and a small QR code that checks it is real.
             Winner, runner-up and merit certificates keep the built-in template.</p>

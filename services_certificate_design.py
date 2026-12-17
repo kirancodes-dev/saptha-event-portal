@@ -226,3 +226,98 @@ def values(name: str, data: dict) -> dict:
     """What goes in each box for one certificate."""
     return {'name': name, 'team': data.get('team') or '', 'usn': data.get('usn') or '',
             'college': data.get('institution') or data.get('college') or ''}
+
+
+# ── The designer (UPG-532) ──────────────────────────────────────────────────
+# The organiser builds the certificate in the portal (templates/certificates/
+# designer.html, Fabric.js). The browser sends the finished page as one A4
+# image without the name boxes, the boxes' places, and the editable layout so
+# the design opens again exactly as left. From here the design is the same as
+# an uploaded one: same checks, same bulk issue, same snapshot per certificate.
+
+LAYOUT_FIELD = 'cert_designer'
+MAX_LAYOUT_BYTES = 8 * 1024 * 1024
+PAGE_POINTS = {'landscape': 842.0, 'portrait': 595.0}   # A4 width in points
+
+
+def _data_url_bytes(value: str, kinds=('image/jpeg', 'image/png')) -> bytes:
+    import base64
+    m = re.fullmatch(r'data:([a-z/+.-]+);base64,([A-Za-z0-9+/=\s]+)', str(value or '').strip())
+    if not m or m.group(1) not in kinds:
+        raise DesignError("The designer sent no page image. Try Save again.")
+    try:
+        return base64.b64decode(m.group(2), validate=False)
+    except ValueError:
+        raise DesignError("The designer sent a broken page image. Try Save again.")
+
+
+def boxes_to_form(boxes: dict, canvas_w: float, orientation: str) -> dict:
+    """The designer's placeholder boxes (in canvas pixels) as the settings form
+    parse_fields reads: percentages of the page, font size in points."""
+    form = {}
+    canvas_w = float(canvas_w or 0) or 1.0
+    canvas_h = canvas_w / A4_RATIO if orientation == 'landscape' else canvas_w * A4_RATIO
+    points_per_px = PAGE_POINTS.get(orientation, PAGE_POINTS['landscape']) / canvas_w
+    for key in FIELDS:
+        b = (boxes or {}).get(key)
+        if not isinstance(b, dict):
+            continue
+        try:
+            left, top = float(b.get('left', 0)), float(b.get('top', 0))
+            width, height = float(b.get('width', 0)), float(b.get('height', 0))
+            size_px = float(b.get('fontSize', 0))
+        except (TypeError, ValueError):
+            continue
+        form.update({
+            f'{key}_on': '1',
+            f'{key}_x': round(left / canvas_w * 100, 2),
+            f'{key}_y': round((top + height / 2) / canvas_h * 100, 2),
+            f'{key}_w': round(width / canvas_w * 100, 2),
+            f'{key}_size': round(size_px * points_per_px, 1),
+            f'{key}_color': str(b.get('fill') or ''),
+            f'{key}_align': str(b.get('textAlign') or 'center'),
+            f'{key}_bold': '1' if str(b.get('fontWeight') or '') in ('bold', '700', '800', '900') else '',
+        })
+    return form
+
+
+def save_from_designer(db, event_id: str, payload: dict, actor: str = '') -> dict:
+    """Store what the designer sent. Raises DesignError with what to fix."""
+    import datetime
+    import json
+    from utils_storage import put_private
+    if not isinstance(payload, dict):
+        raise DesignError("The designer sent nothing to save.")
+    page = _data_url_bytes(payload.get('page'))
+    boxes = payload.get('boxes') or {}
+    if 'name' not in boxes:
+        raise DesignError("Add the Name placeholder to the certificate before saving: "
+                          "it marks where each person's name goes.")
+    layout = payload.get('layout')
+    layout_bytes = json.dumps(layout if isinstance(layout, dict) else {}).encode()
+    if len(layout_bytes) > MAX_LAYOUT_BYTES:
+        raise DesignError("The design is too large to save (over 8 MB). Use smaller pictures.")
+    design = upload(db, event_id, page, filename='Made in the portal designer', actor=actor)
+    form = boxes_to_form(boxes, payload.get('canvasWidth'), design['orientation'])
+    corner = str(payload.get('qrCorner') or 'br')
+    form['qr_corner'] = corner if corner in CORNERS else 'br'
+    event = db.collection('events').document(event_id).get().to_dict() or {}
+    design = save_settings(db, event_id, event, form, actor=actor)
+    key = put_private(layout_bytes, f"cert_designs/{event_id}/layout-{uuid.uuid4().hex}.json", 'application/json')
+    db.collection('events').document(event_id).update({LAYOUT_FIELD: {
+        'layout_key': key, 'saved_by': actor,
+        'saved_at': datetime.datetime.now(datetime.timezone.utc).isoformat()}})
+    return design
+
+
+def saved_layout(event: dict) -> Optional[dict]:
+    """The editable layout last saved from the designer, or None."""
+    import json
+    from utils_storage import get_private
+    meta = (event or {}).get(LAYOUT_FIELD) or {}
+    if not meta.get('layout_key'):
+        return None
+    try:
+        return json.loads(get_private(meta['layout_key']).decode() or '{}')
+    except Exception:
+        return None

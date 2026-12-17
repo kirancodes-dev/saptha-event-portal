@@ -1,0 +1,165 @@
+{% extends "base_classic.html" %}
+{#- The certificate designer (UPG-532): build the certificate in the portal.
+    Fabric.js 5.3.0 is vendored under static/vendor/fabric (MIT). The editor
+    itself is static/js/pages/certificates__designer.js; nothing inline. -#}
+{% block title %}Certificate designer — {{ event.title }}{% endblock %}
+{% block page_title %}Certificate designer{% endblock %}
+{% block page_sub %}{{ event.title }}. Build the certificate here; each person's name goes where you put the Name placeholder.{% endblock %}
+{% block page_actions %}<a href="/certificates/events/{{ event.id }}#design" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Certificates</a>{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="/static/css/designer.css">
+{% endblock %}
+
+{% block content %}
+<div class="cdz" id="cdz" data-event="{{ event.id }}" data-has-layout="{{ '1' if has_layout else '' }}">
+  <div class="cdz-bar" role="toolbar" aria-label="Designer tools">
+    <div class="cdz-group">
+      <button type="button" class="btn btn-sm btn-light" data-act="text" title="Add text"><i class="fas fa-font" aria-hidden="true"></i> Text</button>
+      <button type="button" class="btn btn-sm btn-light" data-act="heading" title="Add a heading"><i class="fas fa-heading" aria-hidden="true"></i> Heading</button>
+      <div class="dropdown d-inline-block">
+        <button type="button" class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="fas fa-user-tag" aria-hidden="true"></i> Placeholder</button>
+        <ul class="dropdown-menu">
+          {% for key, label in labels.items() %}<li><button type="button" class="dropdown-item" data-act="placeholder" data-field="{{ key }}">{{ label }}</button></li>{% endfor %}
+        </ul>
+      </div>
+      <label class="btn btn-sm btn-light mb-0" title="Add a logo or picture"><i class="fas fa-image" aria-hidden="true"></i> Logo / picture
+        <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-act-file="image" hidden></label>
+      <div class="dropdown d-inline-block">
+        <button type="button" class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="fas fa-shapes" aria-hidden="true"></i> Shape</button>
+        <ul class="dropdown-menu">
+          <li><button type="button" class="dropdown-item" data-act="rect">Rectangle</button></li>
+          <li><button type="button" class="dropdown-item" data-act="circle">Circle</button></li>
+          <li><button type="button" class="dropdown-item" data-act="line">Line</button></li>
+          <li><button type="button" class="dropdown-item" data-act="frame">Border frame</button></li>
+          <li><button type="button" class="dropdown-item" data-act="seal">Seal</button></li>
+        </ul>
+      </div>
+    </div>
+    <div class="cdz-group">
+      <div class="dropdown d-inline-block">
+        <button type="button" class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="fas fa-swatchbook" aria-hidden="true"></i> Start from</button>
+        <ul class="dropdown-menu">
+          <li><button type="button" class="dropdown-item" data-act="template" data-template="classic">Classic (navy and gold border)</button></li>
+          <li><button type="button" class="dropdown-item" data-act="template" data-template="modern">Modern (side band)</button></li>
+          <li><button type="button" class="dropdown-item" data-act="template" data-template="minimal">Minimal</button></li>
+          <li><button type="button" class="dropdown-item" data-act="template" data-template="blank">Blank page</button></li>
+        </ul>
+      </div>
+      <label class="cdz-inline small mb-0">Page <input type="color" value="#ffffff" data-prop-page="background" aria-label="Page colour"></label>
+      <label class="btn btn-sm btn-light mb-0" title="Use a picture as the whole page"><i class="fas fa-file-image" aria-hidden="true"></i> Page picture
+        <input type="file" accept="image/png,image/jpeg,image/webp" data-act-file="background" hidden></label>
+      <button type="button" class="btn btn-sm btn-light" data-act="orientation" title="Landscape or portrait"><i class="fas fa-sync-alt" aria-hidden="true"></i> <span data-orientation-label>Landscape</span></button>
+    </div>
+    <div class="cdz-group">
+      <button type="button" class="btn btn-sm btn-light" data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><i class="fas fa-undo" aria-hidden="true"></i></button>
+      <button type="button" class="btn btn-sm btn-light" data-act="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><i class="fas fa-redo" aria-hidden="true"></i></button>
+      <button type="button" class="btn btn-sm btn-outline-primary" data-act="preview" aria-pressed="false"><i class="fas fa-users" aria-hidden="true"></i> Preview with names</button>
+      <button type="button" class="btn btn-sm btn-primary" data-act="save"><i class="fas fa-save" aria-hidden="true"></i> Save design</button>
+    </div>
+  </div>
+
+  <div class="cdz-preview-bar" data-preview-bar hidden>
+    <button type="button" class="btn btn-sm btn-light" data-act="prev-person" aria-label="Previous person"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+    <span data-person-label aria-live="polite"></span>
+    <button type="button" class="btn btn-sm btn-light" data-act="next-person" aria-label="Next person"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+    <span class="small text-muted">This is how each certificate will look. After you save, issue them all at once from the Certificates page.</span>
+  </div>
+
+  <div class="cdz-main">
+    <div class="cdz-stage" data-stage>
+      <canvas id="cdz-canvas" aria-label="The certificate you are designing"></canvas>
+    </div>
+
+    <aside class="cdz-side">
+      <section class="cdz-panel" aria-labelledby="cdz-props-h">
+        <h2 class="cdz-h" id="cdz-props-h">Selected</h2>
+        <p class="small text-muted mb-0" data-when="none">Click anything on the certificate to change it. Drag to move, pull the corners to resize.</p>
+        <div data-when="any" hidden>
+          <div data-when="text" hidden>
+            <label class="form-label small mb-0" for="p-font">Font</label>
+            <select id="p-font" class="form-select form-select-sm mb-2" data-prop="fontFamily">
+              {% for f in ['Noto Sans', 'Georgia', 'Times New Roman', 'Palatino Linotype', 'Garamond', 'Trebuchet MS', 'Verdana', 'Courier New', 'Brush Script MT'] %}<option>{{ f }}</option>{% endfor %}
+            </select>
+            <div class="cdz-row">
+              <label class="small">Size <input type="number" min="6" max="200" class="form-control form-control-sm" data-prop="fontSize"></label>
+              <label class="small">Colour <input type="color" class="form-control form-control-color form-control-sm" data-prop="fill"></label>
+            </div>
+            <div class="btn-group btn-group-sm my-2" role="group" aria-label="Style">
+              <button type="button" class="btn btn-outline-secondary" data-toggle-prop="fontWeight" data-on="bold" data-off="normal" aria-label="Bold"><i class="fas fa-bold" aria-hidden="true"></i></button>
+              <button type="button" class="btn btn-outline-secondary" data-toggle-prop="fontStyle" data-on="italic" data-off="normal" aria-label="Italic"><i class="fas fa-italic" aria-hidden="true"></i></button>
+              <button type="button" class="btn btn-outline-secondary" data-toggle-prop="underline" data-on="true" data-off="false" aria-label="Underline"><i class="fas fa-underline" aria-hidden="true"></i></button>
+              <button type="button" class="btn btn-outline-secondary" data-set-prop="textAlign" data-value="left" aria-label="Align left"><i class="fas fa-align-left" aria-hidden="true"></i></button>
+              <button type="button" class="btn btn-outline-secondary" data-set-prop="textAlign" data-value="center" aria-label="Centre"><i class="fas fa-align-center" aria-hidden="true"></i></button>
+              <button type="button" class="btn btn-outline-secondary" data-set-prop="textAlign" data-value="right" aria-label="Align right"><i class="fas fa-align-right" aria-hidden="true"></i></button>
+            </div>
+            <label class="small d-block">Letter spacing <input type="range" min="-50" max="800" step="10" class="form-range" data-prop="charSpacing"></label>
+            <p class="small text-muted" data-when="placeholder" hidden>A placeholder: each person's own details go here. It prints in Noto Sans, shrinking to fit the box.</p>
+          </div>
+          <div data-when="shape" hidden>
+            <div class="cdz-row">
+              <label class="small">Fill <input type="color" class="form-control form-control-color form-control-sm" data-prop="fill"></label>
+              <label class="small">Corners <input type="number" min="0" max="200" class="form-control form-control-sm" data-prop="rx"></label>
+            </div>
+          </div>
+          <div data-when="image" hidden>
+            <div class="d-flex flex-wrap gap-1 mb-2">
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-act="crop"><i class="fas fa-crop-alt" aria-hidden="true"></i> Crop</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-act="crop-reset">Undo crop</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-act="erase" aria-pressed="false"><i class="fas fa-eraser" aria-hidden="true"></i> Erase</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-act="erase-reset">Restore erased</button>
+            </div>
+            <div class="cdz-crop-bar" data-crop-bar hidden>
+              <span class="small">Pull the dashed box over the part to keep.</span>
+              <button type="button" class="btn btn-sm btn-primary" data-act="crop-apply">Apply crop</button>
+              <button type="button" class="btn btn-sm btn-link" data-act="crop-cancel">Cancel</button>
+            </div>
+            <label class="small d-block" data-erase-size hidden>Eraser size <input type="range" min="4" max="120" value="24" class="form-range" data-eraser-size></label>
+            <fieldset class="small"><legend class="small fw-semibold mb-0">Look</legend>
+              <label class="d-block"><input type="checkbox" data-filter="Grayscale"> Black and white</label>
+              <label class="d-block"><input type="checkbox" data-filter="Sepia"> Sepia</label>
+              <label class="d-block">Brightness <input type="range" min="-0.5" max="0.5" step="0.05" value="0" class="form-range" data-filter-range="Brightness" data-filter-key="brightness"></label>
+              <label class="d-block">Contrast <input type="range" min="-0.5" max="0.5" step="0.05" value="0" class="form-range" data-filter-range="Contrast" data-filter-key="contrast"></label>
+              <label class="d-block">Soften <input type="range" min="0" max="0.5" step="0.02" value="0" class="form-range" data-filter-range="Blur" data-filter-key="blur"></label>
+            </fieldset>
+          </div>
+          <hr class="my-2">
+          <label class="small d-block">See-through <input type="range" min="0.05" max="1" step="0.05" class="form-range" data-prop="opacity"></label>
+          <div class="cdz-row">
+            <label class="small"><input type="checkbox" data-shadow> Shadow</label>
+            <label class="small">Edge <input type="number" min="0" max="40" class="form-control form-control-sm" data-prop="strokeWidth"></label>
+            <label class="small">Edge colour <input type="color" class="form-control form-control-color form-control-sm" data-prop="stroke"></label>
+          </div>
+          <div class="cdz-row" data-shadow-opts hidden>
+            <label class="small">Blur <input type="number" min="0" max="60" value="12" class="form-control form-control-sm" data-shadow-prop="blur"></label>
+            <label class="small">Offset <input type="number" min="-40" max="40" value="4" class="form-control form-control-sm" data-shadow-prop="offset"></label>
+            <label class="small">Colour <input type="color" value="#000000" class="form-control form-control-color form-control-sm" data-shadow-prop="color"></label>
+          </div>
+          <div class="d-flex flex-wrap gap-1 mt-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-act="center-h" title="Centre across the page">↔ Centre</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-act="center-v" title="Centre down the page">↕ Centre</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-act="duplicate">Duplicate</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-act="group" title="Join the selected items into one">Merge</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-act="ungroup">Split</button>
+            <button type="button" class="btn btn-sm btn-outline-danger" data-act="delete">Delete</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="cdz-panel" aria-labelledby="cdz-layers-h">
+        <h2 class="cdz-h" id="cdz-layers-h">Layers <span class="small text-muted fw-normal">(top first)</span></h2>
+        <ol class="cdz-layers" data-layers></ol>
+      </section>
+      <p class="small text-muted" data-status aria-live="polite"></p>
+    </aside>
+  </div>
+</div>
+<script type="application/json" id="cdz-people">{{ people | tojson }}</script>
+<script type="application/json" id="cdz-samples">{{ samples | tojson }}</script>
+<script type="application/json" id="cdz-labels">{{ labels | tojson }}</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/vendor/fabric/fabric-5.3.0.min.js"></script>
+<script src="/static/js/pages/certificates__designer.js"></script>
+{% endblock %}

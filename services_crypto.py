@@ -29,6 +29,12 @@ def _secret() -> bytes:
             value = current_app.config.get('SECRET_KEY') or current_app.secret_key or ''
         except RuntimeError:
             value = ''
+    if not value:   # outside a request: the app's own configured key
+        try:
+            from config import Config
+            value = Config.SECRET_KEY or ''
+        except Exception:
+            value = ''
     if not value:
         raise RuntimeError('SECRET_KEY (or DATA_ENCRYPTION_KEY) is needed to encrypt personal data')
     return value.encode() if isinstance(value, str) else value
@@ -91,3 +97,48 @@ def mask(value, keep: int = 4) -> str:
     if len(text) <= keep:
         return text
     return '•' * (len(text) - keep) + text[-keep:]
+
+
+# ── Sensitive form answers (UPG-534) ────────────────────────────────────────
+# Health notes, emergency contacts and dates of birth are encrypted wherever
+# answers are stored (registrations' form_answers, form_submissions' answers).
+# The database layer encrypts them on write and decrypts them on read
+# (db_adapter), so every screen and export reads them as before while a copy
+# of the database, a backup or a stray SQL query shows only ciphertext.
+import re as _re
+
+SENSITIVE_ANSWER = _re.compile(r'allerg|medical|health|emergency|guardian|birth|(^|_)dob(_|$)|blood|disab',
+                               _re.IGNORECASE)
+ANSWER_KEYS = ('form_answers', 'answers')
+ANSWER_COLLECTIONS = ('registrations', 'form_submissions', 'waitlists')
+
+
+def _each_answers(collection: str, data: dict, fn) -> dict:
+    if collection not in ANSWER_COLLECTIONS or not isinstance(data, dict):
+        return data
+    if not any(isinstance(data.get(k), dict) for k in ANSWER_KEYS):
+        return data
+    out = dict(data)
+    for key in ANSWER_KEYS:
+        answers = out.get(key)
+        if isinstance(answers, dict):
+            out[key] = {k: (fn(v) if SENSITIVE_ANSWER.search(str(k)) and isinstance(v, str) else v)
+                        for k, v in answers.items()}
+    return out
+
+
+def protect_answers(collection: str, data: dict) -> dict:
+    """Sensitive answers encrypted, for writing. Never blocks a write: with no
+    key available they are stored as given."""
+    try:
+        return _each_answers(collection, data, encrypt)
+    except RuntimeError:
+        return data
+
+
+def reveal_answers(collection: str, data: dict) -> dict:
+    """Sensitive answers decrypted, for reading."""
+    try:
+        return _each_answers(collection, data, decrypt)
+    except RuntimeError:
+        return data

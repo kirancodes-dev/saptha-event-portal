@@ -1523,6 +1523,14 @@ def apply_security_headers(response):
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['X-Frame-Options']        = 'SAMEORIGIN'
     response.headers['Referrer-Policy']        = 'strict-origin-when-cross-origin'
+    # UPG-535: no other window keeps a handle on ours (popups such as a
+    # payment window still work); no Flash/PDF cross-domain policy files
+    response.headers.setdefault('Cross-Origin-Opener-Policy', 'same-origin-allow-popups')
+    response.headers['X-Permitted-Cross-Domain-Policies'] = 'none'
+    # Browsers only ever reach production over HTTPS, so they refuse plain
+    # HTTP for a year even on a first click from an http:// link
+    if os.environ.get('FLASK_ENV') == 'production':
+        response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
     # Don't cache HTML pages — allow static assets to cache normally
     if 'text/html' in response.content_type:
         response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'

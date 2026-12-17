@@ -54,11 +54,13 @@ def test_the_legacy_route_refuses_a_closed_event_and_creates_nothing(event, clos
 
 
 def test_the_legacy_route_still_registers_for_an_open_event(event):
+    # UPG-515 (owner's decision, 2026-12-17): for an open event the retired
+    # route sends the person to the event's form instead of registering them.
     flask_app, db, event_id = event
     newcomer = f"{_unique('ontime')}@test.edu"
     resp = flask_app.test_client().post(f'/participant/public_register/{event_id}', data=_form(newcomer))
-    assert resp.status_code == 302
-    assert [r['lead_email'] for r in _regs(db, event_id)] == [newcomer]
+    assert resp.status_code == 302 and resp.headers['Location'] == f'/forms/register/{event_id}'
+    assert _regs(db, event_id) == []
 
 
 # ── Criterion 2 ─────────────────────────────────────────────────────────────

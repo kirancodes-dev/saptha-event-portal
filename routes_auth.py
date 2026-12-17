@@ -263,6 +263,7 @@ def set_password(token):
             'password':             generate_password_hash(new_pw, method='pbkdf2:sha256'),
             'needs_password_reset': False,
             'email_verified':       True,
+            'email_check_pending':  False,
         })
         role = _login_role(user.get('role', 'Student')) or 'Student'
         category = user.get('category', 'General')
@@ -323,11 +324,20 @@ def register():
                 'created_at':          datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                 'needs_password_reset': False,
                 'privacy_consent':     consent_record(),   # UPG-22
+                # Until the emailed link is opened, nothing tied to this
+                # address opens for the account (UPG-522, QA Q-47)
+                'email_check_pending': True,
+                'email_verified':      False,
             })
             record_consent(db, email)
             _set_session(email, name, 'Student', 'General')
             log_action("USER_REGISTERED", f"New student self-registered: {email}")
-            flash(f"🎉 Welcome, {name}! Your account is ready.", "success")
+            import services_email_check
+            status = services_email_check.send(db, email, name)
+            log_action("EMAIL_CHECK_SENT" if status == 'sent' else "EMAIL_CHECK_NOT_SENT",
+                       f"Email check for {email}: {status}")
+            flash(f"🎉 Welcome, {name}! We've emailed a link to {email}: open it to confirm "
+                  "your email, then you can register for events.", "success")
             return redirect('/participant/dashboard')
 
         except Exception as exc:
@@ -336,6 +346,63 @@ def register():
             return redirect('/register')
 
     return render_template('register.html')
+
+
+# =========================================================
+# 3b. EMAIL CHECK for self sign-ups (UPG-522, QA Q-47)
+# =========================================================
+@auth_bp.route('/verify_email')
+def verify_email_page():
+    """Where a sign-up waits for its email check; the gate shows the same page."""
+    import services_email_check
+    email = session.get('user_id')
+    if not email:
+        return redirect('/login')
+    doc = db.collection('users').document(email).get()
+    if not services_email_check.pending(doc.to_dict() if doc.exists else {}):
+        return _redirect_by_role(session.get('role', ''))
+    return render_template('auth/check_email.html', email=email)
+
+
+@auth_bp.route('/verify_email/resend', methods=['POST'])
+def verify_email_resend():
+    import services_email_check
+    from services_accounts import ORGANIZER_MESSAGE
+    email = session.get('user_id')
+    if not email:
+        return redirect('/login')
+    doc = db.collection('users').document(email).get()
+    user = doc.to_dict() if doc.exists else {}
+    if not services_email_check.pending(user):
+        return _redirect_by_role(session.get('role', ''))
+    status = services_email_check.send(db, email, user.get('name', ''))
+    log_action("EMAIL_CHECK_SENT" if status == 'sent' else "EMAIL_CHECK_NOT_SENT", f"Email check for {email}: {status}")
+    if status == 'sent':
+        flash(f"Sent a new link to {email}. Only the newest link works.", 'success')
+    elif status == 'wait':
+        flash("A link went out less than a minute ago. Check your inbox and spam folder, then try again.", 'info')
+    elif status == 'limit':
+        flash(ORGANIZER_MESSAGE, 'danger')
+    else:
+        flash("The email couldn't be sent just now. Please try again in a few minutes.", 'warning')
+    return redirect('/verify_email')
+
+
+@auth_bp.route('/verify_email/<token>')
+def verify_email_link(token):
+    import services_email_check
+    email, problem = services_email_check.read_token(token, db)
+    if not email:
+        flash({'expired': "That link has expired. Sign in and send yourself a new one.",
+               'replaced': "A newer link was sent after this one. Use the newest email."}.get(
+                   problem, "That link isn't valid. Sign in and send yourself a new one."), 'warning')
+        return redirect('/verify_email' if session.get('user_id') else '/login')
+    services_email_check.confirm(db, email)
+    log_action("EMAIL_CHECKED", f"{email} confirmed their email")
+    flash("✅ Email confirmed. You can register for events now.", 'success')
+    if session.get('user_id') == email:
+        return _redirect_by_role(session.get('role', ''))
+    return redirect('/login')
 
 
 # =========================================================
@@ -463,7 +530,8 @@ def reset_token(token):
             try:
                 db.collection('users').document(email).update({
                     'password': generate_password_hash(new_pw, method='pbkdf2:sha256'),
-                    'needs_password_reset': False
+                    'needs_password_reset': False,
+                    'email_check_pending': False,   # the emailed link proves the address (UPG-522)
                 })
                 log_action("PASSWORD_RESET_EMAIL",
                            f"{email} reset password via email token")

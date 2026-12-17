@@ -1451,6 +1451,34 @@ def end_sessions_of_deactivated_accounts():
 
 
 @app.before_request
+def wait_for_email_check():
+    """A self sign-up that hasn't opened its emailed link yet sees only the
+    public pages, its own profile and the email check (UPG-522, QA Q-47):
+    nothing tied to the address, such as certificates, until it's proved."""
+    email = session.get('user_id')
+    if not email:
+        return None
+    import services_email_check
+    if services_email_check.is_open(request.path, request.method):
+        return None
+    try:
+        doc = db.collection('users').document(str(email).lower()).get()
+        user = (doc.to_dict() or {}) if doc.exists else {}
+    except Exception:
+        return None
+    if not services_email_check.pending(user):
+        return None
+    if request.path.startswith('/api/') or request.accept_mimetypes.best == 'application/json':
+        return jsonify({'error': 'email_check_pending',
+                        'message': 'Confirm your email with the link we sent first.'}), 403
+    if request.method in ('GET', 'HEAD'):
+        # Shown in place of the page (the dashboard after signing up included)
+        return render_template('auth/check_email.html', email=email)
+    flash("Confirm your email with the link we sent you first; then try again.", 'warning')
+    return redirect('/verify_email')
+
+
+@app.before_request
 def log_request():
     """Log all incoming requests"""
     g.start_time = datetime.datetime.now()

@@ -331,6 +331,8 @@ def test_expired_or_tampered_set_password_link_is_refused(real_app, outbox, monk
 # ── The legacy public registration route follows the same rules ────────────
 
 def test_legacy_public_register_route_never_logs_in(real_app, outbox):
+    # UPG-515 (owner's decision, 2026-12-17): the legacy route is retired; it
+    # sends visitors to the event's form, logs nobody in and registers nobody.
     flask_app, db = real_app
     event_id = _spoc_event(flask_app, db)
     existing = f"{_unique('old')}@test.edu"
@@ -338,15 +340,16 @@ def test_legacy_public_register_route_never_logs_in(real_app, outbox):
 
     visitor = flask_app.test_client()
     resp = visitor.post(f'/participant/public_register/{event_id}', data=_form(existing))
-    assert resp.headers['Location'] == '/registration/confirmed'   # UPG-97: no login needed
+    assert resp.headers['Location'] == f'/forms/register/{event_id}'
     assert 'user_id' not in _session(visitor)
-    assert [r['lead_email'] for r in _regs(db, event_id)] == [existing]
+    assert _regs(db, event_id) == []
     assert _set_password_links(outbox, existing) == []
 
     new = f"{_unique('legacy')}@test.edu"
     resp = visitor.post(f'/participant/public_register/{event_id}', data=_form(new))
-    assert resp.headers['Location'] == '/registration/confirmed'
+    assert resp.headers['Location'] == f'/forms/register/{event_id}'
     assert 'user_id' not in _session(visitor)
-    assert sorted(r['lead_email'] for r in _regs(db, event_id)) == sorted([existing, new])
-    assert len(_set_password_links(outbox, new)) == 1
+    assert _regs(db, event_id) == []
+    assert not db.collection('users').document(new).get().exists
+    assert _set_password_links(outbox, new) == []
     assert all('Login Credentials' not in m['html'] for m in outbox['mail'])

@@ -37,9 +37,7 @@ class DynamicDBProxy:
             raise AttributeError(f"No DB available for attribute '{name}'")
 
 db = DynamicDBProxy()
-from utils import (login_required, role_required, log_action, safe_int, create_registration, generate_reg_id,
-                   AlreadyRegistered, venue_label)
-from utils_email import send_ticket_email
+from utils import (login_required, role_required, log_action, safe_int, venue_label)
 
 participant_bp = Blueprint('participant', __name__, url_prefix='/participant')
 
@@ -504,216 +502,26 @@ def submit_feedback(reg_id):
 
 
 # =========================================================
-# 5. PUBLIC REGISTRATION (legacy — kept for back-compat)
+# 5. PUBLIC REGISTRATION (legacy): retired (UPG-515, QA Q-10)
 # =========================================================
 @participant_bp.route('/public_register/<event_id>', methods=['POST'])
 def public_register(event_id):
-    try:
-        event_doc  = db.collection('events').document(event_id).get()
-        if not event_doc.exists:
-            flash("Event not found.", "danger")
-            return redirect('/')
-
-        event_data = event_doc.to_dict()
-        # The same check as the registration form (UPG-34)
-        from routes_forms import registration_closed
-        if registration_closed(event_data):
-            flash("Registration is closed for this event.", "warning")
-            return redirect(f'/event/{event_id}')
-
-        email      = request.form.get('email', '').lower().strip()
-        full_name  = request.form.get('full_name', '').strip()
-        usn        = request.form.get('usn', '').upper().strip()
-        phone      = request.form.get('phone', '').strip()
-        team_name  = request.form.get('team_name', 'Individual').strip() or 'Individual'
-        sub_link   = request.form.get('submission_link', '').strip()
-
-        # BLK-02: registration never logs anyone in. A logged-in visitor
-        # registers as themselves; an existing account's email registers
-        # without logging in and is emailed a cancel link (UPG-97).
-        from services_accounts import cancel_url_for, resolve_registrant
-        session_email = (session.get('user_id') or '').strip().lower()
-        email, without_login = resolve_registrant(db, email)
-        if not full_name and session_email:
-            full_name = session.get('name', '')
-
-        if not email or not full_name:
-            flash("Name and email are required.", "warning")
-            return redirect(f'/forms/register/{event_id}')
-
-        # Duplicate check — redirect to their ticket if already registered
-        existing = list(
-            db.collection('registrations')
-              .where(filter=_ff('event_id',   '==', event_id))
-              .where(filter=_ff('lead_email', '==', email))
-              .limit(1).stream()
-        )
-        if existing:
-            flash("You are already registered for this event. Here is your ticket.", "info")
-            return redirect(f"/ticket/{existing[0].id}")
-
-        fee = safe_int(event_data.get('entry_fee', 0))
-
-        # Waitlist check — if event is at capacity, add to waitlist instead
-        max_p = int((event_data.get('limits') or {}).get('max_participants', 0) or
-                    event_data.get('max_participants', 0) or 0)
-        current_count = int(event_data.get('registration_count', 0))
-        from services_waitlist import joins_waitlist   # also while teams wait for the SPOC (UPG-243)
-        if joins_waitlist(db, event_id, event_data, current_count, max_p):
-            # Check if already on waitlists
-            wl_existing = list(
-                db.collection('waitlists')
-                  .where(filter=_ff('event_id', '==', event_id))
-                  .where(filter=_ff('email', '==', email))
-                  .where(filter=_ff('status', '==', 'waiting'))
-                  .limit(1).stream()
-            )
-            if wl_existing:
-                flash("You are already on the waitlist for this event.", "info")
-                return redirect('/participant/dashboard')
-
-            # Count existing waitlist to get position
-            wl_count = 0
-            for _ in (
-                db.collection('waitlists')
-                  .where(filter=_ff('event_id', '==', event_id))
-                  .where(filter=_ff('status', '==', 'waiting'))
-                  .stream()
-            ):
-                wl_count += 1
-
-            wl_id = generate_reg_id('WL')
-            wl_entry = {
-                'id':            wl_id,
-                'event_id':      event_id,
-                'event_title':   event_data.get('title', ''),
-                'email':         email,
-                'user_email':    email,
-                'name':          full_name,
-                'phone':         phone,
-                'payment_status': 'Free' if not fee else 'Pending',
-                'amount_paid':   0,
-                'joined_at':     datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                'status':        'waiting',
-                'position':      wl_count + 1,
-                'reg_data':      {
-                    'event_id': event_id, 'event_title': event_data.get('title'),
-                    'lead_email': email, 'lead_name': full_name, 'lead_usn': usn,
-                    'lead_phone': phone, 'team_name': team_name,
-                    'members': [{'role': 'Team Leader', 'name': full_name, 'email': email, 'usn': usn}],
-                    'member_count': 1, 'attendance': 'Pending',
-                    'registered_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-                    'is_eliminated': False, 'current_round': 1,
-                    'reg_id': generate_reg_id(),
-                },
-            }
-            create_registration(db, wl_id, wl_entry, collection='waitlists')
-            from services_waitlist import place_in_line
-            place = place_in_line(db, event_id, email) or wl_count + 1   # join order (UPG-114)
-            flash(f"This event is full! You've joined the waitlist at position #{place}. We'll email you if a spot opens.", "info")
-            return redirect('/participant/dashboard' if session_email else f'/event/{event_id}')
-
-        # New email: unverified account + one-time set-password link
-        is_new_user = not session_email and not without_login
-        if is_new_user:   # the link goes in the registration's one email below (UPG-152)
-            from services_accounts import create_unverified_account, send_set_password_link
-            create_unverified_account(db, email, full_name, phone, from_registration=True)
-
-        reg_id   = generate_reg_id()   # UPG-95
-        members  = [{'role': 'Team Leader', 'name': full_name,
-                      'email': email, 'usn': usn, 'phone': phone}]
-        for i, m_name in enumerate(request.form.getlist('member_name[]')):
-            if m_name.strip():
-                m_usns  = request.form.getlist('member_usn[]')
-                m_emails= request.form.getlist('member_email[]')
-                m_wapps = request.form.getlist('member_whatsapp[]')
-                members.append({
-                    'role':     'Member',
-                    'name':     m_name.strip(),
-                    'usn':      m_usns[i].strip().upper()    if i < len(m_usns)   else '',
-                    'email':    m_emails[i].strip().lower()  if i < len(m_emails) else '',
-                    'whatsapp': m_wapps[i].strip()           if i < len(m_wapps)  else '',
-                })
-
-        reg_data = {
-            'reg_id':          reg_id,
-            'event_id':        event_id,
-            'event_title':     event_data.get('title'),
-            'lead_email':      email,
-            'lead_name':       full_name,
-            'lead_usn':        usn,
-            'lead_phone':      phone,
-            'team_name':       team_name,
-            'submission_link': sub_link,
-            'members':         members,
-            'member_count':    len(members),
-            'attendance':      'Pending',
-            'registered_at':   datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-            'is_eliminated':   False,
-            'current_round':   1,
-        }
-        if without_login:
-            reg_data['registered_without_login'] = True   # its emails carry a cancel link (UPG-97)
-
-        if fee > 0:
-            session['pending_reg_data'] = reg_data
-            if is_new_user:
-                send_set_password_link(db, email, full_name)
-            return redirect(f'/payment/checkout/{event_id}')
-
-        reg_data.update({'status': 'Confirmed', 'payment_status': 'Free', 'amount_paid': 0})
-        try:
-            create_registration(db, reg_id, reg_data)
-        except AlreadyRegistered:   # another form for this person got there first (UPG-115)
-            flash("You're already registered for this event.", "info")
-            return redirect('/participant/dashboard' if session_email else f'/event/{event_id}')
-
-        # Award +50 XP for registration
-        try:
-            from routes_gamification import award_xp
-            award_xp(email, 50)
-        except Exception as e:
-            pass
-
-        # Atomic increment — safe under concurrent registrations
-        db.collection('events').document(event_id).update({
-            'registration_count': firestore.Increment(1)
-        })
-        import services_hackathon   # a portal-mode hackathon: the instructions, no ticket email (UPG-195)
-        instructions = services_hackathon.registration_instructions(event_data, event_id)
-        if is_new_user:   # one email: the set-password link with the registration (UPG-152)
-            send_set_password_link(db, email, full_name, registration={
-                'event_title': event_data.get('title', ''), 'event_date': event_data.get('date', ''),
-                'venue': event_data.get('venue', ''), 'reg_id': reg_id, 'instructions': instructions})
-        elif instructions:
-            from utils_email import send_registration_confirmed_email
-            send_registration_confirmed_email(email, full_name, event_data.get('title', ''),
-                                              event_date=event_data.get('date', ''),
-                                              venue=event_data.get('venue', ''),
-                                              cancel_url=cancel_url_for(reg_data), instructions=instructions)
-        else:
-            send_ticket_email(email, full_name, event_data.get('title', ''),
-                              reg_id, cancel_url=cancel_url_for(reg_data))
-        # Each member the lead listed: a link to confirm and set a password (UPG-207)
-        import services_team_confirm
-        services_team_confirm.after_registration(db, reg_id, reg_data, event_data)
-        log_action(db, "REGISTRATION_CONFIRMED", f"{email} registered for {event_id}")
-        if session_email:
-            return redirect(f'/ticket/{reg_id}')
-        session['reg_confirmed'] = {
-            'reg_id':      reg_id,
-            'event_title': event_data.get('title', ''),
-            'event_date':  event_data.get('date', ''),
-            'venue':       event_data.get('venue', ''),
-            'is_new_user': is_new_user,
-            'user_email':  email,
-        }
-        return redirect('/registration/confirmed')
-
-    except Exception as exc:
-        import traceback; traceback.print_exc()
-        flash(f"Registration failed: {exc}", "danger")
+    """The old one-step form skipped team size, privacy consent and placement
+    checks, and no page links to it any more. A post to it now registers
+    nobody: it sends the person to the event's own form, which checks all of
+    them (decided by the owner, 2026-12-17)."""
+    event_doc = db.collection('events').document(event_id).get()
+    if not event_doc.exists:
+        flash("Event not found.", "danger")
         return redirect('/')
+    from routes_forms import registration_closed
+    if registration_closed(event_doc.to_dict() or {}):
+        flash("Registration is closed for this event.", "warning")
+        return redirect(f'/event/{event_id}')
+    log_action(db, "LEGACY_REGISTER_REDIRECTED", f"Old registration route used for {event_id}; sent to the form")
+    flash("Please register on the event's form.", "info")
+    return redirect(f'/forms/register/{event_id}')
+
 
 
 # =========================================================

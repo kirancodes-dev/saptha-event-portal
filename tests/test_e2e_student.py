@@ -9,7 +9,6 @@ marker can then be removed.
 import datetime
 import re
 
-import pytest
 
 # The repo's conftest sets the throwaway DB and blank credentials before the
 # app is imported; it isn't auto-loaded from this folder, so import it first.
@@ -366,8 +365,7 @@ def test_team_members_certificate_has_their_own_name(real_app):
     assert 'Member Name' in body and 'Lead Name' not in body
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-10: legacy /participant/public_register skips team size, privacy "
-                                        "consent and placement checks")
+# QA Q-10 fixed in UPG-515 (the route is retired): this was an xfail until then
 def test_legacy_public_register_applies_the_same_rules(real_app):
     flask_app, db = real_app
     _, spoc = _spoc(db, flask_app)

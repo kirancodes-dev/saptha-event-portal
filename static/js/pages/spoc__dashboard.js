@@ -275,3 +275,9 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   }
 });
+
+// UPG-529: the event list on the left filters as you type, without pressing Enter
+(function () {
+  var box = document.getElementById('event-search');
+  if (box) box.addEventListener('input', applySearchAndFilter);
+})();

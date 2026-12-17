@@ -2698,3 +2698,9 @@ body.menu-open { overflow: hidden; }
     .side-menu { width: 100vw; border-right: 0; padding-top: env(safe-area-inset-top, 0); padding-bottom: env(safe-area-inset-bottom, 0); }
     .side-menu__item { padding-top: 12px; padding-bottom: 12px; }
 }
+
+/* UPG-529: lists filter as you type, so the Search button only shows without JS */
+form.list-search.is-live .list-search__go { display: none; }
+[data-live-region][aria-busy="true"] .table,
+[data-live-region][aria-busy="true"] .row { opacity: .6; transition: opacity .15s; }
+.table-filter .form-control { max-width: 22rem; }

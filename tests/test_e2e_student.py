@@ -9,7 +9,6 @@ marker can then be removed.
 import datetime
 import re
 
-import pytest
 
 # The repo's conftest sets the throwaway DB and blank credentials before the
 # app is imported; it isn't auto-loaded from this folder, so import it first.
@@ -321,7 +320,7 @@ def test_cancelling_twice_frees_only_one_seat(real_app):
     assert _count(db, event_id) == after_register - 1
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-20: a student who cancelled can never register again for the event")
+# QA Q-20 fixed in UPG-510: this was an xfail until then
 def test_student_can_register_again_after_cancelling(real_app):
     flask_app, db = real_app
     _, spoc = _spoc(db, flask_app)
@@ -366,8 +365,7 @@ def test_team_members_certificate_has_their_own_name(real_app):
     assert 'Member Name' in body and 'Lead Name' not in body
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-10: legacy /participant/public_register skips team size, privacy "
-                                        "consent and placement checks")
+# QA Q-10 fixed in UPG-515 (the route is retired): this was an xfail until then
 def test_legacy_public_register_applies_the_same_rules(real_app):
     flask_app, db = real_app
     _, spoc = _spoc(db, flask_app)
@@ -396,7 +394,7 @@ def test_cancelled_ticket_is_not_shown_valid_at_the_door(real_app):
     assert 'Ticket Valid' not in body and 'Mark attendance' not in body
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-23: the mobile bottom bar's Results tab links to /live/streams, a 404")
+# QA Q-23 fixed in UPG-501: this was an xfail until then
 def test_mobile_results_tab_opens_a_page(real_app):
     flask_app, db = real_app
     _, c = _student(db, flask_app)
@@ -405,7 +403,7 @@ def test_mobile_results_tab_opens_a_page(real_app):
     assert c.get(href).status_code == 200
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-34: profile update saves an empty name and an invalid phone")
+# QA Q-34 fixed in UPG-513: this was an xfail until then
 def test_profile_update_rejects_empty_name(real_app):
     flask_app, db = real_app
     email, c = _student(db, flask_app, name='Has A Name')

@@ -263,6 +263,7 @@ def set_password(token):
             'password':             generate_password_hash(new_pw, method='pbkdf2:sha256'),
             'needs_password_reset': False,
             'email_verified':       True,
+            'email_check_pending':  False,
         })
         role = _login_role(user.get('role', 'Student')) or 'Student'
         category = user.get('category', 'General')
@@ -323,11 +324,20 @@ def register():
                 'created_at':          datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                 'needs_password_reset': False,
                 'privacy_consent':     consent_record(),   # UPG-22
+                # Until the emailed link is opened, nothing tied to this
+                # address opens for the account (UPG-522, QA Q-47)
+                'email_check_pending': True,
+                'email_verified':      False,
             })
             record_consent(db, email)
             _set_session(email, name, 'Student', 'General')
             log_action("USER_REGISTERED", f"New student self-registered: {email}")
-            flash(f"🎉 Welcome, {name}! Your account is ready.", "success")
+            import services_email_check
+            status = services_email_check.send(db, email, name)
+            log_action("EMAIL_CHECK_SENT" if status == 'sent' else "EMAIL_CHECK_NOT_SENT",
+                       f"Email check for {email}: {status}")
+            flash(f"🎉 Welcome, {name}! We've emailed a link to {email}: open it to confirm "
+                  "your email, then you can register for events.", "success")
             return redirect('/participant/dashboard')
 
         except Exception as exc:
@@ -336,6 +346,63 @@ def register():
             return redirect('/register')
 
     return render_template('register.html')
+
+
+# =========================================================
+# 3b. EMAIL CHECK for self sign-ups (UPG-522, QA Q-47)
+# =========================================================
+@auth_bp.route('/verify_email')
+def verify_email_page():
+    """Where a sign-up waits for its email check; the gate shows the same page."""
+    import services_email_check
+    email = session.get('user_id')
+    if not email:
+        return redirect('/login')
+    doc = db.collection('users').document(email).get()
+    if not services_email_check.pending(doc.to_dict() if doc.exists else {}):
+        return _redirect_by_role(session.get('role', ''))
+    return render_template('auth/check_email.html', email=email)
+
+
+@auth_bp.route('/verify_email/resend', methods=['POST'])
+def verify_email_resend():
+    import services_email_check
+    from services_accounts import ORGANIZER_MESSAGE
+    email = session.get('user_id')
+    if not email:
+        return redirect('/login')
+    doc = db.collection('users').document(email).get()
+    user = doc.to_dict() if doc.exists else {}
+    if not services_email_check.pending(user):
+        return _redirect_by_role(session.get('role', ''))
+    status = services_email_check.send(db, email, user.get('name', ''))
+    log_action("EMAIL_CHECK_SENT" if status == 'sent' else "EMAIL_CHECK_NOT_SENT", f"Email check for {email}: {status}")
+    if status == 'sent':
+        flash(f"Sent a new link to {email}. Only the newest link works.", 'success')
+    elif status == 'wait':
+        flash("A link went out less than a minute ago. Check your inbox and spam folder, then try again.", 'info')
+    elif status == 'limit':
+        flash(ORGANIZER_MESSAGE, 'danger')
+    else:
+        flash("The email couldn't be sent just now. Please try again in a few minutes.", 'warning')
+    return redirect('/verify_email')
+
+
+@auth_bp.route('/verify_email/<token>')
+def verify_email_link(token):
+    import services_email_check
+    email, problem = services_email_check.read_token(token, db)
+    if not email:
+        flash({'expired': "That link has expired. Sign in and send yourself a new one.",
+               'replaced': "A newer link was sent after this one. Use the newest email."}.get(
+                   problem, "That link isn't valid. Sign in and send yourself a new one."), 'warning')
+        return redirect('/verify_email' if session.get('user_id') else '/login')
+    services_email_check.confirm(db, email)
+    log_action("EMAIL_CHECKED", f"{email} confirmed their email")
+    flash("✅ Email confirmed. You can register for events now.", 'success')
+    if session.get('user_id') == email:
+        return _redirect_by_role(session.get('role', ''))
+    return redirect('/login')
 
 
 # =========================================================
@@ -463,7 +530,8 @@ def reset_token(token):
             try:
                 db.collection('users').document(email).update({
                     'password': generate_password_hash(new_pw, method='pbkdf2:sha256'),
-                    'needs_password_reset': False
+                    'needs_password_reset': False,
+                    'email_check_pending': False,   # the emailed link proves the address (UPG-522)
                 })
                 log_action("PASSWORD_RESET_EMAIL",
                            f"{email} reset password via email token")
@@ -483,8 +551,31 @@ def reset_token(token):
         flash("Something went wrong. Please try again.", "danger")
         return redirect('/forgot_password')
 # =========================================================
-@auth_bp.route('/logout')
+def _started_here() -> bool:
+    """True when the request didn't come from another site (UPG-521, QA Q-40).
+
+    Browsers send Sec-Fetch-Site; older ones and scripts send only a Referer,
+    or nothing. A link or image on another site can't pass this check."""
+    from urllib.parse import urlparse
+    site = (request.headers.get('Sec-Fetch-Site') or '').lower()
+    if site and site not in ('same-origin', 'none'):
+        return False
+    ref = request.headers.get('Referer')
+    if ref:
+        from utils_email import _configured_base_url
+        from utils_links import is_trusted_host
+        production = str(current_app.config.get('FLASK_ENV') or '').lower() == 'production'
+        if not is_trusted_host(urlparse(ref).netloc, _configured_base_url(), production):
+            return False
+    return True
+
+
+@auth_bp.route('/logout', methods=['GET', 'POST'])
 def logout():
+    # A logout link on another site, or an <img src=/logout>, asks first (UPG-521).
+    # POST is CSRF-checked, so the button on the confirm page always works.
+    if request.method == 'GET' and session.get('user_id') and not _started_here():
+        return render_template('auth/logout_confirm.html')
     user = session.get('user_id', 'unknown')
     log_action("LOGOUT", f"{user} logged out")
     session.clear()
@@ -496,7 +587,7 @@ def logout():
 # 7. EMAIL DIAGNOSTIC — SuperAdmin only
 #    Usage: /diag/email?to=you@example.com
 # =========================================================
-@auth_bp.route('/diag/email')
+@auth_bp.route('/diag/email', methods=['GET', 'POST'])
 def diag_email():
     import os as _os
 
@@ -527,10 +618,15 @@ def diag_email():
         provider = "Brevo backup"
         from_addr = _os.environ.get('MAIL_FROM_BACKUP', '').strip() or from_addr
     send = utils_email.send_via_backup if via_backup else utils_email._send
+    # A link on another site can't make this send mail (UPG-521, QA Q-40):
+    # it shows the settings and sends nothing.
+    sends = request.method == 'POST' or _started_here()
     ok = send(
         to, "SapthaEvent — Email Diagnostic",
         "<p>If you can read this, email delivery is working. ✅</p>"
-    )
+    ) if sends else False
+    if not sends:
+        utils_email.LAST_EMAIL_ERROR = "Not sent: open this from SapthaEvent's own pages to send a test email."
     if via_backup and not ok and not utils_email.LAST_EMAIL_ERROR:
         utils_email.LAST_EMAIL_ERROR = ("BREVO_BACKUP_API_KEY isn't set" if not _quota.backup_configured()
                                         else "the backup account's daily limit is reached")

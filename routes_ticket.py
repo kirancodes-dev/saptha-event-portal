@@ -367,6 +367,12 @@ def view_ticket(reg_id):
         except ValueError:
             show_qr = True
 
+    # A cancelled registration has no entry QR, for the student or the staff (QA Q-29)
+    import services_entry
+    cancelled = services_entry.inactive(reg)
+    if cancelled:
+        show_qr = False
+
     qr_b64 = verify_url = None
     if show_qr:
         # Generate cryptographically signed token for QR code
@@ -397,6 +403,7 @@ def view_ticket(reg_id):
         qr_b64=qr_b64,
         verify_url=verify_url,
         show_qr=show_qr,
+        cancelled=cancelled,
         event_date=event_date_str,
         placement_status=placement_status,
         round_status=round_status,

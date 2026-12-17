@@ -113,6 +113,14 @@ def _get_db(db_override=None):
         return None
 
 
+def _owns_event(event, user_id) -> bool:
+    """The event was made by, or is run by, this user (its SPOC)."""
+    if not event or not user_id:
+        return False
+    return user_id in {str(event.get(k) or '').strip().lower()
+                       for k in ('created_by_email', 'spoc_id', 'spoc_email', 'created_by')}
+
+
 # ── 2. Core Permission Check: can() ──────────────────────────────────────────
 
 def can(user, permission: str, target=None, db=None) -> bool:
@@ -245,7 +253,10 @@ def can(user, permission: str, target=None, db=None) -> bool:
                     if (ra.get('scope_type') or '').lower() == 'unit'
                 ]
                 if user_unit_scopes and target_unit_id:
-                    if str(target_unit_id).lower() not in user_unit_scopes:
+                    # ...except on an event they own: a unit role never takes their own events
+                    # away from them (QA Q-16, UPG-513)
+                    if (str(target_unit_id).lower() not in user_unit_scopes
+                            and not _owns_event(target_event_data, user_id)):
                         return False
         except Exception as e:
             logger.debug("Role assignment check note: %s", e)
@@ -317,10 +328,20 @@ def can(user, permission: str, target=None, db=None) -> bool:
         if permission != 'check_in':
             return False
         if target_event_data:
+            import services_volunteer
+            if services_volunteer.rota_entry(target_event_data, user_id):
+                # A shift volunteer scans only during their shift (UPG-167)
+                return services_volunteer.in_shift(target_event_data, user_id)
             # Only at events they're staff on (BLK-18)
             return (user_id in target_event_data.get('coordinators', []) or
                     any(s.get('email') == user_id for s in target_event_data.get('staff', [])))
         return True
+
+    elif norm_session_role in ('Student', 'Participant') and permission == 'check_in' and target_event_data:
+        # A student approved for a volunteer shift checks people in at that
+        # event, during the shift, and nowhere else (UPG-167)
+        import services_volunteer
+        return services_volunteer.in_shift(target_event_data, user_id)
 
     return False
 

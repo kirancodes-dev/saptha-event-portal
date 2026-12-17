@@ -328,6 +328,11 @@ def submitted_members(form, lead_email: str, hi: int):
     return members, ''
 
 
+def _cancelled(reg: dict) -> bool:
+    from services_registration_edit import cancelled
+    return cancelled(reg)
+
+
 def on_a_team_for(event_id: str, emails) -> str:
     """The first of emails already leading or listed on a live registration for
     the event, else '' (QA Q-08: one person, one team per competition)."""
@@ -335,7 +340,18 @@ def on_a_team_for(event_id: str, emails) -> str:
     wanted = {str(e or '').strip().lower() for e in emails if str(e or '').strip()}
     if not wanted:
         return ''
-    for d in db.collection('registrations').where('event_id', '==', event_id).stream():
+    # The SQL database looks the people up directly; elsewhere every
+    # registration of the event is read (UPG-523)
+    finder = getattr(db, 'registrations_with_people', None)
+    docs = None
+    if callable(finder):
+        try:
+            docs = finder(event_id, wanted)
+        except Exception as exc:
+            current_app.logger.warning("Team lookup fell back to reading every registration: %s", exc)
+    if docs is None:
+        docs = db.collection('registrations').where('event_id', '==', event_id).stream()
+    for d in docs:
         r = d.to_dict() or {}
         if cancelled(r):
             continue
@@ -726,6 +742,10 @@ def registration_page(event_id):
     if registration_closed(event) and not organiser:
         return render_template('public/registration_closed.html', event=event)
 
+    import services_clubs   # a club's members-only event takes its members only (UPG-182)
+    if not organiser and not services_clubs.may_join_event(db, event, session):
+        abort(403)
+
     import services_share   # the share link the visitor came from, kept on the form (UPG-162)
     share_src = services_share.capture(session, event_id, event, request.args)
 
@@ -741,8 +761,10 @@ def registration_page(event_id):
         q = (db.collection('registrations')
                .where(filter=FieldFilter('event_id',   '==', event_id))
                .where(filter=FieldFilter('lead_email', '==', session['user_id']))
-               .limit(1).stream())
-        is_registered = any(q) or bool(on_a_team_for(event_id, [session['user_id']]))
+               .stream())
+        # A cancelled registration doesn't count: they may register again (QA Q-20, UPG-510)
+        is_registered = (any(not _cancelled(d.to_dict() or {}) for d in q)
+                         or bool(on_a_team_for(event_id, [session['user_id']])))
 
     # The event's form, plus team fields from its team limits (UPG-08)
     schema = registration_schema(event_id, event)
@@ -836,6 +858,9 @@ def submit_form(event_id):
         event_data = event_doc.to_dict()
         organiser = _organiser_for(event_id, event_data)   # the hosting SPOC adds a team (UPG-244)
         form_url = f'/forms/register/{event_id}' + (f'?add={ADD_TEAM}' if organiser else '')
+        import services_clubs   # a club's members-only event takes its members only (UPG-182)
+        if not organiser and not services_clubs.may_join_event(db, event_data, session):
+            abort(403)
 
         schema = registration_schema(event_id, event_data)
 
@@ -940,12 +965,12 @@ def submit_form(event_id):
                 return redirect(form_url)
 
         # Duplicate check
-        existing = list(
+        existing = [d for d in
             db.collection('registrations')
               .where(filter=FieldFilter('event_id',   '==', event_id))
               .where(filter=FieldFilter('lead_email', '==', email))
-              .limit(1).stream()
-        )
+              .stream()
+            if not _cancelled(d.to_dict() or {})]   # QA Q-20 (UPG-510)
         if existing:
             if organiser:
                 flash(f"{email} is already registered for this event; nothing was added.", "warning")
@@ -1042,6 +1067,10 @@ def submit_form(event_id):
         if request.form.get('whatsapp_opt_in') == 'yes':   # saved with the time (UPG-147)
             reg_data.update(whatsapp_opt_in=True,
                             whatsapp_opt_in_at=datetime.datetime.now(datetime.timezone.utc).isoformat())
+        import services_stay   # a stay request goes with the registration (UPG-181)
+        stay = services_stay.request_from_form(event_data, request.form)
+        if stay:
+            reg_data['stay'] = stay
         if without_login:
             reg_data['registered_without_login'] = True   # its emails carry a cancel link (UPG-97)
         record_consent(db, email, reg_data['privacy_consent'])

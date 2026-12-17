@@ -445,7 +445,7 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
     if category not in CATEGORIES:
         errors.append('Choose one of the listed categories.')
     visibility = _clean(form.get('visibility'), 20) or 'Public'
-    if visibility not in ('Public', 'Private', 'Department'):
+    if visibility not in ('Public', 'Private', 'Department', 'Members'):   # Members: club members only (UPG-182)
         visibility = 'Public'
 
     # When
@@ -726,15 +726,24 @@ def id_variants(event_id) -> List[str]:
 LISTED_STATUSES = ('active', 'published', 'registration_open', 'registration_closed', 'in_progress')
 
 
-def is_listed(event: dict, *, viewer_dept: str = '', is_admin: bool = False) -> bool:
+def is_listed(event: dict, *, viewer_dept: str = '', is_admin: bool = False, viewer_clubs=None) -> bool:
     """Whether an event appears in public listings: published, not private,
-    and department-only events only for that department (or admins)."""
+    department-only events only for that department, and club members-only
+    events only for the club's members (or admins)."""
     status = str(event.get('status') or 'active').strip().lower()
     if status not in LISTED_STATUSES:
         return False
     visibility = str(event.get('visibility') or 'Public').strip().lower()
     if visibility == 'private':
         return False
+    # Club members only (UPG-182): the club's members and its coordinator
+    if visibility in ('members', 'members_only', 'club_members'):
+        if is_admin:
+            return True
+        if viewer_clubs is None:
+            import services_clubs
+            viewer_clubs = services_clubs.viewer_clubs()
+        return str(event.get('org_unit_id') or '') in {str(c) for c in viewer_clubs}
     if visibility in ('department', 'department_only') or event.get('department_only') is True:
         if is_admin:
             return True
@@ -827,8 +836,19 @@ def apply_preset(event_data: Dict[str, Any], spec: Dict[str, Any]) -> List[Dict[
         if preset.get(key):
             event_data[key] = preset[key]
     if preset.get('form_config') and not spec.get('fest'):
-        return BASE_FORM_FIELDS + [dict(f, id=f.get('id') or f.get('field_name')) for f in preset['form_config']]
+        return BASE_FORM_FIELDS + [dict(f, id=f.get('id') or f.get('field_name'))
+                                   for f in preset['form_config'] if _fits(spec, f)]
     return []
+
+
+# Questions about a team or squad: never asked at an individual event, such as
+# athletics on the team-sports preset (UPG-514)
+TEAM_ONLY_FIELDS = {'team_name', 'captain_contact', 'squad_size', 'player_roster_names'}
+
+
+def _fits(spec: Dict[str, Any], field: Dict[str, Any]) -> bool:
+    fid = str(field.get('id') or field.get('field_name') or '')
+    return not (spec.get('participation') == 'Individual' and fid in TEAM_ONLY_FIELDS)
 
 
 # Asked anyway: name and email always, phone and USN as step 6's own rows, the team name by the team section
@@ -845,7 +865,7 @@ def suggested_questions(spec: Dict[str, Any]) -> List[Dict[str, Any]]:
     out = []
     for f in preset.get('form_config') or []:
         fid = str(f.get('id') or f.get('field_name') or '')
-        if not fid or fid in _NOT_SUGGESTED or not f.get('label'):
+        if not fid or fid in _NOT_SUGGESTED or not f.get('label') or not _fits(spec, f):
             continue
         ftype = f.get('type') or 'text'
         if ftype == 'checkbox' and f.get('options'):

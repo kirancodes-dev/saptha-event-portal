@@ -1,0 +1,29 @@
+{% extends "layouts/standalone.html" %}
+{#- UPG-521 (QA Q-40): a logout started from another site asks first. -#}
+{% block head %}
+    <meta name="theme-color" content="#00185e">
+    <title>Log out | SapthaEvent</title>
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    {% include 'includes/pwa_head.html' %}
+    <!-- Stylesheets -->
+    {% include "layouts/_bootstrap_css.html" %}
+    {% include "layouts/_fontawesome.html" %}
+    <link href="/static/css/global.css" rel="stylesheet">
+    <!-- Scripts -->
+    {% include "layouts/_bootstrap_js.html" %}
+    <script src="/static/js/global.js" defer></script>
+{% endblock %}
+{% block body_attrs %} class="auth"{% endblock %}
+{% block body %}
+    <a href="#main-content" class="skip-link">Skip to the page</a>
+        <div class="auth-card text-center" id="main-content" role="main" data-logout-confirm>
+            <div class="auth-brand"><img loading="eager" src="/static/img/snpsu-logo-reversed.png" alt="Sapthagiri NPS University"></div>
+            <h1 class="auth-card-title">Log out of SapthaEvent?</h1>
+            <p class="text-muted small">You're signed in as <strong>{{ session.get('user_id', '') }}</strong>.</p>
+            <form action="/logout" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-primary w-100 mb-2">Log out</button>
+            </form>
+            <a href="/" class="small">Stay signed in</a>
+        </div>
+{% endblock %}

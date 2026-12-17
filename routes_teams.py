@@ -7,7 +7,7 @@ code; anyone else joins with it, which adds them to the registration's
 `members`, so tickets, check-in and judging see them. Team size stays within
 the event's limits. The lead can remove a member and replace the code.
 """
-from flask import Blueprint, abort, flash, redirect, render_template, request, session
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session
 
 from models import db
 from utils import login_required, role_required, log_action
@@ -398,12 +398,41 @@ def regenerate_code(reg_id):
 @teams_bp.route('/<reg_id>/leave', methods=['POST'])
 @login_required
 def leave_team(reg_id):
-    reg, _ = _team(reg_id)
+    reg, event = _team(reg_id)
     me = _me()
     if reg is None or _is_lead(reg) or not any(_email(m) == me for m in reg.get('members') or []):
         flash("You can't leave this team." if reg else "Team not found.", "warning")
         return redirect('/participant/dashboard')
-    _save_members(reg_id, [m for m in reg.get('members') or [] if _email(m) != me])
+    # The same rule as the lead removing someone: after registration closes,
+    # only while the organiser's window is open (QA Q-35)
+    import services_team_members
+    from routes_forms import team_limits
+    blocked = services_team_members.why_not_remove(reg, event or {})
+    if blocked:
+        flash(blocked, "warning")
+        return redirect('/participant/dashboard')
+    kept = [m for m in reg.get('members') or [] if _email(m) != me]
+    _save_members(reg_id, kept)
     log_action(db, "TEAM_LEAVE", f"{me} left {reg_id}")
+    team_min, _ = team_limits(event or {})
+    _tell_lead_member_left(reg, event or {}, me, len(kept), team_min)
     flash("You left the team.", "info")
     return redirect('/participant/dashboard')
+
+
+def _tell_lead_member_left(reg, event, who, now, team_min):
+    """Email the lead that a member left, and whether the team is now too small."""
+    lead = (reg.get('lead_email') or '').strip()
+    if not lead:
+        return
+    title = event.get('title') or 'the event'
+    short = (f" Your team now has {now} and needs {team_min} to take part, so add someone on the team page."
+             if now < team_min else '')
+    try:
+        from utils_email import send_email_notification
+        send_email_notification(lead, f"{who} left your team for {title}",
+                                f"{who} left your team {reg.get('team_name') or ''} for {title}.{short}",
+                                event_name=title)
+    except Exception:
+        current_app.logger.warning("Could not tell the lead of %s that a member left", reg.get('event_id'),
+                                   exc_info=True)

@@ -29,8 +29,12 @@ def test_the_pyrefly_config_is_valid_toml_with_known_keys():
 
 @pytest.mark.skipif(_pyrefly() is None, reason='pyrefly is a dev tool (requirements-dev.txt)')
 def test_pyrefly_accepts_the_config_and_finds_no_errors_in_routes_coordinator():
-    result = subprocess.run([_pyrefly(), 'check', 'routes_coordinator.py', '--output-format=min-text'],
-                            capture_output=True, text=True, timeout=300)
+    cmd = [_pyrefly(), 'check', 'routes_coordinator.py', '--output-format=min-text']
+    # The config names the editor's `.venv`; where the environment lives elsewhere
+    # (CI, a venv outside the repo), check against the interpreter running the tests
+    if not os.path.exists(os.path.join('.venv', 'bin', 'python')):
+        cmd += ['--python-interpreter-path', sys.executable]
+    result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     output = result.stdout + result.stderr
     assert 'configuration error' not in output.lower() and 'parse error' not in output.lower(), output[-500:]
     assert 'INFO 0 errors' in output, output[-500:]

@@ -1,0 +1,50 @@
+{% extends "base_classic.html" %}
+{#- Winners of finished events (UPG-501, QA Q-23) -#}
+{% from "includes/ui.html" import empty_state %}
+{% block title %}Results{% endblock %}
+{% block page_sub %}Winners of every finished event, newest first.{% endblock %}
+{% block content %}
+<form method="GET" action="/results" class="mb-3" role="search">
+  <label class="visually-hidden" for="results-q">Search results</label>
+  <div class="input-group" style="max-width: 420px;">
+    <input type="search" class="form-control" id="results-q" name="q" value="{{ q }}" placeholder="Search by event or category">
+    <button class="btn btn-outline-primary" type="submit"><i class="fas fa-search" aria-hidden="true"></i> Search</button>
+  </div>
+</form>
+{% if events %}
+<div class="row g-3">
+  {% for ev in events %}
+  <div class="col-12 col-md-6 col-xl-4">
+    <article class="card h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-1"><a href="/results/{{ ev.id }}">{{ ev.title }}</a></h2>
+        <p class="text-muted small mb-2">{{ ev.category }}{% if ev.category and ev.date %} · {% endif %}{{ ev.date }}</p>
+        {% if ev.top %}
+        <ol class="list-unstyled mb-0 results-top">
+          {% for w in ev.top %}
+          <li><span class="results-medal results-medal--{{ w.rank if w.rank <= 3 else 'n' }}" aria-hidden="true">{{ w.rank }}</span>
+            <span class="visually-hidden">Rank {{ w.rank }}:</span> {{ w.name }}</li>
+          {% endfor %}
+        </ol>
+        {% else %}
+        <p class="small text-muted mb-0">Results are published; no ranks were given.</p>
+        {% endif %}
+      </div>
+    </article>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+{{ empty_state('fa-trophy', 'No results yet', 'Winners appear here once an organiser publishes the results.') }}
+{% endif %}
+{% endblock %}
+{% block extra_css %}
+<style>
+.results-top li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.results-medal { display: inline-flex; width: 24px; height: 24px; border-radius: 50%; align-items: center; justify-content: center;
+                 font-size: 0.75rem; font-weight: 700; background: var(--bg-muted); color: var(--text-strong); }
+.results-medal--1 { background: #f4c542; color: #3b2a00; }
+.results-medal--2 { background: #c9ced6; color: #222; }
+.results-medal--3 { background: #d39a63; color: #2b1600; }
+</style>
+{% endblock %}

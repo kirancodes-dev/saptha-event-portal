@@ -1,0 +1,18 @@
+{% extends "base_classic.html" %}
+{#- Every club, with a link to its page (UPG-182) -#}
+{% block title %}Clubs{% endblock %}
+{% block page_sub %}Find a club, see what it runs and ask to join.{% endblock %}
+{% block content %}
+<section class="panel">
+  {% if clubs %}
+  <ul class="list-unstyled mb-0">
+    {% for c in clubs %}
+    <li class="border-bottom py-2"><a href="/clubs/{{ c.id }}" class="fw-semibold">{{ c.name or c.id }}</a>
+      {% if c.description %}<div class="text-muted small">{{ c.description }}</div>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-muted mb-0">No clubs yet. An administrator adds clubs under organisation units.</p>
+  {% endif %}
+</section>
+{% endblock %}

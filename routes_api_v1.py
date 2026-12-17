@@ -94,7 +94,31 @@ def api_login():
     user_role = {"UniversityAdmin": "SuperAdmin", "UnitAdmin": "ClubSPOC"}.get(user_role, user_role)
     if role != user_role and user_role != "SuperAdmin":
         return api_error("role_mismatch", f"Account role is {user_role}, not {role}", status=403)
+    # QA Q-13 (UPG-509): like the web login, a deactivated account gets no token.
+    if user.get("is_active") is False:
+        return api_error("account_deactivated",
+                         "This account has been deactivated. Contact the portal administrator.", status=403)
+    # UPG-522: a self sign-up confirms its email before it gets a token
+    import services_email_check
+    if services_email_check.pending(user):
+        return api_error("email_check_pending",
+                         "Confirm your email first: open the link we emailed you.", status=403)
+    # UPG-512 (D-15): an admin account gets an emailed code, then the tokens
+    import services_api_code
+    if services_api_code.needed(user_role):
+        challenge, status = services_api_code.start(db, email, user.get("name", ""))
+        if status != "sent":
+            return api_error("code_not_sent",
+                             "We couldn't email your login code just now. Try again in a few minutes.",
+                             status=503)
+        return api_success({"needs_code": True, "challenge": challenge,
+                            "message": "We've emailed you a 6-digit code. POST it with this challenge "
+                                       "to /api/v1/auth/login/code."})
 
+    return api_success(_login_result(email, user, user_role))
+
+
+def _login_result(email, user, user_role):
     tokens = create_tokens(
         user_email=email,
         role=user_role,
@@ -102,7 +126,7 @@ def api_login():
         extra={"name": user.get("name", "")},
     )
 
-    return api_success({
+    return {
         "tokens": tokens,
         "user": {
             "email": email,
@@ -113,7 +137,33 @@ def api_login():
             "department": user.get("department", ""),
             "xp": user.get("xp", 0),
         },
-    })
+    }
+
+
+@api_v1_bp.route("/auth/login/code", methods=["POST"])
+def api_login_code():
+    """Second step of an admin API login (UPG-512).
+
+    Body: { "challenge": "...", "code": "123456" }
+    """
+    import services_api_code
+    data = request.get_json(silent=True) or {}
+    db = _db()
+    if db is None:
+        return api_error("service_unavailable", "Database not available", status=503)
+    email, problem = services_api_code.finish(db, data.get("challenge"), data.get("code"))
+    if problem:
+        return api_error(problem, {
+            "expired": "This code has expired. Log in again for a new one.",
+            "too_many_tries": "Too many wrong codes. Log in again for a new one.",
+            "wrong_code": "That code isn't right. Check the email and try again.",
+        }.get(problem, "This login can't continue. Log in again."), status=401)
+    user = db.collection("users").document(email).get().to_dict() or {}
+    user_role = getattr(user.get("role", "Student"), "value", user.get("role", "Student"))
+    user_role = {"UniversityAdmin": "SuperAdmin", "UnitAdmin": "ClubSPOC"}.get(user_role, user_role)
+    if user.get("is_active") is False or not services_api_code.needed(user_role):
+        return api_error("invalid", "This login can't continue. Log in again.", status=401)
+    return api_success(_login_result(email, user, user_role))
 
 
 @api_v1_bp.route("/auth/register", methods=["POST"])
@@ -153,14 +203,17 @@ def api_register():
         "badges": [],
         "is_active": True,
         "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        # UPG-522: like the web sign-up, the account waits for its email link
+        "email_check_pending": True,
+        "email_verified": False,
     }
     db.collection("users").document(email).set(user_data)
+    import services_email_check
+    sent = services_email_check.send(db, email, name)
 
-    tokens = create_tokens(user_email=email, role="Student", extra={"name": name})
-
-    return api_success({"tokens": tokens, "user": {
+    return api_success({"email_check": sent, "user": {
         "email": email, "name": name, "role": "Student",
-    }}, status=201)
+    }, "message": "Open the link we emailed you, then log in."}, status=201)
 
 
 @api_v1_bp.route("/auth/refresh", methods=["POST"])
@@ -174,6 +227,12 @@ def api_refresh():
     if not refresh:
         return api_error("missing_token", "Refresh token required")
 
+    from auth_jwt import account_problem, decode_token
+    payload = decode_token(refresh)
+    if payload and payload.get("type") == "refresh":
+        problem = account_problem(payload, require_account=True)
+        if problem:
+            return api_error(problem, "This account can no longer refresh its tokens", status=401)
     tokens = refresh_access_token(refresh)
     if not tokens:
         return api_error("invalid_token", "Refresh token is invalid or expired", status=401)
@@ -222,6 +281,8 @@ def api_list_events():
         ev["id"] = doc.id
         if search and search not in (ev.get("title", "").lower()):
             continue
+        if not _may_see_unpublished(ev):   # ?status=draft lists only the caller's own (QA Q-25)
+            continue
         all_events.append(ev)
 
     # Sort by date descending
@@ -263,8 +324,47 @@ def api_get_event(event_id):
         return api_error("not_found", "Event not found", status=404)
 
     ev = doc.to_dict()
+    if not _may_see_unpublished(ev):
+        return api_error("not_found", "Event not found", status=404)   # QA Q-25
     ev["id"] = event_id
     return api_success(ev)
+
+
+# QA Q-25 (UPG-509): events that aren't public yet are seen only by their
+# owner and the Super Admin, never by an anonymous caller.
+UNPUBLISHED_STATUSES = ("draft", "pending_approval", "pending", "rejected")
+
+
+def _caller():
+    """(email, role) of the signed-in caller, from a Bearer token or the session; ('', '') if none."""
+    from flask import session
+    from auth_jwt import _extract_token, account_problem, decode_token
+    token = _extract_token()
+    if token:
+        payload = decode_token(token)
+        if payload and payload.get("type") == "access" and not account_problem(payload):
+            return str(payload.get("sub") or "").lower(), str(payload.get("role") or "")
+        return "", ""
+    return str(session.get("user_id") or "").lower(), str(session.get("role") or "")
+
+
+def _may_see_unpublished(ev) -> bool:
+    import services_clubs   # a club's members-only event: members, its coordinator, admins (UPG-182)
+    if services_clubs.is_members_only(ev):
+        email, role = _caller()
+        if not services_clubs.may_join_event(_db(), ev, {"user_id": email, "role": role}):
+            return False
+    if str((ev or {}).get("status") or "").strip().lower() not in UNPUBLISHED_STATUSES:
+        return True
+    email, role = _caller()
+    if not email:
+        return False
+    if role in ("SuperAdmin", "Super Admin", "UniversityAdmin", "Admin"):
+        return True
+    organizer = ev.get("organizer") if isinstance(ev.get("organizer"), dict) else {}
+    owners = {str(ev.get(k) or "").lower() for k in ("created_by", "spoc_id", "spoc_email")}
+    owners.add(str(organizer.get("email") or "").lower())
+    return email in owners
 
 
 # ── Creating events: the wizard's checks, saved as a draft (UPG-82) ───────────
@@ -336,7 +436,7 @@ def _save_api_draft(data):
 
 
 @api_v1_bp.route("/events", methods=["POST"])
-@jwt_roles_required(["ClubSPOC", "Admin", "Coordinator"])
+@jwt_roles_required(["ClubSPOC", "Admin", "EventCoordinator"])
 def api_create_event():
     """Create an event as a draft, with the wizard's checks (UPG-82).
 
@@ -348,15 +448,20 @@ def api_create_event():
 
 
 @api_v1_bp.route("/events/<event_id>", methods=["PUT"])
-@jwt_roles_required(["ClubSPOC", "Admin", "Coordinator"])
+@jwt_roles_required(["ClubSPOC", "Admin", "EventCoordinator"])
 def api_update_event(event_id):
     """Update an existing event."""
     db = _db()
     data = request.get_json(silent=True) or {}
 
-    doc = db.collection("events").document(event_id).get()
-    if not doc.exists:
-        return api_error("not_found", "Event not found", status=404)
+    _event, denied = _event_gate(db, event_id, "edit_event")
+    if denied:
+        return denied
+    # Publishing and closing go through the event's approval steps and the
+    # workflow endpoint, not a plain field edit
+    if "status" in data and g.jwt_user.get("role") not in ("SuperAdmin", "Admin"):
+        return api_error("status_via_workflow",
+                         "Change the status with /events/<id>/workflow-transition or the publish button", status=400)
 
     allowed_fields = [
         "title", "description", "category", "date", "deadline",
@@ -744,7 +849,7 @@ def api_get_template(template_id):
 
 
 @api_v1_bp.route("/events/from-template", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
 def api_create_event_from_template():
     """Create a draft from a catalogue template: the event type whose preset
     (or key) is the template, checked and saved like the wizard (UPG-82)."""
@@ -764,7 +869,7 @@ def api_create_event_from_template():
 
 
 @api_v1_bp.route("/events/<event_id>/workflow-transition", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
 def api_transition_event_workflow(event_id):
     """Execute guarded state transition on an event with audit trail."""
     from services_workflow import WorkflowEngine, WorkflowError
@@ -780,6 +885,12 @@ def api_transition_event_workflow(event_id):
     db = _db()
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
+    _event, denied = _event_gate(db, event_id, 'edit_event')
+    if denied:
+        return denied
+    # Publishing goes through the approval steps (UPG-503), as on the web
+    if target_state == "published" and g.jwt_user.get("role") not in ("SuperAdmin", "Admin"):
+        return api_error("needs_approval", "Publish from the event page, so its approval steps run", status=403)
 
     try:
         updated = WorkflowEngine.transition_event(
@@ -813,6 +924,21 @@ def _api_event_access(db, event_id, permission):
     return event, bool(services_permission.can(user, permission, event, db=db))
 
 
+def _event_gate(db, event_id, *permissions):
+    """(event, None) when the token's user may act on this event under one of
+    `permissions`, else (None, an error response): 404 for no such event, 403
+    for someone else's (QA Q-27: the API now takes the ClubSPOC role, so each
+    event-scoped endpoint checks the event as the web does)."""
+    event = None
+    for perm in permissions:
+        event, ok = _api_event_access(db, event_id, perm)
+        if event is None:
+            return None, api_error("not_found", "Event not found", status=404)
+        if ok:
+            return event, None
+    return None, api_error("forbidden", "This is not one of your events", status=403)
+
+
 # States that change a registration's place at the event (cancel, restore,
 # payment, waitlist) are the organisers'; check-in is the door staff's;
 # rounds and results are the judges'.
@@ -828,7 +954,7 @@ def _transition_permission(target_state):
 
 
 @api_v1_bp.route("/registrations/<reg_id>/workflow-transition", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer", "Judge", "Volunteer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer", "Judge", "Volunteer"])
 def api_transition_participant_workflow(reg_id):
     """Execute guarded participant state transition with audit trail."""
     from services_workflow import WorkflowEngine, WorkflowError
@@ -899,7 +1025,7 @@ def api_get_workflow_history(entity_type, entity_id):
 # ═══════════════════════════════════════════════════════════════════════════
 
 @api_v1_bp.route("/events/<event_id>/ticket-manifest", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer", "EventCoordinator"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer", "EventCoordinator"])
 def api_get_ticket_manifest(event_id):
     """Download attendee & ticket manifest for offline scanner IndexedDB caching."""
     db = _db()
@@ -968,7 +1094,7 @@ def api_get_ticket_manifest(event_id):
 
 
 @api_v1_bp.route("/events/<event_id>/checkin-batch", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer", "EventCoordinator"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer", "EventCoordinator"])
 def api_sync_checkin_batch(event_id):
     """
     Synchronize offline check-ins queue to server with deterministic conflict resolution.
@@ -1044,7 +1170,7 @@ def api_sync_checkin_batch(event_id):
 # ═══════════════════════════════════════════════════════════════════════════
 
 @api_v1_bp.route("/events/<event_id>/scores", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer", "Judge", "EventCoordinator"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer", "Judge", "EventCoordinator"])
 def api_submit_score(event_id):
     """Submit an evaluation / score for a participant in an event."""
     from services_evaluation import EvaluationEngine
@@ -1179,13 +1305,16 @@ def api_verify_certificate(cert_id):
 # ═══════════════════════════════════════════════════════════════════════════
 
 @api_v1_bp.route("/events/<event_id>/broadcast", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
 def api_broadcast_event_trigger(event_id):
     """Broadcast an automated notification trigger to all event participants."""
     from services_automation import NotificationAutomationEngine
     db = _db()
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
+    _event, denied = _event_gate(db, event_id, 'edit_event')
+    if denied:
+        return denied
 
     data = request.get_json(silent=True) or {}
     trigger_name = data.get("trigger_name") or data.get("trigger")
@@ -1289,13 +1418,18 @@ def api_currency_convert():
 
 
 @api_v1_bp.route("/events/<event_id>/payout-summary", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
 def api_event_payout_summary(event_id):
     """Aggregate financial ledger, revenue, and net payout for an event."""
     from services_finance import FinanceEngine
     db = _db()
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
+    # Admins read the ledger even after its event is gone; organisers only their own
+    if g.jwt_user.get("role") not in ("SuperAdmin", "Admin"):
+        _event, denied = _event_gate(db, event_id, 'edit_event')
+        if denied:
+            return denied
 
     summary = FinanceEngine.calculate_event_payout_summary(db, event_id)
     return api_success(summary)
@@ -1436,13 +1570,16 @@ def api_verify_security_nonce():
 # ═══════════════════════════════════════════════════════════════════════════
 
 @api_v1_bp.route("/analytics/events/<event_id>/funnel", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
 def api_event_conversion_funnel(event_id):
     """Retrieve registration-to-attendance conversion funnel metrics."""
     from services_analytics import AnalyticsService
     db = _db()
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
+    _event, denied = _event_gate(db, event_id, 'edit_event')
+    if denied:
+        return denied
 
     try:
         funnel = AnalyticsService.get_event_conversion_funnel(db, event_id)
@@ -1455,39 +1592,48 @@ def api_event_conversion_funnel(event_id):
 
 
 @api_v1_bp.route("/analytics/events/<event_id>/throughput", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer", "EventCoordinator"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer", "EventCoordinator"])
 def api_event_throughput(event_id):
     """Retrieve gate check-in scanner velocity and hourly peaks."""
     from services_analytics import AnalyticsService
     db = _db()
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
+    _event, denied = _event_gate(db, event_id, 'edit_event', 'check_in')
+    if denied:
+        return denied
 
     throughput = AnalyticsService.get_gate_throughput_velocity(db, event_id)
     return api_success(throughput)
 
 
 @api_v1_bp.route("/analytics/events/<event_id>/demographics", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
 def api_event_demographics(event_id):
     """Retrieve attendee institution, branch, and demographic distributions."""
     from services_analytics import AnalyticsService
     db = _db()
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
+    _event, denied = _event_gate(db, event_id, 'edit_event')
+    if denied:
+        return denied
 
     demographics = AnalyticsService.get_demographics_summary(db, event_id)
     return api_success(demographics)
 
 
 @api_v1_bp.route("/analytics/events/<event_id>/executive-summary", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
 def api_event_executive_summary(event_id):
     """Retrieve unified executive BI report card for an event."""
     from services_analytics import AnalyticsService
     db = _db()
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
+    _event, denied = _event_gate(db, event_id, 'edit_event')
+    if denied:
+        return denied
 
     try:
         summary = AnalyticsService.get_executive_summary(db, event_id)

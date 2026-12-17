@@ -9,8 +9,6 @@ CORRECT behaviour, marked xfail(strict=True) so it turns red the day the bug is 
 """
 import datetime
 
-import pytest
-
 from tests.test_integration_flow import PASSWORD, _create_event, _login, _unique, _user
 
 
@@ -212,7 +210,7 @@ def test_api_student_sees_only_own_registrations_and_no_admin_endpoints(real_app
 
 # ── confirmed bugs: these assert the correct behaviour ──────────────────────
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-14: a demoted SPOC keeps SPOC powers in an open session")
+# QA fixed in UPG-509: this was an xfail until then
 def test_role_change_takes_effect_on_open_sessions(real_app):
     flask_app, db = real_app
     _, admin_c = _admin(flask_app, db)
@@ -223,7 +221,7 @@ def test_role_change_takes_effect_on_open_sessions(real_app):
     assert spoc_c.get('/spoc/create_event').status_code != 200
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-14: a deleted account's open session keeps working")
+# QA fixed in UPG-509: this was an xfail until then
 def test_deleting_an_account_ends_its_open_session(real_app):
     flask_app, db = real_app
     _, admin_c = _admin(flask_app, db)
@@ -235,7 +233,7 @@ def test_deleting_an_account_ends_its_open_session(real_app):
     assert open_session.get('/coordinator/dashboard').status_code != 200
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-13: API login gives a JWT to a deactivated account")
+# QA fixed in UPG-509: this was an xfail until then
 def test_api_refuses_deactivated_accounts(real_app):
     flask_app, db = real_app
     _, admin_c = _admin(flask_app, db)
@@ -245,7 +243,7 @@ def test_api_refuses_deactivated_accounts(real_app):
     assert _api_token(flask_app.test_client(), judge, 'Judge').status_code in (401, 403)
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-26: API refresh token still works after logout")
+# QA fixed in UPG-509: this was an xfail until then
 def test_api_logout_also_ends_the_refresh_token(real_app):
     flask_app, db = real_app
     student = f"{_unique('stu')}@test.edu"
@@ -290,7 +288,7 @@ def test_api_volunteer_cannot_cancel_other_registrations(real_app):
     assert db.collection('registrations').document(reg_id).get().to_dict()['status'] != 'cancelled'
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-25: anonymous GET /api/v1/events/<draft id> shows draft events")
+# QA fixed in UPG-509: this was an xfail until then
 def test_api_hides_draft_events_from_the_public(real_app):
     flask_app, db = real_app
     spoc = f"{_unique('spoc')}@test.edu"
@@ -321,7 +319,7 @@ def test_api_score_does_not_break_results_and_exports(real_app):
     assert admin_c.get('/admin/analytics/export/registrations').status_code == 200
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-15: a SPOC creates coupons on another SPOC's event")
+# QA Q-15 fixed in UPG-505: this was an xfail until then
 def test_spoc_cannot_create_coupons_for_another_spocs_event(real_app):
     flask_app, db = real_app
     _, _, _, _, event_id, _ = _setup_event(flask_app, db)
@@ -334,7 +332,7 @@ def test_spoc_cannot_create_coupons_for_another_spocs_event(real_app):
     assert resp.status_code == 403
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-18: /admin/report totals come from the stale registration_count counter")
+# QA Q-18 fixed in UPG-513: this was an xfail until then
 def test_a4_report_counts_real_registrations(real_app):
     flask_app, db = real_app
     _, _, _, _, event_id, _ = _setup_event(flask_app, db)
@@ -348,7 +346,7 @@ def test_a4_report_counts_real_registrations(real_app):
     assert int(shown.group(1)) == real
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-19: creating a room with an existing room's name overwrites it")
+# QA Q-19 fixed in UPG-513: this was an xfail until then
 def test_new_room_with_same_name_does_not_overwrite_existing_room(real_app):
     flask_app, db = real_app
     _, admin_c = _admin(flask_app, db)
@@ -367,7 +365,7 @@ def test_new_room_with_same_name_does_not_overwrite_existing_room(real_app):
     assert len(rooms) == 2
 
 
-@pytest.mark.xfail(strict=True, reason="BUG Q-16: a unit-scoped role assignment locks a SPOC out of their own central events")
+# QA Q-16 fixed in UPG-513: this was an xfail until then
 def test_unit_role_assignment_keeps_spoc_access_to_own_events(real_app):
     flask_app, db = real_app
     spoc, spoc_c, _, _, event_id, _ = _setup_event(flask_app, db)

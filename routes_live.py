@@ -11,7 +11,10 @@ Routes (public — no auth required):
 import json
 import time
 
-from flask import Blueprint, Response, abort, current_app, jsonify, render_template, stream_with_context
+import hashlib
+
+from flask import (Blueprint, Response, abort, current_app, jsonify, render_template, session,
+                   stream_with_context)
 try:
     from google.cloud.firestore_v1.base_query import FieldFilter
 except ImportError:
@@ -25,12 +28,39 @@ live_bp = Blueprint('live', __name__, url_prefix='/live')
 _ROUND_LABEL = {1: 'Round 1', 2: 'Round 2', 3: 'Semi-Final', 4: 'Final'}
 
 
-def _compute_leaderboard(event_id: str) -> "dict | None":
-    """Read Firestore and return a ranked snapshot."""
+HIDDEN_STATUSES = ('draft', 'deleted', 'pending_approval', 'rejected')
+
+
+def _staff_view(event_id: str) -> bool:
+    """The event's own staff and admins see every registered team on the board."""
+    if not session.get('user_id'):
+        return False
+    try:
+        import services_permission
+        return services_permission.can(session, 'view_analytics', event_id, db=db)
+    except Exception:
+        return False
+
+
+def _public_row(row: dict, event_id: str) -> dict:
+    """What anyone may see of a scored entry: its place and score, no
+    members, attendance or real registration id (QA Q-46)."""
+    key = hashlib.sha256(f"{event_id}:{row['reg_id']}".encode()).hexdigest()[:12]
+    return {k: row[k] for k in ('team', 'lead', 'score', 'score_text', 'judges', 'round', 'rank', 'tied')} | \
+        {'reg_id': key}
+
+
+def _compute_leaderboard(event_id: str, staff: bool = False) -> "dict | None":
+    """Read Firestore and return a ranked snapshot. The public gets scored
+    entries only, of an event that is out in the open (QA Q-46); the event's
+    staff get every registered team."""
     event_doc = db.collection('events').document(event_id).get()
     if not event_doc.exists:
         return None
     event = event_doc.to_dict() or {}
+    if not staff and (str(event.get('status') or '').strip().lower() in HIDDEN_STATUSES
+                      or str(event.get('visibility') or '').strip().lower() == 'private'):
+        return None
 
     cur_round = int(event.get('active_round', 1) or 1)
 
@@ -40,6 +70,9 @@ def _compute_leaderboard(event_id: str) -> "dict | None":
                 'score': row['score'], 'score_text': row['score_text'], 'judges': row['judges'],
                 'attended': row['attended'], 'round': row['round'], 'rank': row['rank'], 'tied': row['tied']}
                for row in for_event(db, event_id, include_unscored=True)]
+    total = len(entries)   # a count, not names: the public may see it
+    if not staff:
+        entries = [_public_row(e, event_id) for e in entries if e['score'] is not None]
 
     total_rounds = int(event.get('total_rounds', 1) or 1)
     return {
@@ -52,7 +85,7 @@ def _compute_leaderboard(event_id: str) -> "dict | None":
         'total_rounds': total_rounds,
         'status':       event.get('status', 'active'),
         'board':        entries[:25],
-        'total':        len(entries),
+        'total':        total,
         'ts':           int(time.time()),
     }
 
@@ -137,6 +170,9 @@ def leaderboard_page(event_id):
     if not event_doc.exists:
         return "Event not found", 404
     event       = event_doc.to_dict() or {}
+    if (str(event.get('status') or '').strip().lower() in HIDDEN_STATUSES
+            or str(event.get('visibility') or '').strip().lower() == 'private') and not _staff_view(event_id):
+        return "Event not found", 404
     event['id'] = event_id
     return render_template('live/leaderboard.html', event=event, event_id=event_id)
 
@@ -149,11 +185,13 @@ def sse_stream(event_id):
     Terminates after 5 minutes so Gunicorn workers are not held indefinitely;
     the client EventSource auto-reconnects.
     """
+    staff = _staff_view(event_id)
+
     def generate():
         max_ticks = 100          # 100 × 3 s = 5 min
         for tick in range(max_ticks):
             try:
-                snapshot = _compute_leaderboard(event_id)
+                snapshot = _compute_leaderboard(event_id, staff)
                 if snapshot:
                     yield f"data: {json.dumps(snapshot)}\n\n"
                 else:
@@ -178,7 +216,7 @@ def sse_stream(event_id):
 # ── 3. JSON snapshot (for initial load before SSE connects) ──────────────
 @live_bp.route('/data/<event_id>')
 def live_data(event_id):
-    snapshot = _compute_leaderboard(event_id)
+    snapshot = _compute_leaderboard(event_id, _staff_view(event_id))
     if not snapshot:
         return jsonify({'error': 'Event not found'}), 404
     return jsonify(snapshot)

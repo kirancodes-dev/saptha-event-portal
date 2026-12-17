@@ -402,6 +402,16 @@ from routes_categories      import categories_bp       # noqa: E402  (UPG-283)
 from routes_tech_test       import tech_test_bp        # noqa: E402  (UPG-290)
 from routes_tech_challenges import tech_challenges_bp  # noqa: E402  (UPG-291)
 from routes_tech_stage      import tech_stage_bp       # noqa: E402  (UPG-292)
+from routes_results         import results_bp          # noqa: E402  (UPG-501)
+from routes_approvals       import approvals_bp        # noqa: E402  (UPG-503)
+from routes_budget          import budget_bp           # noqa: E402  (UPG-504)
+from routes_od              import od_bp               # noqa: E402  (UPG-506)
+from routes_room_calendar   import room_calendar_bp    # noqa: E402  (UPG-507)
+from routes_volunteer      import volunteer_bp        # noqa: E402  (UPG-167)
+from routes_gallery        import gallery_bp          # noqa: E402  (UPG-170)
+from routes_clubs          import clubs_bp            # noqa: E402  (UPG-182)
+from routes_stay           import stay_bp             # noqa: E402  (UPG-181)
+from routes_transcript     import transcript_bp       # noqa: E402  (UPG-179)
 
 app.register_blueprint(api_v1_bp)
 app.register_blueprint(notif_v2_bp)
@@ -425,6 +435,16 @@ app.register_blueprint(categories_bp)
 app.register_blueprint(tech_test_bp)
 app.register_blueprint(tech_challenges_bp)
 app.register_blueprint(tech_stage_bp)
+app.register_blueprint(results_bp)
+app.register_blueprint(approvals_bp)
+app.register_blueprint(budget_bp)
+app.register_blueprint(od_bp)
+app.register_blueprint(room_calendar_bp)
+app.register_blueprint(volunteer_bp)
+app.register_blueprint(gallery_bp)
+app.register_blueprint(clubs_bp)
+app.register_blueprint(stay_bp)
+app.register_blueprint(transcript_bp)
 
 # Initialise internationalization helpers on app
 init_i18n(app)
@@ -455,6 +475,21 @@ csrf.exempt(razorpay_webhook)
 csrf.exempt(cron_bp)
 # The WhatsApp provider calls its webhook with its own signature, not a session (UPG-147)
 csrf.exempt(whatsapp_webhook)
+
+
+# The three-bar side menu, one per role (UPG-501, templates/includes/side_menu.html)
+import services_menu as _services_menu  # noqa: E402
+def _side_menu(role, signed_in, path=None):
+    from i18n import get_locale
+    try:
+        locale = get_locale()
+    except Exception:
+        locale = 'en'
+    return _services_menu.localised(_services_menu.menu_for(role, signed_in), locale)
+
+
+app.jinja_env.globals['side_menu'] = _side_menu
+app.jinja_env.globals['side_menu_current'] = _services_menu.current_href
 
 
 @app.context_processor
@@ -922,6 +957,9 @@ def event_details(event_id):
             from services_permission import can
             if not can(session, 'edit_event', event, db=db):
                 return render_template('404.html'), 404
+        import services_clubs   # a club's members-only event is for its members (UPG-182)
+        if not services_clubs.may_join_event(db, event, session):
+            return render_template('404.html'), 404
         import services_share   # the share link the visitor came from (UPG-162)
         services_share.capture(session, event_id, event, request.args)
         event.setdefault('title',              'Event')
@@ -1386,14 +1424,58 @@ def end_sessions_of_deactivated_accounts():
     except Exception:
         logger.exception("Account check failed for %s", email)
         return None   # a database hiccup shouldn't sign everyone out
-    if user.get('is_active') is not False:
+    # QA Q-14 (UPG-509): a deleted account, or one whose role was changed,
+    # also loses its open session, not only a deactivated one.
+    from routes_auth import _login_role
+    import auth_jwt
+    # A deleted account leaves a record (auth_jwt.revoke_subject); sessions
+    # made in tests without an account document stay as they were.
+    if not doc.exists and auth_jwt.subject_revoked(email):
+        reason, code, message = ("SESSION_ENDED_DELETED", 'account_deleted',
+                                 'This account no longer exists. Contact the portal administrator.')
+    elif isinstance(user, dict) and user.get('is_active') is False:
+        reason, code, message = ("SESSION_ENDED_DEACTIVATED", 'account_deactivated',
+                                 'This account has been deactivated. Contact the portal administrator.')
+    elif (isinstance(user, dict) and isinstance(getattr(user.get('role'), 'value', user.get('role')), str)
+          and _login_role(user.get('role')) and _login_role(session.get('role')) != _login_role(user.get('role'))):
+        reason, code, message = ("SESSION_ENDED_ROLE_CHANGED", 'role_changed',
+                                 'Your role on this account was changed. Please log in again.')
+    else:
         return None
     session.clear()
-    log_action(db, "SESSION_ENDED_DEACTIVATED", f"Open session of deactivated account {email} ended")
+    log_action(db, reason, f"Open session of {email} ended ({code})")
     if request.path.startswith('/api/') or request.accept_mimetypes.best == 'application/json':
-        return jsonify({'error': 'account_deactivated'}), 401
-    flash('This account has been deactivated. Contact the portal administrator.', 'danger')
+        return jsonify({'error': code}), 401
+    flash(message, 'danger')
     return redirect('/login')
+
+
+@app.before_request
+def wait_for_email_check():
+    """A self sign-up that hasn't opened its emailed link yet sees only the
+    public pages, its own profile and the email check (UPG-522, QA Q-47):
+    nothing tied to the address, such as certificates, until it's proved."""
+    email = session.get('user_id')
+    if not email:
+        return None
+    import services_email_check
+    if services_email_check.is_open(request.path, request.method):
+        return None
+    try:
+        doc = db.collection('users').document(str(email).lower()).get()
+        user = (doc.to_dict() or {}) if doc.exists else {}
+    except Exception:
+        return None
+    if not services_email_check.pending(user):
+        return None
+    if request.path.startswith('/api/') or request.accept_mimetypes.best == 'application/json':
+        return jsonify({'error': 'email_check_pending',
+                        'message': 'Confirm your email with the link we sent first.'}), 403
+    if request.method in ('GET', 'HEAD'):
+        # Shown in place of the page (the dashboard after signing up included)
+        return render_template('auth/check_email.html', email=email)
+    flash("Confirm your email with the link we sent you first; then try again.", 'warning')
+    return redirect('/verify_email')
 
 
 @app.before_request

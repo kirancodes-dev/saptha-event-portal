@@ -55,6 +55,7 @@
             <span id="theme-toggle-icon"><i class="fas fa-moon" aria-hidden="true"></i></span>
         </button>
     {% endcall %}
+    {% include 'includes/side_menu.html' %}
 
     <main class="app-main" id="main-content" role="main">
         {% if not hide_page_head %}
@@ -75,10 +76,12 @@
     {% include 'includes/site_footer.html' %}
 
     <script src="/static/js/pages/base_classic.js"></script>
+    <script src="/static/js/side-menu.js"></script>
     <script src="/static/js/global.js"></script>
     <script src="/static/js/command-palette.js"></script>
     <script src="/static/js/notifications.js"></script>
     <script src="/static/js/offline-sync.js" defer></script>
+    {% set has_side_menu = true %}
     {% include 'components/mobile_nav.html' %}
     {% block extra_js %}{% endblock %}
 {% endblock %}

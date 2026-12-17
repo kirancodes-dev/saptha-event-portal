@@ -4167,6 +4167,8 @@ All items built in the development-only run (`BUILT (untested)`), prioritized by
 | D-7 | **UPG-22: what is kept after an account is deleted?** Built: the account and the person's name, email, phone, USN and answers go; registration rows stay without them (attendance and payment totals for reports). Still holding the email: payment orders (finance records) and the audit log. Also: should API v1 registrations (the apps) require consent once the apps are updated? | UPG-22 (policy, not code) | Open (2026-10-10). Proposed: keep payment orders and the audit log for the finance and audit retention period (e.g. 8 years), then anonymise; require consent in API v1 after the next app release. |
 | D-8 | **Keep `/live/reels` and `/live/streams` public?** Both are demo pages: made-up like and viewer counts, a "Live" badge, and (until UPG-60) cartoon sample videos. UPG-60 replaced the videos with event images; the counts are still invented. | none (content, not code) | Open (2026-10-10). Proposed: hide both until there's real event media, as UPG-53 did for the home page's fake hackathon. |
 | D-9 | **Retire the Stripe and matchmaker tests?** UPG-14 removed Stripe and hid the matchmaker, so 5 existing tests (`test_global_scale.py` Stripe ×2, `test_next_gen.py` matchmaker ×3) now fail. The rules say never delete or weaken a test. | UPG-62 | **Decided (owner, 2026-10-17, production-ready run brief):** yes, delete the 5 tests. Done in UPG-62. |
+| D-15 | **UPG-512: a second factor for SuperAdmin API logins?** A master key from the environment, or an emailed one-time code. Either changes `tests/test_role_migration_keeps_access.py::test_api_login_works_for_migrated_accounts`, which logs in with a password only. | UPG-512 | **Decided (owner, 2026-12-17):** an emailed one-time code (built in UPG-512). |
+| D-16 | **UPG-522: check a self sign-up's email before they can register?** Adds a step to sign-up; the alternative is to keep it as it is and rely on the college's roster import (UPG-513). | UPG-522 | **Decided (owner, 2026-12-17):** check it, and retire the old sign-up route too (UPG-522, UPG-515). |
 
 ---
 
@@ -5708,4 +5710,332 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   2. ✅ A round must be complete before the next; results are checked (`::test_a_round_must_be_complete_before_the_next_is_paired_and_results_are_checked`).
   3. ✅ The table and Buchholz (`::test_the_top_seed_winning_everything_tops_the_table_and_buchholz_breaks_ties`).
   4. ✅ Through the pages: starting again needs the box ticked, another SPOC gets 403, the public page shows the round (`::test_a_chess_swiss_through_the_pages`).
+- **Tests changed:** none.
+
+
+#### UPG-501 — A three-bar side menu for every role, a public results page and a working phone Results tab
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` off `fcc7aa0` [T]
+- **Problem:** Kinnu (owner), 2026-12-16: "make it simple one use 3bar section" … "do a market research and if you find any gap fill them". The top bar packed up to 12 role links plus the admin's "More" list, leaving little room on the page; on phones the student "Results" tab opened the live-streams demo page (Q-23) and there was no results page at all.
+- **What was built:** `services_menu.py` (new): `menu_for` (`:166`) gives each role (guest, student, SPOC, coordinator, volunteer, judge, IQAC, admin) sections of links, each with a one-line detail; `current_href` (`:198`) marks the current page. `templates/includes/side_menu.html` (new) is the drawer; the ☰ button replaces the role links in `templates/includes/ui.html`'s `app_bar`; `static/js/side-menu.js` (new) opens, closes (Esc, backdrop) and pins it on wide screens; CSS section 40 in `static/css/global.css`. Phones get a Menu button in `templates/components/mobile_nav.html`, and Results now goes to `/results`. `routes_results.py` + `services_results.py` (new): `/results` (search, top three per event) and `/results/<id>`, for events with published results the viewer may see.
+- **Acceptance criteria:**
+  1. ✅ Every menu item has a label, a detail and a site path, for every role (`tests/test_side_menu.py::test_every_item_has_a_label_a_detail_and_a_site_path`); roles see only their own workspaces (`::test_roles_only_see_their_own_workspaces`).
+  2. ✅ Every link in every role's menu opens for that role (`::test_every_menu_link_opens_for_its_role`).
+  3. ✅ The ☰ button and the role's menu are on the home page for each role (`::test_the_menu_button_and_the_role_menu_are_on_the_home_page`); phones get a Menu button and a working Results tab (`::test_signed_in_phones_get_a_menu_button_and_a_working_results_tab`, `::test_the_home_page_phone_bar_links_results_not_the_demo_page`).
+  4. ✅ Results show winners of published events only (`::test_results_show_winners_of_published_events_only`); the Q-23 test passes (`tests/test_e2e_student.py::test_mobile_results_tab_opens_a_page`).
+- **Tests changed:** `tests/test_e2e_student.py`: the Q-23 test's xfail mark removed (it now passes); its body is unchanged.
+
+#### UPG-502 — AI result summaries work with the wizard's criteria and without Gemini
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` off `fcc7aa0` [T]
+- **Problem:** The wizard saves judging criteria as dicts (`{name, max_score}`); the summary prompt joined them as strings and failed, and with no Gemini key, or an unreadable answer, no summary was written.
+- **What was built:** `routes_ai_matching.py`: `_criterion_names` (`:502`) reads dicts, strings or a map; the score block and prompt use it; `_score_summary` (`:622`) writes a summary from the scores (strongest and weakest criteria); `generate_summaries` (`:652`) falls back to it on any Gemini failure and marks each summary's `source`.
+- **Acceptance criteria:**
+  1. ✅ Criteria names and the score block (`tests/test_ai_summaries_criteria.py::test_criterion_names_accept_dicts_strings_and_a_map`, `::test_score_block_averages_each_named_criterion`, `::test_a_score_summary_names_the_strongest_and_weakest_criteria`).
+  2. ✅ No key, or an unreadable answer, gives score summaries (`::test_summaries_without_a_gemini_key_come_from_the_scores`, `::test_unreadable_gemini_answers_fall_back_to_score_summaries`); Gemini's answer is kept when it answers (`::test_gemini_summaries_are_kept_when_gemini_answers`).
+- **Tests changed:** none. Found: UPG-508.
+
+#### UPG-503 — Multi-step event approval: steps and approvers, a queue, reject with a reason, notices and audit entries
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` off `fcc7aa0` [T]
+- **Problem:** Kinnu (owner), 2026-12-16: "make it simple one use 3bar section" … "do a market research and if you find any gap fill them". An event needing approval waited on any SuperAdmin; a rejection carried no reason and wrote no audit entry (Q-28).
+- **What was built:** `services_approval.py` (new): steps saved at `approval_chains/default` (`save_chain` `:46`); `approve` (`:150`) moves to the next step or, at the last, publishes through the workflow; `reject` (`:178`) needs a reason, goes back to draft and keeps it as `approval.last_rejection`; every decision is kept in `approval.history`, written to the audit log and sent to the SPOC (portal notice and email); the first step's approvers are told when a SPOC submits (`start` `:202`). `services_workflow.py:191` lets a finished chain publish. `routes_spoc.publish_event` (`routes_spoc.py:564-571`) sends every event to approval once steps are set. `routes_approvals.py` (new): `/approvals` (`:24`), approve and reject, `/admin/approval_chain` (`:66`). The SPOC's review page shows the step and the reason. With no steps set nothing changes.
+- **Acceptance criteria:**
+  1. ✅ Admins set steps; a step with no approver is refused; only admins can change them (`tests/test_approval_chain.py::test_admin_sets_steps_and_bad_steps_are_refused`).
+  2. ✅ Two steps in order, only the current step's approvers decide, the last publishes, history and audit kept, SPOC told (`::test_two_steps_then_published_with_history_and_audit`).
+  3. ✅ Reject needs a reason, goes back to draft, the SPOC sees why and is told, and resubmitting starts at step 1 (`::test_reject_needs_a_reason_and_goes_back_to_draft`).
+  4. ✅ Admins decide at any step (`::test_admin_can_decide_at_any_step`); with no steps a central event publishes as before (`::test_without_steps_nothing_changes_for_central_events`).
+- **Tests changed:** none.
+
+#### UPG-504 — An event budget ledger: budget by category, expenses with bill numbers, money in, budget against actual
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` off `fcc7aa0` [T]
+- **Problem:** Kinnu (owner), 2026-12-16: "make it simple one use 3bar section" … "do a market research and if you find any gap fill them". There was nowhere to plan a budget or record expenses and sponsor money.
+- **What was built:** `services_budget.py` (new): budget, expense and income lines in `event_budget_items` (`add_item` `:30`, no migration); `summary` (`:73`) gives budget against spent per category, money in (with paid ticket money from registrations, `ticket_income` `:63`), balance, over-budget and expenses without a bill. `routes_budget.py` (new): `/spoc/budgets` (`:42`), `/budgets/<id>` (`:70`, its SPOC or an admin), add and delete lines (audit-logged), `/admin/budgets` (`:51`) with a CSV. Linked from the SPOC's review page and the menus.
+- **Acceptance criteria:**
+  1. ✅ Budget against actual, money in and balance (`tests/test_budget_ledger.py::test_summary_budget_against_actual`); bad amounts refused (`::test_bad_amounts_are_refused`).
+  2. ✅ Only the event's SPOC and admins see or change it (`::test_only_the_owner_and_admins_see_a_budget`); delete and the admin CSV (`::test_delete_and_admin_csv`).
+- **Tests changed:** none. Bills are recorded by number; uploading the bill itself is not built.
+
+#### UPG-505 — A coupon screen for organisers, and coupons only on your own events
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` off `fcc7aa0` [T]
+- **Problem:** Kinnu (owner), 2026-12-16: "make it simple one use 3bar section" … "do a market research and if you find any gap fill them". Coupons could only be made through JSON calls, and any SPOC could create, list and turn off coupons on another SPOC's event (Q-15).
+- **What was built:** `routes_coupons.py`: `_event_owned` (`:34`) checks the event (admins pass) on create, list, deactivate and analytics; a screen at `/coupons/event/<id>` (`manage` `:276`) to add a code (percent or rupees off, uses, end date) and turn one off. Linked from the review page.
+- **Acceptance criteria:**
+  1. ✅ The owner creates, lists and turns off a coupon; duplicates and bad values refused (`tests/test_coupon_screen.py::test_owner_creates_lists_and_turns_off_a_coupon`).
+  2. ✅ Another SPOC is refused on every coupon route (`::test_other_spoc_is_refused_everywhere`; `tests/test_e2e_admin.py::test_spoc_cannot_create_coupons_for_another_spocs_event`, no longer xfail); admins manage any event (`::test_admin_can_manage_any_event`).
+- **Tests changed:** `tests/test_e2e_admin.py`: the Q-15 test's xfail mark removed (it now passes); its body is unchanged.
+
+#### UPG-506 — On-duty letters for students and an OD list for organisers
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` off `fcc7aa0` [T]
+- **Problem:** Kinnu (owner), 2026-12-16: "make it simple one use 3bar section" … "do a market research and if you find any gap fill them". Students need an on-duty letter for classes missed; organisers send departments an OD list. Neither existed.
+- **What was built:** `services_od.py` (new): `my_letters` (`:43`) for leads and team members, active registrations only; `event_list` (`:72`) everyone registered, by roll number. `routes_od.py` (new): `/participant/od` (`:26`), a printable letter at `/participant/od/<reg_id>` (`:33`, worded "took part" once marked present), `/spoc/event/<id>/od` (`:43`, printable and CSV, its SPOC or an admin). A Print handler `page:print` in `static/js/side-menu.js`.
+- **Acceptance criteria:**
+  1. ✅ A student and a team member each get their own letter (`tests/test_od_letters.py::test_student_sees_and_opens_their_letter`); none for someone else or after cancelling (`::test_no_letter_for_someone_else_or_after_cancelling`).
+  2. ✅ The organiser's list and CSV; other SPOCs and students refused (`::test_organiser_od_list_and_csv`).
+- **Tests changed:** none.
+
+#### UPG-507 — A room calendar: rooms against days for a week
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` off `fcc7aa0` [T]
+- **Problem:** Kinnu (owner), 2026-12-16: "make it simple one use 3bar section" … "do a market research and if you find any gap fill them". Venue bookings were a flat list on `/admin/venues`.
+- **What was built:** `services_room_calendar.py` (new): `week_start` (`:12`), `week` (`:22`) places confirmed and tentative bookings in each room's day cells (overnight bookings on both days, times in IST). `routes_room_calendar.py` (new): `/admin/venues/calendar` (`:15`) with previous, this and next week.
+- **Acceptance criteria:**
+  1. ✅ Weeks start on Monday (`tests/test_room_calendar.py::test_week_starts_on_monday`); bookings land on their days, cancelled ones don't (`::test_grid_places_bookings_on_their_days`).
+  2. ✅ The page, for admins only (`::test_page_for_admins_only`).
+- **Tests changed:** none.
+
+#### UPG-167 — Volunteer sign-up and shift rota
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Market: Whova, Sched and Hasgeek run volunteer sign-ups and shifts (9 of 38 mention volunteer tools). SapthaEvent's volunteers are appointed by staff only (UPG-120); there's no application, shift or volunteer-hours flow.
+- **Who benefits:** fest and event organisers, student volunteers (activity points/NSS hours).
+- **What to build:** a volunteer call per event with roles and shifts (time, place, count); students apply; the organiser approves and assigns; volunteers see their shifts and get reminders; shift check-in on the scanner; hours and points credited to the UPG-11 ledger; a volunteer certificate type.
+- **Effort:** M · **Depends on:** none · **Risk:** volunteer accounts get check-in rights only for their assigned event and shifts (BLK-18).
+- **What was built:** `services_volunteer.py` (new): shifts per event with role, place, window and slots; apply, approve (refused past the slot count), reject, attended; `ledger_entries` credits attended shifts once. `routes_volunteer.py` (new): `/volunteer` for students, `/spoc/event/<id>/volunteers` for the organiser. `services_permission.can` lets an approved volunteer check in only at their event and only inside their shift (`in_shift`). The ledger page lists shift hours; the menu has Volunteer (students) and Shifts (volunteers).
+- **Acceptance criteria:**
+  1. ✅ a full shift refuses more volunteers. (`tests/test_volunteer_shifts.py::test_a_full_shift_refuses_more_volunteers`)
+  2. ✅ an approved volunteer can check in only at their event, during their shift window. (`tests/test_volunteer_shifts.py::test_an_approved_volunteer_checks_in_only_at_their_event_during_their_shift`)
+  3. ✅ attended shifts credit hours to the ledger once. (`tests/test_volunteer_shifts.py::test_attended_shifts_credit_hours_to_the_ledger_once`)
+  4. ✅ a rejected applicant has no staff access. (`tests/test_volunteer_shifts.py::test_a_rejected_applicant_has_no_staff_access`)
+- **Tests changed:** none.
+- **Not done / notes:** Not built: shift reminders and a volunteer certificate run (the certificate type already exists).
+
+#### UPG-170 — Event photo gallery
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Market: KonfHub (AI gallery), Whova, Accelevents and District show event photos. SapthaEvent lets coordinators paste media URLs only (`routes_coordinator.py:1041-1053`, corrected 2026-11-12 by the rule 8 check for UPG-239 to UPG-241; it cited `:310-322`, which no longer pointed at it).
+- **Who benefits:** attendees, the college's social media team, IQAC (geotagged photos are NAAC evidence).
+- **What to build:** photo upload by the event's staff (resized, re-encoded, EXIF stripped except date, private bucket with signed links, UPG-21); a gallery on the event page after the event; attendees download and share; selected photos attach to the NAAC post-event report (UPG-144); staff can remove any photo; a takedown request link.
+- **Effort:** M · **Depends on:** none · **Risk:** faces of students are personal data: organiser-only uploads, takedown, no face recognition (DPDP).
+- **What was built:** `services_gallery.py` (new): every upload is re-encoded to a JPEG of at most 2000 px with no EXIF but the date taken (GPS dropped), stored privately and served by a signed link; NAAC evidence flag; takedown requests. `routes_gallery.py` (new): `/event/<id>/gallery` and `/event/<id>/gallery/manage` (event staff only). Photos panel on the event page; Photos button on the organiser review page.
+- **Acceptance criteria:**
+  1. ✅ an uploaded photo is re-encoded with GPS removed and served through a signed link. (`tests/test_event_gallery.py::test_a_photo_is_reencoded_without_gps_and_served_through_a_signed_link`)
+  2. ✅ only the event's staff can upload or delete (others 403). (`tests/test_event_gallery.py::test_only_the_events_staff_upload_or_delete`)
+  3. ✅ a photo selected as evidence appears in the NAAC report export. (`tests/test_event_gallery.py::test_a_photo_used_as_evidence_is_in_the_naac_export`)
+  4. ✅ a takedown request reaches the organiser and hides the photo once accepted. (`tests/test_event_gallery.py::test_a_takedown_request_reaches_the_organiser_and_hides_the_photo_once_accepted`)
+- **Tests changed:** none.
+
+#### UPG-173 — Kannada and Hindi interface
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Market: 11 of 38 platforms offer several languages; almost no Indian campus platform offers Kannada. SapthaEvent has `i18n.py` with `hi` and `kn` dictionaries (`i18n.py:146,212`) but only `en` is enabled (`SUPPORTED_LOCALES`, `i18n.py:12`).
+- **Who benefits:** students and parents more comfortable in Kannada or Hindi; outreach events.
+- **What to build:** enable `kn` and `hi`; translate the student journey (home, event page, registration form, ticket, feedback, certificates page, emails' fixed text); a language switch in the app bar; event content stays in the organiser's language; dates and numbers formatted per locale.
+- **Effort:** M · **Depends on:** none · **Risk:** layout: Kannada text is longer; check 375px pages (UPG-28).
+- **What was built:** `i18n.py`: `kn` (ಕನ್ನಡ) and `hi` (हिन्दी) switched on; about 39 student-journey keys in all three languages; `/lang/<code>` keeps the choice in the session and a cookie (local `next` only); `_label` translates the core field labels but never an organiser's own wording. The registration form, event page register bar, ticket stay line and footer use `_t`; the footer has a language switch.
+- **Acceptance criteria:**
+  1. ✅ choosing Kannada shows the registration form's labels in Kannada and keeps the choice across pages. (`tests/test_languages.py::test_choosing_kannada_translates_the_registration_form_and_is_kept`)
+  2. ✅ every string key in `en` exists in `kn` and `hi` for the student journey templates. (`tests/test_languages.py::test_every_student_journey_key_exists_in_every_language`)
+  3. ⏸ the Kannada registration form has no sideways scroll. (`tests/test_languages.py::test_the_kannada_registration_form_has_no_sideways_scroll_at_375px`: written, skipped here without Chromium; not yet seen passing)
+- **Tests changed:** none.
+- **Not done / notes:** Criterion 3 is a headless test that **skips here**: the Playwright Chromium browser isn't installed in the build container (`python -m playwright install chromium` to run it). Other pages are still English.
+
+#### UPG-179 — A verified co-curricular transcript for every student
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Beyond the Indian market: CampusGroups and Anthology Engage offer co-curricular transcripts in the US; Indian platforms don't. SapthaEvent already has the parts: the ledger (UPG-11), certificates and verification (UPG-122–UPG-128) and the portfolio page (`routes_portfolio.py:38`).
+- **Who benefits:** students (placements, higher studies), placement cell, IQAC.
+- **What to build:** a transcript PDF per student and academic year: events attended, roles (participant, volunteer, organiser, winner), hours and points by category, certificates with numbers; a verification QR/URL like `/verify`; the student chooses what's public; the placement cell can download transcripts of shortlisted students with consent.
+- **Effort:** M · **Depends on:** none · **Risk:** only verified records (checked-in, issued certificates); no self-reported entries.
+- **What was built:** `services_ledger.ledger_for` (moved out of `routes_participant.participation_ledger`, which now calls it) so the ledger page and the transcript read the same figures. `services_transcript.py` (new): `contents` lists attendance marked Present, attended shifts and valid certificates, optionally for one academic year; `issue` stores a numbered record (`TR-` + 10 hex) with a SHA-256 of its contents; `get` refuses a bad number or a changed record; `pdf` (reportlab, QR to the check page). `routes_transcript.py` (new): `/participant/transcript`, `/participant/transcript.pdf`, `/transcript/<number>.pdf` (owner or admin), `/transcript/verify/<number>` (public, totals only, no email). Transcript in the student menu.
+- **Acceptance criteria:**
+  1. ✅ the transcript lists exactly the student's attended events, ledger hours and issued certificates. (`tests/test_transcript.py::test_the_transcript_lists_exactly_attended_events_ledger_hours_and_valid_certificates`)
+  2. ✅ its verification URL shows valid and the same totals; a tampered number shows not found. (`tests/test_transcript.py::test_the_verify_url_shows_valid_with_the_same_totals_and_a_tampered_number_is_not_found`)
+  3. ✅ another student can't download it (403). (`tests/test_transcript.py::test_another_student_cannot_download_it`)
+- **Tests changed:** none.
+- **Not done / notes:** Not built: a placement cell downloading a transcript with the student's consent, and a student choosing which parts are public.
+
+#### UPG-181 — Accommodation and travel desk for outstation participants
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Beyond the market: Indian inter-college fests and conferences house outstation students; no platform read handles it. SapthaEvent only suggests an "accommodation" question in the form builder (`routes_forms.py:1355`; was `:1251` before Phase 1).
+- **Who benefits:** outstation and external participants, fest hospitality teams.
+- **What to build:** an accommodation option per event (dates, fee or free, gender-wise blocks); participants request it at registration; the hospitality team allots rooms/beds and marks check-in/out; details on the ticket and confirmation; exports for the hostel office.
+- **Effort:** M · **Depends on:** UPG-155 for a priced stay (free stays work without) · **Risk:** personal safety: gender-wise allotment and contact details only to the hospitality team.
+- **What was built:** `services_stay.py` (new): per-event accommodation settings and blocks (name, gender, beds); a stay request on the registration form stored on the registration; allot (refuses a full or wrong-gender block), check in, check out, release; CSV for the hostel office. `routes_stay.py` (new): `/spoc/event/<id>/stay` for the organiser and staff with the Hospitality role. The ticket shows the allotted room; Accommodation button on the review page.
+- **Acceptance criteria:**
+  1. ✅ a request is stored with the registration and listed for the hospitality team only. (`tests/test_travel_desk.py::test_a_request_is_stored_with_the_registration_and_shown_to_the_hospitality_team_only`)
+  2. ✅ a full block refuses more allotments. (`tests/test_travel_desk.py::test_a_full_block_refuses_more_allotments`)
+  3. ✅ the ticket shows the allotted room after allotment. (`tests/test_travel_desk.py::test_the_ticket_shows_the_allotted_room`)
+- **Tests changed:** none.
+- **Not done / notes:** Not built: priced stays (UPG-155 ties in) and travel bookings.
+
+#### UPG-182 — Clubs: members, office-bearers and club pages
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Market: campus platforms (CampusGroups, Anthology Engage, Presence) are built around clubs and memberships. SapthaEvent's org units can be clubs (`routes_admin.py`), but the event-type table notes "Membership not yet listed".
+- **Who benefits:** club coordinators, students, student affairs.
+- **What to build:** a public club page (about, office-bearers, upcoming and past events); join requests approved by the club's coordinator; members get club-only events and announcements; office-bearer roles per academic year; a yearly club activity report for IQAC.
+- **Effort:** M · **Depends on:** none · **Risk:** members-only events must respect the existing visibility checks (UPG-73).
+- **What was built:** `services_clubs.py` (new): join requests, members, office-bearers, the club's events and a yearly report. `routes_clubs.py` (new): `/clubs`, `/clubs/<id>`, join, manage, requests, bearers, remove, announce, report (HTML or JSON, IQAC and department admins). Visibility "My club's members only" in the wizard: hidden from listings (`services_event_types.is_listed`), the event page, the registration form and the public API for non-members. Clubs in the menu.
+- **Acceptance criteria:**
+  1. ✅ a join request becomes a membership only when the club coordinator approves. (`tests/test_clubs.py::test_a_join_request_becomes_a_membership_only_when_the_coordinator_approves`)
+  2. ✅ a members-only event is hidden from and refuses non-members. (`tests/test_clubs.py::test_a_members_only_event_is_hidden_from_and_refuses_non_members`)
+  3. ✅ the club report counts the club's events and attendance correctly. (`tests/test_clubs.py::test_the_club_report_counts_events_and_attendance`)
+- **Tests changed:** none.
+
+#### UPG-508 — AI result summaries can be generated by any SPOC for any event
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** `routes_ai_matching.generate_summaries` (`routes_ai_matching.py:652`) is limited to the SPOC and admin roles but never checks that the SPOC runs the event, so one SPOC can write (and overwrite) summaries on another SPOC's registrations.
+- **What to build:** check `can(session, 'edit_event', event)` (admins pass) before reading the scores; 403 otherwise.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **What was built:** `routes_ai_matching.generate_summaries` and the summary read now check `can(session, 'edit_event', event)` (admins pass); built inside UPG-509.
+- **Acceptance criteria:**
+  1. ✅ another SPOC gets 403 and no summary is written; the event's SPOC and an admin still get summaries. (`tests/test_ai_summaries_criteria.py::test_another_spoc_cannot_generate_or_read_ai_summaries`)
+- **Tests changed:** none.
+
+#### UPG-509 — Accounts that change lose their sessions and tokens; the API hides drafts
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-16: "not it ready for all event" (with the coordinator's list: "the API security holes" first). QA (`saptha-event/qa/bugs.md`) found that a deleted, deactivated or role-changed account kept its open web session and API tokens, API logout left the refresh token working, a token's role was trusted over its account's (Q-13), and drafts and pending events were readable through the public API (Q-25).
+- **What was built:** `app.py`: a request from a session whose account is gone, inactive or has another role ends the session. `auth_jwt.py`: revocation by subject and session id, `account_problem` on every token; refresh and login refuse inactive accounts; logout revokes the refresh token. `routes_api_v1.py`: unpublished events only for their organiser and admins. Account delete and the privacy erase revoke the subject's tokens. AI summaries are scoped to the event's organiser (UPG-508).
+- **Acceptance criteria:**
+  1. ✅ Role change, account deletion and deactivation end open sessions and tokens (`tests/test_e2e_admin.py::test_role_change_takes_effect_on_open_sessions`, `::test_deleting_an_account_ends_its_open_session`, `::test_api_refuses_deactivated_accounts`).
+  2. ✅ API logout ends the refresh token (`::test_api_logout_also_ends_the_refresh_token`).
+  3. ✅ The public API hides drafts (`::test_api_hides_draft_events_from_the_public`).
+- **Tests changed:** the five tests above lose their xfail marks (bodies unchanged). `tests/test_api_event_drafts.py::test_from_template_is_a_draft_too_and_unknown_templates_are_refused` now makes its SuperAdmin token for a real SuperAdmin account; it used the SPOC's email with the SuperAdmin role, which UPG-509 refuses on purpose. What it checks is unchanged.
+- **Not done:** asking a SuperAdmin for a master key at API login was built and then taken out, because `tests/test_role_migration_keeps_access.py::test_api_login_works_for_migrated_accounts` logs in without one. See UPG-512 and D-15.
+
+#### UPG-510 — Event-day fixes: signing up again after cancelling, real judges, broadcasts
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-16: "not it ready for all event". QA: a student who cancelled couldn't register again (Q-20); a student account could be added as a judge (Q-21); broadcasts went to cancelled teams (Q-22).
+- **What was built:** `routes_forms`: a cancelled registration no longer blocks a new one. `routes_spoc.add_judge`: only judge-type accounts (`JUDGE_ACCOUNT_ROLES`). Broadcasts skip inactive registrations.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_e2e_student.py::test_student_can_register_again_after_cancelling` (Q-20), `tests/test_e2e_organiser.py::test_add_judge_refuses_a_student_account` (Q-21), `::test_broadcast_skips_cancelled_teams` (Q-22).
+- **Tests changed:** their xfail marks removed (bodies unchanged).
+
+#### UPG-511 — The bill file on a budget expense
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-16: "not it ready for all event" (the coordinator's list: "bill file upload for expenses"). UPG-504 kept only a bill number.
+- **What was built:** `services_budget.py`: `attach_bill` takes a PDF, JPEG or PNG (checked by its own first bytes, at most `BILL_MB` = 5), stores it with `utils_storage.put_private` and records size, type and SHA-256 on the line; a line with a bill file no longer counts as missing its bill. `routes_budget.py`: attach when adding an expense or later (`POST /budgets/item/<id>/bill`), download (`GET`) for the organiser, admins and approvers only, as an attachment with `nosniff`. The budget page has the file field and an Attach bill form per expense.
+- **Acceptance criteria:**
+  1. ✅ Attach on add or later; the line counts as billed (`tests/test_budget_bills.py::test_the_organiser_attaches_a_bill_and_the_line_counts_as_billed`).
+  2. ✅ Download for organiser and admin only; another SPOC can neither download nor attach (`::test_only_the_organiser_admins_and_approvers_download_the_bill`).
+  3. ✅ Other files and oversized files refused, nothing stored (`::test_other_files_and_oversized_bills_are_refused`).
+- **Tests changed:** none.
+
+#### UPG-513 — Five open QA bugs: unit roles, the admin report, rooms, badminton, the profile
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-16: "not it ready for all event". Open QA bugs with strict-xfail tests: a unit-scoped role locked a SPOC out of their own events (Q-16); `/admin/report` totals came from the stale `registration_count` (Q-18); a new room with an existing room's name overwrote it (Q-19); badminton accepted 30-27 (Q-32); the profile saved an empty name and an invalid phone (Q-34).
+- **What was built:** `services_permission._owns_event` keeps an owner's access past a unit role's boundary; `routes_admin.report` counts registrations; rooms and buildings with a taken id get a suffix, and the same room name twice in one building is refused; `services_sport_rules.check_set` allows a capped game only from cap−win_by all (30-28, 30-29); `routes_profile.update_profile` requires a name and validates the phone.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_e2e_admin.py::test_unit_role_assignment_keeps_spoc_access_to_own_events`, `::test_a4_report_counts_real_registrations`, `::test_new_room_with_same_name_does_not_overwrite_existing_room`, `tests/test_e2e_organiser.py::test_badminton_refuses_30_27`, `tests/test_e2e_student.py::test_profile_update_rejects_empty_name`.
+- **Tests changed:** the five xfail marks removed (bodies unchanged); `tests/test_e2e_admin.py` drops its now-unused `pytest` import.
+
+#### UPG-514 — Every event type end to end; individual events never ask for a squad
+- **Status:** DONE
+- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-16: "not it ready for all event" (the coordinator's list: check every event type with the new menu, approvals and budgets). Individual types on a team preset (athletics on the sports preset) asked a runner for a captain, squad size and roster.
+- **What was built:** `services_event_types.TEAM_ONLY_FIELDS` and `_fits`: `apply_preset` and `suggested_questions` leave team questions out of individual types.
+- **Acceptance criteria:**
+  1. ✅ Each of the 33 wizard types: create, a one-step approval chain, publish, the organiser's budget, volunteers, photos and accommodation pages (organiser yes, another SPOC 403), a budget with a bill, and a student finding it on `/events` and registering by answering every question its form asks (`tests/test_every_event_type_journey.py::test_every_event_type_runs_end_to_end`, 33 cases).
+  2. ✅ No individual type asks for a team or squad; the team sport still does (`::test_an_individual_event_never_asks_for_a_team_or_squad`).
+- **Tests changed:** none.
+
+
+#### UPG-516 — API: SPOCs use their own role, and only on their own events
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "continue with your work to improve the sapth event still more better". `routes_api_v1.py` listed SPOC roles without ClubSPOC, and payout, broadcast, analytics and workflow transitions took any event; a plain edit could change status.
+- **What was built:** ClubSPOC in the role lists; `_event_gate` checks the permission on that event; only admins publish through the API; PUT needs `edit_event` and refuses a status change.
+- **Acceptance criteria:**
+  1. ✅ A ClubSPOC's token works on their own event and gets 403 on another's; publishing through a transition is refused (`tests/test_api_spoc_role.py`, 3 tests).
+- **Tests changed:** none.
+
+#### UPG-517 — Office cancels free the seat and show on the ticket; rooms keep their bookings; the showcase issues certificates
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "continue with your work to improve the sapth event still more better". QA Q-29: an admin cancel kept the seat and the ticket's QR, and the student wasn't told; Q-30: deleting a room silently deleted its bookings; Q-31 and Q-48: the showcase issued no certificates, so the NAAC report was empty.
+- **What was built:** the admin cancel goes through `cancel_registration_record` (seat, ticket type, waitlist, log) and emails the lead; Present is refused on a cancelled registration; the ticket shows a cancelled banner and no QR; a room with live bookings can't be deleted; the showcase adds a signatory before issuing certificates (257 over 8 events).
+- **Acceptance criteria:**
+  1. ✅ `tests/test_admin_cancel_and_rooms.py` (5 tests).
+- **Tests changed:** none.
+
+#### UPG-518 — The low QA bugs
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "continue with your work to improve the sapth event still more better". QA Q-35 to Q-39 and Q-41 to Q-46.
+- **What was built:** leaving a team follows the member rules and tells the lead (Q-35); a single-set match isn't scored to the decider's points (Q-36); undo takes back only the scorer's own point (Q-37); analytics exports and sponsor changes are logged (Q-38); role grants keep and restore the previous role, only scoped roles (Q-39); roster import leaves staff accounts alone (Q-41); room capacity 1 to 100,000 (Q-42); tokens only in the Bearer header (Q-43); totals skip cancelled registrations (Q-44); the confirmation page says when the email wasn't sent (Q-45); the public live board hides drafts, names and unscored rows (Q-46).
+- **Acceptance criteria:**
+  1. ✅ `tests/test_qa_low_bugs.py` (10 tests).
+- **Tests changed:** `tests/test_low_email_auth.py` checks the new wording of the "email not sent" line.
+
+#### UPG-519 — The type-checker config test runs without a `.venv`
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** found in every full run since UPG-501: pyrefly found no interpreter when the project has no `.venv`.
+- **What was built:** the test passes `--python-interpreter-path` with the running interpreter when there's no `.venv`.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_type_check_config.py` passes.
+- **Tests changed:** `tests/test_type_check_config.py` (the interpreter path only; the check is unchanged).
+
+#### UPG-520 — Hardening: budgets, approvals, coupons, the room calendar; the student menu in Kannada and Hindi
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "continue with your work to improve the sapth event still more better". `inf` or `1e15` saved as a budget line; an organiser listed as an approver could approve their own event; a double click approved two steps; the approval page's `next` could send you to another site; coupons took `inf`, `1.5` uses and any text as a code; `?week=0001-01-01` gave a 500 on the room calendar; the side menu stayed in English when a student chose Kannada or Hindi.
+- **What was built:** `services_budget._money` refuses non-finite, negative and over ₹10 crore amounts and takes ₹ and commas; `services_approval._check_decider` refuses the organiser (not a SuperAdmin) and a step decided since the page loaded (a hidden `step` field); `routes_approvals._back` uses `is_safe_next`; `routes_coupons._number` and `CODE_RE`; `week_start` falls back to today more than ten years out; `services_menu.MENU_TEXT` and `localised`, used by the `side_menu` global.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_hardening_upg520.py` (40 tests).
+- **Tests changed:** none.
+
+#### UPG-522 — Self sign-up accounts have no email check (Q-47)
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "Can you please fix that all problems?" A self sign-up could use any address, someone else's included, and see the certificates and notices issued to it (QA Q-47). D-16 decided: check it.
+- **What was built:** `services_email_check.py`: `/register` and `/api/v1/auth/register` mark the account `email_check_pending` and email a one-time link (48 hours; only the newest link works; one resend a minute). Until it's opened, `app.wait_for_email_check` lets the account read the public pages, its profile and the check page (`templates/auth/check_email.html`) and log out; every other page shows the check page, form posts go back to it, and the API answers 403 `email_check_pending`. API login refuses the account until then, and the API sign-up no longer hands out tokens. A password reset by email, or a registration's set-password link, also confirms the address. Accounts made any other way never carry the flag. `log_redact` hides the link's token in the logs.
+- **Acceptance criteria:**
+  1. ✅ An unchecked account signs in but can't register or see certificates, transcripts or registrations; the link checks it; a replaced or made-up link is refused; tokens stay out of the logs; other accounts are untouched (`tests/test_email_check.py`, 5 tests; `tests/test_api_admin_code.py::test_api_sign_up_waits_for_the_email_link`).
+- **Tests changed:** none.
+
+#### UPG-515 — The legacy public registration route skips team size, consent and placement checks (Q-10)
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "Can you please fix that all problems?" `POST /participant/public_register/<id>` registered only the lead, never asked for consent and skipped placement checks (QA Q-10). The owner chose to retire it.
+- **What was built:** `routes_participant.public_register` registers nobody: it sends the person to the event's form (`/forms/register/<id>`), or to the event page when registration is closed, and logs `LEGACY_REGISTER_REDIRECTED`.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_e2e_student.py::test_legacy_public_register_applies_the_same_rules` passes without its xfail mark.
+- **Tests changed (owner's decision):** that test loses its xfail mark (body unchanged); `tests/test_guest_registration.py::test_the_legacy_public_route_registers_an_existing_account_the_same_way`, `tests/test_registration_no_auto_login.py::test_legacy_public_register_route_never_logs_in` and `tests/test_registration_closed.py::test_the_legacy_route_still_registers_for_an_open_event` now check the redirect and that nobody is registered or logged in.
+
+#### UPG-521 — Logout and the email check act on a GET request (Q-40)
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "Can you please fix that all problems?" `/logout` signed the visitor out on GET and `/diag/email` sent a test email on GET, so another site's link or image could trigger either (QA Q-40).
+- **What was built:** `routes_auth._started_here` reads `Sec-Fetch-Site` and the Referer. A GET `/logout` from another site shows "Log out of SapthaEvent?" (`templates/auth/logout_confirm.html`) with a POST button (CSRF-checked); from SapthaEvent's own pages it still logs out in one click, so the existing links stay. `/diag/email` from another site shows its settings and sends nothing; from SapthaEvent's pages, or by POST, it sends.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_logout_from_other_sites.py` (3 tests).
+- **Tests changed:** none.
+
+#### UPG-512 — A second factor for API logins with admin rights
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "Can you please fix that all problems?" A SuperAdmin got API tokens with only an email and password. D-15 decided: an emailed code.
+- **What was built:** `services_api_code.py`: a correct password for a SuperAdmin or Admin on `POST /api/v1/auth/login` returns `needs_code` and a challenge and emails a 6-digit code; `POST /api/v1/auth/login/code` with both returns the tokens. The code is stored hashed, works once, for 10 minutes and 5 tries, and only the newest one works. Other roles log in as before.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_api_admin_code.py` (4 tests).
+- **Tests changed (owner's decision D-15):** `tests/test_role_migration_keeps_access.py::test_api_login_works_for_migrated_accounts` reads the code from the email and finishes the second step.
+
+#### UPG-523 — Event-day load: registering, check-in and submissions at the same moment
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "I need it work to all the events without any lags and all, without anything to change while event is going". A load test (`scripts/load_test.py`) found three slow spots: (a) every registration that creates an account hashed a random placeholder password with 1,000,000 PBKDF2 rounds (about 0.35 s); (b) checking whether someone is already on a team read every registration of the event and loaded each one's members by a separate query, so registering took 0.05 s at an empty event, 0.19 s at 200 teams and 0.82 s at 1,000; (c) every list of registrations loaded each team's members and scores one query at a time (601 queries for 300 teams), and `_record_to_dict` looped over the whole field map for every column.
+- **What was built:** `services_accounts.UNUSABLE_HASH` hashes the placeholder password cheaply (nobody can sign in with it; the set-password link replaces it). `SQLFirestoreAdapter.registrations_with_people(event_id, emails)` finds only the teams that name those addresses as lead or member, and `routes_forms.on_a_team_for` uses it (the full scan stays as the fallback for Firestore). `SQLQuery.stream` loads members and scores for the whole list in two queries (`selectinload`). A reverse field map replaces the per-column loop. `scripts/load_test.py` runs the real app behind a threaded HTTP server with 4 request slots (gunicorn's 2 workers × 2 threads) and sends bursts of registrations, QR check-ins and hackathon submissions, counting database reads and writes per request.
+- **Results (one process on SQLite, 300 people, 50 at once):** registering 0.05 s a team at any size (was 0.82 s at 1,000 teams); every registration, check-in and submission succeeded; the event page 203 → 39 ms; the registrations list for 300 teams 206 → 66 ms; the organiser dashboard 703 → 191 ms (alone).
+- **Acceptance criteria:**
+  1. ✅ `tests/test_event_day_load.py` (3 tests): the finder gives the same answers as the old scan with at most one read per ask; registering at 400 teams is no slower than at an empty event (within 3×); the placeholder hash is cheap.
+- **Tests changed:** none.
+
+#### UPG-527 — Published results change a moment later when the AI summaries run
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Found by the full test run on 2026-12-17: `tests/test_analytics_and_leaderboards.py::test_publishing_results_keeps_decimals_and_shared_places` failed about 1 run in 4, also before this round. Publishing results starts the AI summaries in a background thread, and `routes_ai_matching.generate_summaries` wrote its own rank and average to every team: a judge's missing total counted as 0 (89.75 became 45) and tied teams got separate places. Whichever finished last won, so the boards could change a few seconds after the results were published.
+- **What was built:** the summaries write the place and score from the shared ranking (`services_leaderboard.for_event`, UPG-84), the same as every board; a team without a place keeps what it had.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_results_stay_published.py`: after publishing, running the summaries leaves 89.75 and joint 1st place on all three tied teams, and the summaries are still written. It fails without the fix.
 - **Tests changed:** none.

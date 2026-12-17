@@ -89,6 +89,14 @@
         </section>
         {% endif %}
 
+        {# Event photos (UPG-170): the gallery is open to everyone who can see the event #}
+        {% if not event.is_fest %}
+        <section class="panel" id="photos">
+            <h2 class="ev-section-title"><i class="fas fa-images" aria-hidden="true"></i>Photos</h2>
+            <a href="/event/{{ event.id }}/gallery" class="btn btn-sm btn-outline-primary">See the event photos</a>
+        </section>
+        {% endif %}
+
         {% if event.online_link and is_registered %}
         <section class="panel">
             <h2 class="ev-section-title"><i class="fas fa-video" aria-hidden="true"></i>Join online</h2>

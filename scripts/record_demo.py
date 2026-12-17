@@ -98,6 +98,19 @@ class Demo:
         self.p.wait_for_load_state('domcontentloaded')
         self.pause(1)
 
+    def menu(self, href, caption):
+        """Open the three-bar menu (UPG-501) if it's closed, then pick the item linking to `href`."""
+        p = self.p
+        link = p.locator(f'#side-menu a[href="{href}"]').first
+        if not link.is_visible():
+            p.locator('#side-menu-toggle').click()
+            self.pause(0.8)
+        self.say(caption)
+        self.pause(1.5)
+        link.click()
+        p.wait_for_load_state('domcontentloaded')
+        self.pause(1.5)
+
     def event_id(self, listing, title):
         """The id of the event titled `title`, from a listing page's links."""
         self.p.goto(self.base + listing, wait_until='domcontentloaded')
@@ -156,6 +169,14 @@ class Demo:
         self.pause(2)
         self.scroll(4)
         self.go('/certificates/mine', 'Certificates, each with the student\'s own name', 2)
+
+    def side_menu(self):
+        self.login('meera.reddy@snpsu.test', 'Student')
+        self.menu('/participant/transcript', 'Everything is in the three-bar menu: the transcript, one verified PDF')
+        self.menu('/volunteer', 'Volunteer shifts: apply, get approved, hours go to the record')
+        self.menu('/clubs', 'Clubs: join, see members and the club\'s events')
+        self.login('sports.spoc@snpsu.test', 'ClubSPOC')
+        self.menu('/spoc/budgets', 'The SPOC\'s menu: budgets, with expenses, bill files and sponsor money')
 
     def spoc_wizard(self):
         self.login('tech.spoc@snpsu.test', 'ClubSPOC')
@@ -234,6 +255,8 @@ class Demo:
         self.say('The admin: users and roles, every event, rooms, analytics')
         self.pause(3)
         self.scroll(4)
+        self.menu('/approvals', 'Approvals: each step in order, HOD, Dean, Principal')
+        self.menu('/admin/budgets', 'Budget against actual for every event')
 
 
 def main():
@@ -268,6 +291,7 @@ def main():
         d.scene('Home and the event pages', d.home)
         d.scene('A team registers for volleyball', d.register_team)
         d.scene('Student dashboard', d.student)
+        d.scene('The three-bar menu', d.side_menu)
         d.scene('SPOC creates an event', d.spoc_wizard)
         d.scene('Volleyball tournament', d.volleyball)
         d.scene('Cultural SPOC', d.cultural)

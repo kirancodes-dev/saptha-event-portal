@@ -6039,3 +6039,94 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 - **Acceptance criteria:**
   1. ✅ `tests/test_results_stay_published.py`: after publishing, running the summaries leaves 89.75 and joint 1st place on all three tied teams, and the summaries are still written. It fails without the fix.
 - **Tests changed:** none.
+
+#### UPG-528 — A cleaner home page and a three-dot menu that fills a phone screen
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17, on a call: a cleaner home page and a minimal, official layout with a three-dot left menu, full screen. The home page carried a gallery and a follow section, and the menu button was a hamburger that opened a narrow drawer on phones.
+- **What was built:** the home page keeps a header with the ⋮ menu, the events and a short join strip; the menu button shows three dots everywhere; on a phone the side menu fills the screen inside the safe areas.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_portal_layout.py` (3 tests): the home page has the ⋮ menu and no gallery; the app layout's button is the three-dot one; the phone rule makes the menu full width.
+- **Tests changed:** none.
+
+#### UPG-529 — Lists filter as you type, with no Search button
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: every list as a clean table where typing "KIR" shows matches at once, with no Search button.
+- **What was built:** `static/js/live-filter.js`: a list's search box (`includes/list_search.html`) fetches the filtered page 250 ms after typing stops and swaps the table in place, keeping the cursor and the URL; Enter still loads the page; without JavaScript the Search button is still there. Any other table with 6 or more rows gets a "Type to filter" box that hides rows that don't match.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_live_search.py` (4 tests): the box is marked for live search, its server filter matches part of a name in any case, the script is on every page, the button stays for browsers without JavaScript.
+- **Tests changed:** `tests/test_registrations_page.py`'s browser test presses Enter in the search box instead of clicking Search, which is hidden while typing filters.
+
+#### UPG-530 — A path (breadcrumbs) at the top of every page
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: breadcrumbs on every page.
+- **What was built:** `services_breadcrumbs.trail` builds Home / the menu section (or Events / the event) / this page from the side menu and the page's title; `base_classic.html` shows it unless a page sets its own. The home page and one-step pages show none.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_breadcrumbs.py` (3 tests): an event's registrations page shows Home / Events / the event / Registrations with links; a dashboard shows no trail; titles lose the site name.
+- **Tests changed:** none.
+
+#### UPG-531 — Custom events: the type is a preset and the organiser picks the tools
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: flexible custom events. The event type alone decided which tools an event had (submissions and judging, rounds, sports fixtures, cultural, placement).
+- **What was built:** the create and edit form has "Tools this event uses": the type ticks its usual tools and the organiser can change them; `services_spoc_panel.kinds` follows the saved list. Events saved before keep working from their type.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_custom_events.py` (3 tests): a workshop with judging gets the judging tools; a hackathon without them loses them; an event saved before keeps its type's tools.
+- **Tests changed:** none.
+
+#### UPG-532 — A certificate designer in the portal, with bulk generation
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: design certificates in the portal, working like Canva Pro, not in Canva.
+- **What was built:** `/certificates/events/<id>/designer` on vendored Fabric.js 5.3.0 (MIT): templates, text and headings, name/team/event placeholders, logos and pictures, shapes, page colour or picture, orientation; crop, erase, filters, opacity, shadow and outline; merge and split, layers, undo and redo, keyboard nudges; a preview with real participants' names. Saving turns the page into the event's design (`services_certificate_design.save_from_designer`) with the placeholders as the name and team boxes, so the existing bulk generator and preview print every participant's certificate on it; the editable layout is kept privately for the next edit.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer.py` (6 tests): only editors open it; a save sets the design and its boxes in the right place and size; a save without a name box is refused; the layout comes back for the next edit; the page has every tool; a jsdom run of the editor (skipped without jsdom) builds a template, crops, filters, merges, undoes, previews and saves.
+- **Tests changed:** none.
+
+#### UPG-533 — UPI payments without a gateway
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: the organiser enters a UPI ID, a QR is generated for the fee, the participant pays and enters the UTR; never mark a payment verified on the UTR alone in real mode; a working demo until the real data is integrated.
+- **What was built:** `services_upi.py` and `routes_upi.py`. The organiser sets the UPI ID (`/payment/upi/settings/<id>`, edit rights). Checkout shows a QR and a `upi://pay` link for the server's price (coupons follow), and a UTR box. A 12-digit UTR never used before holds the seat as `pending_payment` (counted against capacity) and is stored encrypted with a keyed lookup hash. The organiser (`/payment/upi/review/<id>`, registration rights) uploads a bank statement CSV, which verifies every UTR on it with the right amount, or verifies or rejects one by one; each decision is audit-logged and verifying confirms the seat and sends the ticket. `BankApiVerifier` is the place for a bank API (UPG-538). With `PAYMENT_SIMULATION=true`, never in production, a UTR is verified at once.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_upi.py` (7 tests): the link carries the exact amount; only the organiser sets a checked UPI ID; checkout shows the QR for this payer only; a UTR holds the seat encrypted and sends no ticket, and a reused or malformed UTR holds nothing; a statement verifies the right amount and flags a different one; manual verify and "not received"; demo mode verifies at once but never in production.
+- **Tests changed:** none.
+
+#### UPG-534 — Personal data encrypted at rest
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: stronger security on all data, with personal data encrypted.
+- **What was built:** `services_crypto.py` (Fernet with a key from `DATA_ENCRYPTION_KEY`, or derived from `SECRET_KEY`; keyed lookup hashes; masks). The database layer encrypts health and medical notes, emergency contacts, guardians, dates of birth, blood group and disability answers in registrations and form submissions on write and decrypts them on read, so screens and exports are unchanged. UPI UTRs are stored encrypted. Phone numbers, USNs and emails are not encrypted: they are searched and matched in SQL (see the report).
+- **Acceptance criteria:**
+  1. ✅ `tests/test_crypto.py` (4 tests): round trip, old plain values, a wrong key reads nothing, keyed hashes, masks.
+  2. ✅ `tests/test_answers_encrypted.py`: the stored row holds ciphertext for the sensitive answers and plain text for the rest; reading and streaming give the original answers.
+- **Tests changed:** none.
+
+#### UPG-535 — Tighter response headers
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: tighten access on top of the security fixes.
+- **What was built:** every response sends `Cross-Origin-Opener-Policy: same-origin-allow-popups` and `X-Permitted-Cross-Domain-Policies: none`; production adds `Strict-Transport-Security` for a year. The camera stays allowed for this site only (the scanners).
+- **Acceptance criteria:**
+  1. ✅ `tests/test_security_tightened.py` (2 tests).
+- **Tests changed:** none.
+
+#### UPG-536 — iPhone, iPad and Mac Safari
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "Apple device need to work, okay?" Pages didn't use the whole screen safely (no `viewport-fit=cover`, so the safe-area rules did nothing); iOS zooms into fields under 16px; the home-screen icon was a 400×400 transparent PNG (iOS shows transparency as black); five frosted-glass effects lacked Safari's `-webkit-` form; `100vh` sits under Safari's toolbar.
+- **What was built:** `viewport-fit=cover` with safe-area padding (sides, status bar, home bar, bottom menu); 16px fields on iOS and iPadOS; `100dvh` fallbacks; a 180×180 opaque `apple-touch-icon` on every page, at `/apple-touch-icon.png` and in the manifest; `static/js/ios-video.js` keeps the scanners' camera inline; every `backdrop-filter` has its `-webkit-` form; the menu's scrolling doesn't scroll the page.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_apple_devices.py` (5 tests). A real device check is UPG-540.
+- **Tests changed:** none.
+
+#### UPG-537 — A payer whose UPI payment isn't found is told
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Found while building UPG-533: when the organiser marks a UTR "not received", the payer heard nothing.
+- **What was built:** an email with the UTR's last four digits, the amount, the organiser's note and the link to pay again; the seat stays held.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_upi.py::test_manual_verify_and_not_received` checks the email.
+- **Tests changed:** none.

@@ -5936,3 +5936,49 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   1. ✅ Each of the 33 wizard types: create, a one-step approval chain, publish, the organiser's budget, volunteers, photos and accommodation pages (organiser yes, another SPOC 403), a budget with a bill, and a student finding it on `/events` and registering by answering every question its form asks (`tests/test_every_event_type_journey.py::test_every_event_type_runs_end_to_end`, 33 cases).
   2. ✅ No individual type asks for a team or squad; the team sport still does (`::test_an_individual_event_never_asks_for_a_team_or_squad`).
 - **Tests changed:** none.
+
+
+#### UPG-516 — API: SPOCs use their own role, and only on their own events
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "continue with your work to improve the sapth event still more better". `routes_api_v1.py` listed SPOC roles without ClubSPOC, and payout, broadcast, analytics and workflow transitions took any event; a plain edit could change status.
+- **What was built:** ClubSPOC in the role lists; `_event_gate` checks the permission on that event; only admins publish through the API; PUT needs `edit_event` and refuses a status change.
+- **Acceptance criteria:**
+  1. ✅ A ClubSPOC's token works on their own event and gets 403 on another's; publishing through a transition is refused (`tests/test_api_spoc_role.py`, 3 tests).
+- **Tests changed:** none.
+
+#### UPG-517 — Office cancels free the seat and show on the ticket; rooms keep their bookings; the showcase issues certificates
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "continue with your work to improve the sapth event still more better". QA Q-29: an admin cancel kept the seat and the ticket's QR, and the student wasn't told; Q-30: deleting a room silently deleted its bookings; Q-31 and Q-48: the showcase issued no certificates, so the NAAC report was empty.
+- **What was built:** the admin cancel goes through `cancel_registration_record` (seat, ticket type, waitlist, log) and emails the lead; Present is refused on a cancelled registration; the ticket shows a cancelled banner and no QR; a room with live bookings can't be deleted; the showcase adds a signatory before issuing certificates (257 over 8 events).
+- **Acceptance criteria:**
+  1. ✅ `tests/test_admin_cancel_and_rooms.py` (5 tests).
+- **Tests changed:** none.
+
+#### UPG-518 — The low QA bugs
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "continue with your work to improve the sapth event still more better". QA Q-35 to Q-39 and Q-41 to Q-46.
+- **What was built:** leaving a team follows the member rules and tells the lead (Q-35); a single-set match isn't scored to the decider's points (Q-36); undo takes back only the scorer's own point (Q-37); analytics exports and sponsor changes are logged (Q-38); role grants keep and restore the previous role, only scoped roles (Q-39); roster import leaves staff accounts alone (Q-41); room capacity 1 to 100,000 (Q-42); tokens only in the Bearer header (Q-43); totals skip cancelled registrations (Q-44); the confirmation page says when the email wasn't sent (Q-45); the public live board hides drafts, names and unscored rows (Q-46).
+- **Acceptance criteria:**
+  1. ✅ `tests/test_qa_low_bugs.py` (10 tests).
+- **Tests changed:** `tests/test_low_email_auth.py` checks the new wording of the "email not sent" line.
+
+#### UPG-519 — The type-checker config test runs without a `.venv`
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** found in every full run since UPG-501: pyrefly found no interpreter when the project has no `.venv`.
+- **What was built:** the test passes `--python-interpreter-path` with the running interpreter when there's no `.venv`.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_type_check_config.py` passes.
+- **Tests changed:** `tests/test_type_check_config.py` (the interpreter path only; the check is unchanged).
+
+#### UPG-520 — Hardening: budgets, approvals, coupons, the room calendar; the student menu in Kannada and Hindi
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "continue with your work to improve the sapth event still more better". `inf` or `1e15` saved as a budget line; an organiser listed as an approver could approve their own event; a double click approved two steps; the approval page's `next` could send you to another site; coupons took `inf`, `1.5` uses and any text as a code; `?week=0001-01-01` gave a 500 on the room calendar; the side menu stayed in English when a student chose Kannada or Hindi.
+- **What was built:** `services_budget._money` refuses non-finite, negative and over ₹10 crore amounts and takes ₹ and commas; `services_approval._check_decider` refuses the organiser (not a SuperAdmin) and a step decided since the page loaded (a hidden `step` field); `routes_approvals._back` uses `is_safe_next`; `routes_coupons._number` and `CODE_RE`; `week_start` falls back to today more than ten years out; `services_menu.MENU_TEXT` and `localised`, used by the `side_menu` global.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_hardening_upg520.py` (40 tests).
+- **Tests changed:** none.

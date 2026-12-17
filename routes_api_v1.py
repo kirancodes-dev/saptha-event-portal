@@ -1378,9 +1378,11 @@ def api_event_payout_summary(event_id):
     db = _db()
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
-    _event, denied = _event_gate(db, event_id, 'edit_event')
-    if denied:
-        return denied
+    # Admins read the ledger even after its event is gone; organisers only their own
+    if g.jwt_user.get("role") not in ("SuperAdmin", "Admin"):
+        _event, denied = _event_gate(db, event_id, 'edit_event')
+        if denied:
+            return denied
 
     summary = FinanceEngine.calculate_event_payout_summary(db, event_id)
     return api_success(summary)

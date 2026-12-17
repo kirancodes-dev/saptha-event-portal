@@ -176,9 +176,23 @@ def _confirm(db, record: dict) -> None:
 
 
 def _release(db, record: dict) -> None:
-    """A rejected UTR: the registration stays held so they can pay again; it is marked."""
+    """A rejected UTR: the registration stays held so they can pay again; it
+    is marked, and the payer is told by email with the link to pay again."""
     db.collection('registrations').document(record['reg_id']).update(
         {'payment_status': 'UPI payment not found — pay again'})
+    try:
+        import utils_email
+        event = db.collection('events').document(record['event_id']).get().to_dict() or {}
+        title = event.get('title', 'the event')
+        reason = f" The organiser's note: {record['reason']}" if record.get('reason') else ''
+        utils_email.send_email_notification(
+            record.get('email', ''), f"We couldn't find your payment for {title}",
+            f"The organiser couldn't find a UPI payment with the UTR ending {record.get('utr_last4')} "
+            f"for ₹{record.get('amount_inr')}.{reason} Your seat is still held. If you paid, reply to the "
+            f"organiser with a screenshot of the payment; if not, pay here: "
+            f"{utils_email._base_url()}/payment/pay/{record['reg_id']}", event_name=title)
+    except Exception:   # the decision stands even if the email can't go
+        pass
 
 
 def for_event(db, event_id: str) -> List[dict]:

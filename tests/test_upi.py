@@ -168,8 +168,12 @@ def test_statement_csv_verifies_matching_utrs_and_flags_a_wrong_amount(real_app,
     assert int(db.collection('events').document(event_id).get().to_dict()['registration_count']) == 3
 
 
-def test_manual_verify_and_not_received(real_app, real_mode, mail):
+def test_manual_verify_and_not_received(real_app, real_mode, mail, monkeypatch):
     flask_app, db = real_app
+    import utils_email
+    told = []
+    monkeypatch.setattr(utils_email, 'send_email_notification',
+                        lambda to, subject, message, event_name='': told.append((subject, message)) or True)
     event_id = _upi_event(flask_app, db, fee=250)
     one, two = _paid(flask_app, db, event_id), _paid(flask_app, db, event_id)
     owner = OWNERS[event_id]
@@ -180,6 +184,9 @@ def test_manual_verify_and_not_received(real_app, real_mode, mail):
                                                          'reason': 'Not in bank app'})
     statuses = sorted(r['status'] for r in _regs(db, event_id))
     assert statuses == ['Confirmed', 'pending_payment']
+    [(subject, message)] = told      # the payer whose UTR wasn't found is told, with a way to pay again
+    assert "couldn't find your payment" in subject and two[-4:] in message
+    assert 'Not in bank app' in message and '/payment/pay/' in message
     # A payment from another event can't be decided here
     other = _upi_event(flask_app, db)
     assert owner.post(f'/payment/upi/review/{other}', data={

@@ -551,6 +551,15 @@ def inject_auth_features():
 # =========================================================
 # NOISE SUPPRESSORS
 # =========================================================
+@app.route('/apple-touch-icon.png')
+@app.route('/apple-touch-icon-precomposed.png')
+def apple_touch_icon():
+    """iPhone, iPad and Mac Safari ask for this at the site root when a page
+    names no icon, e.g. a shared link saved to the home screen (UPG-536)."""
+    return send_from_directory(app.static_folder, 'apple-touch-icon.png', mimetype='image/png',
+                               max_age=86400)
+
+
 @app.route('/favicon.ico')
 def favicon():
     try:

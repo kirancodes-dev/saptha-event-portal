@@ -320,6 +320,7 @@ body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100vh;
+    min-height: 100dvh;   /* iOS Safari: the visible height, not under the toolbar (UPG-536) */
     overflow-x: hidden;
 }
 
@@ -1450,6 +1451,7 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
 .main-content {
     margin-left: var(--sidebar-width);
     min-height: 100vh;
+    min-height: 100dvh;   /* iOS Safari: the visible height, not under the toolbar (UPG-536) */
     display: flex;
     flex-direction: column;
     background: var(--surface-page);
@@ -2332,6 +2334,12 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
 button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
 @supports (padding-bottom: env(safe-area-inset-bottom)) {
     body { padding-bottom: env(safe-area-inset-bottom); }
+    /* UPG-536: pages now draw edge to edge (viewport-fit=cover), so they keep
+       clear of the iPhone's notch and rounded corners in landscape, and the
+       header sits below the status bar when SapthaEvent is opened from the
+       home screen */
+    body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+    .app-bar { padding-top: env(safe-area-inset-top); }
 }
 @media print {
     .app-bar, .snav, .navbar, .btn, .modal, .sidebar, .chat-fab, .site-footer, .site-ft, .no-print, #sp-toast-container { display: none !important; }
@@ -2348,6 +2356,7 @@ button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
     position: fixed;
     left: 0; right: 0; bottom: 0;
     height: 62px;
+    height: calc(62px + env(safe-area-inset-bottom, 0px));
     background: var(--brand-navy-900);
     border-top: 2px solid var(--brand-gold);
     display: none;
@@ -2494,7 +2503,7 @@ button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
 /* --------------------------------------------------------------------------
    37. STATUS PAGES (layouts/status.html)
    -------------------------------------------------------------------------- */
-body.status-page { background: var(--surface-page); min-height: 100vh; }
+body.status-page { background: var(--surface-page); min-height: 100vh; min-height: 100dvh; }
 .status-wrap { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px 16px 64px; }
 .status-card { width: 100%; max-width: 440px; background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); overflow: hidden; text-align: center; }
 .status-card__brand { background: var(--brand-navy); border-bottom: 3px solid var(--brand-gold); padding: 16px; display: flex; justify-content: center; }
@@ -2640,6 +2649,7 @@ body.status-page { background: var(--surface-page); min-height: 100vh; }
     visibility: hidden;
 }
 .side-menu.is-open { transform: translateX(0); visibility: visible; }
+.side-menu { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }   /* scrolling the menu never scrolls the page behind (iOS, UPG-536) */
 @media (prefers-reduced-motion: reduce) { .side-menu { transition: none; } }
 .side-menu-backdrop { position: fixed; inset: 0; background: rgba(0, 8, 40, 0.45); z-index: 1055; }
 body.menu-open { overflow: hidden; }

@@ -10,7 +10,10 @@
 <html {% block html_attrs %}lang="en"{% endblock %}>
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    {# iPhone, iPad, Mac (UPG-536): home-screen icon, phone numbers not turned into links #}
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
+    <meta name="format-detection" content="telephone=no">
     {% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_meta_token() }}">{% endblock %}
     {% include 'includes/csrf_fetch.html' %}
     <link rel="stylesheet" href="/static/css/fonts.css">
@@ -24,10 +27,18 @@
     <style>
         /* Mobile responsive safeguard (UPG-28): prevent horizontal scroll on 375px+ */
         html, body { max-width: 100%; overflow-x: hidden; }
+        /* Apple devices (UPG-536): no font boosting when an iPhone turns
+           sideways; Safari zooms into any field under 16px when it is
+           tapped, so fields are 16px on iOS and iPadOS */
+        html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+        @supports (-webkit-touch-callout: none) {
+            input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select, textarea { font-size: max(16px, 1em) !important; }
+        }
         /* Shared footer (includes/site_footer.html): takes the page's own text colour */
         .site-footer { text-align: center; font-size: 0.85rem; padding: 1rem; color: inherit; opacity: 0.8; }
         .site-footer a { color: inherit; text-decoration: underline; }
         .site-footer--fixed { position: fixed; left: 0; right: 0; bottom: 0; padding: 0.35rem; font-size: 0.75rem;
+                              padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
                               pointer-events: none; z-index: 1; }
         .site-footer--fixed a { pointer-events: auto; }
         /* forms.js: the spinner on a submit button while its form is sent */

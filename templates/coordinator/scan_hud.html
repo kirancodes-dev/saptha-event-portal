@@ -6,6 +6,7 @@
     {% include "layouts/_fontawesome.html" %}
     <link href="/static/css/global.css" rel="stylesheet">
     <script integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="/static/js/ios-video.js"></script>{# camera inline on iPhone and iPad (UPG-536) #}
     <script src="/static/js/offline-sync.js"></script>
     <style>
         /* High-speed entry HUD (UPG-63): camera stays black; chrome uses the brand navy and gold */
@@ -135,6 +136,7 @@
             z-index: 50;
             padding: 20px 20px env(safe-area-inset-bottom, 24px);
             background: rgba(0, 24, 94, 0.96);
+            -webkit-backdrop-filter: blur(20px);
             backdrop-filter: blur(20px);
             border-top: 3px solid var(--brand-gold);
             transform: translateY(100%);
@@ -191,6 +193,7 @@
         }
         .btn-hud {
             background: rgba(0, 24, 94, 0.88);
+            -webkit-backdrop-filter: blur(12px);
             backdrop-filter: blur(12px);
             border: 1px solid rgba(255, 255, 255, 0.2);
             color: #fff;

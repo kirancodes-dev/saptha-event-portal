@@ -374,11 +374,25 @@ def checkout(event_id):
         'email': reg_data.get('lead_email'),
     }
 
+    # UPI straight to the organiser, when they set a UPI ID (UPG-533)
+    import services_upi
+    upi = services_upi.settings(event)
+    upi_link = ''
+    if upi:
+        if not reg_data.get('reg_id'):
+            reg_data = dict(reg_data, reg_id=generate_reg_id())
+            session['pending_reg_data'] = reg_data
+        upi_link = services_upi.pay_link(upi['vpa'], upi['payee'] or event.get('title', ''), amount,
+                                         f"SapthaEvent {reg_data['reg_id']}")
+
     return render_template('payment/checkout.html',
                             event=event,
                             event_id=event_id,
                             user=user,
-                            amount=amount)
+                            amount=amount,
+                            upi=upi,
+                            upi_link=upi_link,
+                            razorpay_on=bool(RAZORPAY_KEY_ID))
 
 
 # =========================================================

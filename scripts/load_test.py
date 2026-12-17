@@ -262,8 +262,8 @@ def main():
                      if str(d.to_dict().get('event_id')) == str(hack_event)})
 
     # 4. Peak pages while the event runs
-    pages = ([lambda: requests.get(f'{base}/events')] * 50
-             + [lambda: requests.get(f'{base}/event/{gate_event}')] * 50
+    pages = ([lambda: requests.get(f'{base}/events', timeout=120)] * 50
+             + [lambda: requests.get(f'{base}/event/{gate_event}', timeout=120)] * 50
              + [lambda i=i: leads[i % len(leads)].get(f'{base}/participant/dashboard') for i in range(50)]
              + [lambda i=i: leads[i % len(leads)].get(f'{base}/hackathon/{hack_event}') for i in range(50)]
              + [lambda: spoc.get(f'{base}/coordinator/registrations/{gate_event}')] * 10
@@ -272,8 +272,8 @@ def main():
 
     # One request at a time: how long each page takes with nobody else waiting
     solo = {}
-    for label, fn in (('Event page', lambda: requests.get(f'{base}/event/{gate_event}')),
-                      ('Events list', lambda: requests.get(f'{base}/events')),
+    for label, fn in (('Event page', lambda: requests.get(f'{base}/event/{gate_event}', timeout=120)),
+                      ('Events list', lambda: requests.get(f'{base}/events', timeout=120)),
                       ('Student dashboard', lambda: leads[0].get(f'{base}/participant/dashboard')),
                       ('Hackathon portal', lambda: leads[0].get(f'{base}/hackathon/{hack_event}')),
                       ('Organiser dashboard', lambda: spoc.get(f'{base}/spoc/dashboard')),

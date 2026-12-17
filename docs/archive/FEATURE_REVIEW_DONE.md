@@ -6100,7 +6100,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 - **Problem:** Kinnu (owner), 2026-12-17: stronger security on all data, with personal data encrypted.
 - **What was built:** `services_crypto.py` (Fernet with a key from `DATA_ENCRYPTION_KEY`, or derived from `SECRET_KEY`; keyed lookup hashes; masks). The database layer encrypts health and medical notes, emergency contacts, guardians, dates of birth, blood group and disability answers in registrations and form submissions on write and decrypts them on read, so screens and exports are unchanged. UPI UTRs are stored encrypted. Phone numbers, USNs and emails are not encrypted: they are searched and matched in SQL (see the report).
 - **Acceptance criteria:**
-  1. ✅ `tests/test_crypto.py` (4 tests): round trip, old plain values, a wrong key reads nothing, keyed hashes, masks.
+  1. ✅ `tests/test_crypto.py` (5 tests): round trip, old plain values, a wrong key reads nothing, keyed hashes, masks; setting `DATA_ENCRYPTION_KEY` later keeps older data readable.
   2. ✅ `tests/test_answers_encrypted.py`: the stored row holds ciphertext for the sensitive answers and plain text for the rest; reading and streaming give the original answers.
 - **Tests changed:** none.
 

@@ -39,3 +39,15 @@ def test_lookup_hash_is_keyed_stable_and_ignores_spacing_and_case(monkeypatch):
 def test_mask_keeps_only_the_last_digits():
     assert crypto.mask('123456789012') == '••••••••9012'
     assert crypto.mask('12') == '12' and crypto.mask('') == ''
+
+
+def test_setting_a_dedicated_key_later_keeps_old_data_readable(monkeypatch):
+    from cryptography.fernet import Fernet
+    monkeypatch.setenv('SECRET_KEY', 'e' * 48)
+    monkeypatch.delenv('DATA_ENCRYPTION_KEY', raising=False)
+    old = crypto.encrypt('Peanut allergy')
+    monkeypatch.setenv('DATA_ENCRYPTION_KEY', Fernet.generate_key().decode())
+    new = crypto.encrypt('Peanut allergy')
+    assert crypto.decrypt(old) == crypto.decrypt(new) == 'Peanut allergy'
+    monkeypatch.setenv('SECRET_KEY', 'f' * 48)      # SECRET_KEY rotated: the dedicated key still reads its data
+    assert crypto.decrypt(new) == 'Peanut allergy'

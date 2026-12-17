@@ -54,9 +54,20 @@ def _fernet(explicit: str, secret_fingerprint: str):
 
 
 def _cipher():
+    """Encrypts with DATA_ENCRYPTION_KEY when set, else the SECRET_KEY-derived
+    key. Decrypts with either, so setting DATA_ENCRYPTION_KEY after data was
+    stored never makes it unreadable."""
     explicit = os.environ.get('DATA_ENCRYPTION_KEY', '').strip()
-    fingerprint = '' if explicit else hashlib.sha256(_secret()).hexdigest()
-    return _fernet(explicit, fingerprint)
+    try:
+        derived = _fernet('', hashlib.sha256(_secret()).hexdigest())
+    except RuntimeError:
+        if not explicit:
+            raise
+        derived = None
+    if not explicit:
+        return derived
+    from cryptography.fernet import MultiFernet
+    return MultiFernet([k for k in (_fernet(explicit, ''), derived) if k is not None])
 
 
 def encrypt(value) -> str:

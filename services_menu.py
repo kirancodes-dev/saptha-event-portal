@@ -209,3 +209,68 @@ def current_href(sections, path):
             if is_current(href, path) and len(href) > len(best):
                 best = href
     return best
+
+
+# The student's and visitor's menu in Kannada and Hindi (UPG-520; the student
+# journey is translated since UPG-173). A line with no entry stays in English.
+MENU_TEXT = {
+    'My space': {'kn': 'ನನ್ನ ಸ್ಥಳ', 'hi': 'मेरा स्थान'},
+    'Discover': {'kn': 'ಅನ್ವೇಷಿಸಿ', 'hi': 'खोजें'},
+    'Account': {'kn': 'ಖಾತೆ', 'hi': 'खाता'},
+    'Dashboard': {'kn': 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್', 'hi': 'डैशबोर्ड'},
+    'Your next events and things to do': {'kn': 'ನಿಮ್ಮ ಮುಂದಿನ ಕಾರ್ಯಕ್ರಮಗಳು ಮತ್ತು ಮಾಡಬೇಕಾದವು',
+                                          'hi': 'आपके अगले कार्यक्रम और करने के काम'},
+    'My events': {'kn': 'ನನ್ನ ಕಾರ್ಯಕ್ರಮಗಳು', 'hi': 'मेरे कार्यक्रम'},
+    'Tickets, QR codes, teams and changes': {'kn': 'ಟಿಕೆಟ್, QR ಕೋಡ್, ತಂಡಗಳು ಮತ್ತು ಬದಲಾವಣೆಗಳು',
+                                             'hi': 'टिकट, QR कोड, टीम और बदलाव'},
+    'Certificates': {'kn': 'ಪ್ರಮಾಣಪತ್ರಗಳು', 'hi': 'प्रमाणपत्र'},
+    'Download and share your certificates': {'kn': 'ನಿಮ್ಮ ಪ್ರಮಾಣಪತ್ರಗಳನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ ಮತ್ತು ಹಂಚಿಕೊಳ್ಳಿ',
+                                             'hi': 'अपने प्रमाणपत्र डाउनलोड करें और साझा करें'},
+    'Activity points': {'kn': 'ಚಟುವಟಿಕೆ ಅಂಕಗಳು', 'hi': 'गतिविधि अंक'},
+    'AICTE points and hours you earned': {'kn': 'ನೀವು ಗಳಿಸಿದ AICTE ಅಂಕಗಳು ಮತ್ತು ಗಂಟೆಗಳು',
+                                          'hi': 'आपके अर्जित AICTE अंक और घंटे'},
+    'Transcript': {'kn': 'ಪ್ರತಿಲೇಖನ', 'hi': 'प्रतिलेख'},
+    'One verified PDF of everything you did': {'kn': 'ನೀವು ಮಾಡಿದ ಎಲ್ಲದರ ಒಂದು ಪರಿಶೀಲಿತ PDF',
+                                               'hi': 'आपकी सभी गतिविधियों का एक सत्यापित PDF'},
+    'On-duty letters': {'kn': 'ಆನ್-ಡ್ಯೂಟಿ ಪತ್ರಗಳು', 'hi': 'ऑन-ड्यूटी पत्र'},
+    'OD letters for events in class hours': {'kn': 'ತರಗತಿ ಸಮಯದ ಕಾರ್ಯಕ್ರಮಗಳಿಗೆ OD ಪತ್ರಗಳು',
+                                             'hi': 'कक्षा के समय के कार्यक्रमों के लिए OD पत्र'},
+    'Volunteer': {'kn': 'ಸ್ವಯಂಸೇವಕ', 'hi': 'स्वयंसेवक'},
+    'Sign up for shifts at events': {'kn': 'ಕಾರ್ಯಕ್ರಮಗಳಲ್ಲಿ ಪಾಳಿಗಳಿಗೆ ಹೆಸರು ನೋಂದಾಯಿಸಿ',
+                                     'hi': 'कार्यक्रमों में शिफ्ट के लिए नाम दें'},
+    'Home': {'kn': 'ಮುಖಪುಟ', 'hi': 'होम'},
+    'What is happening on campus': {'kn': 'ಕ್ಯಾಂಪಸ್‌ನಲ್ಲಿ ಏನು ನಡೆಯುತ್ತಿದೆ', 'hi': 'कैंपस में क्या हो रहा है'},
+    'Events': {'kn': 'ಕಾರ್ಯಕ್ರಮಗಳು', 'hi': 'कार्यक्रम'},
+    'Everything open for registration': {'kn': 'ನೋಂದಣಿಗೆ ತೆರೆದಿರುವ ಎಲ್ಲವೂ', 'hi': 'पंजीकरण के लिए खुले सभी'},
+    'Open events': {'kn': 'ಮುಕ್ತ ಕಾರ್ಯಕ್ರಮಗಳು', 'hi': 'खुले कार्यक्रम'},
+    'Events outside students can join': {'kn': 'ಹೊರಗಿನ ವಿದ್ಯಾರ್ಥಿಗಳು ಸೇರಬಹುದಾದ ಕಾರ್ಯಕ್ರಮಗಳು',
+                                         'hi': 'बाहर के छात्र जिनमें भाग ले सकते हैं'},
+    'Calendar': {'kn': 'ಕ್ಯಾಲೆಂಡರ್', 'hi': 'कैलेंडर'},
+    'Events by date': {'kn': 'ದಿನಾಂಕದ ಪ್ರಕಾರ ಕಾರ್ಯಕ್ರಮಗಳು', 'hi': 'तारीख के अनुसार कार्यक्रम'},
+    'Events by date, add them to your calendar': {'kn': 'ದಿನಾಂಕದ ಪ್ರಕಾರ ಕಾರ್ಯಕ್ರಮಗಳು, ನಿಮ್ಮ ಕ್ಯಾಲೆಂಡರ್‌ಗೆ ಸೇರಿಸಿ',
+                                                  'hi': 'तारीख के अनुसार कार्यक्रम, अपने कैलेंडर में जोड़ें'},
+    'Results': {'kn': 'ಫಲಿತಾಂಶಗಳು', 'hi': 'परिणाम'},
+    'Winners of finished events': {'kn': 'ಮುಗಿದ ಕಾರ್ಯಕ್ರಮಗಳ ವಿಜೇತರು', 'hi': 'समाप्त कार्यक्रमों के विजेता'},
+    'Clubs': {'kn': 'ಕ್ಲಬ್‌ಗಳು', 'hi': 'क्लब'},
+    'Club pages and how to join': {'kn': 'ಕ್ಲಬ್ ಪುಟಗಳು ಮತ್ತು ಸೇರುವುದು ಹೇಗೆ', 'hi': 'क्लब पेज और जुड़ने का तरीका'},
+    'Club pages, members and how to join': {'kn': 'ಕ್ಲಬ್ ಪುಟಗಳು, ಸದಸ್ಯರು ಮತ್ತು ಸೇರುವುದು ಹೇಗೆ',
+                                            'hi': 'क्लब पेज, सदस्य और जुड़ने का तरीका'},
+    'Profile': {'kn': 'ಪ್ರೊಫೈಲ್', 'hi': 'प्रोफ़ाइल'},
+    'Your name, photo and password': {'kn': 'ನಿಮ್ಮ ಹೆಸರು, ಫೋಟೋ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್', 'hi': 'आपका नाम, फ़ोटो और पासवर्ड'},
+    'Log out': {'kn': 'ಲಾಗ್ ಔಟ್', 'hi': 'लॉग आउट'},
+    'Sign out on this device': {'kn': 'ಈ ಸಾಧನದಲ್ಲಿ ಸೈನ್ ಔಟ್ ಮಾಡಿ', 'hi': 'इस डिवाइस पर साइन आउट करें'},
+    'Log in': {'kn': 'ಲಾಗ್ ಇನ್', 'hi': 'लॉग इन'},
+    'Students, organisers and staff': {'kn': 'ವಿದ್ಯಾರ್ಥಿಗಳು, ಸಂಘಟಕರು ಮತ್ತು ಸಿಬ್ಬಂದಿ', 'hi': 'छात्र, आयोजक और स्टाफ़'},
+}
+
+
+def localised(sections, locale):
+    """The menu with its words in `locale` where MENU_TEXT has them."""
+    if locale not in ('kn', 'hi'):
+        return sections
+
+    def tr(text):
+        return MENU_TEXT.get(text, {}).get(locale, text)
+    return [dict(sec, title=tr(sec['title']),
+                 items=[dict(it, label=tr(it['label']), detail=tr(it['detail'])) for it in sec['items']])
+            for sec in sections]

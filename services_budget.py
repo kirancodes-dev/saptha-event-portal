@@ -30,12 +30,17 @@ class BillError(ValueError):
     pass
 
 
+MAX_AMOUNT = 100_000_000   # ₹10 crore: above it is a typing slip, not an event line
+
+
 def _money(v):
+    """A rupee amount, or None: no negatives, no "inf" or "nan", nothing absurd."""
+    import math
     try:
-        n = round(float(str(v).replace(',', '').strip()), 2)
-    except (TypeError, ValueError):
+        n = round(float(str(v).replace(',', '').replace('₹', '').strip()), 2)
+    except (TypeError, ValueError, OverflowError):
         return None
-    return n if n >= 0 else None
+    return n if math.isfinite(n) and 0 <= n <= MAX_AMOUNT else None
 
 
 def add_item(db, event_id, kind, category, label, amount, note='', bill_no='', actor=''):
@@ -43,7 +48,7 @@ def add_item(db, event_id, kind, category, label, amount, note='', bill_no='', a
         raise ValueError('Pick budget, expense or income.')
     amt = _money(amount)
     if amt is None or amt == 0:
-        raise ValueError('Enter an amount above zero.')
+        raise ValueError('Enter an amount above zero and up to ₹10 crore, in rupees, e.g. 2500 or 2,500.50.')
     allowed = INCOME_SOURCES if kind == 'income' else CATEGORIES
     category = category if category in allowed else 'Other'
     label = (label or '').strip()[:120] or category

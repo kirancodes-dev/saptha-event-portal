@@ -17,6 +17,7 @@
       </div>
       <form method="POST" action="/approvals/{{ ev.id }}/approve">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="step" value="{{ ev.step_index }}">
         <button class="btn btn-success" type="submit"><i class="fas fa-check" aria-hidden="true"></i> Approve</button>
       </form>
     </div>
@@ -28,6 +29,7 @@
     {% endif %}
     <form method="POST" action="/approvals/{{ ev.id }}/reject" class="mt-2">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="step" value="{{ ev.step_index }}">
       <label class="form-label small" for="reason-{{ ev.id }}">Send back with a reason</label>
       <div class="input-group">
         <input class="form-control" id="reason-{{ ev.id }}" name="reason" required maxlength="1000" placeholder="What should the organiser change?">

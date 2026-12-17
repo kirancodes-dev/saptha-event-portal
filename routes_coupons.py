@@ -11,6 +11,8 @@ import datetime
 import uuid
 import secrets
 
+import re
+
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, jsonify
 try:
     from google.cloud.firestore_v1.base_query import FieldFilter
@@ -21,6 +23,20 @@ from utils import login_required, role_required
 
 logger = logging.getLogger(__name__)
 coupons_bp = Blueprint("coupons", __name__, url_prefix="/coupons")
+
+# What a coupon code may be, so it can be typed and read aloud (UPG-520)
+CODE_RE = re.compile(r"[A-Z0-9][A-Z0-9_-]{2,23}")
+CODE_HELP = "A coupon code is 3 to 24 letters or digits (dashes and underscores allowed), e.g. EARLY50."
+
+
+def _number(raw):
+    """A finite number from a form or JSON value, else None (no "inf", "nan" or text)."""
+    import math
+    try:
+        n = float(str(raw).strip())
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return n if math.isfinite(n) and abs(n) <= 1e9 else None
 
 
 def _db():
@@ -83,13 +99,18 @@ def create_coupon():
     if discount_type not in ("percentage", "fixed"):
         return jsonify({"error": "discount_type must be 'percentage' or 'fixed'"}), 400
 
-    discount_value = float(data.get("discount_value", 0))
-    if discount_value <= 0:
+    discount_value = _number(data.get("discount_value", 0))
+    if discount_value is None or discount_value <= 0:
         return jsonify({"error": "discount_value must be positive"}), 400
     if discount_type == "percentage" and discount_value > 100:
         return jsonify({"error": "Percentage discount cannot exceed 100%"}), 400
+    max_uses = _number(data.get("max_uses", 50))
+    if max_uses is None or max_uses < 1 or max_uses != int(max_uses):
+        return jsonify({"error": "max_uses must be a whole number of at least 1"}), 400
 
     code = (data.get("code") or _generate_code()).upper().strip()
+    if not CODE_RE.fullmatch(code):
+        return jsonify({"error": CODE_HELP}), 400
 
     # Check uniqueness
     existing = (
@@ -110,7 +131,7 @@ def create_coupon():
         "event_id": event_id,
         "discount_type": discount_type,
         "discount_value": discount_value,
-        "max_uses": int(data.get("max_uses", 50)),
+        "max_uses": int(max_uses),
         "current_uses": 0,
         "valid_from": data.get("valid_from", now),
         "valid_until": data.get("valid_until", ""),
@@ -288,16 +309,16 @@ def manage_create(event_id):
         abort(denied)
     f = request.form
     kind = f.get("discount_type") if f.get("discount_type") in ("percentage", "fixed") else "percentage"
-    try:
-        value = float(f.get("discount_value") or 0)
-        max_uses = int(f.get("max_uses") or 50)
-    except ValueError:
-        value, max_uses = 0, 0
+    value = _number(f.get("discount_value") or 0) or 0
+    uses = _number(f.get("max_uses") or 50)
+    max_uses = int(uses) if uses is not None and uses == int(uses) else 0
     code = (f.get("code") or "").upper().strip() or _generate_code()
     if value <= 0 or (kind == "percentage" and value > 100):
         flash("Enter a discount above zero (at most 100%).", "warning")
     elif max_uses < 1:
-        flash("Allow at least one use.", "warning")
+        flash("Allow at least one use, as a whole number.", "warning")
+    elif not CODE_RE.fullmatch(code):
+        flash(CODE_HELP, "warning")
     elif any(c.get("code") == code for c in _coupons_for(event_id)):
         flash(f"{code} already exists for this event.", "warning")
     else:

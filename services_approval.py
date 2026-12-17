@@ -92,6 +92,7 @@ def queue_for(db, user_email, role):
             continue
         idx, step = current_step(db, ev, chain)
         ev['step_label'] = f"Step {idx + 1} of {len(chain)}: {step['name']}" if step else 'Admin approval'
+        ev['step_index'] = idx or 0
         ev['history'] = _approval(ev).get('history') or []
         rows.append(ev)
     return sorted(rows, key=lambda e: str(e.get('date') or ''))
@@ -147,15 +148,29 @@ def _load(db, event_id):
     return ev
 
 
-def approve(db, event_id, actor):
+def _check_decider(db, ev, email, role, chain, seen_step):
+    """Refuse a decision by someone who isn't an approver of this step, by the
+    event's own organiser (unless a SuperAdmin), or on a step that someone
+    else decided since the page was opened (a double click or two approvers
+    at once)."""
+    if not can_decide(db, ev, email, role, chain):
+        raise PermissionError('You are not an approver for this step.')
+    from services_permission import _owns_event
+    if role not in SUPER and _owns_event(ev, email):
+        raise ValueError("You organise this event, so another approver decides this step.")
+    idx, _step = current_step(db, ev, chain)
+    if seen_step not in (None, '') and str(seen_step).strip() != str(idx or 0):
+        raise ValueError('Someone decided this step a moment ago. Here is where it stands now.')
+
+
+def approve(db, event_id, actor, seen_step=None):
     """Approve the current step. Returns 'next' (moved to the next step) or 'published'."""
     from services_workflow import WorkflowEngine
     ev = _load(db, event_id)
     email = (actor.get('user_id') or '').lower()
     role = actor.get('role') or ''
     chain = get_chain(db)
-    if not can_decide(db, ev, email, role, chain):
-        raise PermissionError('You are not an approver for this step.')
+    _check_decider(db, ev, email, role, chain, seen_step)
     idx, step = current_step(db, ev, chain)
     entry = {'step': (idx or 0) + 1, 'step_name': step['name'] if step else 'Admin approval',
              'by': email, 'decision': 'approved', 'at': _now()}
@@ -175,7 +190,7 @@ def approve(db, event_id, actor):
     return 'published'
 
 
-def reject(db, event_id, actor, reason):
+def reject(db, event_id, actor, reason, seen_step=None):
     """Send the event back to draft with a reason the SPOC can read."""
     from services_workflow import WorkflowEngine
     reason = (reason or '').strip()
@@ -185,8 +200,7 @@ def reject(db, event_id, actor, reason):
     email = (actor.get('user_id') or '').lower()
     role = actor.get('role') or ''
     chain = get_chain(db)
-    if not can_decide(db, ev, email, role, chain):
-        raise PermissionError('You are not an approver for this step.')
+    _check_decider(db, ev, email, role, chain, seen_step)
     idx, step = current_step(db, ev, chain)
     entry = {'step': (idx or 0) + 1, 'step_name': step['name'] if step else 'Admin approval',
              'by': email, 'decision': 'rejected', 'reason': reason[:1000], 'at': _now()}

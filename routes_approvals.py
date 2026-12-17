@@ -47,20 +47,27 @@ def _decide(event_id, fn, *args):
 @approvals_bp.route('/approvals/<event_id>/approve', methods=['POST'])
 @login_required
 def approve(event_id):
-    result = _decide(event_id, services_approval.approve)
+    result = _decide(event_id, services_approval.approve, request.form.get('step'))
     if result == 'published':
         flash('Approved. The event is published.', 'success')
     elif result == 'next':
         flash('Approved. It moves to the next step.', 'success')
-    return redirect(request.form.get('next') or '/approvals')
+    return _back()
+
+
+def _back():
+    """Back to the page the decision came from, only when it's on this site."""
+    from services_accounts import is_safe_next
+    target = (request.form.get('next') or '').strip()
+    return redirect(target if is_safe_next(target) else '/approvals')
 
 
 @approvals_bp.route('/approvals/<event_id>/reject', methods=['POST'])
 @login_required
 def reject(event_id):
-    if _decide(event_id, services_approval.reject, request.form.get('reason', '')):
+    if _decide(event_id, services_approval.reject, request.form.get('reason', ''), request.form.get('step')):
         flash('Sent back to the organiser with your reason.', 'info')
-    return redirect(request.form.get('next') or '/approvals')
+    return _back()
 
 
 @approvals_bp.route('/admin/approval_chain', methods=['GET', 'POST'])

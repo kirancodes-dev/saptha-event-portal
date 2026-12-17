@@ -479,7 +479,16 @@ csrf.exempt(whatsapp_webhook)
 
 # The three-bar side menu, one per role (UPG-501, templates/includes/side_menu.html)
 import services_menu as _services_menu  # noqa: E402
-app.jinja_env.globals['side_menu'] = lambda role, signed_in, path=None: _services_menu.menu_for(role, signed_in)
+def _side_menu(role, signed_in, path=None):
+    from i18n import get_locale
+    try:
+        locale = get_locale()
+    except Exception:
+        locale = 'en'
+    return _services_menu.localised(_services_menu.menu_for(role, signed_in), locale)
+
+
+app.jinja_env.globals['side_menu'] = _side_menu
 app.jinja_env.globals['side_menu_current'] = _services_menu.current_href
 
 

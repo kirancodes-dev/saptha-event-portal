@@ -16,6 +16,8 @@ def week_start(value=None, today=None):
         day = datetime.date.fromisoformat(str(value)) if value else today
     except ValueError:
         day = today
+    if abs((day - today).days) > 3660:   # a typo like 0001-01-01: the week links would overflow (UPG-520)
+        day = today
     return day - datetime.timedelta(days=day.weekday())
 
 

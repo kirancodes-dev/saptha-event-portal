@@ -254,11 +254,13 @@ def refresh_access_token(refresh_token: str) -> Optional[dict]:
 # ---------------------------------------------------------------------------
 
 def _extract_token() -> Optional[str]:
-    """Extract JWT from Authorization header or query param."""
+    """The JWT from the Authorization header only. A token in the address
+    (?token=) ends up in server logs, browser history and Referer headers, so
+    it is not accepted (QA Q-43)."""
     auth_header = request.headers.get("Authorization", "")
     if auth_header.startswith("Bearer "):
         return auth_header[7:]
-    return request.args.get("token")
+    return None
 
 
 def _session_csrf_failure():

@@ -33,7 +33,7 @@ REGISTERED_AT = 'registration_account_at'
 ORGANIZER_MESSAGE = ("We could not complete your password reset. "
                      "Please contact the hackathon organizer for assistance.")
 REGISTRATION_EMAIL_NOT_SENT = ("You're registered, but we could not send your password-setup email. "
-                               "Please contact the hackathon organizer for assistance.")
+                               "Please contact the event's organiser for assistance.")   # any event (QA Q-45)
 CANCEL_SALT = 'sapthaevent-cancel-registration'
 CANCEL_MAX_AGE = 90 * 24 * 3600  # 90 days
 

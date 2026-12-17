@@ -326,7 +326,7 @@ def dashboard():
         user_xp          = user_xp,
         user_badges      = user_badges,
         attended_count   = attended_count,
-        total_regs_count = len(all_regs),
+        total_regs_count = sum(1 for r in all_regs if not r.get('is_cancelled')),   # QA Q-44
         cat_counts       = cat_counts,
         last_updated     = last_updated,
         ticket_tabs      = ticket_tabs,

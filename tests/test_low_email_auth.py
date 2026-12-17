@@ -291,7 +291,10 @@ def test_the_daily_limit_counts_every_email_together_then_sends_nothing(low, mon
     assert _user_doc(db, second)['login_link']['status'] == 'limit'
     assert "could not send your password-setup email" in ' '.join(_flashes(client))
     page = _page(client, '/registration/confirmed')
-    assert 'We could not send your password-setup email. Please contact the hackathon organizer' in page
+    # QA Q-45: the right words for any event, and no "Sent to your inbox" beside them
+    assert "We could not send your password-setup email. Please contact the event&#39;s organiser" in page \
+        or "We could not send your password-setup email. Please contact the event's organiser" in page
+    assert 'hackathon' not in page.lower() and 'Sent to your inbox' not in page
 
     # Password reset: the organizer message, the same for a known and an unknown email
     for email in (first, f"{_unique('nobody')}@test.edu"):

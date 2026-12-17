@@ -30,6 +30,8 @@ def view_profile():
                     evt = event_doc.to_dict()
                     d['event_title'] = evt.get('title', d.get('event_title', ''))
             my_teams.append(d)
+            if str(d.get('status') or '').strip().lower() in ('cancelled', 'refunded'):
+                continue   # shown in the list, not counted as an event taken part in (QA Q-44)
             stats['total'] += 1
             if d.get('attendance') == 'Present':
                 stats['attended'] += 1

@@ -6130,3 +6130,13 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 - **Acceptance criteria:**
   1. ✅ `tests/test_upi.py::test_manual_verify_and_not_received` checks the email.
 - **Tests changed:** none.
+
+#### UPG-541 — Someone caught by the team check on a second tab is told they're already registered
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Found by a full test run: `tests/test_one_registration.py::test_two_tabs_at_once_give_one_registration` failed about 1 run in 10 under load. One registration was made, as it should be, but the second tab's person was told "You're already on a team for this event", though they registered on their own. The team lookup (UPG-523) saw the first tab's registration while the duplicate check just before it hadn't.
+- **What was built:** when the team check finds the person themselves, they're told they're already registered for this event, on their own or on a team.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_one_registration.py::test_someone_already_listed_on_a_team_is_told_they_are_registered`.
+  2. ✅ `test_two_tabs_at_once_give_one_registration` passed 35 of 35 runs with three busy CPU loops beside it (6 of 60 failed before).
+- **Tests changed:** none (one added).

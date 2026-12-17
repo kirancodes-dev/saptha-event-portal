@@ -340,17 +340,17 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-509 | Accounts that change lose their sessions and tokens; the API hides drafts | DONE | Kinnu (owner), 2026-12-16: "not it ready for all event". Deleted, deactivated or role-changed accounts kept sessions and tokens; drafts leaked through the API. |
 | UPG-510 | Event-day fixes: signing up again after cancelling, real judges, broadcasts | DONE | Kinnu (owner), 2026-12-16: "not it ready for all event". QA Q-20, Q-21, Q-22. |
 | UPG-511 | The bill file on a budget expense | DONE | Kinnu (owner), 2026-12-16: "not it ready for all event". Expenses had only a bill number. |
-| UPG-512 | A second factor for API logins with admin rights | TODO | Found building UPG-509; waits on D-15. |
+| UPG-512 | A second factor for API logins with admin rights | DONE | Kinnu (owner), 2026-12-17: "Can you please fix that all problems?" D-15 decided: an emailed code. |
 | UPG-513 | Five open QA bugs: unit roles, the admin report, rooms, badminton, the profile | DONE | Kinnu (owner), 2026-12-16: "not it ready for all event". QA Q-16, Q-18, Q-19, Q-32, Q-34. |
 | UPG-514 | Every event type end to end; individual events never ask for a squad | DONE | Kinnu (owner), 2026-12-16: "not it ready for all event". All 33 types checked; athletics asked a runner for a squad roster. |
-| UPG-515 | The legacy public registration route skips team size, consent and placement checks (Q-10) | TODO | Found in QA; the fix needs the owner’s choice because three existing tests post to the route without consent. |
+| UPG-515 | The legacy public registration route skips team size, consent and placement checks (Q-10) | DONE | Kinnu (owner), 2026-12-17: "Can you please fix that all problems?" The owner chose to retire the route. |
 | UPG-516 | API: SPOCs use their own role, and only on their own events | DONE | Kinnu (owner), 2026-12-17: "continue with your work to improve the sapth event still more better". QA Q-01 class: the API's role lists left out ClubSPOC, and payout, broadcast, analytics and status changes took any event. |
 | UPG-517 | Office cancels free the seat and show on the ticket; rooms keep their bookings; the showcase issues certificates | DONE | Kinnu (owner), 2026-12-17: "continue with your work to improve the sapth event still more better". QA Q-29, Q-30, Q-31, Q-48. |
 | UPG-518 | The low QA bugs: scoring, audit log, rooms, tokens, totals, live board, roles, roster, teams | DONE | Kinnu (owner), 2026-12-17: "continue with your work to improve the sapth event still more better". QA Q-35 to Q-39, Q-41 to Q-46. |
 | UPG-519 | The type-checker config test runs without a `.venv` | DONE | Found in every full run since UPG-501: `test_type_check_config.py` failed when the project has no `.venv`. |
 | UPG-520 | Hardening: budgets, approvals, coupons, the room calendar; the student menu in Kannada and Hindi | DONE | Kinnu (owner), 2026-12-17: "continue with your work to improve the sapth event still more better". Nothing from UPG-501 to UPG-515 had been tried with bad input. |
-| UPG-521 | Logout and the email check act on a GET request (Q-40) | TODO | Found in QA and the UPG-520 sweep: `/logout` and `/diag/email` change state on GET, so a link or an image tag can trigger them. |
-| UPG-522 | Self sign-up accounts have no email check (Q-47) | TODO | Found in QA; waits on D-16. |
+| UPG-521 | Logout and the email check act on a GET request (Q-40) | DONE | Kinnu (owner), 2026-12-17: "Can you please fix that all problems?" |
+| UPG-522 | Self sign-up accounts have no email check (Q-47) | DONE | Kinnu (owner), 2026-12-17: "Can you please fix that all problems?" D-16 decided: check it. |
 
 ## Open items
 
@@ -958,42 +958,6 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 - **Acceptance criteria:**
   1. Test: a bounce event for a member's address marks the member and notifies the lead; a request without the shared secret is refused.
 
-#### UPG-512 — A second factor for API logins with admin rights
-- **Status:** TODO (waits on D-15)
-- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` [C]
-- **Problem:** a SuperAdmin can get API tokens with only an email and password. A master-key check was tried in UPG-509 and taken out because an existing test logs in without one.
-- **What to build:** after D-15: a second factor (a master key from the environment, or an emailed code) for SuperAdmin API logins, with the migration test updated by the owner's decision.
-- **Effort:** S · **Depends on:** D-15 · **Risk:** scripts that log in as SuperAdmin through the API need the new step.
-- **Acceptance criteria:**
-  1. Test: a SuperAdmin API login without the second factor is refused; with it, tokens are issued; other roles are unchanged.
-
-#### UPG-521 — Logout and the email check act on a GET request (Q-40)
-- **Status:** TODO
-- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [C]
-- **Problem:** `/logout` signs the visitor out on GET, and `/diag/email` (SuperAdmin only) sends a test email on GET, so another site's link or image tag can trigger either while someone is signed in.
-- **What to build:** both take POST with the CSRF token; every logout link in the templates and the side menu becomes a small form; GET `/logout` shows a "Log out?" page.
-- **Effort:** S · **Depends on:** none · **Risk:** low; every logout link changes, and tests that GET `/logout` change with it.
-- **Acceptance criteria:**
-  1. Test: GET `/logout` leaves the session signed in; POST with the token signs out; GET `/diag/email` sends nothing.
-
-#### UPG-522 — Self sign-up accounts have no email check (Q-47)
-- **Status:** TODO (waits on D-16)
-- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [C]
-- **Problem:** a self sign-up account can use any address, including someone else's, and gets their certificates and notices.
-- **What to build:** after D-16: a one-time link to the address before the account can register.
-- **Effort:** S · **Depends on:** D-16 · **Risk:** sign-up gains a step; seeded and test accounts are marked checked.
-- **Acceptance criteria:**
-  1. Test: an unchecked account can sign in but not register; the link checks it; a used or old link is refused.
-
-#### UPG-515 — The legacy public registration route skips team size, consent and placement checks (Q-10)
-- **Status:** TODO
-- **Last verified:** 2026-12-16, branch `claude/simple-menu-and-gaps` [T] [T]
-- **Problem:** `POST /participant/public_register/<id>` (`routes_participant.py`) registers only the lead, never asks for privacy consent and skips placement eligibility. No page in the app links to it, but it still answers. `tests/test_e2e_student.py::test_legacy_public_register_applies_the_same_rules` is a strict xfail for it. Three existing tests (`test_registration_no_auto_login.py`, `test_registration_closed.py`, `test_guest_registration.py`) post to it without consent, so requiring consent changes them.
-- **What to build:** the owner's choice: retire the route (redirect to `/forms/register/<id>`) or run it through the form's checks; either way those three tests change with the owner's agreement.
-- **Effort:** S · **Depends on:** the owner's choice · **Risk:** low.
-- **Acceptance criteria:**
-  1. Test: the Q-10 test passes without its xfail mark.
-
 ## Open decisions
 
 | ID | Decision | Blocks | Status |
@@ -1006,8 +970,6 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | D-12 | **Certificate design and member confirmation defaults (2026-11-09).** Proposed for UPG-206: own design for participation certificates only; the number and a small QR always printed (corner chosen); the name box defaults to 47% from the top, centred, 60% wide, 40 pt bold. Proposed for UPG-207: on by default for team events, including portal-mode hackathons (one extra email per member); a waiting member's certificate is still issued; 3 resends per member per 24 hours. | UPG-206, UPG-207 (only if changed) | Open: the owner confirms or changes any of these. **Built with these defaults (2026-11-09)**, except that the design is used for the event's attendance certificate (completion or extension for workshops and NSS events, participation elsewhere); the organiser turns member confirmation off per event on the registrations page. |
 | D-13 | **UPG-238, the waitlist's screening round.** (a) Questions: multiple choice scored automatically only, or also short answers the SPOC marks by hand? (b) People not accepted after the round: stay waiting, or told they weren't selected and taken off? (c) Team events: the lead answers for the team, or each member answers and the team's score is the average? (d) Watch for tab switching (as `/exams` does) or not? (e) Ties at the Nth place: all tied accepted, or the earlier joiner? | UPG-238 | **Decided (owner, 2026-11-12):** the proposed defaults: (a) multiple choice only; (b) stay waiting, nobody told; (c) the lead answers; (d) no; (e) the earlier joiner. Built in UPG-238. The round was removed at the owner's request on 2026-11-12 (UPG-246). |
 | D-14 | **UPG-255, the paid mail plan.** Which plan (Brevo Starter assumed), and which domain to send from (a verified domain sender, not a `@gmail.com` address)? | UPG-255's switch-over and UPG-258; not the code | Open (2026-11-14). UPG-255's code is built (DONE); the switch-over steps are in `docs/DEPLOY.md`, "A paid mail plan". |
-| D-15 | **UPG-512: a second factor for SuperAdmin API logins?** A master key from the environment, or an emailed one-time code. Either changes `tests/test_role_migration_keeps_access.py::test_api_login_works_for_migrated_accounts`, which logs in with a password only. | UPG-512 | Open (2026-12-16) |
-| D-16 | **UPG-522: check a self sign-up's email before they can register?** Adds a step to sign-up; the alternative is to keep it as it is and rely on the college's roster import (UPG-513). | UPG-522 | Open (2026-12-17) |
 
 *Decided decisions: `docs/archive/FEATURE_REVIEW_DONE.md` ("Decisions needed").*
 

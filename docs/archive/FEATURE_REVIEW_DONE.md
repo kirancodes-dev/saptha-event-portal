@@ -4167,6 +4167,8 @@ All items built in the development-only run (`BUILT (untested)`), prioritized by
 | D-7 | **UPG-22: what is kept after an account is deleted?** Built: the account and the person's name, email, phone, USN and answers go; registration rows stay without them (attendance and payment totals for reports). Still holding the email: payment orders (finance records) and the audit log. Also: should API v1 registrations (the apps) require consent once the apps are updated? | UPG-22 (policy, not code) | Open (2026-10-10). Proposed: keep payment orders and the audit log for the finance and audit retention period (e.g. 8 years), then anonymise; require consent in API v1 after the next app release. |
 | D-8 | **Keep `/live/reels` and `/live/streams` public?** Both are demo pages: made-up like and viewer counts, a "Live" badge, and (until UPG-60) cartoon sample videos. UPG-60 replaced the videos with event images; the counts are still invented. | none (content, not code) | Open (2026-10-10). Proposed: hide both until there's real event media, as UPG-53 did for the home page's fake hackathon. |
 | D-9 | **Retire the Stripe and matchmaker tests?** UPG-14 removed Stripe and hid the matchmaker, so 5 existing tests (`test_global_scale.py` Stripe ×2, `test_next_gen.py` matchmaker ×3) now fail. The rules say never delete or weaken a test. | UPG-62 | **Decided (owner, 2026-10-17, production-ready run brief):** yes, delete the 5 tests. Done in UPG-62. |
+| D-15 | **UPG-512: a second factor for SuperAdmin API logins?** A master key from the environment, or an emailed one-time code. Either changes `tests/test_role_migration_keeps_access.py::test_api_login_works_for_migrated_accounts`, which logs in with a password only. | UPG-512 | **Decided (owner, 2026-12-17):** an emailed one-time code (built in UPG-512). |
+| D-16 | **UPG-522: check a self sign-up's email before they can register?** Adds a step to sign-up; the alternative is to keep it as it is and rely on the college's roster import (UPG-513). | UPG-522 | **Decided (owner, 2026-12-17):** check it, and retire the old sign-up route too (UPG-522, UPG-515). |
 
 ---
 
@@ -5982,3 +5984,39 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 - **Acceptance criteria:**
   1. ✅ `tests/test_hardening_upg520.py` (40 tests).
 - **Tests changed:** none.
+
+#### UPG-522 — Self sign-up accounts have no email check (Q-47)
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "Can you please fix that all problems?" A self sign-up could use any address, someone else's included, and see the certificates and notices issued to it (QA Q-47). D-16 decided: check it.
+- **What was built:** `services_email_check.py`: `/register` and `/api/v1/auth/register` mark the account `email_check_pending` and email a one-time link (48 hours; only the newest link works; one resend a minute). Until it's opened, `app.wait_for_email_check` lets the account read the public pages, its profile and the check page (`templates/auth/check_email.html`) and log out; every other page shows the check page, form posts go back to it, and the API answers 403 `email_check_pending`. API login refuses the account until then, and the API sign-up no longer hands out tokens. A password reset by email, or a registration's set-password link, also confirms the address. Accounts made any other way never carry the flag. `log_redact` hides the link's token in the logs.
+- **Acceptance criteria:**
+  1. ✅ An unchecked account signs in but can't register or see certificates, transcripts or registrations; the link checks it; a replaced or made-up link is refused; tokens stay out of the logs; other accounts are untouched (`tests/test_email_check.py`, 5 tests; `tests/test_api_admin_code.py::test_api_sign_up_waits_for_the_email_link`).
+- **Tests changed:** none.
+
+#### UPG-515 — The legacy public registration route skips team size, consent and placement checks (Q-10)
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "Can you please fix that all problems?" `POST /participant/public_register/<id>` registered only the lead, never asked for consent and skipped placement checks (QA Q-10). The owner chose to retire it.
+- **What was built:** `routes_participant.public_register` registers nobody: it sends the person to the event's form (`/forms/register/<id>`), or to the event page when registration is closed, and logs `LEGACY_REGISTER_REDIRECTED`.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_e2e_student.py::test_legacy_public_register_applies_the_same_rules` passes without its xfail mark.
+- **Tests changed (owner's decision):** that test loses its xfail mark (body unchanged); `tests/test_guest_registration.py::test_the_legacy_public_route_registers_an_existing_account_the_same_way`, `tests/test_registration_no_auto_login.py::test_legacy_public_register_route_never_logs_in` and `tests/test_registration_closed.py::test_the_legacy_route_still_registers_for_an_open_event` now check the redirect and that nobody is registered or logged in.
+
+#### UPG-521 — Logout and the email check act on a GET request (Q-40)
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "Can you please fix that all problems?" `/logout` signed the visitor out on GET and `/diag/email` sent a test email on GET, so another site's link or image could trigger either (QA Q-40).
+- **What was built:** `routes_auth._started_here` reads `Sec-Fetch-Site` and the Referer. A GET `/logout` from another site shows "Log out of SapthaEvent?" (`templates/auth/logout_confirm.html`) with a POST button (CSRF-checked); from SapthaEvent's own pages it still logs out in one click, so the existing links stay. `/diag/email` from another site shows its settings and sends nothing; from SapthaEvent's pages, or by POST, it sends.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_logout_from_other_sites.py` (3 tests).
+- **Tests changed:** none.
+
+#### UPG-512 — A second factor for API logins with admin rights
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "Can you please fix that all problems?" A SuperAdmin got API tokens with only an email and password. D-15 decided: an emailed code.
+- **What was built:** `services_api_code.py`: a correct password for a SuperAdmin or Admin on `POST /api/v1/auth/login` returns `needs_code` and a challenge and emails a 6-digit code; `POST /api/v1/auth/login/code` with both returns the tokens. The code is stored hashed, works once, for 10 minutes and 5 tries, and only the newest one works. Other roles log in as before.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_api_admin_code.py` (4 tests).
+- **Tests changed (owner's decision D-15):** `tests/test_role_migration_keeps_access.py::test_api_login_works_for_migrated_accounts` reads the code from the email and finishes the second step.

@@ -561,8 +561,12 @@ def _started_here() -> bool:
     if site and site not in ('same-origin', 'none'):
         return False
     ref = request.headers.get('Referer')
-    if ref and urlparse(ref).netloc.lower() != (request.host or '').lower():
-        return False
+    if ref:
+        from utils_email import _configured_base_url
+        from utils_links import is_trusted_host
+        production = str(current_app.config.get('FLASK_ENV') or '').lower() == 'production'
+        if not is_trusted_host(urlparse(ref).netloc, _configured_base_url(), production):
+            return False
     return True
 
 

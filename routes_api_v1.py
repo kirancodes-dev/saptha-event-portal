@@ -95,12 +95,30 @@ def api_login():
     if role != user_role and user_role != "SuperAdmin":
         return api_error("role_mismatch", f"Account role is {user_role}, not {role}", status=403)
     # QA Q-13 (UPG-509): like the web login, a deactivated account gets no token.
-    # (Asking a Super Admin for the master key here too is UPG-512: API
-    # clients log in without it today, tests/test_role_migration_keeps_access.py.)
     if user.get("is_active") is False:
         return api_error("account_deactivated",
                          "This account has been deactivated. Contact the portal administrator.", status=403)
+    # UPG-522: a self sign-up confirms its email before it gets a token
+    import services_email_check
+    if services_email_check.pending(user):
+        return api_error("email_check_pending",
+                         "Confirm your email first: open the link we emailed you.", status=403)
+    # UPG-512 (D-15): an admin account gets an emailed code, then the tokens
+    import services_api_code
+    if services_api_code.needed(user_role):
+        challenge, status = services_api_code.start(db, email, user.get("name", ""))
+        if status != "sent":
+            return api_error("code_not_sent",
+                             "We couldn't email your login code just now. Try again in a few minutes.",
+                             status=503)
+        return api_success({"needs_code": True, "challenge": challenge,
+                            "message": "We've emailed you a 6-digit code. POST it with this challenge "
+                                       "to /api/v1/auth/login/code."})
 
+    return api_success(_login_result(email, user, user_role))
+
+
+def _login_result(email, user, user_role):
     tokens = create_tokens(
         user_email=email,
         role=user_role,
@@ -108,7 +126,7 @@ def api_login():
         extra={"name": user.get("name", "")},
     )
 
-    return api_success({
+    return {
         "tokens": tokens,
         "user": {
             "email": email,
@@ -119,7 +137,33 @@ def api_login():
             "department": user.get("department", ""),
             "xp": user.get("xp", 0),
         },
-    })
+    }
+
+
+@api_v1_bp.route("/auth/login/code", methods=["POST"])
+def api_login_code():
+    """Second step of an admin API login (UPG-512).
+
+    Body: { "challenge": "...", "code": "123456" }
+    """
+    import services_api_code
+    data = request.get_json(silent=True) or {}
+    db = _db()
+    if db is None:
+        return api_error("service_unavailable", "Database not available", status=503)
+    email, problem = services_api_code.finish(db, data.get("challenge"), data.get("code"))
+    if problem:
+        return api_error(problem, {
+            "expired": "This code has expired. Log in again for a new one.",
+            "too_many_tries": "Too many wrong codes. Log in again for a new one.",
+            "wrong_code": "That code isn't right. Check the email and try again.",
+        }.get(problem, "This login can't continue. Log in again."), status=401)
+    user = db.collection("users").document(email).get().to_dict() or {}
+    user_role = getattr(user.get("role", "Student"), "value", user.get("role", "Student"))
+    user_role = {"UniversityAdmin": "SuperAdmin", "UnitAdmin": "ClubSPOC"}.get(user_role, user_role)
+    if user.get("is_active") is False or not services_api_code.needed(user_role):
+        return api_error("invalid", "This login can't continue. Log in again.", status=401)
+    return api_success(_login_result(email, user, user_role))
 
 
 @api_v1_bp.route("/auth/register", methods=["POST"])
@@ -159,14 +203,17 @@ def api_register():
         "badges": [],
         "is_active": True,
         "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        # UPG-522: like the web sign-up, the account waits for its email link
+        "email_check_pending": True,
+        "email_verified": False,
     }
     db.collection("users").document(email).set(user_data)
+    import services_email_check
+    sent = services_email_check.send(db, email, name)
 
-    tokens = create_tokens(user_email=email, role="Student", extra={"name": name})
-
-    return api_success({"tokens": tokens, "user": {
+    return api_success({"email_check": sent, "user": {
         "email": email, "name": name, "role": "Student",
-    }}, status=201)
+    }, "message": "Open the link we emailed you, then log in."}, status=201)
 
 
 @api_v1_bp.route("/auth/refresh", methods=["POST"])

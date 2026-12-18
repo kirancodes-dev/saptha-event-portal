@@ -190,6 +190,25 @@ def menu_for(role, signed_in):
             _DISCOVER, _ACCOUNT]
 
 
+def with_events(sections, events):
+    """The SPOC menu with a "Your events" section after the first one (UPG-560).
+
+    `events` is what the console last saved in the session: up to 8 events still
+    to run, soonest first, as {'id', 'title', 'date', 'badge'}. Each opens that
+    event in the console. With none, the menu is unchanged.
+    """
+    items = []
+    for e in (events or [])[:8]:
+        if not isinstance(e, dict) or not e.get('id'):
+            continue
+        detail = ' · '.join(x for x in (str(e.get('date') or 'Date not set'), str(e.get('badge') or '')) if x)
+        items.append(_i(f"/spoc/dashboard#event-{e['id']}", 'fa-calendar-day',
+                        str(e.get('title') or 'Untitled event'), detail))
+    if not items:
+        return sections
+    return sections[:1] + [{'title': 'Your events', 'items': items}] + sections[1:]
+
+
 def is_current(href, path):
     """True when `href` is the page at `path` (or a page under it)."""
     if not path:

@@ -163,6 +163,16 @@
   }
 
   $$('input[name="event_type"]').forEach(function (r) { r.addEventListener('change', function () { applyType(false); }); });
+  // UPG-531: picking a kind ticks its tools, until the SPOC changes a tick themselves
+  var featureBoxes = $$('[data-features] input[name="features"]');
+  var featuresTouched = false;
+  featureBoxes.forEach(function (b) { b.addEventListener('change', function () { featuresTouched = true; }); });
+  $$('input[name="event_type"]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      if (featuresTouched) return;
+      featureBoxes.forEach(function (b) { b.checked = (' ' + b.dataset.onFor).indexOf(' ' + r.value + ' ') !== -1; });
+    });
+  });
   $$('input[name="event_mode"]').forEach(function (r) { r.addEventListener('change', applyMode); });
   $('#f-participation').addEventListener('change', applyParticipation);
 

@@ -31,6 +31,63 @@ MEANING = {
     'inactive': "Hidden from participants.",
 }
 
+# UPG-559: what each move's button says, in plain words; a stage of the event's
+# own (a sports workflow's "roster_verification") reads "Move to Roster verification"
+ACTION = {
+    'draft': "Back to draft",
+    'pending_approval': "Send for approval",
+    'published': "Publish the event page",
+    'registration_open': "Open registration",
+    'registration_closed': "Close registration",
+    'in_progress': "Start the event",
+    'evaluation': "Start judging",
+    'completed': "Mark as finished",
+    'certified': "Mark certificates done",
+    'archived': "Archive",
+    'cancelled': "Cancel event",
+    'active': "Make it live",
+    'inactive': "Hide it",
+    'roster_verification': "Check team rosters",
+    'bracket_fixtures_live': "Put the fixtures live",
+    'knockout_rounds': "Start the knockout rounds",
+    'finals': "Start the finals",
+}
+
+# Moves that go back or end the event: under "More", not beside the next step
+QUIET = ('draft', 'cancelled', 'archived', 'inactive')
+
+STATUS_WORDS = {
+    'draft': "Draft", 'pending': "Waiting for approval", 'pending_approval': "Waiting for approval",
+    'changes_requested': "Changes asked for", 'rejected': "Not approved", 'published': "Page published",
+    'registration_open': "Registration open", 'registration_closed': "Registration closed",
+    'in_progress': "Happening now", 'evaluation': "Judging", 'completed': "Finished",
+    'certified': "Certificates done", 'archived': "Archived", 'cancelled': "Cancelled",
+    'active': "Live", 'inactive': "Hidden",
+}
+
+
+def action_label(state: str) -> str:
+    state = str(state or '').strip().lower()
+    return ACTION.get(state) or "Move to " + state.replace('_', ' ').capitalize()
+
+
+def status_badge(event: dict, current: str = '') -> tuple:
+    """(words, tone) for an event's status badge. An event past its last day
+    that is still marked open reads "Event over" (UPG-559)."""
+    status = str(event.get('status') or '').strip().lower()
+    current = current or stage(event)
+    if current == 'after' and status not in ('completed', 'certified', 'archived', 'evaluation'):
+        return "Event over", 'warning'
+    words = STATUS_WORDS.get(status) or status.replace('_', ' ').capitalize() or "Draft"
+    if status in ('registration_open', 'in_progress', 'active'):
+        return words, 'success'
+    if status in ('cancelled', 'rejected'):
+        return words, 'danger'
+    if current == 'draft':
+        return words, 'warning'
+    return words, 'secondary'
+
+
 STAGE_TITLE = {
     'draft': "Get it ready and publish",
     'open': "Registration is open",
@@ -39,6 +96,25 @@ STAGE_TITLE = {
     'after': "The event is over",
     'cancelled': "This event is cancelled",
 }
+
+# UPG-563: the stages an event passes through, in order, for the step line on its panel
+STAGE_LINE = (('draft', 'Draft'), ('open', 'Registration open'), ('closed', 'Registration closed'),
+              ('day', 'Event day'), ('after', 'After the event'))
+
+
+def stage_line(current: str) -> list:
+    """Each stage with 'done', 'now' or 'next'. A cancelled event has no place on the line."""
+    keys = [k for k, _ in STAGE_LINE]
+    at = keys.index(current) if current in keys else -1
+    return [{'key': k, 'label': label,
+             'state': 'next' if at < 0 or i > at else ('now' if i == at else 'done')}
+            for i, (k, label) in enumerate(STAGE_LINE)]
+
+
+def first_event(events) -> bool:
+    """UPG-566: True while the SPOC has no event past draft, so the console shows how an event runs."""
+    return not any(stage(e) != 'draft' for e in (events or []))
+
 
 _DRAFT = ('draft', 'pending', 'pending_approval', 'changes_requested', 'published', 'inactive')
 
@@ -83,6 +159,17 @@ def kinds(event: dict) -> dict:
     spec = get_type(str(event.get('event_type') or ''))
     unknown = spec is TYPES['custom']
     tech = services_tech.tools(event)   # UPG-294: tech tools, and the submission portal for every type that takes one
+    chosen = event.get('features')
+    if isinstance(chosen, list):   # UPG-531: the SPOC picked the tools; the type was only a preset
+        on = set(chosen)
+        return {
+            'hackathon': 'hackathon' in on,
+            'tech': bool(tech),
+            'rounds': 'rounds' in on,
+            'sports': 'sports' in on,
+            'placement': 'placement' in on,
+            'cultural': 'cultural' in on,
+        }
     return {
         'hackathon': unknown or spec is TYPES['hackathon'] or 'submissions' in tech,
         'tech': bool(tech),
@@ -149,5 +236,7 @@ def next_steps(event_id: str, event: dict, current: str) -> list:
 def panel(db, event_id: str, event: dict, regs: list) -> dict:
     """Everything the template needs for one event."""
     current = stage(event)
+    badge, tone = status_badge(event, current)
     return {'stage': current, 'stage_title': STAGE_TITLE[current], 'steps': next_steps(event_id, event, current),
+            'badge': badge, 'tone': tone, 'line': stage_line(current),
             'kinds': kinds(event), **numbers(db, event_id, event, regs)}

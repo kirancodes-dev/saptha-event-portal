@@ -980,7 +980,10 @@ def submit_form(event_id):
         taken = on_a_team_for(event_id, [email] + [m.get('email') for m in (team_members or [])])
         if taken:
             if taken == email and not organiser:
-                flash("🚫 You're already on a team for this event, so you can't register another one.", "warning")
+                # They lead or are listed on a live registration, so they are
+                # registered: say so, as the duplicate check above does (UPG-541)
+                flash("🚫 You're already registered for this event, on your own or on a team, "
+                      "so you can't register another one.", "warning")
                 return redirect('/')
             flash(f"{taken} is already on a team for this event; each person can be on one team only.", "danger")
             return redirect(form_url)

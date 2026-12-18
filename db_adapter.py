@@ -749,12 +749,23 @@ def _sort_snapshots(snapshots, orders):
 
 # ── Mock Classes Mimicking Firestore ─────────────────────────────────────────
 
+def _protect(collection_name, data):
+    """Sensitive form answers encrypted before they are stored (UPG-534)."""
+    import services_crypto
+    return services_crypto.protect_answers(collection_name, data)
+
+
+def _reveal(collection_name, data):
+    import services_crypto
+    return services_crypto.reveal_answers(collection_name, data)
+
+
 class SQLDocumentSnapshot:
     """Mock DocumentSnapshot mimicking Firestore."""
     def __init__(self, doc_id, data, exists=True, collection_name=None):
         self.id = doc_id
         self.exists = exists
-        self._data = data or {}
+        self._data = _reveal(collection_name, data or {})
         self._collection_name = collection_name
 
     @property
@@ -806,7 +817,7 @@ class SQLDocumentReference:
             return SQLDocumentSnapshot(self.id, data, exists=True, collection_name=self.collection_name)
 
     def set(self, data, merge=True):
-        data = dict(data or {})
+        data = _protect(self.collection_name, dict(data or {}))   # UPG-534
 
         if self._is_native():
             current = _get_native_doc(self.collection_name, self.id) or {}

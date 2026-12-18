@@ -178,7 +178,9 @@ def test_search_clear_filters_and_pages_return_to_the_list_not_the_top(host):
     def steps(page):
         page.fill('#list-search-q', 'Lena')
         with page.expect_navigation():
-            page.locator('form[role="search"] button[type="submit"]').click()
+            # UPG-529: the list filters as you type and the Search button is
+            # hidden when JavaScript runs, so Enter is how the search is sent
+            page.press('#list-search-q', 'Enter')
         assert 'q=Lena' in page.url and page.url.endswith('#registrations')
         # The window scrolls (smoothly, global.css) to the list, as far down as
         # the page goes, instead of staying at the top of the page

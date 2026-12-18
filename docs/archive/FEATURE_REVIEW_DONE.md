@@ -6039,3 +6039,321 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 - **Acceptance criteria:**
   1. ✅ `tests/test_results_stay_published.py`: after publishing, running the summaries leaves 89.75 and joint 1st place on all three tied teams, and the summaries are still written. It fails without the fix.
 - **Tests changed:** none.
+
+#### UPG-528 — A cleaner home page and a three-dot menu that fills a phone screen
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17, on a call: a cleaner home page and a minimal, official layout with a three-dot left menu, full screen. The home page carried a gallery and a follow section, and the menu button was a hamburger that opened a narrow drawer on phones.
+- **What was built:** the home page keeps a header with the ⋮ menu, the events and a short join strip; the menu button shows three dots everywhere; on a phone the side menu fills the screen inside the safe areas.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_portal_layout.py` (3 tests): the home page has the ⋮ menu and no gallery; the app layout's button is the three-dot one; the phone rule makes the menu full width.
+- **Tests changed:** none.
+
+#### UPG-529 — Lists filter as you type, with no Search button
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: every list as a clean table where typing "KIR" shows matches at once, with no Search button.
+- **What was built:** `static/js/live-filter.js`: a list's search box (`includes/list_search.html`) fetches the filtered page 250 ms after typing stops and swaps the table in place, keeping the cursor and the URL; Enter still loads the page; without JavaScript the Search button is still there. Any other table with 6 or more rows gets a "Type to filter" box that hides rows that don't match.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_live_search.py` (4 tests): the box is marked for live search, its server filter matches part of a name in any case, the script is on every page, the button stays for browsers without JavaScript.
+- **Tests changed:** `tests/test_registrations_page.py`'s browser test presses Enter in the search box instead of clicking Search, which is hidden while typing filters.
+
+#### UPG-530 — A path (breadcrumbs) at the top of every page
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: breadcrumbs on every page.
+- **What was built:** `services_breadcrumbs.trail` builds Home / the menu section (or Events / the event) / this page from the side menu and the page's title; `base_classic.html` shows it unless a page sets its own. The home page and one-step pages show none.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_breadcrumbs.py` (3 tests): an event's registrations page shows Home / Events / the event / Registrations with links; a dashboard shows no trail; titles lose the site name.
+- **Tests changed:** none.
+
+#### UPG-531 — Custom events: the type is a preset and the organiser picks the tools
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: flexible custom events. The event type alone decided which tools an event had (submissions and judging, rounds, sports fixtures, cultural, placement).
+- **What was built:** the create and edit form has "Tools this event uses": the type ticks its usual tools and the organiser can change them; `services_spoc_panel.kinds` follows the saved list. Events saved before keep working from their type.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_custom_events.py` (3 tests): a workshop with judging gets the judging tools; a hackathon without them loses them; an event saved before keeps its type's tools.
+- **Tests changed:** none.
+
+#### UPG-532 — A certificate designer in the portal, with bulk generation
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: design certificates in the portal, working like Canva Pro, not in Canva.
+- **What was built:** `/certificates/events/<id>/designer` on vendored Fabric.js 5.3.0 (MIT): templates, text and headings, name/team/event placeholders, logos and pictures, shapes, page colour or picture, orientation; crop, erase, filters, opacity, shadow and outline; merge and split, layers, undo and redo, keyboard nudges; a preview with real participants' names. Saving turns the page into the event's design (`services_certificate_design.save_from_designer`) with the placeholders as the name and team boxes, so the existing bulk generator and preview print every participant's certificate on it; the editable layout is kept privately for the next edit.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer.py` (6 tests): only editors open it; a save sets the design and its boxes in the right place and size; a save without a name box is refused; the layout comes back for the next edit; the page has every tool; a jsdom run of the editor (skipped without jsdom) builds a template, crops, filters, merges, undoes, previews and saves.
+- **Tests changed:** none.
+
+#### UPG-533 — UPI payments without a gateway
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: the organiser enters a UPI ID, a QR is generated for the fee, the participant pays and enters the UTR; never mark a payment verified on the UTR alone in real mode; a working demo until the real data is integrated.
+- **What was built:** `services_upi.py` and `routes_upi.py`. The organiser sets the UPI ID (`/payment/upi/settings/<id>`, edit rights). Checkout shows a QR and a `upi://pay` link for the server's price (coupons follow), and a UTR box. A 12-digit UTR never used before holds the seat as `pending_payment` (counted against capacity) and is stored encrypted with a keyed lookup hash. The organiser (`/payment/upi/review/<id>`, registration rights) uploads a bank statement CSV, which verifies every UTR on it with the right amount, or verifies or rejects one by one; each decision is audit-logged and verifying confirms the seat and sends the ticket. `BankApiVerifier` is the place for a bank API (UPG-538). With `PAYMENT_SIMULATION=true`, never in production, a UTR is verified at once.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_upi.py` (7 tests): the link carries the exact amount; only the organiser sets a checked UPI ID; checkout shows the QR for this payer only; a UTR holds the seat encrypted and sends no ticket, and a reused or malformed UTR holds nothing; a statement verifies the right amount and flags a different one; manual verify and "not received"; demo mode verifies at once but never in production.
+- **Tests changed:** none.
+
+#### UPG-534 — Personal data encrypted at rest
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: stronger security on all data, with personal data encrypted.
+- **What was built:** `services_crypto.py` (Fernet with a key from `DATA_ENCRYPTION_KEY`, or derived from `SECRET_KEY`; keyed lookup hashes; masks). The database layer encrypts health and medical notes, emergency contacts, guardians, dates of birth, blood group and disability answers in registrations and form submissions on write and decrypts them on read, so screens and exports are unchanged. UPI UTRs are stored encrypted. Phone numbers, USNs and emails are not encrypted: they are searched and matched in SQL (see the report).
+- **Acceptance criteria:**
+  1. ✅ `tests/test_crypto.py` (5 tests): round trip, old plain values, a wrong key reads nothing, keyed hashes, masks; setting `DATA_ENCRYPTION_KEY` later keeps older data readable.
+  2. ✅ `tests/test_answers_encrypted.py`: the stored row holds ciphertext for the sensitive answers and plain text for the rest; reading and streaming give the original answers.
+- **Tests changed:** none.
+
+#### UPG-535 — Tighter response headers
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: tighten access on top of the security fixes.
+- **What was built:** every response sends `Cross-Origin-Opener-Policy: same-origin-allow-popups` and `X-Permitted-Cross-Domain-Policies: none`; production adds `Strict-Transport-Security` for a year. The camera stays allowed for this site only (the scanners).
+- **Acceptance criteria:**
+  1. ✅ `tests/test_security_tightened.py` (2 tests).
+- **Tests changed:** none.
+
+#### UPG-536 — iPhone, iPad and Mac Safari
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Kinnu (owner), 2026-12-17: "Apple device need to work, okay?" Pages didn't use the whole screen safely (no `viewport-fit=cover`, so the safe-area rules did nothing); iOS zooms into fields under 16px; the home-screen icon was a 400×400 transparent PNG (iOS shows transparency as black); five frosted-glass effects lacked Safari's `-webkit-` form; `100vh` sits under Safari's toolbar.
+- **What was built:** `viewport-fit=cover` with safe-area padding (sides, status bar, home bar, bottom menu); 16px fields on iOS and iPadOS; `100dvh` fallbacks; a 180×180 opaque `apple-touch-icon` on every page, at `/apple-touch-icon.png` and in the manifest; `static/js/ios-video.js` keeps the scanners' camera inline; every `backdrop-filter` has its `-webkit-` form; the menu's scrolling doesn't scroll the page.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_apple_devices.py` (5 tests). A real device check is UPG-540.
+- **Tests changed:** none.
+
+#### UPG-537 — A payer whose UPI payment isn't found is told
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Found while building UPG-533: when the organiser marks a UTR "not received", the payer heard nothing.
+- **What was built:** an email with the UTR's last four digits, the amount, the organiser's note and the link to pay again; the seat stays held.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_upi.py::test_manual_verify_and_not_received` checks the email.
+- **Tests changed:** none.
+
+#### UPG-541 — Someone caught by the team check on a second tab is told they're already registered
+- **Status:** DONE
+- **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
+- **Problem:** Found by a full test run: `tests/test_one_registration.py::test_two_tabs_at_once_give_one_registration` failed about 1 run in 10 under load. One registration was made, as it should be, but the second tab's person was told "You're already on a team for this event", though they registered on their own. The team lookup (UPG-523) saw the first tab's registration while the duplicate check just before it hadn't.
+- **What was built:** when the team check finds the person themselves, they're told they're already registered for this event, on their own or on a team.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_one_registration.py::test_someone_already_listed_on_a_team_is_told_they_are_registered`.
+  2. ✅ `test_two_tabs_at_once_give_one_registration` passed 35 of 35 runs with three busy CPU loops beside it (6 of 60 failed before).
+- **Tests changed:** none (one added).
+
+#### UPG-543 — An eraser and a restore brush for logos
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Owner, on a call: "if logos are there, there is some side adjust. I need a brush to erase the side adjust and display only logos." The UPG-532 eraser only cut a rectangle.
+- **What was built:** Select a picture, then Eraser or Restore brush: drag over it to remove pixels or paint the original back, with Size and Softness in a bar over the page (soft edges use a feathered brush). The picture's original is kept with the design, so Start over brings it all back, also after reopening. Large pictures are worked on at 2,000 px at most. E is the shortcut.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` (jsdom, `tests/js/designer_smoke.js`): the restore brush paints back a removed corner and the eraser clears the middle (pixel alpha checked); Done ends the brush.
+- **Tests changed:** none.
+
+#### UPG-544 — Remove a logo's background in one click
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** A logo pasted from a website or a scan usually sits in a white or coloured box.
+- **What was built:** Remove background clears the colour found round the picture's edges, flood-filling from the edges with a soft edge so the logo isn't jagged; "How close a colour" sets how much goes and "Also inside the logo" clears that colour everywhere. Tap to remove clears one colour where you tap.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` (jsdom, `tests/js/designer_smoke.js`): a blue and gold logo in a white box comes out with the box see-through and the logo whole.
+- **Tests changed:** none.
+
+#### UPG-545 — Match the design's colours to the logo
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Owner: "I have to color match that."
+- **What was built:** A selected picture shows its main colours (white paper left out); click one to add it to Your colours, or press Colour the design to match this logo, which recolours the template's main and accent parts (headings, borders, ribbons). An eyedropper picks any colour on the page for a fill, a text or the page; Your colours are kept with the design. A picture can also be turned one colour (a white logo on a dark band).
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` (jsdom, `tests/js/designer_smoke.js`): the logo's colours are found (`#1d4ed8`, `#e0a800`), shown as two chips, and the heading turns the logo's blue.
+- **Tests changed:** none.
+
+#### UPG-546 — A designer laid out from blank page to issued certificates
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Owner: "make it a better version to make it easy... user friendly... look at the overall concepts". The UPG-532 toolbar crammed every tool into one row of dropdowns.
+- **What was built:** Steps across the top (Design, Check with names, Save, Issue); a rail of tool tabs (Templates, Text, Names & QR, Logos, Shapes, Page, Colours) with a drawer each; the page in the middle; what's selected and the layers on the right, showing only the controls that fit the selection. First-time Quick start hints, a Shortcuts and tips dialog (?), and Save now stays on the page with Issue certificates and See it as printed links.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_the_designer_page_has_the_new_tools_and_fonts; `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` (jsdom, `tests/js/designer_smoke.js`) checks Save stays and turns on the Issue link.
+- **Tests changed:** none.
+
+#### UPG-547 — Ten ready-made certificate designs
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Three templates, all much alike.
+- **What was built:** Classic, Modern, Minimal, Royal, Ribbon, Elegant (blended background), Hackathon (dark), Sports, Kannada and Award, plus a blank page, each shown as a small picture drawn on the spot, each with the Name placeholder, signatures and the QR code in place. One undo brings back what you had.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` (jsdom, `tests/js/designer_smoke.js`): every template builds with the Name placeholder and the QR code.
+- **Tests changed:** `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` expects 13 objects after the classic template, was 12 (the templates now carry the QR code), and checks the new log lines.
+
+#### UPG-548 — Keyboard shortcuts, copy and paste
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Only undo and redo had keys.
+- **What was built:** Ctrl+C, X, V, D, A, G, Shift+G, L, S, Ctrl +, −, 0, arrows (Shift for 10 px), [ and ] for layers, Delete, Esc; pasting or dropping a picture file adds it.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_the_designer_page_has_the_new_tools_and_fonts checks the shortcut list is on the page; keys are for the owner's click-through.
+- **Tests changed:** none.
+
+#### UPG-549 — Snapping, lining up and layers
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Items had to be lined up by eye.
+- **What was built:** Dragging snaps to the page's edges and centre and to other items, with guide lines (Alt moves freely); Line up (left, centre, right, top, middle, bottom) and Space evenly; to front and back; lock; the layers list renames, hides, locks and reorders, and Shift-click picks several.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` (jsdom, `tests/js/designer_smoke.js`): three shapes lined up by their tops and spaced evenly.
+- **Tests changed:** none.
+
+#### UPG-550 — Kannada and Hindi text that prints right
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The designer offered only Latin fonts; the PDF already printed Kannada names in Noto Sans Kannada.
+- **What was built:** Noto Sans, Noto Sans Kannada and Noto Sans Devanagari (the files certificate_pdf already uses) load in the designer (by its script, on that page only, so the site's CSS still declares only its three UI fonts), with Add Kannada text and Add Hindi text buttons and a Kannada template; placeholders preview in Noto Sans, as they print.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_the_designer_page_has_the_new_tools_and_fonts: the designer's script loads the three fonts and the files are served; `tests/test_assets_and_fonts.py` still passes.
+- **Tests changed:** none.
+
+#### UPG-551 — More shapes, blends and edge shading
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Five shapes and flat colours.
+- **What was built:** Triangle, star, divider, corner pieces, ribbon and badge join the rectangle, circle, line, border and seal; any shape or text can be filled with a blend of two colours, the page too; Edge shading adds a soft darker edge round the page.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_the_designer_page_has_the_new_tools_and_fonts; `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` (jsdom, `tests/js/designer_smoke.js`) builds the shapes in each template.
+- **Tests changed:** none.
+
+#### UPG-552 — Event name and Event date on the certificate
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Only Name, Team, USN and College could be placed; the event's name and date had to be typed by hand on every design.
+- **What was built:** Two more placeholders, Event name and Event date (one day, or the first to the last), filled in when issuing and in the preview; off by default, so existing designs print as before.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_the_event_name_and_date_boxes_print_on_each_certificate
+  2. ✅ `tests/test_certificate_designer_more.py`::test_the_designer_previews_with_the_event_name_and_date
+- **Tests changed:** none.
+
+#### UPG-553 — The QR code prints where it is put
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The QR code could only go in a corner, picked on another page.
+- **What was built:** The QR code is an item on the page: drag it anywhere and resize it (5% to 17% of the page width, so it scans). Save sends its place and the certificate prints it there; the Certificates page shows "Where you put it in the designer" and choosing a corner puts it back.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_qr_box_is_clamped_to_the_page
+  2. ✅ `tests/test_certificate_designer_more.py`::test_the_qr_prints_where_it_was_put_and_the_certificates_page_keeps_or_resets_it
+  3. ✅ `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` (jsdom, `tests/js/designer_smoke.js`): the moved QR's place is in what Save sends.
+- **Tests changed:** none.
+
+#### UPG-554 — Zoom, pan and iPad touch
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The page was fitted to the screen and could not be zoomed; handles were small for fingers.
+- **What was built:** Zoom in, out and fit (Ctrl+wheel, Ctrl +/−/0), Space+drag to move round, pinch to zoom and two fingers to move on an iPad, and larger corner handles for touch.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_the_designer_page_has_the_new_tools_and_fonts; pinch on a real iPad is part of UPG-540.
+- **Tests changed:** none.
+
+#### UPG-555 — Nothing lost: kept in the browser and the last 10 saves
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Closing the tab lost unsaved work, and a save replaced the last one.
+- **What was built:** Changes are kept in the browser as you go and offered back when you return ("Bring them back"), with a warning before leaving unsaved; the last 10 saves are listed under Versions and any of them opens again.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_the_last_ten_saves_are_kept_and_open_again
+  2. ✅ `tests/test_certificate_designer_more.py`::test_a_layout_saved_before_versions_counts_as_one
+- **Tests changed:** none.
+
+#### UPG-556 — Download a picture or a PDF proof
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** There was no way to see the design on paper before issuing.
+- **What was built:** Download gives a PNG at 300 dpi, or a PDF proof on A4 (edge to edge, or with a 6 mm white edge) or US Letter (fitted), turned to match the design; a Print edge guide shows the 6 mm line.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_a_pdf_proof_on_a4_or_letter
+- **Tests changed:** none.
+
+#### UPG-558 — The SPOC console opens clean: what's coming up first, the rest folded
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The SPOC's landing page (/spoc/dashboard) showed two Create event buttons, six number tiles, two charts, a live feed, an announcement form and every event the SPOC ever made, ended ones included. The owner called it messy and asked for only the events that need the SPOC, with Create event in the ⋮ menu.
+- **What was built:** The list opens on events still to run (not ended or cancelled), soonest first; Ended (newest first) and All are the other two filters, and the old `?status=active` link still works. Home greets the SPOC by time of day (India time), says how many events are coming up and ended, and lists the next six with their stage ("Registration is open", "Get it ready and publish") and the next step's button. Number tiles (Division moved into the line under the greeting), charts, the announcement form and recent activity are folded sections. Create event is gone from the bar and the page; it is in the ⋮ menu and the quick-actions button. Status badges read "Registration open", not "Registration_open". Empty states point to ended events or to creating the first event.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_home.py`::test_the_list_opens_on_events_still_to_run_soonest_first
+  2. ✅ `tests/test_spoc_home.py`::test_home_lists_whats_coming_up_with_the_next_step_and_folds_the_rest
+  3. ✅ `tests/test_spoc_home.py`::test_create_event_is_in_the_menu_not_on_the_page
+  4. ✅ `tests/test_spoc_home.py`::test_the_empty_states
+  5. ✅ `tests/test_spoc_home.py`::test_the_list_says_the_status_in_plain_words
+- **Tests changed:** `tests/test_spoc_event_panel.py`::test_the_top_row_links_to_registrations_and_the_card_follows_the_stage opens `?status=all` (its ended event is no longer in the opening list); same checks.
+
+#### UPG-559 — Past events read "Event over"; stage buttons in plain words; Cancel event goes quietly under ⋮
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The owner's screenshot showed a badminton event whose date had passed still reading "Registration open" and listed under Coming up, while its own panel said "The event is over". The stage buttons read "Advance to Cancelled" in the same blue as the next real step, which confused new SPOCs.
+- **What was built:** `utils_pagination.event_over` (ended by status, or past its last day in India time while still open); Coming up leaves such events out and Ended includes them. `services_spoc_panel.status_badge` says "Event over" for them (list rows, Home and the event's header), and "What to do now" adds a line saying the date has passed and to move the event on. `services_spoc_panel.action_label` gives each stage button plain words ("Close registration", "Start the event", "Mark as finished"). Back to draft, Cancel event, Archive and Hide go under the event's ⋮ (Bootstrap dropdown), each with a confirm naming the event; Cancel is red text. The Settings tab is no longer red; its buttons read "Edit details", "Make a copy", "Mark as finished", "End the event and send certificates…", "Delete for good".
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_one_screen.py`::test_an_event_past_its_date_is_not_coming_up
+  2. ✅ `tests/test_spoc_one_screen.py`::test_event_over_and_the_filters
+  3. ✅ `tests/test_spoc_one_screen.py`::test_stage_buttons_use_plain_words_and_cancel_is_quiet
+
+#### UPG-560 — The SPOC console is one screen: no side list, events on Home and in the ⋮ menu
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The side list of events took a third of the screen; the owner asked to remove it and move it into the ⋮ menu so the console fits one screen.
+- **What was built:** One column (max 1,180px). Home holds the list with its search and Coming up / Ended / All, each row with its status badge, date, registrations and the next step's button. An open event shows "All events" (the old `#tour-global-btn`) to go back; the per-panel "Back to Events List" buttons and the phone master/detail switch are gone. The console saves the next 8 events in the session and `services_menu.with_events` puts them in a "Your events" section of the ⋮ side menu on every SPOC page; each link opens `/spoc/dashboard#event-<id>` (a hash change on the console opens the event without a reload).
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_one_screen.py`::test_the_console_is_one_column_with_a_way_back
+  2. ✅ `tests/test_spoc_one_screen.py`::test_the_menu_lists_the_next_events_on_every_page
+  3. ✅ `tests/test_spoc_one_screen.py`::test_with_events_caps_and_skips_bad_entries
+- **Tests changed:** `tests/test_pagination_lists.py`::_marked also leaves out the ⋮ side menu (it names the next events on every page, like the chart data and pickers already left out); `tests/test_spoc_home.py` (this branch's file) reads the list from Home. `tests/test_shared_layout.py`::PHONE_TAP taps an event row (`.home-row-main`) instead of `#tour-global-btn` (Chromium, skipped here).
+
+#### UPG-561 — "How this page works" on every organiser page
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The owner asked that a SPOC who finds a page hard sees on that page how to use it.
+- **What was built:** `services_page_help.py` maps 36 organiser pages to one line on what the page is for and two or three steps. `templates/includes/page_help.html` shows it folded under the page title in `base_classic.html` for staff roles only; `static/js/page-help.js` opens it the first time someone sees that page in that browser. Full-screen scanner pages are left clear.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_one_screen.py`::test_page_help_is_for_organisers_only
+  2. ✅ `tests/test_spoc_pages_open.py`::test_key_pages_say_how_they_work
+
+#### UPG-562 — Every organiser page opens for every kind of event, checked by a test
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The owner asked that every page and field work without an error.
+- **What was built:** A test creates one event of every kind in the wizard, plus a sports event past its date but still open, then opens every organiser page that takes an event (read from the app's route list) and the console, create, analytics, budgets and profile pages. None answers with a server error, and every page on the app layout shows its help.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_pages_open.py`::test_every_organiser_page_opens_for_every_kind_of_event
+
+#### UPG-563 — Each event panel shows where the event is, on one step line
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** A first-time SPOC could not tell which stage an event was at or what came next.
+- **What was built:** `services_spoc_panel.stage_line()` gives the five stages with done, now or next; `panel()` passes it as `line`. Each event panel shows it as a numbered line under the header, earlier stages ticked, the current one marked with `aria-current="step"`. A cancelled event has no current stage and says it is cancelled.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_official.py`::test_stage_line_marks_done_now_and_next
+  2. ✅ `tests/test_spoc_official.py`::test_each_event_panel_shows_where_it_is
+
+#### UPG-564 — Plain names for every tool on the event panel; rare tools under More tools
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Tool names were jargon in title case ("OpenHall Mode", "Run AI Schedule Optimizer", "Configure Visual Cert Templates"), and three certificate buttons sat side by side.
+- **What was built:** About 40 labels on the event panel, its modals and the command palette (`static/js/pages/spoc__dashboard__4.js`) now say what they do in sentence case. Links and handlers are unchanged. The CSV download, the NFC check-in test, the old certificate templates and the bulk certificate send are folded under "More tools" in their groups.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_official.py`::test_event_tools_use_plain_names
+  2. ✅ `tests/test_spoc_official.py`::test_rare_tools_sit_under_more_tools
+
+#### UPG-565 — A formal look on the SPOC console
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The owner asked for a look fit for the university's official use; the console had frosted glass, bouncing hover effects and ISO dates.
+- **What was built:** A CSS override in `templates/spoc/dashboard.html` gives solid cards with thin borders and no lift or bounce. A `nice_date` Jinja filter in `app.py` shows "Mon, 28 Dec 2026" on the event header and Home rows, inside `<time datetime>`. The kind and venue are one quiet line. The "%100;" typo before the university name in the certificate preview is removed.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_official.py`::test_nice_date_reads_like_a_letter
+  2. ✅ `tests/test_spoc_official.py`::test_console_looks_formal
+
+#### UPG-566 — "How an event runs" on Home for a first event
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** A first-time SPOC had no map of the whole job, from creating an event to sending certificates.
+- **What was built:** `services_spoc_panel.first_event()` is true while no event is past draft; the console then shows five steps on Home (create, review and publish, share, check people in, results and certificates), with a link to create one.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_official.py`::test_first_event_guide_until_one_is_live
+  2. ✅ `tests/test_spoc_official.py`::test_first_event_helper

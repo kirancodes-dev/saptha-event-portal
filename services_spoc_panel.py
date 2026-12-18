@@ -97,6 +97,25 @@ STAGE_TITLE = {
     'cancelled': "This event is cancelled",
 }
 
+# UPG-563: the stages an event passes through, in order, for the step line on its panel
+STAGE_LINE = (('draft', 'Draft'), ('open', 'Registration open'), ('closed', 'Registration closed'),
+              ('day', 'Event day'), ('after', 'After the event'))
+
+
+def stage_line(current: str) -> list:
+    """Each stage with 'done', 'now' or 'next'. A cancelled event has no place on the line."""
+    keys = [k for k, _ in STAGE_LINE]
+    at = keys.index(current) if current in keys else -1
+    return [{'key': k, 'label': label,
+             'state': 'next' if at < 0 or i > at else ('now' if i == at else 'done')}
+            for i, (k, label) in enumerate(STAGE_LINE)]
+
+
+def first_event(events) -> bool:
+    """UPG-566: True while the SPOC has no event past draft, so the console shows how an event runs."""
+    return not any(stage(e) != 'draft' for e in (events or []))
+
+
 _DRAFT = ('draft', 'pending', 'pending_approval', 'changes_requested', 'published', 'inactive')
 
 
@@ -219,5 +238,5 @@ def panel(db, event_id: str, event: dict, regs: list) -> dict:
     current = stage(event)
     badge, tone = status_badge(event, current)
     return {'stage': current, 'stage_title': STAGE_TITLE[current], 'steps': next_steps(event_id, event, current),
-            'badge': badge, 'tone': tone,
+            'badge': badge, 'tone': tone, 'line': stage_line(current),
             'kinds': kinds(event), **numbers(db, event_id, event, regs)}

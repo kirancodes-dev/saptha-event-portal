@@ -138,6 +138,7 @@ def dashboard():
         stage_quiet=services_spoc_panel.QUIET,          # back to draft, cancel, archive: under More
         page=paginate_events(events, default_status='active'),   # sidebar and panels: 25 a page; stats use every event (UPG-19)
         status_filter=status_filter,
+        first_event_guide=services_spoc_panel.first_event(events),   # UPG-566: how an event runs, until one is live
         now_count=len(filter_events(events, '', 'active')),
         ended_count=len(filter_events(events, '', 'completed')),
         greeting='Good morning' if ist_hour < 12 else ('Good afternoon' if ist_hour < 17 else 'Good evening'),

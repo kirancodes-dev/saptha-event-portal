@@ -6321,3 +6321,39 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 - **What was built:** A test creates one event of every kind in the wizard, plus a sports event past its date but still open, then opens every organiser page that takes an event (read from the app's route list) and the console, create, analytics, budgets and profile pages. None answers with a server error, and every page on the app layout shows its help.
 - **Acceptance criteria:**
   1. ✅ `tests/test_spoc_pages_open.py`::test_every_organiser_page_opens_for_every_kind_of_event
+
+#### UPG-563 — Each event panel shows where the event is, on one step line
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** A first-time SPOC could not tell which stage an event was at or what came next.
+- **What was built:** `services_spoc_panel.stage_line()` gives the five stages with done, now or next; `panel()` passes it as `line`. Each event panel shows it as a numbered line under the header, earlier stages ticked, the current one marked with `aria-current="step"`. A cancelled event has no current stage and says it is cancelled.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_official.py`::test_stage_line_marks_done_now_and_next
+  2. ✅ `tests/test_spoc_official.py`::test_each_event_panel_shows_where_it_is
+
+#### UPG-564 — Plain names for every tool on the event panel; rare tools under More tools
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Tool names were jargon in title case ("OpenHall Mode", "Run AI Schedule Optimizer", "Configure Visual Cert Templates"), and three certificate buttons sat side by side.
+- **What was built:** About 40 labels on the event panel, its modals and the command palette (`static/js/pages/spoc__dashboard__4.js`) now say what they do in sentence case. Links and handlers are unchanged. The CSV download, the NFC check-in test, the old certificate templates and the bulk certificate send are folded under "More tools" in their groups.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_official.py`::test_event_tools_use_plain_names
+  2. ✅ `tests/test_spoc_official.py`::test_rare_tools_sit_under_more_tools
+
+#### UPG-565 — A formal look on the SPOC console
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The owner asked for a look fit for the university's official use; the console had frosted glass, bouncing hover effects and ISO dates.
+- **What was built:** A CSS override in `templates/spoc/dashboard.html` gives solid cards with thin borders and no lift or bounce. A `nice_date` Jinja filter in `app.py` shows "Mon, 28 Dec 2026" on the event header and Home rows, inside `<time datetime>`. The kind and venue are one quiet line. The "%100;" typo before the university name in the certificate preview is removed.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_official.py`::test_nice_date_reads_like_a_letter
+  2. ✅ `tests/test_spoc_official.py`::test_console_looks_formal
+
+#### UPG-566 — "How an event runs" on Home for a first event
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** A first-time SPOC had no map of the whole job, from creating an event to sending certificates.
+- **What was built:** `services_spoc_panel.first_event()` is true while no event is past draft; the console then shows five steps on Home (create, review and publish, share, check people in, results and certificates), with a link to create one.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_official.py`::test_first_event_guide_until_one_is_live
+  2. ✅ `tests/test_spoc_official.py`::test_first_event_helper

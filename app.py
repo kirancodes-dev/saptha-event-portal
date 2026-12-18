@@ -513,6 +513,20 @@ def _page_help(role, path):
 app.jinja_env.globals['page_help'] = _page_help
 
 
+def _nice_date(value):
+    """UPG-565: "2026-12-28" reads "Mon, 28 Dec 2026". Anything that isn't a date comes back as given."""
+    import datetime as _dt
+    text = str(value or '').strip()
+    try:
+        day = _dt.date.fromisoformat(text[:10])
+    except ValueError:
+        return text or 'Date not set'
+    return day.strftime('%a, ') + str(day.day) + day.strftime(' %b %Y')
+
+
+app.jinja_env.filters['nice_date'] = _nice_date
+
+
 # A path at the top of every page that doesn't set its own (UPG-530)
 def _breadcrumbs_for(title=''):
     import services_breadcrumbs

@@ -194,31 +194,31 @@ function buildPaletteCommands() {
     
     paletteItems.push({
       type: 'context',
-      title: `[${activeTitle}] Export Registrations (CSV)`,
+      title: `[${activeTitle}] Download the list (CSV)`,
       icon: 'fa-file-csv',
       action: function() { window.location.href = '/spoc/export_csv/' + activeEventId; }
     });
     paletteItems.push({
       type: 'context',
-      title: `[${activeTitle}] Launch Live Leaderboard`,
+      title: `[${activeTitle}] Scores and leaderboard`,
       icon: 'fa-tv',
       action: function() { window.open('/live/' + activeEventId, '_blank'); }
     });
     paletteItems.push({
       type: 'context',
-      title: `[${activeTitle}] Open Check-in Scanner`,
+      title: `[${activeTitle}] Check people in`,
       icon: 'fa-qrcode',
       action: function() { window.location.href = '/spoc/scan/' + activeEventId; }
     });
     paletteItems.push({
       type: 'context',
-      title: `[${activeTitle}] Broadcast Alert Email`,
+      title: `[${activeTitle}] Email everyone who registered`,
       icon: 'fa-paper-plane',
       action: function() { openBlastModal(activeEventId, activeTitle); }
     });
     paletteItems.push({
       type: 'context',
-      title: `[${activeTitle}] Manage Judges & Round Scoring`,
+      title: `[${activeTitle}] Add judges`,
       icon: 'fa-gavel',
       action: function() {
         var pane = document.getElementById('detail-panel-' + activeEventId);
@@ -230,7 +230,7 @@ function buildPaletteCommands() {
     });
     paletteItems.push({
       type: 'context',
-      title: `[${activeTitle}] Manage Rooms & Wayfinder`,
+      title: `[${activeTitle}] Set up rooms`,
       icon: 'fa-building',
       action: function() {
         var pane = document.getElementById('detail-panel-' + activeEventId);
@@ -257,37 +257,37 @@ function buildPaletteCommands() {
   // 3. Global settings and utilities
   paletteItems.push({
     type: 'global',
-    title: 'Show Global Overview Hub',
+    title: 'All events',
     icon: 'fa-chart-line',
     action: function() { selectGlobalOverview(); }
   });
   paletteItems.push({
     type: 'global',
-    title: 'Create New Event',
+    title: 'Create an event',
     icon: 'fa-plus',
     action: function() { window.location.href = '/spoc/create_event'; }
   });
   paletteItems.push({
     type: 'global',
-    title: 'Toggle Dark / Light Mode',
+    title: 'Dark or light look',
     icon: 'fa-circle-half-stroke',
     action: function() { toggleTheme(); }
   });
   paletteItems.push({
     type: 'global',
-    title: 'Launch Onboarding Tour Guide',
+    title: 'Show me around',
     icon: 'fa-flag',
     action: function() { startTour(); }
   });
   paletteItems.push({
     type: 'global',
-    title: 'Sync Live Console Stats',
+    title: 'Refresh numbers',
     icon: 'fa-sync-alt',
     action: function() { refreshStats(); showToast('Statistics sync completed!', 'success'); }
   });
   paletteItems.push({
     type: 'global',
-    title: 'System Log Out',
+    title: 'Sign out',
     icon: 'fa-sign-out-alt',
     action: function() { window.location.href = '/logout'; }
   });

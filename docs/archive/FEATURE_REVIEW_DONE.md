@@ -6140,3 +6140,133 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   1. ✅ `tests/test_one_registration.py::test_someone_already_listed_on_a_team_is_told_they_are_registered`.
   2. ✅ `test_two_tabs_at_once_give_one_registration` passed 35 of 35 runs with three busy CPU loops beside it (6 of 60 failed before).
 - **Tests changed:** none (one added).
+
+#### UPG-543 — An eraser and a restore brush for logos
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Owner, on a call: "if logos are there, there is some side adjust. I need a brush to erase the side adjust and display only logos." The UPG-532 eraser only cut a rectangle.
+- **What was built:** Select a picture, then Eraser or Restore brush: drag over it to remove pixels or paint the original back, with Size and Softness in a bar over the page (soft edges use a feathered brush). The picture's original is kept with the design, so Start over brings it all back, also after reopening. Large pictures are worked on at 2,000 px at most. E is the shortcut.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` (jsdom, `tests/js/designer_smoke.js`): the restore brush paints back a removed corner and the eraser clears the middle (pixel alpha checked); Done ends the brush.
+- **Tests changed:** none.
+
+#### UPG-544 — Remove a logo's background in one click
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** A logo pasted from a website or a scan usually sits in a white or coloured box.
+- **What was built:** Remove background clears the colour found round the picture's edges, flood-filling from the edges with a soft edge so the logo isn't jagged; "How close a colour" sets how much goes and "Also inside the logo" clears that colour everywhere. Tap to remove clears one colour where you tap.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` (jsdom, `tests/js/designer_smoke.js`): a blue and gold logo in a white box comes out with the box see-through and the logo whole.
+- **Tests changed:** none.
+
+#### UPG-545 — Match the design's colours to the logo
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Owner: "I have to color match that."
+- **What was built:** A selected picture shows its main colours (white paper left out); click one to add it to Your colours, or press Colour the design to match this logo, which recolours the template's main and accent parts (headings, borders, ribbons). An eyedropper picks any colour on the page for a fill, a text or the page; Your colours are kept with the design. A picture can also be turned one colour (a white logo on a dark band).
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` (jsdom, `tests/js/designer_smoke.js`): the logo's colours are found (`#1d4ed8`, `#e0a800`), shown as two chips, and the heading turns the logo's blue.
+- **Tests changed:** none.
+
+#### UPG-546 — A designer laid out from blank page to issued certificates
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Owner: "make it a better version to make it easy... user friendly... look at the overall concepts". The UPG-532 toolbar crammed every tool into one row of dropdowns.
+- **What was built:** Steps across the top (Design, Check with names, Save, Issue); a rail of tool tabs (Templates, Text, Names & QR, Logos, Shapes, Page, Colours) with a drawer each; the page in the middle; what's selected and the layers on the right, showing only the controls that fit the selection. First-time Quick start hints, a Shortcuts and tips dialog (?), and Save now stays on the page with Issue certificates and See it as printed links.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_the_designer_page_has_the_new_tools_and_fonts; `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` (jsdom, `tests/js/designer_smoke.js`) checks Save stays and turns on the Issue link.
+- **Tests changed:** none.
+
+#### UPG-547 — Ten ready-made certificate designs
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Three templates, all much alike.
+- **What was built:** Classic, Modern, Minimal, Royal, Ribbon, Elegant (blended background), Hackathon (dark), Sports, Kannada and Award, plus a blank page, each shown as a small picture drawn on the spot, each with the Name placeholder, signatures and the QR code in place. One undo brings back what you had.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` (jsdom, `tests/js/designer_smoke.js`): every template builds with the Name placeholder and the QR code.
+- **Tests changed:** `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` expects 13 objects after the classic template, was 12 (the templates now carry the QR code), and checks the new log lines.
+
+#### UPG-548 — Keyboard shortcuts, copy and paste
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Only undo and redo had keys.
+- **What was built:** Ctrl+C, X, V, D, A, G, Shift+G, L, S, Ctrl +, −, 0, arrows (Shift for 10 px), [ and ] for layers, Delete, Esc; pasting or dropping a picture file adds it.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_the_designer_page_has_the_new_tools_and_fonts checks the shortcut list is on the page; keys are for the owner's click-through.
+- **Tests changed:** none.
+
+#### UPG-549 — Snapping, lining up and layers
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Items had to be lined up by eye.
+- **What was built:** Dragging snaps to the page's edges and centre and to other items, with guide lines (Alt moves freely); Line up (left, centre, right, top, middle, bottom) and Space evenly; to front and back; lock; the layers list renames, hides, locks and reorders, and Shift-click picks several.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` (jsdom, `tests/js/designer_smoke.js`): three shapes lined up by their tops and spaced evenly.
+- **Tests changed:** none.
+
+#### UPG-550 — Kannada and Hindi text that prints right
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The designer offered only Latin fonts; the PDF already printed Kannada names in Noto Sans Kannada.
+- **What was built:** Noto Sans, Noto Sans Kannada and Noto Sans Devanagari (the files certificate_pdf already uses) load in the designer (by its script, on that page only, so the site's CSS still declares only its three UI fonts), with Add Kannada text and Add Hindi text buttons and a Kannada template; placeholders preview in Noto Sans, as they print.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_the_designer_page_has_the_new_tools_and_fonts: the designer's script loads the three fonts and the files are served; `tests/test_assets_and_fonts.py` still passes.
+- **Tests changed:** none.
+
+#### UPG-551 — More shapes, blends and edge shading
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Five shapes and flat colours.
+- **What was built:** Triangle, star, divider, corner pieces, ribbon and badge join the rectangle, circle, line, border and seal; any shape or text can be filled with a blend of two colours, the page too; Edge shading adds a soft darker edge round the page.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_the_designer_page_has_the_new_tools_and_fonts; `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` (jsdom, `tests/js/designer_smoke.js`) builds the shapes in each template.
+- **Tests changed:** none.
+
+#### UPG-552 — Event name and Event date on the certificate
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Only Name, Team, USN and College could be placed; the event's name and date had to be typed by hand on every design.
+- **What was built:** Two more placeholders, Event name and Event date (one day, or the first to the last), filled in when issuing and in the preview; off by default, so existing designs print as before.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_the_event_name_and_date_boxes_print_on_each_certificate
+  2. ✅ `tests/test_certificate_designer_more.py`::test_the_designer_previews_with_the_event_name_and_date
+- **Tests changed:** none.
+
+#### UPG-553 — The QR code prints where it is put
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The QR code could only go in a corner, picked on another page.
+- **What was built:** The QR code is an item on the page: drag it anywhere and resize it (5% to 17% of the page width, so it scans). Save sends its place and the certificate prints it there; the Certificates page shows "Where you put it in the designer" and choosing a corner puts it back.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_qr_box_is_clamped_to_the_page
+  2. ✅ `tests/test_certificate_designer_more.py`::test_the_qr_prints_where_it_was_put_and_the_certificates_page_keeps_or_resets_it
+  3. ✅ `tests/test_certificate_designer.py::test_the_editor_works_in_a_browser_page` (jsdom, `tests/js/designer_smoke.js`): the moved QR's place is in what Save sends.
+- **Tests changed:** none.
+
+#### UPG-554 — Zoom, pan and iPad touch
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The page was fitted to the screen and could not be zoomed; handles were small for fingers.
+- **What was built:** Zoom in, out and fit (Ctrl+wheel, Ctrl +/−/0), Space+drag to move round, pinch to zoom and two fingers to move on an iPad, and larger corner handles for touch.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_the_designer_page_has_the_new_tools_and_fonts; pinch on a real iPad is part of UPG-540.
+- **Tests changed:** none.
+
+#### UPG-555 — Nothing lost: kept in the browser and the last 10 saves
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** Closing the tab lost unsaved work, and a save replaced the last one.
+- **What was built:** Changes are kept in the browser as you go and offered back when you return ("Bring them back"), with a warning before leaving unsaved; the last 10 saves are listed under Versions and any of them opens again.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_the_last_ten_saves_are_kept_and_open_again
+  2. ✅ `tests/test_certificate_designer_more.py`::test_a_layout_saved_before_versions_counts_as_one
+- **Tests changed:** none.
+
+#### UPG-556 — Download a picture or a PDF proof
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** There was no way to see the design on paper before issuing.
+- **What was built:** Download gives a PNG at 300 dpi, or a PDF proof on A4 (edge to edge, or with a 6 mm white edge) or US Letter (fitted), turned to match the design; a Print edge guide shows the 6 mm line.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_certificate_designer_more.py`::test_a_pdf_proof_on_a4_or_letter
+- **Tests changed:** none.

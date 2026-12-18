@@ -11,6 +11,7 @@ import base64
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -137,10 +138,23 @@ def test_the_editor_works_in_a_browser_page(host, tmp_path):
     run = subprocess.run(['node', str(ROOT / 'tests/js/designer_smoke.js'), str(page), str(out)],
                          capture_output=True, text=True, timeout=120, env=dict(os.environ))
     log = run.stdout
-    assert 'objects after classic 12' in log, log + run.stderr[-2000:]
+    # 13 since UPG-547: the templates carry the QR code too
+    assert 'objects after classic 13' in log, log + run.stderr[-2000:]
     assert 'filters [ \'Grayscale\' ]' in log and 'shadow true' in log and 'merged group' in log
     assert 'preview label 1 of' in log
     payload = json.loads(out.read_text())
     assert set(payload['boxes']) == {'name', 'team'}
+    # UPG-543..556: logo clean-up, the logo's colours, arrange, templates, the QR code
+    assert 'bg removed true true' in log and 'palette chips 2' in log
+    assert 'logo colours ["#1d4ed8","#e0a800"]' in log
+    assert 'tool restore bar shown true' in log and 'restored corner true' in log and 'erased middle true' in log
+    assert 'tool after done null' in log and 'theme primary #1d4ed8' in log
+    assert 'aligned tops 100,100,100' in log
+    gaps = re.search(r'spread gaps (-?\d+) (-?\d+)', log)
+    assert gaps and abs(int(gaps.group(1)) - int(gaps.group(2))) <= 1
+    templates = re.search(r'templates (.*)', log).group(1).split()
+    assert len(templates) == 10 and all(t.endswith(':name+qr') for t in templates), templates
+    assert payload['qrBox'] == {'x': 5.34, 'y': 75.57, 'size': 7.36}
+    assert 'Saved at' in log and 'issue link /x false' in log
     resp = h['owner'].post(f'/certificates/events/{event_id}/designer', json=payload)
     assert resp.status_code == 200, resp.get_json()

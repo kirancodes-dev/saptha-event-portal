@@ -3,7 +3,10 @@
  * jsdom with node-canvas: the classic layout, a picture cropped, made black
  * and white and given a shadow, a Team placeholder, two shapes merged and the
  * merge undone, the layers list, the preview with each person's name, and
- * Save. Writes what Save would send. Run by tests/test_certificate_designer.py
+ * Save. Since UPG-543..556 also: a logo's white box removed, the eraser and
+ * restore brush, the logo's colours used on the design, align and spread,
+ * every template, the QR code moved, and the QR box in what Save sends.
+ * Writes what Save would send. Run by tests/test_certificate_designer.py
  * when NODE_PATH has jsdom and canvas (npm i jsdom@22 canvas@3).
  *   node tests/js/designer_smoke.js page.html payload.json
  */
@@ -54,12 +57,79 @@ w.fabric.Image.fromURL(url, function (img) {
     q('[data-act="preview"]').click();
     console.log('preview label', q('[data-person-label]').textContent);
     q('[data-act="preview"]').click();
-    q('[data-act="save"]').click();
+    cleanup(() => {
+      q('[data-act="save"]').click();
     setTimeout(() => {
       if (!saved) { console.log('NO SAVE', q('[data-status]').textContent); process.exit(1); }
       fs.writeFileSync(process.argv[3], saved);
       const p = JSON.parse(saved); console.log('boxes', JSON.stringify(p.boxes)); console.log('page', p.page.slice(0, 30), p.page.length);
+      console.log('qrBox', JSON.stringify(p.qrBox));
+      console.log('status', q('[data-status]').textContent);
+      console.log('issue link', q('[data-issue-link]').getAttribute('href'), q('[data-issue-link]').classList.contains('disabled'));
       process.exit(0);
     }, 300);
+    });
   }, 300);
 });
+
+// UPG-543..556: logo clean-up, colours, arrange, templates and the QR code
+function cleanup(done) {
+  const q = s => w.document.querySelector(s);
+  const alpha = (img, x, y) => img._seWork.getContext('2d').getImageData(x, y, 1, 1).data[3];
+  const logo = createCanvas(120, 80); const lg = logo.getContext('2d');
+  lg.fillStyle = '#ffffff'; lg.fillRect(0, 0, 120, 80);
+  lg.fillStyle = '#1d4ed8'; lg.fillRect(30, 20, 40, 40);
+  lg.fillStyle = '#e0a800'; lg.fillRect(74, 20, 16, 40);
+  w.fabric.Image.fromURL(logo.toDataURL('image/png'), function (img) {
+    img.set({ left: 420, top: 520, seName: 'Club logo' }); c.add(img); c.setActiveObject(img); c.fire('selection:created', { selected: [img] });
+    q('[data-act="remove-bg"]').click();
+    console.log('bg removed', alpha(img, 2, 2) === 0, alpha(img, 50, 40) === 255);
+    console.log('logo colours', JSON.stringify(D.logoColours(img)));
+    console.log('palette chips', w.document.querySelectorAll('[data-logo-palette] .cdz-chip').length);
+    // the restore brush paints the corner back, the eraser takes the middle out
+    q('[data-act="restore"]').click();
+    console.log('tool', D.tool(), 'bar shown', !q('[data-brush-bar]').hidden);
+    const p0 = img.getPointByOrigin('left', 'top');
+    D.brushStroke([[p0.x + 3, p0.y + 3], [p0.x + 6, p0.y + 6]]);
+    console.log('restored corner', alpha(img, 3, 3) > 0);
+    q('[data-act="erase"]').click();
+    D.brushStroke([[p0.x + 50, p0.y + 40], [p0.x + 52, p0.y + 40]]);
+    console.log('erased middle', alpha(img, 50, 40) < 255);
+    q('[data-act="tool-done"]').click();
+    console.log('tool after done', D.tool());
+    // the logo's colours on the design
+    q('[data-act="theme-from-logo"]').click();
+    const heading = c.getObjects().find(o => o.seRole === 'primary' && o.type === 'textbox');
+    console.log('theme primary', heading ? heading.fill : 'none', 'brand', JSON.stringify(D.brand()));
+    // align and spread three shapes
+    const shapes = ['rect', 'circle', 'star'].map(k => { q('[data-act="' + k + '"]').click(); return c.getActiveObject(); });
+    shapes[0].set({ left: 100, top: 100 }); shapes[1].set({ left: 300, top: 200 }); shapes[2].set({ left: 700, top: 300 });
+    shapes.forEach(s => s.setCoords());
+    c.setActiveObject(new w.fabric.ActiveSelection(shapes, { canvas: c }));
+    q('[data-act="align"][data-how="top"]').click();
+    c.discardActiveObject();
+    console.log('aligned tops', shapes.map(s => Math.round(s.getBoundingRect(true, true).top)).join(','));
+    c.setActiveObject(new w.fabric.ActiveSelection(shapes, { canvas: c }));
+    q('[data-act="distribute"][data-axis="h"]').click();
+    c.discardActiveObject();
+    const b = shapes.map(s => s.getBoundingRect(true, true));
+    console.log('spread gaps', Math.round(b[1].left - (b[0].left + b[0].width)), Math.round(b[2].left - (b[1].left + b[1].width)));
+    shapes.forEach(s => c.remove(s));
+    // every template builds and keeps the Name placeholder and the QR code
+    const counts = D.templates.filter(t => t !== 'blank').map(t => {
+      D.template(t);
+      const objs = c.getObjects();
+      return t + ':' + (objs.some(o => o.seField === 'name') ? 'name' : '-') + (objs.some(o => o.seQr) ? '+qr' : '');
+    });
+    console.log('templates', counts.join(' '));
+    q('[data-act="undo"]').click();
+    setTimeout(() => {
+      D.template('classic');
+      w.document.querySelector('[data-act="placeholder"][data-field="team"]').click();
+      const qr = c.getObjects().find(o => o.seQr);
+      qr.set({ left: 60, top: 600 }); qr.setCoords();
+      console.log('qr moved', JSON.stringify(D.qrBox()));
+      done();
+    }, 200);
+  });
+}

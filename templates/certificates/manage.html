@@ -120,7 +120,7 @@
                         <span class="cd-handle" data-handle aria-hidden="true"></span>
                     </div>
                     {% endfor %}
-                    <div class="cd-qr" id="cdQr" title="Certificate number and QR code"></div>
+                    <div class="cd-qr" id="cdQr" title="Certificate number and QR code"{% if design.qr.box %} data-x="{{ design.qr.box.x }}" data-y="{{ design.qr.box.y }}" data-size="{{ design.qr.box.size }}"{% endif %}></div>
                 </div>
                 <p class="small text-muted mt-1 mb-0">The preview uses the longest registered name: <strong>{{ sample_values.name }}</strong>.
                     A name too wide for its box shrinks, then goes onto two lines.</p>
@@ -162,8 +162,9 @@
                     <div class="mb-2">
                         <label class="form-label small mb-0" for="qr_corner">Certificate number and QR code</label>
                         <select class="form-select form-select-sm" id="qr_corner" name="qr_corner">
+                            {% if design.qr.box %}<option value="box" selected>Where you put it in the designer</option>{% endif %}
                             {% for c, label in (('br', 'Bottom right'), ('bl', 'Bottom left'), ('tr', 'Top right'), ('tl', 'Top left')) %}
-                            <option value="{{ c }}" {% if design.qr.corner == c %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                            <option value="{{ c }}" {% if design.qr.corner == c and not design.qr.box %}selected{% endif %}>{{ label }}</option>{% endfor %}
                         </select>
                     </div>
                     <button type="submit" class="btn btn-primary w-100">Save placement</button>

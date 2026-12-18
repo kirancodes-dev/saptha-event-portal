@@ -313,6 +313,20 @@ def qr_box(corner: str, W: float, H: float) -> tuple:
     return x, y
 
 
+def qr_place(qr: dict, W: float, H: float) -> tuple:
+    """(x, y, side) of the QR code in points from the page's bottom left: where
+    it was put in the designer (UPG-553), else the chosen corner at QR_SIZE."""
+    box = qr.get('box') if isinstance(qr, dict) else None
+    if isinstance(box, dict):
+        try:
+            side = W * float(box['size']) / 100
+            return W * float(box['x']) / 100, H - H * float(box['y']) / 100 - side, side
+        except (KeyError, TypeError, ValueError):
+            pass
+    x, y = qr_box((qr or {}).get('corner') or 'br', W, H)
+    return x, y, QR_SIZE
+
+
 def render_design(*, number: str, name: str, data: dict, design: dict, image: bytes, verify_url: str) -> bytes:
     """A certificate on the organiser's own design (UPG-206): the design full
     page, the name (and any other boxes switched on) where the organiser
@@ -346,14 +360,14 @@ def render_design(*, number: str, name: str, data: dict, design: dict, image: by
             draw_text(c, x, first - gap * i, line, size, bold=bold, align=align,
                       color=_color(str(box.get('color') or ''), '#1a1a1a'))
 
-    qx, qy = qr_box((design.get('qr') or {}).get('corner') or 'br', W, H)
+    qx, qy, qs = qr_place(design.get('qr') or {}, W, H)
     label = f'No. {number}'
-    size = fit_size(label, QR_SIZE + 2 * QR_MARGIN - 8, 7, minimum=5, bold=False)
-    half = max(QR_SIZE, text_width(label, size)) / 2 + 3
+    size = fit_size(label, qs + 2 * QR_MARGIN - 8, 7 * qs / QR_SIZE, minimum=5, bold=False)
+    half = max(qs, text_width(label, size)) / 2 + 3
     c.setFillColor(HexColor('#ffffff'))
-    c.rect(qx + QR_SIZE / 2 - half, qy - 12, 2 * half, QR_SIZE + 15, fill=1, stroke=0)
-    c.drawImage(_qr(verify_url), qx, qy, width=QR_SIZE, height=QR_SIZE)
-    draw_text(c, qx + QR_SIZE / 2, qy - 9, label, size, color=HexColor('#333a4d'))
+    c.rect(qx + qs / 2 - half, qy - size - 5, 2 * half, qs + size + 8, fill=1, stroke=0)
+    c.drawImage(_qr(verify_url), qx, qy, width=qs, height=qs)
+    draw_text(c, qx + qs / 2, qy - size - 2, label, size, color=HexColor('#333a4d'))
     c.showPage()
     c.save()
     return buf.getvalue()

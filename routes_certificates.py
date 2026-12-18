@@ -104,7 +104,9 @@ def _sample_values(event):
     longest = max(people, key=lambda p: len(p['name'] or ''), default=None)
     pick = (lambda k: max((str(p.get(k) or '') for p in people), key=len, default='') or design.SAMPLES[k])
     return {'name': longest['name'] if longest else SAMPLE['name'], 'team': pick('team'), 'usn': pick('usn'),
-            'college': pick('institution') if any(p.get('institution') for p in people) else design.SAMPLES['college']}
+            'college': pick('institution') if any(p.get('institution') for p in people) else design.SAMPLES['college'],
+            'event': event.get('title') or design.SAMPLES['event'],
+            'date': design.date_text(event) or design.SAMPLES['date']}
 
 
 def _can(event, permission):
@@ -308,9 +310,13 @@ def designer(event_id):
     import services_certificate_design as design
     import services_certificates as certs
     event = _event_or_abort(event_id, 'edit_event')
-    people = [design.values(p.get('name') or '', p) for p in certs.registered_people(db, event_id)[:500]]
+    about = {'event_title': event.get('title') or '', 'date': event.get('date') or '',
+             'end_date': event.get('end_date') or ''}
+    people = [design.values(p.get('name') or '', dict(p, **about))
+              for p in certs.registered_people(db, event_id)[:500]]
+    meta = event.get(design.LAYOUT_FIELD) or {}
     return render_template('certificates/designer.html', event=event, people=people,
-                           has_layout=bool((event.get(design.LAYOUT_FIELD) or {}).get('layout_key')),
+                           has_layout=bool(meta.get('layout_key')), saved_at=meta.get('saved_at') or '',
                            has_design=design.get(event) is not None, labels=design.LABELS,
                            samples=_sample_values(event))
 
@@ -318,14 +324,58 @@ def designer(event_id):
 @certificates_bp.route('/events/<event_id>/designer/layout.json')
 @login_required
 def designer_layout(event_id):
+    """The layout last saved, or ?version=<id> for an earlier one (UPG-555)."""
     import services_certificate_design as design
     event = _event_or_abort(event_id, 'edit_event')
-    layout = design.saved_layout(event)
+    layout = design.saved_layout(event, str(request.args.get('version') or '')[:64])
     if layout is None:
         abort(404)
     resp = jsonify(layout)
     resp.headers['Cache-Control'] = 'private, no-store'
     return resp
+
+
+@certificates_bp.route('/events/<event_id>/designer/versions.json')
+@login_required
+def designer_versions(event_id):
+    """The designs saved from the designer, newest first (UPG-555)."""
+    import services_certificate_design as design
+    event = _event_or_abort(event_id, 'edit_event')
+    out = [{'id': v['id'], 'saved_at': v.get('saved_at', ''), 'saved_by': _name_of(v.get('saved_by', ''))}
+           for v in design.versions(event)]
+    resp = jsonify(versions=out)
+    resp.headers['Cache-Control'] = 'private, no-store'
+    return resp
+
+
+def _name_of(user_id: str) -> str:
+    """Who saved a version: their name, else the account id."""
+    if not user_id:
+        return ''
+    try:
+        doc = db.collection('users').document(user_id).get()
+        return ((doc.to_dict() or {}).get('name') if doc.exists else '') or user_id
+    except Exception:
+        return user_id
+
+
+@certificates_bp.route('/events/<event_id>/designer/proof.pdf', methods=['POST'])
+@login_required
+def designer_proof(event_id):
+    """The page as it looks in the designer, as a PDF to print and check (UPG-556):
+    A4 edge to edge, or with a print-safe margin, or fitted on US Letter."""
+    import services_certificate_design as design
+    _event_or_abort(event_id, 'edit_event')
+    if (request.content_length or 0) > 20 * 1024 * 1024:
+        return jsonify(ok=False, error="The page is too large to export."), 413
+    body = request.get_json(silent=True) or {}
+    try:
+        pdf = design.proof_pdf(body.get('page'), str(body.get('paper') or 'a4'), bool(body.get('margin')))
+    except design.DesignError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    return Response(pdf, mimetype='application/pdf',
+                    headers={'Cache-Control': 'private, no-store',
+                             'Content-Disposition': 'attachment; filename="certificate-proof.pdf"'})
 
 
 @certificates_bp.route('/events/<event_id>/designer', methods=['POST'])

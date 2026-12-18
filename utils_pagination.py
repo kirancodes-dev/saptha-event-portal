@@ -115,7 +115,11 @@ ENDED_STATUSES = ('completed', 'certified', 'archived')
 
 def filter_events(events, q: str = '', status: str = ''):
     """Dashboard event lists: search title, venue and category; `status` is
-    'active' (not ended or cancelled), 'completed' (ended), or an exact status."""
+    'active' (not ended or cancelled), 'completed' (ended), 'all' or '' (every
+    event), or an exact status."""
+    if status == 'all':
+        status = ''
+
     def keep(e):
         st = str((e.get('status') if isinstance(e, dict) else getattr(e, 'status', '')) or '').lower()
         if status == 'active' and (st in ENDED_STATUSES or st == 'cancelled'):
@@ -128,8 +132,10 @@ def filter_events(events, q: str = '', status: str = ''):
     return [e for e in events if keep(e)]
 
 
-def paginate_events(events) -> Page:
-    """Search (?q=), status filter (?status=) and page a dashboard's events."""
-    status = (request.args.get('status') or '').strip().lower()
+def paginate_events(events, default_status: str = '') -> Page:
+    """Search (?q=), status filter (?status=) and page a dashboard's events.
+    `default_status` applies when the URL names none (the SPOC console opens
+    on the events still to run, UPG-558)."""
+    status = (request.args.get('status') or '').strip().lower() or default_status
     q = page_args()[2]
     return paginate_items(filter_events(events, q, status))

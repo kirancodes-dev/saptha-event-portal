@@ -3,7 +3,7 @@
 {% set app_active = 'dashboard' %}
 {% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
 {% set hide_page_head = true %}
-{% set app_cta = ('/spoc/create_event', 'fa-plus', 'Create event') %}
+{#- UPG-558: no Create event button in the bar or on the page; it is in the ⋮ menu -#}
 {% block title %}Club SPOC console{% endblock %}
 {% block extra_css %}
 <style>
@@ -1172,6 +1172,42 @@ h1, h2, h3, h4, h5, h6 {
     border-radius: 3px;
     box-shadow: 0 1px 0 rgba(0,0,0,0.1);
   }
+/* UPG-558: the Home panel. One card of what's coming up, then folded sections */
+.home-head h1 { font-family: var(--font-heading); font-weight: 800; color: var(--ink-900); }
+.home-head p { font-size: 13px; }
+.home-card { background: var(--bg-card); border: 1px solid var(--ink-200); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow-xs); }
+.home-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.home-h { font-family: var(--font-heading); font-size: 15px; font-weight: 700; color: var(--ink-900); margin: 0; }
+.home-list { list-style: none; margin: 0; padding: 0; }
+.home-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--ink-100); }
+.home-row:first-child { border-top: 0; }
+.home-row-main { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 4px 6px; margin: -4px -6px; border-radius: var(--radius-sm); color: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-height: 44px; }
+.home-row-main:hover, .home-row-main:focus-visible { background: var(--ink-50); }
+.home-row-title { font-weight: 700; color: var(--ink-900); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; color: var(--ink-500); }
+.home-chip { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--ink-100); color: var(--ink-700, var(--ink-900)); }
+.home-chip--draft { background: #fef3c7; color: #92400e; }
+.home-chip--open { background: #dcfce7; color: #166534; }
+.home-chip--closed { background: #e0e7ff; color: #3730a3; }
+.home-chip--day { background: #fee2e2; color: #991b1b; }
+.home-row-action { white-space: nowrap; min-height: 36px; display: inline-flex; align-items: center; }
+.home-fold { background: var(--bg-card); border: 1px solid var(--ink-200); border-radius: var(--radius); box-shadow: var(--shadow-xs); }
+.home-fold > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 14px 18px; font-weight: 700; font-size: 14px; color: var(--ink-900); min-height: 48px; }
+.home-fold > summary::-webkit-details-marker { display: none; }
+.home-fold > summary::after { content: "\f078"; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 11px; color: var(--ink-500); margin-left: auto; transition: transform var(--t); }
+.home-fold[open] > summary::after { transform: rotate(180deg); }
+.home-fold > summary i { color: var(--brand-gold); margin-right: 6px; }
+.home-fold-hint { font-weight: 500; font-size: 12px; color: var(--ink-500); }
+.home-fold-body { padding: 0 18px 18px; }
+.home-fold-body .stats-grid { margin-bottom: 16px; }
+[data-theme="dark"] .home-chip--draft { background: #3b2a07; color: #fcd34d; }
+[data-theme="dark"] .home-chip--open { background: #0c2e1a; color: #86efac; }
+[data-theme="dark"] .home-chip--closed { background: #1e1b4b; color: #c7d2fe; }
+[data-theme="dark"] .home-chip--day { background: #3b0d0d; color: #fca5a5; }
+@media (max-width: 575.98px) {
+  .home-row { flex-wrap: wrap; }
+  .home-row-action { width: 100%; justify-content: center; }
+}
 </style>
 {% endblock %}
 {% block content %}
@@ -1202,8 +1238,9 @@ h1, h2, h3, h4, h5, h6 {
 
       {# Filters and search run on the server and stay in the URL (UPG-19) #}
       <div class="filter-pills-row">
-        {% for value, label in [('', 'All'), ('active', 'Active'), ('completed', 'Ended')] %}
-        <a class="filter-pill-btn {% if status_filter == value %}active{% endif %}" style="text-decoration:none;"
+        {#- UPG-558: opens on the events still to run; ended and all are a tap away -#}
+        {% for value, label in [('', 'Coming up'), ('completed', 'Ended'), ('all', 'All')] %}
+        <a class="filter-pill-btn{% if status_filter == value or (value == '' and status_filter == 'active') %} active{% endif %}" data-filter="{{ value or 'active' }}" style="text-decoration:none;"
            href="/spoc/dashboard?status={{ value|urlencode }}{% if page.q %}&q={{ page.q|urlencode }}{% endif %}">{{ label }}</a>
         {% endfor %}
       </div>
@@ -1211,10 +1248,10 @@ h1, h2, h3, h4, h5, h6 {
       <div class="sidebar-events-list">
         <!-- Persistent Global Dashboard toggle card -->
         <div class="global-control-card active" id="tour-global-btn" data-h-click="spoc/dashboard:6">
-          <i class="fas fa-chart-line global-card-icon"></i>
+          <i class="fas fa-house global-card-icon" aria-hidden="true"></i>
           <div style="flex:1;">
-            <div style="font-weight:700; font-size:13px; line-height:1.2;">Global Overview</div>
-            <div style="font-size:10px; opacity:0.8; font-weight:500;">Aggregated statistics &amp; layouts</div>
+            <div style="font-weight:700; font-size:13px; line-height:1.2;">Home</div>
+            <div style="font-size:10px; opacity:0.8; font-weight:500;">What needs you, and your numbers</div>
           </div>
           <i class="fas fa-chevron-right fa-xs"></i>
         </div>
@@ -1236,15 +1273,15 @@ h1, h2, h3, h4, h5, h6 {
                 <div class="sidebar-event-fill" style="width: {{ fill_pct }}%;"></div>
               </div>
               <div class="sidebar-event-count">{{ rc }}{% if max_p > 0 %}/{{ max_p }}{% endif %}</div>
-              <span class="badge {{ 'bg-success' if event.status == 'active' else 'bg-secondary' }}" style="font-size: 9px; padding: 2px 6px;">
-                {{ event.status | capitalize }}
+              <span class="badge {{ 'bg-success' if event.status in ('active', 'registration_open', 'in_progress') else ('bg-warning text-dark' if event.status in ('draft', 'published', 'pending_approval') else 'bg-secondary') }}" style="font-size: 9px; padding: 2px 6px;">
+                {{ (event.status or '') | replace('_', ' ') | capitalize }}
               </span>
             </div>
           </div>
           {% endfor %}
           {% include "includes/pagination.html" %}
         {% else %}
-          <div class="text-center py-4 text-muted small">{% if page.q or status_filter %}No events match.{% else %}No events created yet.{% endif %}</div>
+          <div class="text-center py-4 text-muted small">{% if page.q or status_filter not in ('', 'active') %}No events match.{% elif ended_count %}Nothing coming up. <a href="/spoc/dashboard?status=completed">See ended events</a>{% else %}No events created yet.{% endif %}</div>
         {% endif %}
       </div>
     </div>
@@ -1252,115 +1289,121 @@ h1, h2, h3, h4, h5, h6 {
     <!-- RIGHT COLUMN: DETAILS COMMAND CENTER -->
     <div class="detail-column">
       
-      <!-- Panel 1: Global Overview Panel -->
-      <div id="global-panel" class="event-detail-panel-container">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-          <div>
-            <h1 class="h4 mb-1" id="page-title">{{ session.get('name', 'SPOC') }}'s console</h1>
-            <p class="text-muted mb-0" style="font-size:13px;">{{ category }} Division · {{ events | length }} event{{ 's' if events | length != 1 }}</p>
-          </div>
-          <a href="/spoc/create_event" class="btn btn-primary">
-            <i class="fas fa-plus" aria-hidden="true"></i> Create event
-          </a>
+      <!-- Panel 1: Home (UPG-558). What needs the SPOC now comes first; the numbers,
+           charts, announcements and activity fold away under it. Create event is in the ⋮ menu. -->
+      <div id="global-panel" class="event-detail-panel-container" data-home>
+        <div class="home-head mb-3">
+          <h1 class="h4 mb-1" id="page-title">{{ greeting }}, {{ session.get('name', 'SPOC') }}</h1>
+          <p class="text-muted mb-0" data-home-summary>{{ category }} · {{ now_count }} coming up{% if ended_count %} · {{ ended_count }} ended{% endif %}</p>
         </div>
-        
-        <!-- STATS GRID -->
-        <div class="stats-grid">
-          <div class="stat-card">
-            <div class="stat-icon si-blue"><i class="fas fa-calendar-alt"></i></div>
-            <div>
-              <div class="stat-label">Total Events</div>
-              <div class="stat-val" id="stat-total-events">{{ stats.total_events }}</div>
-            </div>
+
+        {% set home_view = status_filter in ('', 'active') and not page.q and page.page == 1 %}
+        {% set home_events = page.items[:6] if home_view else [] %}
+        <section class="home-card mb-3" data-home-next aria-labelledby="home-next-title">
+          <div class="home-card-head">
+            <h2 id="home-next-title" class="home-h">{{ 'Coming up' if home_view else 'Your events' }}</h2>
+            {% if home_view and now_count > home_events | length %}<span class="text-muted small">The next {{ home_events | length }} of {{ now_count }}. The rest are in the list.</span>{% endif %}
           </div>
-          <div class="stat-card">
-            <div class="stat-icon si-green"><i class="fas fa-users"></i></div>
-            <div>
-              <div class="stat-label">Registrations</div>
-              <div class="stat-val" id="stat-total-regs">{{ stats.total_regs }}</div>
+          {% if home_events %}
+          <ul class="home-list">
+            {% for event in home_events %}
+            {% set pn = event.panel or {} %}
+            {% set step = pn.steps[0] if pn.steps else none %}
+            <li class="home-row" data-home-row>
+              <button type="button" class="home-row-main" data-h-click="spoc/dashboard:7" data-h-a0="{{ event.id }}">
+                <span class="home-row-title">{{ event.title }}</span>
+                <span class="home-row-meta">
+                  <span class="home-chip home-chip--{{ pn.stage or 'open' }}">{{ pn.stage_title or ((event.status or '') | replace('_', ' ') | capitalize) }}</span>
+                  <span>{{ event.date | default('Date not set', true) }} · {{ event.registration_count | default(0) }} registered{% if pn.waiting %} · {{ pn.waiting }} waiting{% endif %}</span>
+                </span>
+              </button>
+              {% if step %}<a href="{{ step[1] }}" class="btn btn-sm btn-outline-primary home-row-action" title="{{ step[2] }}">{{ 'Registrations & Waitlist' if step[1] == '/coordinator/registrations/' ~ event.id else step[0] }}</a>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          {% elif not home_view %}
+          <p class="text-muted mb-0">Pick an event in the list to open it.</p>
+          {% elif events %}
+          <p class="text-muted mb-0">Nothing coming up. <a href="/spoc/dashboard?status=completed">See ended events</a>, or start a new one from the <i class="fas fa-ellipsis-vertical" aria-hidden="true"></i><span class="visually-hidden">menu</span> menu.</p>
+          {% else %}
+          <p class="mb-0">You have no events yet. <a href="/spoc/create_event" class="fw-semibold">Create your first event</a>.</p>
+          {% endif %}
+        </section>
+
+        <details class="home-fold mb-3" data-home-numbers>
+          <summary>
+            <span><i class="fas fa-chart-column" aria-hidden="true"></i> Numbers and charts</span>
+            <span class="home-fold-hint">{{ stats.total_events }} events · {{ stats.total_regs }} registered · {{ stats.present_count | default(0) }} attended</span>
+          </summary>
+          <div class="home-fold-body">
+            <div class="d-flex justify-content-end mb-2">
+              <span id="stats-refresh-badge" title="Numbers refresh every 30 seconds" class="small text-muted"><i class="fas fa-sync-alt fa-xs" id="stats-sync-icon" aria-hidden="true"></i> Live</span>
             </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-icon si-orange"><i class="fas fa-user-check"></i></div>
-            <div>
-              <div class="stat-label">Attendance</div>
-              <div class="stat-val" id="stat-present">{{ stats.present_count | default(0) }}</div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-icon si-green">
-              <i class="fas fa-rupee-sign"></i>
-            </div>
-            <div>
-              <div class="stat-label">Revenue</div>
-              <div class="stat-val" style="font-size:20px;">₹{{ "{:,.0f}".format((stats.total_revenue | default(0)) | float) }}</div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-icon si-purple"><i class="fas fa-user-tie"></i></div>
-            <div>
-              <div class="stat-label">Staff Assigned</div>
-              <div class="stat-val">{{ stats.staff_count | default(0) }}</div>
-            </div>
-          </div>
-          <div class="stat-card" style="position:relative;">
-            <div class="stat-icon si-cyan">
-              <i class="fas fa-tag"></i>
-            </div>
-            <div>
-              <div class="stat-label">Division</div>
-              <div class="stat-val" style="font-size:16px;">{{ category }}</div>
-            </div>
-            <span id="stats-refresh-badge" title="Stats auto-refresh every 30 s"
-                  style="position:absolute;top:10px;right:12px;font-size:10px;color:var(--ink-500);display:flex;align-items:center;gap:3px;">
-              <i class="fas fa-sync-alt fa-xs" id="stats-sync-icon"></i> Live
-            </span>
-          </div>
-        </div>
-        
-        <!-- CHARTS ROW (ECharts, UPG-83; the full picture is on /spoc/analytics) -->
-        {% if events %}
-        <div class="row g-4 mb-4">
-          <div class="col-lg-7">
-            <div class="chart-card h-100">
-              <div class="d-flex justify-content-between align-items-center gap-2">
-                <div class="chart-title mb-0"><i class="fas fa-chart-bar" style="color:var(--brand-gold);" aria-hidden="true"></i> Registrations per event</div>
-                <a href="/spoc/analytics" class="small fw-semibold">Full analytics <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+            <div class="stats-grid">
+              <div class="stat-card">
+                <div class="stat-icon si-blue"><i class="fas fa-calendar-alt"></i></div>
+                <div>
+                  <div class="stat-label">Total Events</div>
+                  <div class="stat-val" id="stat-total-events">{{ stats.total_events }}</div>
+                </div>
               </div>
-              <div id="regChart" style="height:300px" role="img" aria-label="Registrations per event, split into attended, no-show, not held yet and other"></div>
+              <div class="stat-card">
+                <div class="stat-icon si-green"><i class="fas fa-users"></i></div>
+                <div>
+                  <div class="stat-label">Registrations</div>
+                  <div class="stat-val" id="stat-total-regs">{{ stats.total_regs }}</div>
+                </div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-icon si-orange"><i class="fas fa-user-check"></i></div>
+                <div>
+                  <div class="stat-label">Attendance</div>
+                  <div class="stat-val" id="stat-present">{{ stats.present_count | default(0) }}</div>
+                </div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-icon si-green">
+                  <i class="fas fa-rupee-sign"></i>
+                </div>
+                <div>
+                  <div class="stat-label">Revenue</div>
+                  <div class="stat-val" style="font-size:20px;">₹{{ "{:,.0f}".format((stats.total_revenue | default(0)) | float) }}</div>
+                </div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-icon si-purple"><i class="fas fa-user-tie"></i></div>
+                <div>
+                  <div class="stat-label">Staff Assigned</div>
+                  <div class="stat-val">{{ stats.staff_count | default(0) }}</div>
+                </div>
+              </div>
             </div>
-          </div>
-          <div class="col-lg-5">
-            <div class="chart-card h-100">
-              <div class="chart-title"><i class="fas fa-user-check" style="color:var(--brand-gold);" aria-hidden="true"></i> Attendance overview</div>
-              <div id="attChart" style="height:300px" role="img" aria-label="All registrations: attended, no-show, not held yet and other"></div>
+            {% if events %}
+            <div class="row g-3">
+              <div class="col-lg-7">
+                <div class="chart-card h-100">
+                  <div class="d-flex justify-content-between align-items-center gap-2">
+                    <div class="chart-title mb-0"><i class="fas fa-chart-bar" style="color:var(--brand-gold);" aria-hidden="true"></i> Registrations per event</div>
+                    <a href="/spoc/analytics" class="small fw-semibold">Full analytics <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+                  </div>
+                  <div id="regChart" style="height:300px" role="img" aria-label="Registrations per event, split into attended, no-show, not held yet and other"></div>
+                </div>
+              </div>
+              <div class="col-lg-5">
+                <div class="chart-card h-100">
+                  <div class="chart-title"><i class="fas fa-user-check" style="color:var(--brand-gold);" aria-hidden="true"></i> Attendance overview</div>
+                  <div id="attChart" style="height:300px" role="img" aria-label="All registrations: attended, no-show, not held yet and other"></div>
+                </div>
+              </div>
             </div>
+            {% endif %}
           </div>
-        </div>
-        {% endif %}
-        
-        <!-- LIVE ACTIVITY FEED -->
-        <div class="card p-4 mb-4" style="border-radius: var(--radius); background: var(--bg-card); border: 1px solid var(--ink-200);">
-          <div class="d-flex justify-content-between align-items-center mb-3">
-            <h6 class="fw-bold mb-0" style="font-size: 14px; color: var(--ink-900);">
-              <i class="fas fa-satellite-dish me-2 text-primary anim-pulse"></i>Live Activity Feed
-            </h6>
-            <span class="badge bg-primary" style="font-size: 9px;" id="activity-sync-badge">Auto-sync Active</span>
-          </div>
-          <div class="activity-timeline" id="live-activity-feed">
-            <div class="text-center py-3 text-muted small"><i class="fas fa-spinner fa-spin me-2"></i>Loading live events...</div>
-          </div>
-        </div>
-        
+        </details>
 
         {% if events %}
-        <!-- Live Announcement Panel -->
-        <div class="ev-table-card">
-          <div class="ev-table-header" style="background: linear-gradient(135deg, var(--brand-navy), var(--snpsu-blue-dark)); border-bottom: 1px solid rgba(255, 255, 255, 0.1);">
-            <h6><i class="fas fa-bullhorn me-2"></i>Post Live Announcement</h6>
-            <span style="font-size:12px;color:rgba(255,255,255,.6);">Appears instantly on participant dashboards</span>
-          </div>
-          <div style="padding:20px;">
+        <details class="home-fold mb-3" data-home-announce>
+          <summary><span><i class="fas fa-bullhorn" aria-hidden="true"></i> Post an announcement</span><span class="home-fold-hint">Shows at once on participants' dashboards</span></summary>
+          <div class="home-fold-body">
             <form method="POST" action="/spoc/announce/{{ events[0].id }}" id="ann-form">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <div class="d-flex gap-2 flex-wrap align-items-end">
@@ -1392,8 +1435,17 @@ h1, h2, h3, h4, h5, h6 {
               </div>
             </form>
           </div>
-        </div>
+        </details>
         {% endif %}
+
+        <details class="home-fold mb-3" data-home-activity>
+          <summary><span><i class="fas fa-satellite-dish" aria-hidden="true"></i> Recent activity</span><span class="home-fold-hint" id="activity-sync-badge">Registrations and check-ins</span></summary>
+          <div class="home-fold-body">
+            <div class="activity-timeline" id="live-activity-feed">
+              <div class="text-center py-3 text-muted small"><i class="fas fa-spinner fa-spin me-2"></i>Loading recent activity…</div>
+            </div>
+          </div>
+        </details>
       </div>
 
       <!-- Panel 2: Single Event Detailed Panel Command Center Loop -->

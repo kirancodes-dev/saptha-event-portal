@@ -115,14 +115,24 @@ def dashboard():
     import datetime
     last_updated = datetime.datetime.now().strftime('%d/%m/%Y  %I:%M %p')
 
-    from utils_pagination import paginate_events
+    from utils_pagination import paginate_events, filter_events
     import services_spoc_panel
+    # UPG-558: the console opens on the events still to run, soonest first;
+    # ended ones are a tap away, newest first
+    status_filter = (request.args.get('status') or '').strip().lower()
+    events.sort(key=lambda e: (not str(e.get('date') or ''), str(e.get('date') or '')))
+    if status_filter == 'completed':
+        events.reverse()
+    ist_hour = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=5, minutes=30)).hour
     return render_template(
         'spoc/dashboard.html',
         events=events,
         stage_meaning=services_spoc_panel.MEANING,      # under each "Advance to" button (UPG-253)
-        page=paginate_events(events),   # sidebar and event panels: 25 a page; stats use every event (UPG-19)
-        status_filter=(request.args.get('status') or '').strip().lower(),
+        page=paginate_events(events, default_status='active'),   # sidebar and panels: 25 a page; stats use every event (UPG-19)
+        status_filter=status_filter,
+        now_count=len(filter_events(events, '', 'active')),
+        ended_count=len(filter_events(events, '', 'completed')),
+        greeting='Good morning' if ist_hour < 12 else ('Good afternoon' if ist_hour < 17 else 'Good evening'),
         stats={
             'total_events':  len(events),
             'total_regs':    total_regs,

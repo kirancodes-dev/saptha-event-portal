@@ -3,8 +3,8 @@
 const tourSteps = [
   {
     element: '#tour-global-btn',
-    title: 'Global Overview Hub',
-    content: 'Click this button to see the cumulative statistics across all your events, active room allocations, and visual charts.'
+    title: 'Home',
+    content: 'Your events coming up and the next step for each. Numbers, charts, announcements and recent activity are folded underneath. Create a new event from the ⋮ menu.'
   },
   {
     element: '#event-search',
@@ -14,7 +14,7 @@ const tourSteps = [
   {
     element: '.filter-pill-btn[data-filter="active"]',
     title: 'Event Filters',
-    content: 'Quickly narrow down your events to view only Active or Completed configurations.'
+    content: 'The list starts with the events still to run. Tap Ended or All to see the rest.'
   },
   {
     element: '.sidebar-event-card',

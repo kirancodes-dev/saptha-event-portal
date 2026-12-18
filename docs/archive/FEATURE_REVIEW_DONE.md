@@ -6270,3 +6270,16 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 - **Acceptance criteria:**
   1. ✅ `tests/test_certificate_designer_more.py`::test_a_pdf_proof_on_a4_or_letter
 - **Tests changed:** none.
+
+#### UPG-558 — The SPOC console opens clean: what's coming up first, the rest folded
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The SPOC's landing page (/spoc/dashboard) showed two Create event buttons, six number tiles, two charts, a live feed, an announcement form and every event the SPOC ever made, ended ones included. The owner called it messy and asked for only the events that need the SPOC, with Create event in the ⋮ menu.
+- **What was built:** The list opens on events still to run (not ended or cancelled), soonest first; Ended (newest first) and All are the other two filters, and the old `?status=active` link still works. Home greets the SPOC by time of day (India time), says how many events are coming up and ended, and lists the next six with their stage ("Registration is open", "Get it ready and publish") and the next step's button. Number tiles (Division moved into the line under the greeting), charts, the announcement form and recent activity are folded sections. Create event is gone from the bar and the page; it is in the ⋮ menu and the quick-actions button. Status badges read "Registration open", not "Registration_open". Empty states point to ended events or to creating the first event.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_home.py`::test_the_list_opens_on_events_still_to_run_soonest_first
+  2. ✅ `tests/test_spoc_home.py`::test_home_lists_whats_coming_up_with_the_next_step_and_folds_the_rest
+  3. ✅ `tests/test_spoc_home.py`::test_create_event_is_in_the_menu_not_on_the_page
+  4. ✅ `tests/test_spoc_home.py`::test_the_empty_states
+  5. ✅ `tests/test_spoc_home.py`::test_the_list_says_the_status_in_plain_words
+- **Tests changed:** `tests/test_spoc_event_panel.py`::test_the_top_row_links_to_registrations_and_the_card_follows_the_stage opens `?status=all` (its ended event is no longer in the opening list); same checks.

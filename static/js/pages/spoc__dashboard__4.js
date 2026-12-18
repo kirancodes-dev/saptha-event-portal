@@ -242,7 +242,7 @@ function buildPaletteCommands() {
     });
     paletteItems.push({
       type: 'context',
-      title: `[${activeTitle}] Show Event Settings`,
+      title: `[${activeTitle}] Show the event's settings`,
       icon: 'fa-cog',
       action: function() {
         var pane = document.getElementById('detail-panel-' + activeEventId);

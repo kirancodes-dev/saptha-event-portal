@@ -124,10 +124,18 @@ def dashboard():
     if status_filter == 'completed':
         events.reverse()
     ist_hour = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=5, minutes=30)).hour
+    # UPG-560: the next events go in the ⋮ menu, so any page can jump to one
+    coming = filter_events(sorted(events, key=lambda e: (not str(e.get('date') or ''), str(e.get('date') or ''))), '', 'active')
+    session['spoc_menu_events'] = [
+        {'id': e.get('id'), 'title': str(e.get('title') or '')[:60], 'date': str(e.get('date') or ''),
+         'badge': (e.get('panel') or {}).get('badge', '')}
+        for e in coming[:8] if e.get('id')]
     return render_template(
         'spoc/dashboard.html',
         events=events,
-        stage_meaning=services_spoc_panel.MEANING,      # under each "Advance to" button (UPG-253)
+        stage_meaning=services_spoc_panel.MEANING,      # under each stage button (UPG-253)
+        stage_action=services_spoc_panel.action_label,  # the button's words (UPG-559)
+        stage_quiet=services_spoc_panel.QUIET,          # back to draft, cancel, archive: under More
         page=paginate_events(events, default_status='active'),   # sidebar and panels: 25 a page; stats use every event (UPG-19)
         status_filter=status_filter,
         now_count=len(filter_events(events, '', 'active')),

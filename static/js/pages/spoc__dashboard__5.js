@@ -2,14 +2,14 @@
    needs no inline script (UPG-25). */
 const tourSteps = [
   {
-    element: '#tour-global-btn',
+    element: '[data-home-next]',
     title: 'Home',
-    content: 'Your events coming up and the next step for each. Numbers, charts, announcements and recent activity are folded underneath. Create a new event from the ⋮ menu.'
+    content: 'Your events, soonest first, with the next step for each. Numbers, charts, announcements and recent activity are folded underneath. Create a new event, or jump to one, from the ⋮ menu.'
   },
   {
     element: '#event-search',
-    title: 'Instant Search',
-    content: 'Type any title, category, or venue to search and filter your events list in real-time as you type.'
+    title: 'Search',
+    content: 'Type a title, category or venue and the list narrows as you type.'
   },
   {
     element: '.filter-pill-btn[data-filter="active"]',
@@ -18,37 +18,37 @@ const tourSteps = [
   },
   {
     element: '.sidebar-event-card',
-    title: 'Master Event Cards',
-    content: 'Select an event from the list to load its dedicated Event Command Center details.'
+    title: 'Open an event',
+    content: 'Tap an event to open it. All events at the top takes you back to this list.'
   },
   {
     element: '#tour-stats-row',
-    title: 'Live Statistics Gauge',
-    content: 'Monitor real-time registrations, present attendees count, revenue, and staff assigned specifically to this event.',
+    title: 'This event in numbers',
+    content: 'Registrations, people checked in, money collected and staff for this event. They update by themselves.',
     requiresEvent: true
   },
   {
     element: '#tour-tabs-nav',
-    title: 'Event Management Tabs',
-    content: 'Switch tabs to access QR scanning, logistical maps, communication tools, judge configurations, and settings.',
+    title: 'The event\'s tabs',
+    content: 'Registrations, the event day, messages, judging and certificates, and settings each have a tab.',
     requiresEvent: true
   },
   {
     element: '.tab-btn[data-tab="logistics"]',
-    title: 'Logistics & QR Scanning',
-    content: 'Manage real-time ticket scanning, venue codes, round qualifications, NFC simulations, and room setups here.',
+    title: 'Event day',
+    content: 'Check people in with their QR ticket, see the venue and run rounds on the day.',
     requiresEvent: true
   },
   {
     element: '.tab-btn[data-tab="certs"]',
-    title: 'Judges & Certifications',
-    content: 'Manage judge rosters, open-hall grading modes, visual certificate templates, and bulk certificate delivery.',
+    title: 'Judging and certificates',
+    content: 'Add judges, see their scores, design the certificate and send certificates when the event is over.',
     requiresEvent: true
   },
   {
     element: '#theme-toggle',
-    title: 'Adaptive Themes',
-    content: 'Toggle between dark and light modes. The dashboard is optimized to remain clear and high-contrast in either setting.'
+    title: 'Light or dark',
+    content: 'Switch between light and dark pages here.'
   }
 ];
 

@@ -102,6 +102,7 @@ function selectEvent(eventId) {
   
   // Update URL hash
   window.location.hash = 'event-' + eventId;
+  window.scrollTo(0, 0);   // one column: start the event at the top (UPG-560)
   
   // Toggle detail view in CSS via class
   const layout = document.querySelector('.dashboard-layout');
@@ -266,13 +267,25 @@ window.addEventListener('DOMContentLoaded', () => {
   const hash = window.location.hash;
   if (hash && hash.startsWith('#event-')) {
     const eventId = hash.replace('#event-', '');
-    selectEvent(eventId);
+    if (document.getElementById('detail-panel-' + eventId)) selectEvent(eventId);
+    else if (window.location.search) window.location.assign('/spoc/dashboard' + hash);  // not in this list
+    else selectGlobalOverview();
   } else {
-    if (window.innerWidth <= 992) {
-      showMasterList();
-    } else {
-      selectGlobalOverview();
-    }
+    selectGlobalOverview();
+  }
+});
+
+// UPG-560: the ⋮ menu's "Your events" links only change the hash when the
+// console is already open, so follow the hash here too.
+window.addEventListener('hashchange', () => {
+  const hash = window.location.hash;
+  if (hash.startsWith('#event-')) {
+    const eventId = hash.replace('#event-', '');
+    if (eventId === activeEventId) return;
+    if (document.getElementById('detail-panel-' + eventId)) selectEvent(eventId);
+    else if (window.location.search) window.location.assign('/spoc/dashboard' + hash);  // not in this list
+  } else if (activeEventId) {
+    selectGlobalOverview();
   }
 });
 

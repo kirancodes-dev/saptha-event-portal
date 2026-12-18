@@ -31,6 +31,63 @@ MEANING = {
     'inactive': "Hidden from participants.",
 }
 
+# UPG-559: what each move's button says, in plain words; a stage of the event's
+# own (a sports workflow's "roster_verification") reads "Move to Roster verification"
+ACTION = {
+    'draft': "Back to draft",
+    'pending_approval': "Send for approval",
+    'published': "Publish the event page",
+    'registration_open': "Open registration",
+    'registration_closed': "Close registration",
+    'in_progress': "Start the event",
+    'evaluation': "Start judging",
+    'completed': "Mark as finished",
+    'certified': "Mark certificates done",
+    'archived': "Archive",
+    'cancelled': "Cancel event",
+    'active': "Make it live",
+    'inactive': "Hide it",
+    'roster_verification': "Check team rosters",
+    'bracket_fixtures_live': "Put the fixtures live",
+    'knockout_rounds': "Start the knockout rounds",
+    'finals': "Start the finals",
+}
+
+# Moves that go back or end the event: under "More", not beside the next step
+QUIET = ('draft', 'cancelled', 'archived', 'inactive')
+
+STATUS_WORDS = {
+    'draft': "Draft", 'pending': "Waiting for approval", 'pending_approval': "Waiting for approval",
+    'changes_requested': "Changes asked for", 'rejected': "Not approved", 'published': "Page published",
+    'registration_open': "Registration open", 'registration_closed': "Registration closed",
+    'in_progress': "Happening now", 'evaluation': "Judging", 'completed': "Finished",
+    'certified': "Certificates done", 'archived': "Archived", 'cancelled': "Cancelled",
+    'active': "Live", 'inactive': "Hidden",
+}
+
+
+def action_label(state: str) -> str:
+    state = str(state or '').strip().lower()
+    return ACTION.get(state) or "Move to " + state.replace('_', ' ').capitalize()
+
+
+def status_badge(event: dict, current: str = '') -> tuple:
+    """(words, tone) for an event's status badge. An event past its last day
+    that is still marked open reads "Event over" (UPG-559)."""
+    status = str(event.get('status') or '').strip().lower()
+    current = current or stage(event)
+    if current == 'after' and status not in ('completed', 'certified', 'archived', 'evaluation'):
+        return "Event over", 'warning'
+    words = STATUS_WORDS.get(status) or status.replace('_', ' ').capitalize() or "Draft"
+    if status in ('registration_open', 'in_progress', 'active'):
+        return words, 'success'
+    if status in ('cancelled', 'rejected'):
+        return words, 'danger'
+    if current == 'draft':
+        return words, 'warning'
+    return words, 'secondary'
+
+
 STAGE_TITLE = {
     'draft': "Get it ready and publish",
     'open': "Registration is open",
@@ -160,5 +217,7 @@ def next_steps(event_id: str, event: dict, current: str) -> list:
 def panel(db, event_id: str, event: dict, regs: list) -> dict:
     """Everything the template needs for one event."""
     current = stage(event)
+    badge, tone = status_badge(event, current)
     return {'stage': current, 'stage_title': STAGE_TITLE[current], 'steps': next_steps(event_id, event, current),
+            'badge': badge, 'tone': tone,
             'kinds': kinds(event), **numbers(db, event_id, event, regs)}

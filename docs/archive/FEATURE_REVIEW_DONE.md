@@ -6283,3 +6283,41 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   4. ✅ `tests/test_spoc_home.py`::test_the_empty_states
   5. ✅ `tests/test_spoc_home.py`::test_the_list_says_the_status_in_plain_words
 - **Tests changed:** `tests/test_spoc_event_panel.py`::test_the_top_row_links_to_registrations_and_the_card_follows_the_stage opens `?status=all` (its ended event is no longer in the opening list); same checks.
+
+#### UPG-559 — Past events read "Event over"; stage buttons in plain words; Cancel event goes quietly under ⋮
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The owner's screenshot showed a badminton event whose date had passed still reading "Registration open" and listed under Coming up, while its own panel said "The event is over". The stage buttons read "Advance to Cancelled" in the same blue as the next real step, which confused new SPOCs.
+- **What was built:** `utils_pagination.event_over` (ended by status, or past its last day in India time while still open); Coming up leaves such events out and Ended includes them. `services_spoc_panel.status_badge` says "Event over" for them (list rows, Home and the event's header), and "What to do now" adds a line saying the date has passed and to move the event on. `services_spoc_panel.action_label` gives each stage button plain words ("Close registration", "Start the event", "Mark as finished"). Back to draft, Cancel event, Archive and Hide go under the event's ⋮ (Bootstrap dropdown), each with a confirm naming the event; Cancel is red text. The Settings tab is no longer red; its buttons read "Edit details", "Make a copy", "Mark as finished", "End the event and send certificates…", "Delete for good".
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_one_screen.py`::test_an_event_past_its_date_is_not_coming_up
+  2. ✅ `tests/test_spoc_one_screen.py`::test_event_over_and_the_filters
+  3. ✅ `tests/test_spoc_one_screen.py`::test_stage_buttons_use_plain_words_and_cancel_is_quiet
+
+#### UPG-560 — The SPOC console is one screen: no side list, events on Home and in the ⋮ menu
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The side list of events took a third of the screen; the owner asked to remove it and move it into the ⋮ menu so the console fits one screen.
+- **What was built:** One column (max 1,180px). Home holds the list with its search and Coming up / Ended / All, each row with its status badge, date, registrations and the next step's button. An open event shows "All events" (the old `#tour-global-btn`) to go back; the per-panel "Back to Events List" buttons and the phone master/detail switch are gone. The console saves the next 8 events in the session and `services_menu.with_events` puts them in a "Your events" section of the ⋮ side menu on every SPOC page; each link opens `/spoc/dashboard#event-<id>` (a hash change on the console opens the event without a reload).
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_one_screen.py`::test_the_console_is_one_column_with_a_way_back
+  2. ✅ `tests/test_spoc_one_screen.py`::test_the_menu_lists_the_next_events_on_every_page
+  3. ✅ `tests/test_spoc_one_screen.py`::test_with_events_caps_and_skips_bad_entries
+- **Tests changed:** `tests/test_pagination_lists.py`::_marked also leaves out the ⋮ side menu (it names the next events on every page, like the chart data and pickers already left out); `tests/test_spoc_home.py` (this branch's file) reads the list from Home. `tests/test_shared_layout.py`::PHONE_TAP taps an event row (`.home-row-main`) instead of `#tour-global-btn` (Chromium, skipped here).
+
+#### UPG-561 — "How this page works" on every organiser page
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The owner asked that a SPOC who finds a page hard sees on that page how to use it.
+- **What was built:** `services_page_help.py` maps 36 organiser pages to one line on what the page is for and two or three steps. `templates/includes/page_help.html` shows it folded under the page title in `base_classic.html` for staff roles only; `static/js/page-help.js` opens it the first time someone sees that page in that browser. Full-screen scanner pages are left clear.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_one_screen.py`::test_page_help_is_for_organisers_only
+  2. ✅ `tests/test_spoc_pages_open.py`::test_key_pages_say_how_they_work
+
+#### UPG-562 — Every organiser page opens for every kind of event, checked by a test
+- **Status:** DONE
+- **Last verified:** 2026-12-18, branch `claude/portal-refresh` [T]
+- **Problem:** The owner asked that every page and field work without an error.
+- **What was built:** A test creates one event of every kind in the wizard, plus a sports event past its date but still open, then opens every organiser page that takes an event (read from the app's route list) and the console, create, analytics, budgets and profile pages. None answers with a server error, and every page on the app layout shows its help.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_spoc_pages_open.py`::test_every_organiser_page_opens_for_every_kind_of_event

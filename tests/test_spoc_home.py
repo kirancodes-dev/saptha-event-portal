@@ -36,7 +36,8 @@ def home(real_app):
 
 
 def _sidebar(html):
-    return html[html.index('class="sidebar-events-list"'):html.index('<!-- RIGHT COLUMN')]
+    """The event list. Since UPG-560 it is on Home, not in a side column."""
+    return html[html.index('data-home-next'):html.index('data-home-numbers')]
 
 
 def _home(html):
@@ -44,7 +45,7 @@ def _home(html):
 
 
 def _order(html, tok):
-    return re.findall(rf'class="sidebar-event-title">{tok} ([A-Za-z]+)<', html)
+    return re.findall(rf'sidebar-event-title">{tok} ([A-Za-z]+)<', html)
 
 
 def test_the_list_opens_on_events_still_to_run_soonest_first(home):
@@ -78,10 +79,10 @@ def test_home_lists_whats_coming_up_with_the_next_step_and_folds_the_rest(home):
     panel = _home(html)
 
     assert re.search(r'id="page-title">Good (morning|afternoon|evening), ', panel)
-    rows = re.findall(r'<li class="home-row" data-home-row>.*?</li>', panel, re.S)
+    rows = re.findall(r'<li class="home-row[^"]*"[^>]*data-home-row.*?</li>', panel, re.S)
     assert len(rows) == 2 and f'data-h-a0="{open_id}"' in rows[0] and f'data-h-a0="{draft_id}"' in rows[1]
-    assert 'Registration is open' in rows[0] and f'href="/coordinator/registrations/{open_id}"' in rows[0]
-    assert 'Get it ready and publish' in rows[1] and f'href="/spoc/event/{draft_id}/review"' in rows[1]
+    assert 'Registration open' in rows[0] and f'href="/coordinator/registrations/{open_id}"' in rows[0]
+    assert '>Draft<' in rows[1] and f'href="/spoc/event/{draft_id}/review"' in rows[1]
     assert 'Over' not in ''.join(rows)
 
     # The numbers, charts, announcement form and activity feed are still there, folded
@@ -114,14 +115,15 @@ def test_create_event_is_in_the_menu_not_on_the_page(home):
 def test_the_empty_states(home, real_app):
     h = home
     fresh = h['page']()
-    assert 'Create your first event' in _home(fresh) and 'No events created yet.' in _sidebar(fresh)
+    assert 'Create your first event' in _home(fresh) and 'You have no events yet.' in _sidebar(fresh)
 
     h['event']('Over', '2025-01-10', 'completed')
     only_ended = h['page']()
     assert 'Nothing coming up.' in _home(only_ended)
     assert 'href="/spoc/dashboard?status=completed"' in _sidebar(only_ended)
     # Looking at ended events, Home doesn't claim nothing is coming up
-    assert 'Pick an event in the list to open it.' in _home(h['page']('?status=completed'))
+    # Looking at ended events, the list shows them
+    assert re.search(r'sidebar-event-title">\w+ Over<', _home(h['page']('?status=completed')))
 
 
 def test_the_list_says_the_status_in_plain_words(home):

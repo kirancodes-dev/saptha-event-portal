@@ -487,11 +487,30 @@ def _side_menu(role, signed_in, path=None):
         locale = get_locale()
     except Exception:
         locale = 'en'
-    return _services_menu.localised(_services_menu.menu_for(role, signed_in), locale)
+    sections = _services_menu.menu_for(role, signed_in)
+    if signed_in and role in _services_menu.SPOC_ROLES:   # jump to an event from any page (UPG-560)
+        try:
+            from flask import session
+            sections = _services_menu.with_events(sections, session.get('spoc_menu_events'))
+        except Exception:
+            pass
+    return _services_menu.localised(sections, locale)
 
 
 app.jinja_env.globals['side_menu'] = _side_menu
 app.jinja_env.globals['side_menu_current'] = _services_menu.current_href
+
+
+def _page_help(role, path):
+    """ "How this page works" for organiser pages (UPG-561)."""
+    try:
+        import services_page_help
+        return services_page_help.help_for(path, role)
+    except Exception:
+        return None
+
+
+app.jinja_env.globals['page_help'] = _page_help
 
 
 # A path at the top of every page that doesn't set its own (UPG-530)

@@ -73,6 +73,7 @@
             {% if _actions | trim %}<div class="page-head__actions">{{ _actions }}</div>{% endif %}
         </div>
         {% endif %}
+        {% include 'includes/page_help.html' %}
         {% include 'includes/flash_messages.html' %}
         {% block content %}{% endblock %}
     </main>
@@ -81,6 +82,7 @@
     <script src="/static/js/pages/base_classic.js"></script>
     <script src="/static/js/side-menu.js"></script>
     <script src="/static/js/global.js"></script>
+    <script src="/static/js/page-help.js"></script>
     <script src="/static/js/command-palette.js"></script>
     <script src="/static/js/notifications.js"></script>
     <script src="/static/js/offline-sync.js" defer></script>

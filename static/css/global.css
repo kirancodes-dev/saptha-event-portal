@@ -2714,3 +2714,17 @@ form.list-search.is-live .list-search__go { display: none; }
 [data-live-region][aria-busy="true"] .table,
 [data-live-region][aria-busy="true"] .row { opacity: .6; transition: opacity .15s; }
 .table-filter .form-control { max-width: 22rem; }
+
+/* "How this page works" under the page title on organiser pages (UPG-561) */
+.page-help { margin: 0 0 14px; border: 1px solid var(--ink-200, #e2e8f0); border-left: 3px solid var(--brand-navy, #00185e); border-radius: 8px; background: var(--bg-card, #fff); font-size: 13.5px; }
+.page-help > summary { cursor: pointer; list-style: none; padding: 9px 14px; font-weight: 600; color: var(--ink-700, #334155); min-height: 40px; display: flex; align-items: center; gap: 8px; }
+.page-help > summary::-webkit-details-marker { display: none; }
+.page-help > summary i { color: var(--brand-navy, #00185e); }
+.page-help > summary::after { content: "Show"; margin-left: auto; font-weight: 500; font-size: 12px; color: var(--ink-500, #64748b); }
+.page-help[open] > summary::after { content: "Hide"; }
+.page-help__body { padding: 0 14px 12px 36px; color: var(--ink-700, #334155); }
+.page-help__purpose { margin: 0 0 6px; font-weight: 600; color: var(--ink-900, #0f172a); }
+.page-help__steps { margin: 0; padding-left: 18px; }
+.page-help__steps li { margin: 2px 0; }
+[data-theme="dark"] .page-help > summary i { color: var(--brand-gold, #c69d67); }
+[data-theme="dark"] .page-help { border-left-color: var(--brand-gold, #c69d67); }

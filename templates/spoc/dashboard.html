@@ -29,11 +29,11 @@ h1, h2, h3, h4, h5, h6 {
 }
 /* Dashboard Two-Column Layout */
 .dashboard-layout {
+  /* UPG-560: one column, no side list. The list is on Home and in the ⋮ menu. */
   display: grid;
-  grid-template-columns: 340px 1fr;
-  gap: 24px;
-  min-height: calc(100vh - 90px);
-  margin-top: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 1180px;
+  margin: 4px auto 0;
 }
 @media (max-width: 992px) {
   .dashboard-layout {
@@ -763,25 +763,6 @@ h1, h2, h3, h4, h5, h6 {
     justify-content: flex-start !important;
   }
 }
-/* CSS-based display toggling for Master-Detail Layout on Mobile */
-  @media (max-width: 992px) {
-    .dashboard-layout:not(.show-detail) .sidebar-column {
-      display: flex !important;
-    }
-    .dashboard-layout:not(.show-detail) .detail-column {
-      display: none !important;
-    }
-    .dashboard-layout.show-detail .sidebar-column {
-      display: none !important;
-    }
-    .dashboard-layout.show-detail .detail-column {
-      display: flex !important;
-      height: auto !important;
-    }
-    .dashboard-layout {
-      gap: 16px !important;
-    }
-  }
 /* ── PREMIUM GLASSMORPHISM & TRANSITIONS ── */
   .sidebar-column, .detail-column, .stat-card, .chart-card, .ev-table-card {
     backdrop-filter: blur(16px);
@@ -1204,6 +1185,17 @@ h1, h2, h3, h4, h5, h6 {
 [data-theme="dark"] .home-chip--open { background: #0c2e1a; color: #86efac; }
 [data-theme="dark"] .home-chip--closed { background: #1e1b4b; color: #c7d2fe; }
 [data-theme="dark"] .home-chip--day { background: #3b0d0d; color: #fca5a5; }
+/* UPG-560: list rows are plain lines, not the old side cards */
+.home-list > .home-row.sidebar-event-card { background: none; border: 0; border-top: 1px solid var(--ink-100); border-radius: 0; padding: 10px 0; margin: 0; box-shadow: none; transform: none; flex-direction: row; overflow: visible; cursor: default; }
+.home-list > .home-row.sidebar-event-card:first-child { border-top: 0; }
+.home-list .sidebar-event-title { margin: 0; font-size: 14px; }
+.home-list.sidebar-events-list { overflow: visible; padding: 0; }
+.home-card .filter-pills-row { margin: 0; }
+.home-card .filter-pill-btn { flex: 0 0 auto; text-decoration: none; }
+.home-card .search-box-container { margin: 4px 0 8px; }
+.back-to-list { display: inline-flex; align-items: center; gap: 8px; background: none; border: 1px solid var(--ink-200); border-radius: var(--radius-pill); padding: 6px 14px; min-height: 40px; font-size: 13px; font-weight: 600; color: var(--ink-700, var(--ink-900)); margin-bottom: 12px; cursor: pointer; }
+.back-to-list:hover, .back-to-list:focus-visible { background: var(--ink-50); }
+.back-to-list.active { display: none; }
 @media (max-width: 575.98px) {
   .home-row { flex-wrap: wrap; }
   .home-row-action { width: 100%; justify-content: center; }
@@ -1225,69 +1217,12 @@ h1, h2, h3, h4, h5, h6 {
   <!-- Master-Detail Grid Container -->
   <div class="dashboard-layout">
     
-    <!-- LEFT COLUMN: SIDEBAR -->
-    <div class="sidebar-column" id="tour-sidebar">
-      <div class="event-search-wrapper" id="tour-search">
-        <form method="get" action="/spoc/dashboard" class="search-box-container" role="search">
-          {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
-          <i class="fas fa-search search-icon-inside" aria-hidden="true"></i>
-          <label for="event-search" class="visually-hidden">Search events by title, venue or category</label>
-          <input type="search" id="event-search" name="q" value="{{ page.q }}" class="form-control search-input-field" placeholder="Search events title, venue...">
-        </form>
-      </div>
-
-      {# Filters and search run on the server and stay in the URL (UPG-19) #}
-      <div class="filter-pills-row">
-        {#- UPG-558: opens on the events still to run; ended and all are a tap away -#}
-        {% for value, label in [('', 'Coming up'), ('completed', 'Ended'), ('all', 'All')] %}
-        <a class="filter-pill-btn{% if status_filter == value or (value == '' and status_filter == 'active') %} active{% endif %}" data-filter="{{ value or 'active' }}" style="text-decoration:none;"
-           href="/spoc/dashboard?status={{ value|urlencode }}{% if page.q %}&q={{ page.q|urlencode }}{% endif %}">{{ label }}</a>
-        {% endfor %}
-      </div>
-      
-      <div class="sidebar-events-list">
-        <!-- Persistent Global Dashboard toggle card -->
-        <div class="global-control-card active" id="tour-global-btn" data-h-click="spoc/dashboard:6">
-          <i class="fas fa-house global-card-icon" aria-hidden="true"></i>
-          <div style="flex:1;">
-            <div style="font-weight:700; font-size:13px; line-height:1.2;">Home</div>
-            <div style="font-size:10px; opacity:0.8; font-weight:500;">What needs you, and your numbers</div>
-          </div>
-          <i class="fas fa-chevron-right fa-xs"></i>
-        </div>
-        
-        {% if page.items %}
-          {% for event in page.items %}
-          {% set max_p = (event.limits or {}).get('max_participants', 0) %}
-          {% set rc = event.registration_count | default(0) %}
-          {% set fill_pct = [(rc / max_p * 100)|int, 100]|min if max_p > 0 else 0 %}
-          <div class="sidebar-event-card" id="card-{{ event.id }}" data-title="{{ event.title | e }}" data-category="{{ event.category | e }}" data-venue="{{ event.venue | e }}" data-status="{{ event.status }}" data-h-click="spoc/dashboard:7" data-h-a0="{{ event.id }}">
-            <div class="sidebar-event-title">{{ event.title }}</div>
-            <div class="sidebar-event-meta">
-              <span><i class="fas fa-tag" style="color:var(--brand-gold);"></i>{{ event.category }}</span>
-              <span><i class="fas fa-calendar" style="color:var(--snpsu-blue-lighter);"></i>{{ event.date | default('TBA') }}</span>
-            </div>
-            
-            <div class="sidebar-event-footer">
-              <div class="sidebar-event-progress">
-                <div class="sidebar-event-fill" style="width: {{ fill_pct }}%;"></div>
-              </div>
-              <div class="sidebar-event-count">{{ rc }}{% if max_p > 0 %}/{{ max_p }}{% endif %}</div>
-              <span class="badge {{ 'bg-success' if event.status in ('active', 'registration_open', 'in_progress') else ('bg-warning text-dark' if event.status in ('draft', 'published', 'pending_approval') else 'bg-secondary') }}" style="font-size: 9px; padding: 2px 6px;">
-                {{ (event.status or '') | replace('_', ' ') | capitalize }}
-              </span>
-            </div>
-          </div>
-          {% endfor %}
-          {% include "includes/pagination.html" %}
-        {% else %}
-          <div class="text-center py-4 text-muted small">{% if page.q or status_filter not in ('', 'active') %}No events match.{% elif ended_count %}Nothing coming up. <a href="/spoc/dashboard?status=completed">See ended events</a>{% else %}No events created yet.{% endif %}</div>
-        {% endif %}
-      </div>
-    </div>
-    
-    <!-- RIGHT COLUMN: DETAILS COMMAND CENTER -->
+    <!-- UPG-560: one column. The event list is on Home and in the ⋮ menu, so the
+         page fits one screen; an open event has a way back to the list. -->
     <div class="detail-column">
+      <button type="button" class="back-to-list active" id="tour-global-btn" data-h-click="spoc/dashboard:6">
+        <i class="fas fa-arrow-left" aria-hidden="true"></i> All events
+      </button>
       
       <!-- Panel 1: Home (UPG-558). What needs the SPOC now comes first; the numbers,
            charts, announcements and activity fold away under it. Create event is in the ⋮ menu. -->
@@ -1297,36 +1232,49 @@ h1, h2, h3, h4, h5, h6 {
           <p class="text-muted mb-0" data-home-summary>{{ category }} · {{ now_count }} coming up{% if ended_count %} · {{ ended_count }} ended{% endif %}</p>
         </div>
 
-        {% set home_view = status_filter in ('', 'active') and not page.q and page.page == 1 %}
-        {% set home_events = page.items[:6] if home_view else [] %}
         <section class="home-card mb-3" data-home-next aria-labelledby="home-next-title">
           <div class="home-card-head">
-            <h2 id="home-next-title" class="home-h">{{ 'Coming up' if home_view else 'Your events' }}</h2>
-            {% if home_view and now_count > home_events | length %}<span class="text-muted small">The next {{ home_events | length }} of {{ now_count }}. The rest are in the list.</span>{% endif %}
+            <h2 id="home-next-title" class="home-h">Your events</h2>
+            {# Filters and search run on the server and stay in the URL (UPG-19) #}
+            <div class="filter-pills-row" role="group" aria-label="Which events to show">
+              {#- UPG-558: opens on the events still to run; ended and all are a tap away -#}
+              {% for value, label in [('', 'Coming up'), ('completed', 'Ended'), ('all', 'All')] %}
+              <a class="filter-pill-btn{% if status_filter == value or (value == '' and status_filter == 'active') %} active{% endif %}" data-filter="{{ value or 'active' }}"
+                 href="/spoc/dashboard?status={{ value|urlencode }}{% if page.q %}&q={{ page.q|urlencode }}{% endif %}">{{ label }}</a>
+              {% endfor %}
+            </div>
           </div>
-          {% if home_events %}
-          <ul class="home-list">
-            {% for event in home_events %}
+          <form method="get" action="/spoc/dashboard" class="search-box-container" role="search" id="tour-search">
+            {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+            <i class="fas fa-search search-icon-inside" aria-hidden="true"></i>
+            <label for="event-search" class="visually-hidden">Search events by title, venue or category</label>
+            <input type="search" id="event-search" name="q" value="{{ page.q }}" class="form-control search-input-field" placeholder="Search by title, venue or category">
+          </form>
+          {% if page.items %}
+          <ul class="home-list sidebar-events-list">
+            {% for event in page.items %}
             {% set pn = event.panel or {} %}
             {% set step = pn.steps[0] if pn.steps else none %}
-            <li class="home-row" data-home-row>
+            {% set max_p = (event.limits or {}).get('max_participants', 0) %}
+            <li class="home-row sidebar-event-card" id="card-{{ event.id }}" data-home-row data-title="{{ event.title | e }}" data-category="{{ event.category | e }}" data-venue="{{ event.venue | e }}" data-status="{{ event.status }}">
               <button type="button" class="home-row-main" data-h-click="spoc/dashboard:7" data-h-a0="{{ event.id }}">
-                <span class="home-row-title">{{ event.title }}</span>
+                <span class="home-row-title sidebar-event-title">{{ event.title }}</span>
                 <span class="home-row-meta">
-                  <span class="home-chip home-chip--{{ pn.stage or 'open' }}">{{ pn.stage_title or ((event.status or '') | replace('_', ' ') | capitalize) }}</span>
-                  <span>{{ event.date | default('Date not set', true) }} · {{ event.registration_count | default(0) }} registered{% if pn.waiting %} · {{ pn.waiting }} waiting{% endif %}</span>
+                  <span class="badge bg-{{ pn.tone or 'secondary' }}{{ ' text-dark' if pn.tone == 'warning' else '' }}">{{ pn.badge or ((event.status or '') | replace('_', ' ') | capitalize) }}</span>
+                  <span>{{ event.date | default('Date not set', true) }} · {{ event.registration_count | default(0) }}{% if max_p %} of {{ max_p }}{% endif %} registered{% if pn.waiting %} · {{ pn.waiting }} waiting{% endif %}</span>
                 </span>
               </button>
               {% if step %}<a href="{{ step[1] }}" class="btn btn-sm btn-outline-primary home-row-action" title="{{ step[2] }}">{{ 'Registrations & Waitlist' if step[1] == '/coordinator/registrations/' ~ event.id else step[0] }}</a>{% endif %}
             </li>
             {% endfor %}
           </ul>
-          {% elif not home_view %}
-          <p class="text-muted mb-0">Pick an event in the list to open it.</p>
+          {% include "includes/pagination.html" %}
+          {% elif page.q or status_filter not in ('', 'active') %}
+          <p class="text-muted mb-0" data-list-empty>No events match. <a href="/spoc/dashboard?status=all">Show all events</a></p>
           {% elif events %}
-          <p class="text-muted mb-0">Nothing coming up. <a href="/spoc/dashboard?status=completed">See ended events</a>, or start a new one from the <i class="fas fa-ellipsis-vertical" aria-hidden="true"></i><span class="visually-hidden">menu</span> menu.</p>
+          <p class="text-muted mb-0" data-list-empty>Nothing coming up. <a href="/spoc/dashboard?status=completed">See ended events</a>, or start a new one from the <i class="fas fa-ellipsis-vertical" aria-hidden="true"></i><span class="visually-hidden">menu</span> menu.</p>
           {% else %}
-          <p class="mb-0">You have no events yet. <a href="/spoc/create_event" class="fw-semibold">Create your first event</a>.</p>
+          <p class="mb-0" data-list-empty>You have no events yet. <a href="/spoc/create_event" class="fw-semibold">Create your first event</a>.</p>
           {% endif %}
         </section>
 
@@ -1460,10 +1408,6 @@ h1, h2, h3, h4, h5, h6 {
         
         <div id="detail-panel-{{ event.id }}" class="event-detail-panel event-detail-panel-container" style="display:none;">
           
-          <!-- MOBILE BACK BUTTON -->
-          <button class="btn btn-outline-secondary btn-sm mb-3 d-lg-none" data-h-click="spoc/dashboard:14">
-            <i class="fas fa-arrow-left"></i> Back to Events List
-          </button>
           
           <!-- EVENT PRIMARY HEADER -->
           <div class="event-head d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
@@ -1479,26 +1423,51 @@ h1, h2, h3, h4, h5, h6 {
             </div>
             
             <div class="event-head-actions d-flex flex-column align-items-end gap-2">
-              <span class="badge {{ 'bg-success' if event.status in ('active', 'published', 'registration_open', 'in_progress') else 'bg-secondary' }} px-3 py-2 fs-7" style="border-radius:100px;">
-                <i class="fas fa-{{ 'circle fa-xs' if event.status in ('active', 'published', 'registration_open') else 'check-circle' }} me-1"></i>
-                {{ event.status | replace('_', ' ') | title }}
+              {#- UPG-559: the status in plain words; past its last day but still open reads "Event over" -#}
+              {% set pn_head = event.panel or {} %}
+              <span class="badge bg-{{ pn_head.tone or 'secondary' }}{{ ' text-dark' if pn_head.tone == 'warning' else '' }} px-3 py-2 fs-7" style="border-radius:100px;" data-status-badge>
+                {{ pn_head.badge or ((event.status or '') | replace('_', ' ') | capitalize) }}
               </span>
-              <div class="d-flex gap-2 flex-wrap justify-content-end">
+              {% set forward = (event.allowed_transitions or []) | reject('in', stage_quiet) | list %}
+              {% set quiet = (event.allowed_transitions or []) | select('in', stage_quiet) | list %}
+              <div class="d-flex gap-2 flex-wrap justify-content-end align-items-start">
                 {# Review, edit in the wizard, and publish (UPG-73); a fest adds its events there (UPG-74) #}
                 <a href="/spoc/event/{{ event.id }}/review" class="btn btn-sm {{ 'btn-gold' if event.status in ('draft', 'published') else 'btn-outline-primary' }}">
                   <i class="fas fa-{{ 'rocket' if event.status in ('draft', 'published') else 'eye' }}" aria-hidden="true"></i>
                   {{ 'Review & publish' if event.status == 'draft' else ('Open registration' if event.status == 'published' and not event.is_fest else ('Fest & its events' if event.is_fest else 'Review')) }}
                 </a>
                 <a href="/spoc/event/{{ event.id }}/setup" class="btn btn-sm btn-outline-secondary"><i class="fas fa-pen" aria-hidden="true"></i> Edit</a>
+                {% if quiet %}
+                <div class="dropdown" data-more-moves>
+                  <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More for this event" title="More">
+                    <i class="fas fa-ellipsis-vertical" aria-hidden="true"></i>
+                  </button>
+                  <ul class="dropdown-menu dropdown-menu-end">
+                    {% for next_state in quiet %}
+                    <li>
+                      <form action="/spoc/event/{{ event.id }}/transition" method="POST" class="m-0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="target_state" value="{{ next_state }}">
+                        <button type="submit" class="dropdown-item{{ ' text-danger' if next_state == 'cancelled' else '' }}"
+                                data-confirm="{{ stage_action(next_state) }}: {{ event.title }}? {{ stage_meaning.get(next_state, '') }}">
+                          {{ stage_action(next_state) }}
+                          {% if stage_meaning.get(next_state) %}<span class="d-block small text-muted">{{ stage_meaning[next_state] }}</span>{% endif %}
+                        </button>
+                      </form>
+                    </li>
+                    {% endfor %}
+                  </ul>
+                </div>
+                {% endif %}
               </div>
-              {% if event.allowed_transitions %}
+              {% if forward %}
               <div class="d-flex gap-2 flex-wrap justify-content-end">
-                {% for next_state in event.allowed_transitions %}
-                <form action="/spoc/event/{{ event.id }}/transition" method="POST" style="margin:0; max-width:220px;" data-stage-button>
+                {% for next_state in forward %}
+                <form action="/spoc/event/{{ event.id }}/transition" method="POST" style="margin:0; max-width:240px;" data-stage-button>
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <input type="hidden" name="target_state" value="{{ next_state }}">
-                  <button type="submit" class="btn btn-sm" style="background:var(--brand-navy);color:#fff;font-size:11.5px;font-weight:700;padding:5px 12px;border-radius:6px;border:none;">
-                    <i class="fas fa-arrow-right me-1"></i>Advance to {{ next_state | replace('_', ' ') | title }}
+                  <button type="submit" class="btn btn-sm {{ 'btn-primary' if loop.first else 'btn-outline-primary' }}" style="font-size:12px;font-weight:700;">
+                    {{ stage_action(next_state) }} <i class="fas fa-arrow-right ms-1" aria-hidden="true"></i>
                   </button>
                   {#- UPG-253: what the stage means -#}
                   {% if stage_meaning.get(next_state) %}<div class="small text-muted mt-1" style="font-size:11px; line-height:1.3;" data-stage-meaning>{{ stage_meaning[next_state] }}</div>{% endif %}
@@ -1528,6 +1497,10 @@ h1, h2, h3, h4, h5, h6 {
           {% if pn.stage %}
           <section class="card border mb-3 p-3" data-next-steps data-stage="{{ pn.stage }}" aria-labelledby="next-{{ event.id }}">
             <h4 class="h6 fw-bold mb-2" id="next-{{ event.id }}"><i class="fas fa-list-check me-2 text-primary" aria-hidden="true"></i>What to do now: {{ pn.stage_title }}</h4>
+            {% if pn.stage == 'after' and event.status not in ('completed', 'certified', 'archived', 'evaluation') %}
+            {#- UPG-559: the date has passed but the event is still marked open -#}
+            <p class="small mb-2" data-still-open>Its date has passed, but it's still marked <strong>{{ (event.status or '') | replace('_', ' ') }}</strong>. Use the buttons at the top to move it on, so people see it has ended.</p>
+            {% endif %}
             {% if pn.steps %}
             <div class="next-steps-grid">
               {% for label, href, why in pn.steps %}
@@ -1560,7 +1533,7 @@ h1, h2, h3, h4, h5, h6 {
             <button class="tab-btn" data-tab="certs" data-h-click="spoc/dashboard:18">
               <i class="fas fa-gavel"></i> Judging &amp; certificates
             </button>
-            <button class="tab-btn text-danger" data-tab="settings" data-h-click="spoc/dashboard:19">
+            <button class="tab-btn" data-tab="settings" data-h-click="spoc/dashboard:19">
               <i class="fas fa-cog"></i> Settings
             </button>
           </div>
@@ -1901,46 +1874,46 @@ h1, h2, h3, h4, h5, h6 {
 
           <!-- TAB 5: SETTINGS & DANGER ZONE -->
           <div class="tab-pane" data-tab-pane="settings">
-            <h6 class="fw-bold mb-3 text-danger" style="font-size:14px;"><i class="fas fa-cog me-2"></i>Event Settings</h6>
+            <h6 class="fw-bold mb-3" style="font-size:14px;"><i class="fas fa-cog me-2"></i>Settings</h6>
             
             <div class="d-flex flex-wrap gap-2 mb-4">
               <a href="/spoc/edit_event/{{ event.id }}" class="action-btn btn-outline">
-                <i class="fas fa-edit"></i> Edit Event Details
+                <i class="fas fa-edit"></i> Edit details
               </a>
               <form method="POST" action="/spoc/clone_event/{{ event.id }}" style="display:contents;"
                     data-h-submit="spoc/dashboard:31" data-h-a9="{{ event.title | e }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="action-btn btn-outline">
-                  <i class="fas fa-copy"></i> Clone Event
+                  <i class="fas fa-copy"></i> Make a copy
                 </button>
               </form>
               <form method="POST" action="/spoc/toggle_status/{{ event.id }}" style="display:contents;">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="action-btn {{ 'btn-amber' if event.status == 'active' else 'btn-outline' }}"
                         data-h-click="spoc/dashboard:32"
-                        data-msg="Mark '{{ event.title | e }}' as {{ 'Completed' if event.status == 'active' else 'Active' }}?">
+                        data-msg="{{ 'Mark' if event.status == 'active' else 'Open' }} '{{ event.title | e }}' {{ 'as finished' if event.status == 'active' else 'again' }}?">
                   <i class="fas fa-{{ 'flag-checkered' if event.status == 'active' else 'redo' }}"></i>
-                  Mark Event {{ 'Completed' if event.status == 'active' else 'Re-open' }}
+                  {{ 'Mark as finished' if event.status == 'active' else 'Open it again' }}
                 </button>
               </form>
             </div>
             
             <!-- Danger Zone -->
             <div class="danger-zone">
-              <div class="fw-bold text-danger mb-2" style="font-size: 13.5px;"><i class="fas fa-exclamation-triangle me-2"></i>Danger Zone Actions</div>
-              <p class="small text-muted mb-3">These actions have significant impacts on event state, participant scores, and database consistency. Proceed with caution.</p>
+              <div class="fw-bold text-danger mb-2" style="font-size: 13.5px;"><i class="fas fa-exclamation-triangle me-2"></i>These can't be undone</div>
+              <p class="small text-muted mb-3">Delete removes the event and every registration for good. To stop an event but keep its records, use Cancel event in the ⋮ at the top of the event, when it shows.</p>
               
               <div class="d-flex flex-wrap gap-3 align-items-center">
                 {% if event.status == 'active' %}
                 <button class="action-btn btn-red" data-h-click="spoc/dashboard:33" data-h-a10="{{ event.id }}" data-h-a11="{{ event.title | e }}">
-                  <i class="fas fa-flag-checkered"></i> End Event &amp; Bulk Dispatch Certs
+                  <i class="fas fa-flag-checkered"></i> End the event and send certificates…
                 </button>
                 {% endif %}
                 <form method="POST" action="/spoc/delete_event/{{ event.id }}" class="m-0"
                       data-h-submit="spoc/dashboard:34" data-h-a12="{{ event.title | e }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button type="submit" class="action-btn btn-delete-event">
-                    <i class="fas fa-trash"></i> Delete Event Permanently
+                    <i class="fas fa-trash"></i> Delete for good
                   </button>
                 </form>
               </div>

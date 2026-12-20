@@ -395,6 +395,21 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-564 | Plain names for every tool on the event panel; rare tools under More tools | DONE | Labels like "OpenHall Mode", "Run Judging Strictness Audit" and three certificate buttons confused new SPOCs. |
 | UPG-565 | A formal look on the SPOC console: solid cards, friendly dates, a quiet header line | DONE | The owner asked for a look fit for the university's official use. |
 | UPG-566 | "How an event runs" on Home until the SPOC has an event past draft | DONE | A first-time SPOC had no map of the whole job. |
+| UPG-567 | One code line: merge `production-ready` and `claude/portal-refresh` | TODO | Production runs `production-ready`; this branch is not live. |
+| UPG-568 | A warm server on event days | TODO | Cloud Run scales to zero; the first page after a quiet spell takes about 10 seconds. |
+| UPG-569 | File-upload questions on the registration form | TODO | The form builder has ten kinds of question and none takes a file. |
+| UPG-570 | Questions that show only when an earlier answer matches | TODO | Every question is shown to everyone. |
+| UPG-571 | The organiser approves each registration | TODO | Registration confirms at once; there is no apply, accept or decline. |
+| UPG-572 | GST tax invoices from the institution's own GSTIN | TODO | Paid registrations get a receipt, not a tax invoice; a GSTIN is hard-coded. |
+| UPG-573 | Scheduled messages to a chosen group | TODO | The SPOC's message goes to everyone, at once. |
+| UPG-574 | Flag submissions that look copied across teams | TODO | Nothing compares one team's submission with another's. |
+| UPG-575 | Add to LinkedIn profile from every certificate | TODO | A certificate can be shared as a picture, not added to the LinkedIn profile. |
+| UPG-576 | APAAR ID on the profile and transcript | TODO | The verified transcript doesn't carry the national student ID. |
+| UPG-577 | Describe the event in one sentence and get a draft | TODO | Creating an event means filling every wizard step by hand. |
+| UPG-578 | One mobile app story | TODO | The Flutter app is stale and not connected to the live system. |
+| UPG-579 | Tests that prove one college can't see another's data | TODO | Multi-college isolation is described in the docs but not tested. |
+| UPG-580 | Tests for UPG-265, the filtered list download and WhatsApp message | TODO | UPG-265 was built without tests on the owner's instruction. |
+| UPG-581 | Stale facts in the README and the archive's feature inventory | TODO | The README says 967 tests pass; inventory rows predate their fixes. |
 
 ## Open items
 
@@ -1075,6 +1090,166 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 - **Acceptance criteria:**
   1. A winner's certificate from the design prints their place where the Rank box is; an attendance certificate leaves it out.
 
+### From the market gap analysis (2026-12-20)
+
+#### UPG-567 — One code line: merge `production-ready` and `claude/portal-refresh`
+- **Status:** TODO
+- **Last verified:** 2026-12-20, branch `claude/portal-refresh` at `bf2eebd` [C]
+- **Problem:** Found by the 2026-12-20 market gap analysis (owner: "ok go" to adding these). Production runs `production-ready` (v1.25, revision `saptha-d104`). `claude/portal-refresh` has 94 commits production doesn't (tech events, the cultural stage, every other sport, the certificate designer, UPI, approvals, budgets, OD letters, clubs, encryption at rest, the SPOC console); `production-ready` has 69 this branch doesn't (the Kabaddi league and `services_live_match.py`, players and jerseys, rooms, the run sheet, hackathon marks, site feedback, What's new and `config/releases.json`). They split on 2026-11-14 and over 50 files changed on both (`app.py`, `routes_spoc.py`, `routes_forms.py`, `routes_sports.py`, `services_sports.py`, `templates/spoc/dashboard.html`, `static/css/global.css`, `tests/conftest.py` among them). Item IDs UPG-266 to UPG-300 name different work on each branch (UPG-297 is cricket here and the first-pages review there). Neither side has added a migration since the split.
+- **What to build:** merge `origin/production-ready` into this line, keeping both sides' features. Owner, 2026-12-20, "ok go" to the recommendation: production's IDs stay (they are in its release notes and commits); this branch's clashing items get new IDs from UPG-582 up, with an old-to-new table in the archive, and code, test and doc references updated; production's live match engine stays for Kabaddi and the generic scorer serves the other sports; one `docs/FEATURE_REVIEW.md`, one archive, one `config/releases.json`.
+- **Effort:** L · **Depends on:** none · **Risk:** high (touches `tests/conftest.py` and most shared files; an early re-verification of open items follows).
+- **Acceptance criteria:**
+  1. Test: every test from both branches passes on the merged code, full pytest on SQLite and PostgreSQL; none deleted, skipped or weakened.
+  2. Test: no UPG or BLK ID in `docs/FEATURE_REVIEW.md` and the archive names two different items, and the archive has the old-to-new table.
+  3. Test: a Kabaddi match is scored by `services_live_match.py`; football and cricket keep the generic scorer.
+  4. Test: `tests/test_releases.py` passes (every DONE item in the last-20 changelog is in a version).
+  5. Test: `alembic upgrade head` builds an empty database with one head.
+
+#### UPG-568 — A warm server on event days
+- **Status:** TODO
+- **Last verified:** 2026-12-20, branch `claude/portal-refresh` at `bf2eebd` [C]
+- **Problem:** Found by the 2026-12-20 market gap analysis (owner: "ok go" to adding these). The service runs with `--min-instances=0` (`docs/DEPLOY.md:52`) and the README warns that the first visit takes about 10 seconds. On an event morning the first scans and registrations wait for a cold start; one instance kept all year costs money every day.
+- **What to build:** a cron job on the existing `POST /internal/cron/<job>` route, run hourly by Cloud Scheduler, that sets the Cloud Run service's minimum instances to 1 from a set number of hours before any event's start until it ends, and to 0 otherwise, through the Cloud Run Admin API with the service's own identity. Off unless an environment variable names the service. Scheduler and IAM steps in `docs/DEPLOY.md`.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: with an event starting within the window the job asks for 1; with none it asks for 0; when the value is already right it makes no call.
+  2. Test: without the setting the job does nothing and says so; an API error is logged and the job still returns.
+  3. `docs/DEPLOY.md` has the scheduler job and the role the service account needs.
+
+#### UPG-569 — File-upload questions on the registration form
+- **Status:** TODO
+- **Last verified:** 2026-12-20, branch `claude/portal-refresh` at `bf2eebd` [C]
+- **Problem:** Found by the 2026-12-20 market gap analysis (owner: "ok go" to adding these). The form builder's question kinds (`static/js/pages/spoc__create_event.js:296`) are text, long text, number, link, email, phone, dropdown, one choice, checkboxes and date. ID cards, résumés, abstracts and NOC letters are collected by email or Google Forms today. Google Forms, Unstop and Devfolio all take files.
+- **What to build:** a File kind: PDF, JPG or PNG, a size limit per question (default 5 MB), stored privately with the app's existing upload storage, shown to the hosting SPOC and the event's coordinators as a link that expires; exports carry the link; a required file question blocks submit without a file.
+- **Effort:** M · **Depends on:** none · **Risk:** medium (uploads).
+- **Acceptance criteria:**
+  1. Test: a registrant uploads a PDF and the hosting SPOC opens it; another SPOC, another student and a visitor are refused.
+  2. Test: the wrong type and an oversize file are refused with a message; a required file question with no file refuses the submit.
+  3. Test: the registrations export has a link to the file.
+
+#### UPG-570 — Questions that show only when an earlier answer matches
+- **Status:** TODO
+- **Last verified:** 2026-12-20, branch `claude/portal-refresh` at `bf2eebd` [C]
+- **Problem:** Found by the 2026-12-20 market gap analysis (owner: "ok go" to adding these). Every registration question is shown to every registrant. A form that needs "Accommodation needed? → which nights?" or "Outside student? → college name" asks everyone. Typeform, Jotform and Cvent show questions on conditions.
+- **What to build:** on any question, "Show only if <an earlier question> is / is not <a value>". A hidden question is not required and its answer is not saved; the server checks the rule, not only the page.
+- **Effort:** M · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: a question shown only when "Accommodation needed?" is Yes is required for Yes, and for No is neither required nor saved, even when posted directly.
+  2. Test: the builder saves and reloads the rule; a rule pointing at a later or deleted question is refused.
+
+#### UPG-571 — The organiser approves each registration
+- **Status:** TODO
+- **Last verified:** 2026-12-20, branch `claude/portal-refresh` at `bf2eebd` [C]
+- **Problem:** Found by the 2026-12-20 market gap analysis (owner: "ok go" to adding these). FDPs with few seats, invited hackathons and inter-college finals need apply, review, then accept. Registration confirms at once today; the waitlist's Accept and the quiet entry list cover part of it. Luma, Devfolio and Unstop offer an approval mode.
+- **What to build:** an event setting, "The organiser approves each registration". A submit is saved as Applied with no ticket and the applicant is told it was received. The hosting SPOC accepts or declines (with an optional reason), one at a time or several at once. Accepting sends the ticket, or the payment step for a paid event; declining tells the person why. The seat limit is checked on accept.
+- **Effort:** M · **Depends on:** none · **Risk:** medium (registration states).
+- **Acceptance criteria:**
+  1. Test: with the setting on, a submit makes an Applied registration with no ticket that cannot check in; accept issues the ticket and email; decline sends the reason and the person still cannot check in.
+  2. Test: accepting past the seat limit is refused; a paid event asks for payment only after acceptance.
+  3. Test: with the setting off, registration works as before.
+
+#### UPG-572 — GST tax invoices from the institution's own GSTIN
+- **Status:** TODO
+- **Last verified:** 2026-12-20, branch `claude/portal-refresh` at `bf2eebd` [C]
+- **Problem:** Found by the 2026-12-20 market gap analysis (owner: "ok go" to adding these). A GST engine exists in `services_finance.py`, reachable only through API v1, and defaults the seller GSTIN to a hard-coded `29AABCS1429B1Z8` (`services_finance.py:172`). Payers get a receipt, not a tax invoice. KonfHub, Townscript and Eventbrite India issue GST invoices.
+- **What to build:** admin settings for the institution's legal name, GSTIN, address, state and GST rate, or "not registered for GST"; remove the hard-coded default. With a GSTIN set, every verified payment (Razorpay or UPI) gets a numbered tax invoice PDF: CGST and SGST for a payer in the same state, IGST otherwise; emailed with the receipt and downloadable from the ticket page. Without one, receipts as today.
+- **Effort:** M · **Depends on:** none · **Risk:** medium (tax wording; the owner checks the layout with the finance office).
+- **Acceptance criteria:**
+  1. Test: with no GSTIN set there is no invoice and no GSTIN in any output; the hard-coded number appears nowhere in the code.
+  2. Test: a same-state payer gets CGST and SGST, another state IGST; invoice numbers run in order per financial year and never repeat.
+  3. Test: the payer and the hosting SPOC can download the invoice; others cannot.
+
+#### UPG-573 — Scheduled messages to a chosen group
+- **Status:** TODO
+- **Last verified:** 2026-12-20, branch `claude/portal-refresh` at `bf2eebd` [C]
+- **Problem:** Found by the 2026-12-20 market gap analysis (owner: "ok go" to adding these). The SPOC's message to registrants goes to everyone, now. There is no "send at 6 pm tomorrow" and no "only the unpaid", "only unconfirmed members", "only those not checked in" or "only the waitlist". Eventbrite, Luma and Cvent do both.
+- **What to build:** in the message form, pick the group (everyone, paid or unpaid, confirmed or not, checked in or not, waitlisted) and send now or at a set time; scheduled messages are listed with Cancel; a cron job sends those due through the existing email limits, and WhatsApp or push where they are on.
+- **Effort:** M · **Depends on:** UPG-200 (the same message form escapes typed text) · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: "not checked in" reaches only those not checked in; "unpaid" only the unpaid.
+  2. Test: a message set for later is not sent early; the cron job sends it once; Cancel stops it.
+  3. Test: messages over the daily email limit wait for the next day instead of failing.
+
+#### UPG-574 — Flag submissions that look copied across teams
+- **Status:** TODO
+- **Last verified:** 2026-12-20, branch `claude/portal-refresh` at `bf2eebd` [C]
+- **Problem:** Found by the 2026-12-20 market gap analysis (owner: "ok go" to adding these). Hackathon and tech submissions are judged one by one; nothing notices two teams handing in the same repository, the same file or the same text. HackerEarth and Unstop check for this.
+- **What to build:** on the submissions list, a flag on pairs with the same repository link (ignoring case, `.git` and a trailing slash), the same uploaded file, or near-identical description text, seen by the hosting SPOC and the judges only. No automatic penalty.
+- **Effort:** M · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: two teams with the same repository written differently are flagged; the same file bytes are flagged; different work is not.
+  2. Test: teams never see the flag.
+
+#### UPG-575 — Add to LinkedIn profile from every certificate
+- **Status:** TODO
+- **Last verified:** 2026-12-20, branch `claude/portal-refresh` at `bf2eebd` [C]
+- **Problem:** Found by the 2026-12-20 market gap analysis (owner: "ok go" to adding these). The certificate page offers a LinkedIn picture share; it cannot add the certificate to the profile's Licences and certifications. Accredible, Credly and Certifier do this in one tap.
+- **What to build:** an "Add to LinkedIn profile" button using LinkedIn's add-to-profile link: the certificate's name, the organisation (name or LinkedIn organisation ID from admin settings), issue month and year, the certificate number and its verify link.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: the link carries the certificate's name, organisation, issue year and month, number and verify link, URL-encoded.
+  2. Test: only the certificate's holder sees it; a revoked certificate has none.
+
+#### UPG-576 — APAAR ID on the profile and transcript
+- **Status:** TODO
+- **Last verified:** 2026-12-20, branch `claude/portal-refresh` at `bf2eebd` [C]
+- **Problem:** Found by the 2026-12-20 market gap analysis (owner: "ok go" to adding these). APAAR (the national student ID under NEP 2020 and the Academic Bank of Credits) is being recorded by colleges; the profile, roster import and verified transcript don't hold it. Issuing to DigiLocker needs NeGD issuer onboarding and is a later step.
+- **What to build:** an optional APAAR ID (12 digits) on the student profile and in the roster import, encrypted at rest like other personal data, printed on the transcript masked to its last 4 digits and in the institution's exports. DigiLocker steps written in the docs, not built.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: a 12-digit ID saves and is stored encrypted; anything else is refused.
+  2. Test: the transcript shows it masked; the roster import fills it.
+
+#### UPG-577 — Describe the event in one sentence and get a draft
+- **Status:** TODO
+- **Last verified:** 2026-12-20, branch `claude/portal-refresh` at `bf2eebd` [C]
+- **Problem:** Found by the 2026-12-20 market gap analysis (owner: "ok go" to adding these). The create wizard has many steps. Cvent's and Bizzabo's assistants draft events from a description; UPG-175 covers AI help with wording only.
+- **What to build:** on the wizard's first step, "Describe your event". The AI already configured for scoring returns a draft (kind of event, title, dates, team size, rounds, fee, seat limit, form questions) that fills the wizard; the organiser changes anything before saving; the AI saves nothing. Without an AI key the box is hidden.
+- **Effort:** M · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test (AI mocked): "2-day hackathon for 300, teams of 4, three rounds, free" fills a hackathon with team size 4, three rounds, no fee and 300 seats.
+  2. Test: a reply that isn't valid or names an unknown kind leaves the wizard as it was, with a message; with no key there is no box.
+
+#### UPG-578 — One mobile app story
+- **Status:** TODO
+- **Last verified:** 2026-12-20, branch `claude/portal-refresh` at `bf2eebd` [C]
+- **Problem:** Found by the 2026-12-20 market gap analysis (owner: "ok go" to adding these). The Flutter app (`~/development/saptha_app`) was last changed on 2026-05-21, points its API at `localhost` (`lib/services/api_service.dart`) and depends on `cloud_firestore`, while production runs on Cloud SQL. The PWA and a Capacitor Android wrapper work. Students expect to find the app in the stores.
+- **What to build:** after D-20, Capacitor builds of the live PWA for the Play Store and the App Store (icons, splash, links to tickets and certificates that open in the app, camera permission for the scanner), and the Flutter app marked retired; or nothing, if the owner keeps the PWA only. Store accounts and submission are the owner's.
+- **Effort:** M · **Depends on:** D-20 · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: the Capacitor config names the live URL, the app's links and the camera permission; the build steps are in the docs.
+  2. Owner: the app installs from a test track and opens a ticket link.
+
+#### UPG-579 — Tests that prove one college can't see another's data
+- **Status:** TODO
+- **Last verified:** 2026-12-20, branch `claude/portal-refresh` at `bf2eebd` [C]
+- **Problem:** Found by the 2026-12-20 market gap analysis (owner: "ok go" to adding these). `middleware_tenant.py` and `docs/MULTI_TENANCY.md` describe full isolation between organisations, but event creation saves `'organization_id': 'default'` (`routes_spoc.py:354`) and `tests/test_tenant.py` tests organisation records with a mock database only. A pricing page exists with no billing.
+- **What to build:** tests on the real adapter with two organisations, checking that one organisation's lists, exports, reports, scanners and public pages show nothing of the other's; event creation takes the organisation from the session. Each further leak found goes in as its own item, with a strict xfail test naming it.
+- **Effort:** L · **Depends on:** D-21 (only needed before a second college) · **Risk:** medium.
+- **Acceptance criteria:**
+  1. Test: an event created by a SPOC of organisation B is saved under B.
+  2. Test: B's SPOC, coordinator and admin pages list none of A's events, registrations or certificates.
+
+#### UPG-580 — Tests for UPG-265, the filtered list download and WhatsApp message
+- **Status:** TODO
+- **Last verified:** 2026-12-20, branch `claude/portal-refresh` at `bf2eebd` [C]
+- **Problem:** Found by the 2026-12-20 market gap analysis (owner: "ok go" to adding these). UPG-265 is DONE without tests (the owner said "don't test anything, just add and deploy", 2026-11-14). No test covers `export_filtered` or `whatsapp_text`.
+- **What to build:** tests for UPG-265's two criteria, and a fix only if they find a fault (as its own item, per the rules).
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: the download holds only the filtered, searched teams with every column and "What to fix"; a person without `export_data` is refused.
+  2. Test: the WhatsApp message lists each team, its lead's phone and what to fix, and is cut at 1,800 characters with "…and N more".
+
+#### UPG-581 — Stale facts in the README and the archive's feature inventory
+- **Status:** TODO
+- **Last verified:** 2026-12-20, branch `claude/portal-refresh` at `bf2eebd` [C]
+- **Problem:** Found by the 2026-12-20 market gap analysis (owner: "ok go" to adding these). The README's badge says 967 tests passing (the last full run passed 2,072). The archive's feature inventory still lists Google and Microsoft sign-in and 2FA as not connected (fixed by UPG-55), coupons as not connected (UPG-56, UPG-505), and the judge dashboard and scoring as partly built (UPG-04).
+- **What to build:** correct those facts.
+- **Effort:** S · **Depends on:** UPG-567 (the merged test count) · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: the README's test badge is not below the count in the latest changelog line's full run.
+  2. Test: the inventory rows for sign-in and 2FA, coupons and judging name their DONE items and no longer say not connected or partly built.
+
 ## Open decisions
 
 | ID | Decision | Blocks | Status |
@@ -1090,6 +1265,8 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | D-17 | **UPG-524: how many registrations an hour from one address?** The form allows 200 submits an hour per IP, and a college Wi-Fi is one IP. Proposed: 3,000 an hour per address and 5 a minute per email address, set in admin settings. | UPG-524 | Open (2026-12-17) |
 | D-18 | **UPG-539: how long does an unpaid UPI hold keep its seat?** Proposed: 48 hours after the UTR, or until the organiser releases it, with an email a day before. | UPG-539 | Open (2026-12-17). |
 | D-19 | **UPG-557: should winner and runner-up certificates use the organiser's own design too?** Today the design is for the attendance certificate only (D-12). Proposed: yes, with a Rank box that prints "First place", "Runner-up" and so on, and the attendance certificate leaving it blank. | UPG-557 | Open (2026-12-18). |
+| D-20 | **UPG-578: apps in the Play Store and App Store, or the PWA only?** The Flutter app is stale and not connected to the live system; the PWA works and a Capacitor Android wrapper exists. Proposed: Capacitor builds of the PWA for both stores (one codebase), and retire the Flutter app. | UPG-578 | Open (2026-12-20). |
+| D-21 | **Will SapthaEvent be offered to other colleges?** Multi-college isolation is described but untested, and there is a pricing page with no billing. Proposed: decide before any second college; if yes, UPG-579 moves up and onboarding and billing become items. | UPG-579 | Open (2026-12-20). |
 
 *Decided decisions: `docs/archive/FEATURE_REVIEW_DONE.md` ("Decisions needed").*
 
@@ -1097,7 +1274,6 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 
 | Date | Commit | Item ID | What changed |
 |---|---|---|---|
-| 2026-11-14 | (uncommitted, on `e7afca9`) | UPG-250, UPG-251, UPG-252, UPG-253, UPG-254, UPG-255, UPG-256, UPG-257, UPG-259, UPG-209, UPG-260, UPG-261, UPG-154 | **Team changes after the deadline, a friendlier SPOC panel, a paid mail plan, and everyone's login (owner's requests):** UPG-250, after registration closes the hosting SPOC opens a window (30 minutes to a day, or until a set time; Close now) in which every team with room adds and removes members and the invite code works; each lead with room is told (notice, and an email if ticked) and the team page shows the closing time; new teams stay out. UPG-259, removing is refused after check-in, for a cancelled team, after the event, and after the deadline outside the window. UPG-251, a member fills in their own USN and phone when confirming. UPG-252, members added in the window are labelled "Added during window" (when, by whom) with a filter; when it closes (Close now, the hourly job or the SPOC's next visit) the SPOC gets one notice naming them and who confirmed. UPG-253, the SPOC's event panel: a top row (registered of the limit, waiting, members not confirmed, checked in; Registrations & Waitlist, Share, Scanner), "What to do now" by stage, every old tool kept in labelled tabs and groups, kind-specific tools only on those events, a meaning under each stage button; fits 375px. UPG-254, both invented wayfinder maps gone (the item named one; there were two); "Est. Revenue" is now "Received", paid events only. UPG-255, `EMAIL_MONTHLY_LIMIT`, Gmail SMTP behind Brevo, the counts on the admin's Send email page, the owner's switch-over steps in `docs/DEPLOY.md` (D-14 still open). UPG-256, the SPOC corrects a lead's mistyped email (edit page, and a "Lead's email" button on each row, asked for during the build): the team moves, the right address gets the login. UPG-257, "Wrong email?" on an unconfirmed member's row, a reminder on the lead's dashboard, a "members not confirmed" filter. UPG-209, a team accepted from the waitlist sends each member their link. UPG-260 (new, owner): an account that exists always gets its reset link (`PARTICIPANT_RESET_LIMIT` 0 by default). UPG-261 (new, owner): the SPOC's "Send password link" also sends each unconfirmed member theirs. No migration. New settings: `EMAIL_MONTHLY_LIMIT`, `EMAIL_SMTP_DAILY_LIMIT` (in `.env.example`). 37 new tests in 9 files. **Tests changed:** `tests/test_low_email_auth.py`, two reset tests set `PARTICIPANT_RESET_LIMIT=1` first (UPG-260, assertions unchanged). First full run: 7 failed: the two UPG-154 page tests (the new `tests/test_add_members_window.py` sorted first: renamed `tests/test_team_add_members_window.py`); three of the new tests that called `monkeypatch.undo()`, which also undid `real_app`'s database (now they put back only their own patch); the two new settings missing from `.env.example` (added); the reset-logging test, to the new requirement as above; and pyrefly in the scratch copy, which had no `.venv` (linked; 0 errors in the repo). Final full run (the code of `49647da`): 1,597 passed, 8 skipped, 0 failed. Ruff clean (but for `tests/test_certificate_delivery.py`, whose working-tree copy is truncated by an earlier uncommitted change; not committed, HEAD's copy tested). Rule 8 (the change touched `routes_coordinator.py`, `routes_spoc.py`, `routes_participant.py`, `routes_admin.py`, `utils_email.py`): citations corrected for UPG-30, UPG-151, UPG-170, UPG-175, UPG-186, UPG-200, UPG-203, UPG-215, UPG-217, UPG-221, UPG-228; none changed status; UPG-154 noted. |
 | 2026-11-14 | (docs) | UPG-250 to UPG-257, UPG-259, UPG-209, UPG-260, UPG-261 | **Deployed** by the owner from Cloud Shell: image `web:49647da` (Cloud Build SUCCESS) live as revision `saptha-00021-qjh`, 100% of traffic (rollback: the revision step 1 printed, `saptha-00019-w46` unless another was deployed since), after a Cloud SQL backup; no migration; `PARTICIPANT_RESET_LIMIT` removed from the service (UPG-260). Checked from here on the live URL: `/health/ready` ready, login and forgot-password 200, the new `add_members_window` and `lead_email` actions exist (405 to a GET; an unknown action 404), `/admin/send_email` 302 to login signed out. The owner's hand checks remain. |
 | 2026-11-14 | (uncommitted, on `73ef97b`) | UPG-262 | **A member with no email gets one (owner's request, with a screenshot: Member 4, "Email: —"):** the lead's team page ("has no email yet … Add the email and send the link") and the hosting SPOC's edit page ("Add or correct a member's email") give an email to a member saved without one, on any existing team; checked as before (valid, not already registered for the event), audit-logged `TEAM_MEMBER_EMAIL_ADDED`, and the address gets the link to confirm and set a password; with member confirmation off it's saved and nothing is sent (the SPOC's form no longer refuses then). A confirmed member's email still can't be changed (UPG-225). 4 new tests (`tests/test_member_add_email.py`); no test changed. Full run: 1,600 passed, 8 skipped, 1 failed (`test_repo_hygiene`, UPG-263, below). Ruff clean. Rule 8 (`routes_coordinator.py`, `routes_teams.py`, `services_team_confirm.py`): citations moved one line for UPG-170, UPG-203, UPG-215, UPG-221; none changed status. **Docs repaired:** `docs/archive/CHANGELOG.md` had been overwritten twice (`3a07c55`, 278 lines to 2; `73ef97b`, 9 to 2), losing 285 rows; rebuilt from git, every row that was ever committed now in one of the two files. |
 | 2026-11-14 | (uncommitted, on `73ef97b`) | UPG-263 | **Found in UPG-262's run:** `tests/test_email_paid_plan.py` (UPG-255) set `MAIL_PASS` to a written value, which `tests/test_repo_hygiene.py` refuses in committed files; now made up when the test runs (`uuid.uuid4().hex`, as UPG-93). That file and the hygiene tests: 78 passed. |
@@ -1117,3 +1293,4 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | 2026-12-18 | (branch `claude/portal-refresh`, PR #66) | UPG-558 | **The SPOC console opens clean (owner, with a screenshot: "this look like something messy… keep it clean and only the event which is required… keep the event button inside and 3 dots"):** the event list opens on the events still to run, soonest first, with Ended (newest first) and All a tap away; Home greets the SPOC and lists the next six events, each with its stage and the next step's button; the number tiles, charts, announcement form and recent activity are folded under it; Create event is only in the ⋮ menu (and the quick-actions button); statuses read in plain words. Tests changed: `test_spoc_event_panel.py::test_the_top_row_links_to_registrations_and_the_card_follows_the_stage` opens `?status=all`, because its ended event is no longer in the opening list. Full pytest: 2,072 passed, 43 skipped, 0 failed. Ruff clean. Not deployed. |
 | 2026-12-18 | (branch `claude/portal-refresh`, PR #66) | UPG-559, UPG-560, UPG-561, UPG-562 | **The SPOC pages, simpler and official (owner, with two screenshots: "spoc thing need to smooth and easire… the buttons are still confuse new user… try to disply all in the one screen remove the side and move that also to the 3dots… it need to win without an error"):** UPG-559, an event past its last day that is still marked open reads "Event over" (list, Home and its panel, which also says to move it on) and is listed under Ended, not Coming up; the stage buttons say what they do ("Close registration", "Start the event", "Mark as finished"), and Back to draft, Cancel event and Archive sit under the event's ⋮ with a confirm, Cancel in red text, never a blue button; the Settings tab is no longer red and its buttons read "Edit details", "Make a copy", "Delete for good". UPG-560, the side list is gone: the console is one column, the list with its search and filters is on Home, an open event has "All events" to go back, and the ⋮ side menu lists the next 8 events on every SPOC page. UPG-561, every organiser page on the app layout has a folded "How this page works" (what the page is for, two or three steps), open the first time someone sees that page. UPG-562, a test opens every organiser page that takes an event (read from the app's route list) for every kind of event and for a past event still marked open: none errors, and each has its help. 9 new tests (`tests/test_spoc_one_screen.py` 7, `tests/test_spoc_pages_open.py` 2). **Tests changed:** `tests/test_pagination_lists.py::_marked` leaves out the ⋮ side menu, which names the next events on every page (like the chart data and pickers it already left out); `tests/test_spoc_home.py` (this branch's own file) reads the list from Home and the new badge words. `tests/test_shared_layout.py::PHONE_TAP` taps an event row instead of `#tour-global-btn`, now the hidden-on-Home "All events" button (Chromium, skipped here). Full pytest: 2,081 passed, 43 skipped, 0 failed. Ruff clean. Not deployed. |
 | 2026-12-18 | (branch `claude/portal-refresh`, PR #66) | UPG-563, UPG-564, UPG-565, UPG-566 | **A more official SPOC console that is easier to use (owner: "upgrade this still better and official purpouse and make the spoc concole still more easy to use"):** UPG-563, each event panel has a step line (Draft, Registration open, Registration closed, Event day, After the event) with earlier stages ticked and the current one marked; a cancelled event says so. UPG-564, about 40 tool names on the panel, its modals and the command palette are plain sentence case ("Check people in (QR scanner)", "Email everyone who registered", "Every judge scores every entry", "Check judges' scores"), notice importance reads Information, Important, Good news, and the CSV download, NFC test, old certificate templates and bulk certificate send sit under a folded "More tools". UPG-565, the console drops the frosted glass and the bounce and lift on hover for solid cards with thin borders; dates read "Mon, 28 Dec 2026" through a new `nice_date` filter (the ISO date stays in `<time datetime>`); the event's kind and venue sit on one quiet line; a "%100;" typo before the university name in the certificate preview is gone. UPG-566, a SPOC with no event past draft sees "How an event runs" in five steps on Home. 8 new tests in `tests/test_spoc_official.py`. **Tests changed:** none. Full pytest: 2,089 passed, 43 skipped, 0 failed (the full run had one failure, `tests/test_cultural_stage.py`, which looks for "Stage Manager"; the label keeps those words and that file was run again and passes). Ruff clean. Not deployed. |
+| 2026-12-20 | (docs, on `bf2eebd`) | UPG-567 to UPG-581, D-20, D-21 | **Items from the market gap analysis (owner: "ok go"):** one code line by merging `production-ready` (UPG-567, production's IDs kept, this branch's clashing UPG-266 to UPG-300 renumbered from UPG-582); a warm server on event days (UPG-568); file-upload and conditional questions (UPG-569, UPG-570); organiser approval of each registration (UPG-571); GST invoices from the institution's GSTIN (UPG-572); scheduled messages to a chosen group (UPG-573); a copied-submission flag (UPG-574); Add to LinkedIn (UPG-575); APAAR ID (UPG-576); a one-sentence event draft (UPG-577); one mobile app story (UPG-578, D-20); tenant isolation tests (UPG-579, D-21); tests for UPG-265 (UPG-580); stale README and inventory facts (UPG-581). No code changed. |

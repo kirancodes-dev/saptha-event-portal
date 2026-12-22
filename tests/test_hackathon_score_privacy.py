@@ -91,7 +91,7 @@ def test_after_the_results_a_team_sees_only_its_place(fin, monkeypatch):  # noqa
     assert fin['reg'](teams['Charlie'])['final_rank'] == 1
 
     html = _dash(teams['Charlie'])                                # the event is over: a past card
-    card = re.search(r'<div id="past">.*?<div id="discover"', html, re.S).group(0)
+    card = re.search(r'<div id="past">.*?(?:<div id="discover"|\Z)', html, re.S).group(0)
     meta = re.search(r'past-card__meta">(.*?)</div>', card, re.S).group(1)
     assert 'Rank #1' in meta and '87' not in meta
     for leak in ('Your score', 'data-scores', 'raw_total', '/100'):

@@ -11,6 +11,8 @@ is past its date but still marked open, the case Kinnu found.
 """
 import datetime
 import re
+import uuid
+from html import unescape
 
 import pytest
 
@@ -97,3 +99,34 @@ def test_key_pages_say_how_they_work(spoc, events):  # noqa: F811
         assert 'How this page works' in box[1] and words in box[1], url
         assert len(re.findall(r'<li>', box[1])) >= 1
     assert '/static/js/page-help.js' in client.get('/spoc/dashboard').get_data(as_text=True)
+
+
+def test_the_help_names_only_what_is_on_its_page(spoc, events):  # noqa: F811
+    """UPG-670: these five told the SPOC to do things their page doesn't have
+    ("Pick the winner for each place, then save"). Every button and section the
+    help names must be on the page itself."""
+    client, db = spoc['client'], spoc['db']
+    event_id = next(iter(events.values()))
+    reg_id = str(uuid.uuid4())
+    db.collection('registrations').document(reg_id).set({
+        'event_id': event_id, 'team_name': 'Owls', 'lead_name': 'Asha', 'lead_email': 'asha-help@test.edu',
+        'status': 'confirmed', 'attendance': 'Present', 'stay': {'status': 'requested', 'gender': 'female'},
+        'members': [{'role': 'Lead', 'name': 'Asha', 'email': 'asha-help@test.edu'}],
+        'scores': {'judge@test.edu': {'raw_total': 40, 'total': 40, 'judge_name': 'J'}}})
+    for path, names, gone in [
+        ('/spoc/room_allocation/{}', ('Save rooms', 'Auto-fill the draft', 'Final check & allocate'), 'for each group'),
+        ('/spoc/event/{}/od', ('Print', 'CSV'), 'issue the letters'),
+        ('/spoc/event/{}/stay', ('Offer a stay', 'Save', 'Allot'), 'Add the rooms you have'),
+        ('/spoc/results/{}', ('Not scored yet', 'Publish results'), 'Pick the winner'),
+        ('/spoc/judging/audit/{}', ('Change a mark',), 'Look for missing scores'),
+    ]:
+        resp = client.get(path.format(event_id))
+        assert resp.status_code == 200, path
+        html = resp.get_data(as_text=True)
+        box = re.search(r'<details class="page-help".*?</details>', html, re.S)[0]
+        rest = unescape(re.sub(r'<!--.*?-->|<title>.*?</title>', '', html.replace(box, ''), flags=re.S))
+        text = unescape(box)
+        for name in names:
+            assert name in text, (path, name)
+            assert re.search(rf'>\s*{re.escape(name)}\s*<', rest), (path, name)
+        assert gone not in text, path

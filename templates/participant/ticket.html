@@ -421,12 +421,12 @@
                             <div class="info-item">
                                 <div class="label">Payment</div>
                                 <div class="value">
-                                    {% if reg.get('payment_status') == 'Free' %}
+                                    {% if reg|payment == 'Free' %}
                                         Free Event
-                                    {% elif reg.get('payment_status') == 'Paid' %}
+                                    {% elif reg is paid %}
                                         ₹{{ reg.get('amount_paid', 0) }} Paid
                                     {% else %}
-                                        Pending
+                                        {{ reg|payment }}
                                     {% endif %}
                                 </div>
                             </div>

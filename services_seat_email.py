@@ -17,6 +17,8 @@ The reminders due are kept in `seat_reminders`, one per registration.
 import datetime
 import logging
 
+from services_payment_state import is_paid
+
 logger = logging.getLogger(__name__)
 
 REMINDER_AFTER = datetime.timedelta(hours=24)
@@ -40,7 +42,7 @@ def needs_password(user) -> bool:
 
 def _paying(reg: dict) -> bool:
     return (str(reg.get('status') or '').strip().lower() == 'pending_payment'
-            and str(reg.get('payment_status') or '').strip().lower() not in ('paid', 'completed'))
+            and not is_paid(reg))
 
 
 def _password_part(db, email: str, user: dict, by: str = '') -> tuple:

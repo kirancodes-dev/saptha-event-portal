@@ -34,6 +34,7 @@ class DynamicDBProxy:
             raise AttributeError(f"No DB available for attribute '{name}'")
 
 db = DynamicDBProxy()
+import services_gemini
 from utils import login_required, role_required, log_action, safe_int
 
 judge_bp    = Blueprint('judge', __name__, url_prefix='/judge')
@@ -554,10 +555,7 @@ def speech_to_score():
                     "  \"remarks\": \"<string: extracted remarks/comments>\"\n"
                     "}\n"
                 )
-                response = client.models.generate_content(
-                    model='gemini-2.5-flash',
-                    contents=prompt
-                )
+                response = services_gemini.ask(client, prompt)
                 raw = response.text.strip()
                 if raw.startswith('```'):
                     raw = raw.split('\n', 1)[1] if '\n' in raw else raw[3:]

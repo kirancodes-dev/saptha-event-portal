@@ -243,9 +243,10 @@ def organiser_status(event: dict, view: Optional[dict] = None) -> dict:
 
 def team_label(name) -> str:
     """'Phoenix' is 'Team Phoenix'; a name that already says it ('Team Phoenix',
-    'TEAM X', 'team-alpha') stays as it is (UPG-377)."""
+    'TEAM X', 'team-alpha') stays as it is (UPG-377). Someone who came alone is
+    kept as 'Individual', which is no team's name (UPG-643)."""
     text = str(name or '').strip()
-    if not text:
+    if not text or text == 'Individual':
         return ''
     return text if re.match(r'team\b', text, re.I) else f'Team {text}'
 

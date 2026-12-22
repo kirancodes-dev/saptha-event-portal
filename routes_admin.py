@@ -26,6 +26,7 @@ class DynamicDBProxy:
 
 db = DynamicDBProxy()
 from utils import login_required, role_required, log_action
+import services_payment_state as payment_state
 from services_accounts import create_unverified_account, send_set_password_link
 from services_roles import ASSIGNABLE_ROLES, current_name
 
@@ -602,7 +603,7 @@ def _super_only():
 
 def _is_paid(reg):
     return (float(reg.get('amount_paid') or 0) > 0
-            or str(reg.get('payment_status') or '').lower().startswith(('paid', 'refunded')))
+            or payment_state.is_paid(reg) or payment_state.status(reg).startswith('refunded'))
 
 
 @admin_bp.route('/payments')

@@ -92,8 +92,6 @@ def submit_project(event_id):
             'demo_url': demo_url,
             'video_url': video_url,
             'slide_deck_url': slide_deck_url,
-            'milestone_stage': 'Ideation',
-            'submitted_at': session.get('_id', str(uuid.uuid4()))
         }
 
         if existing:
@@ -102,6 +100,7 @@ def submit_project(event_id):
             flash("✨ Your hackathon project submission has been updated!", "success")
         else:
             sub_id = f"sub_{uuid.uuid4().hex[:12]}"
+            submission_data.update(milestone_stage='Ideation', submitted_at=services_hackathon._iso(services_hackathon._now()))
             db.collection('project_submissions').document(sub_id).set(submission_data)
             flash("🚀 Project successfully submitted to the hackathon pipeline!", "success")
 

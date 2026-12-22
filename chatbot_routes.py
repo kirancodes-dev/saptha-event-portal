@@ -13,6 +13,7 @@ except ImportError:
     FieldFilter = None
 from models import db
 from extensions import limiter
+import services_gemini
 import services_registration_state as registration_state
 import services_rooms
 from services_event_types import LISTED_STATUSES, is_listed
@@ -85,18 +86,22 @@ def ask():
                 continue
             has_events = True
 
+            # A judge without a name, or a list saved as something else, is left
+            # out: one odd event must not silence the assistant (UPG-641)
+            def rows(key):
+                return [row for row in (evt.get(key) or []) if isinstance(row, dict)] \
+                    if isinstance(evt.get(key), (list, tuple)) else []
+
             # Format judges/staff
-            staff_list = evt.get('staff', [])
-            judges     = [s.get('name') for s in staff_list if s.get('role') == 'Judge']
+            judges     = [str(s['name']) for s in rows('staff') if s.get('role') == 'Judge' and s.get('name')]
             judges_str = ", ".join(judges) if judges else "None assigned yet"
 
             # Format rooms
-            rooms_list = evt.get('rooms', [])
-            rooms      = [f"{r.get('name')} (capacity {r.get('capacity')})" for r in rooms_list]
+            rooms      = [f"{r.get('name')} (capacity {r.get('capacity')})" for r in rows('rooms')]
             rooms_str  = ", ".join(rooms) if rooms else "None configured yet"
 
             # Format agenda
-            agenda_list = evt.get('agenda', [])
+            agenda_list = rows('agenda')
             agenda_str  = ""
             if agenda_list:
                 agenda_items = [f"  * {item.get('time')}: {item.get('title')} - {item.get('desc', '')}" for item in agenda_list]
@@ -177,10 +182,7 @@ PORTAL FAQ:
 
         # Gemini Client fallback
         try:
-            response = _get_client().models.generate_content(
-                model='gemini-2.5-flash',
-                contents=system_prompt
-            )
+            response = services_gemini.ask(_get_client(), system_prompt)
             return jsonify({'reply': response.text})
         except Exception as g_err:
             logger.warning("Gemini API fallback error: %s", g_err)

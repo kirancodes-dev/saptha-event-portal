@@ -27,13 +27,12 @@ import os
 import re
 import time
 
+import services_gemini
 import services_hackathon as hk
 
 log = logging.getLogger(__name__)
 
-# Gemini's model (UPG-328): gemini-2.5-flash is closed to keys made since late
-# 2026, so the default is gemini-3.8-flash; GEMINI_MODEL sets another.
-MODEL = (os.environ.get('GEMINI_MODEL') or '').strip() or 'gemini-3.8-flash'
+MODEL = services_gemini.model()    # GEMINI_MODEL, or the default there (UPG-328, UPG-329)
 GEMINI_RETRIES = 3            # tries per call when Gemini answers busy (429/503)
 GEMINI_RETRY_WITHIN_S = 6     # ...only while the call is this young: busy answers come at once
 # Claude scores instead of Gemini when ANTHROPIC_API_KEY is set (UPG-326):
@@ -561,7 +560,7 @@ def gemini_config(system: str):
     temperature, as before; later models think a little (thinking_level low,
     counted in the output limit) at their default temperature (UPG-328)."""
     from google.genai import types
-    if MODEL.startswith('gemini-2.5'):
+    if services_gemini.is_older(MODEL):
         return types.GenerateContentConfig(
             system_instruction=system, response_mime_type='application/json', temperature=0.2,
             max_output_tokens=1024, thinking_config=types.ThinkingConfig(thinking_budget=0))

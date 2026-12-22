@@ -17,6 +17,8 @@ from __future__ import annotations
 import datetime
 import uuid
 
+from services_payment_state import is_paid
+
 KINDS = ('budget', 'expense', 'income')
 CATEGORIES = ('Venue', 'Food', 'Prizes', 'Printing', 'Travel', 'Guests', 'Equipment', 'Marketing', 'Other')
 INCOME_SOURCES = ('Sponsor', 'Grant', 'Department', 'Other')
@@ -121,8 +123,7 @@ def ticket_income(db, event_id):
     total = 0.0
     for d in db.collection('registrations').where('event_id', '==', event_id).stream():
         r = d.to_dict() or {}
-        status = str(r.get('payment_status') or '').lower()
-        if status.startswith('paid') or status in PAID:
+        if is_paid(r) or str(r.get('payment_status') or '').lower() in PAID:
             total += _money(r.get('amount_paid') or 0) or 0
     return round(total, 2)
 

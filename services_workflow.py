@@ -13,6 +13,8 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
+from services_payment_state import is_paid
+
 
 def _utcnow_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -477,7 +479,7 @@ class WorkflowEngine:
         if reg_data and t_state == "confirmed":
             fee = float(reg_data.get("fee", 0.0) or 0.0)
             payment_status = reg_data.get("payment_status", "unpaid")
-            if fee > 0 and payment_status not in ("paid", "completed", "exempt"):
+            if fee > 0 and not is_paid(payment_status) and payment_status != "exempt":
                 return False, f"Cannot confirm participant with outstanding payment (fee: {fee}, status: {payment_status})."
 
         return True, "Transition allowed."

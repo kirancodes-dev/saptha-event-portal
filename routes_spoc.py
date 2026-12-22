@@ -6,6 +6,7 @@ import re
 import io
 import json
 from utils import login_required, role_required, log_action
+import services_gemini
 import services_registration_state as registration_state   # check-in days (UPG-378)
 import services_staff
 from services_accounts import create_unverified_account, send_set_password_link
@@ -1475,7 +1476,7 @@ def ai_report(event_id):
 
 
 def _generate_ai_narrative(event: dict, stats: dict, top10: list) -> str:
-    """Call Gemini 2.5 Flash to write a human-like event debrief."""
+    """Ask Gemini to write a human-like event debrief."""
     from flask import current_app
     api_key = current_app.config.get('GEMINI_API_KEY', '')
     top_names = ', '.join(r['team'] for r in top10[:5]) if top10 else 'N/A'
@@ -1515,7 +1516,7 @@ def _generate_ai_narrative(event: dict, stats: dict, top10: list) -> str:
             f"Paragraph 2: Analyse the scoring — competitiveness, standout teams, patterns. "
             f"Paragraph 3: Key takeaway and one actionable recommendation for next edition."
         )
-        resp = client.models.generate_content(model='gemini-2.5-flash', contents=prompt)
+        resp = services_gemini.ask(client, prompt)
         text = (resp.text or '').strip()
         if '<p>' not in text:
             text = ''.join(f'<p>{para.strip()}</p>' for para in text.split('\n\n') if para.strip())
@@ -2728,10 +2729,7 @@ def spoc_marketing_copywriter():
                 f"  \"body\": \"...\"\n"
                 f"}}\n"
             )
-            response = client.models.generate_content(
-                model='gemini-2.5-flash',
-                contents=prompt
-            )
+            response = services_gemini.ask(client, prompt)
             raw = response.text.strip()
             if raw.startswith('```'):
                 raw = raw.split('\n', 1)[1] if '\n' in raw else raw[3:]
@@ -2785,10 +2783,7 @@ def spoc_marketing_event_writer():
                 f"  \"rules\": \"...\"\n"
                 f"}}\n"
             )
-            response = client.models.generate_content(
-                model='gemini-2.5-flash',
-                contents=prompt
-            )
+            response = services_gemini.ask(client, prompt)
             raw = response.text.strip()
             if raw.startswith('```'):
                 raw = raw.split('\n', 1)[1] if '\n' in raw else raw[3:]

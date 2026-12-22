@@ -88,3 +88,37 @@ def test_started_by_hand_on_an_opened_event_the_tour_shows_that_events_tabs(cons
             break
         page.locator('#tour-btn-next').click()
     assert "The event's tabs" in titles and 'Event day' in titles
+
+
+def test_back_shows_the_step_before_and_never_goes_on(console):
+    """UPG-643: a step with nothing on the screen threw Back forward again."""
+    page = console['page']
+    page.goto(f"{console['url']}/spoc/dashboard", wait_until='load')
+    page.locator('#tour-tooltip').wait_for(state='visible', timeout=6000)
+
+    def title():
+        return page.locator('#tour-title').inner_text()
+    onwards = [title()]
+    while page.locator('#tour-btn-next').inner_text() != 'Finish':
+        page.locator('#tour-btn-next').click()
+        onwards.append(title())
+    back = [onwards[-1]]
+    while back[-1] != onwards[0] and len(back) < 12:
+        page.locator('#tour-btn-prev').click(timeout=5000)
+        back.append(title())
+    assert len(set(onwards)) == len(onwards) > 5 and back == onwards[::-1], (onwards, back)
+    assert page.locator('#global-panel').is_visible()
+    page.locator('#tour-btn-prev').wait_for(state='hidden', timeout=3000)
+
+
+def test_back_never_closes_an_event_the_spoc_opened(console):
+    page, event_id = console['page'], console['ids'][0]
+    page.goto(f"{console['url']}/spoc/dashboard#event-{event_id}", wait_until='load')
+    page.locator(f'#detail-panel-{event_id} .tab-btn[data-tab="settings"]').wait_for(state='visible')
+    page.evaluate('startTour()')
+    first = page.locator('#tour-title').inner_text()
+    for _ in range(3):
+        if page.locator('#tour-btn-prev').is_visible():
+            page.locator('#tour-btn-prev').click()
+    assert page.locator('#tour-title').inner_text() == first
+    assert page.locator(f'#detail-panel-{event_id}').is_visible()

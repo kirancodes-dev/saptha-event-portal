@@ -11,7 +11,7 @@ sequenceDiagram
     autonumber
     actor Admin
     participant Copilot as AICopilotService
-    participant Gemini as Google Gemini 2.5 Flash
+    participant Gemini as Google Gemini
     participant DB as Event Database
 
     Admin->>Copilot: POST /api/v1/ai/copilot/propose {prompt}
@@ -29,8 +29,8 @@ sequenceDiagram
 
 ---
 
-## 2. Gemini 2.5 Flash Structured Generation
-The copilot leverages the `google-genai` Python SDK calling `gemini-2.5-flash`:
+## 2. Gemini Structured Generation
+Every feature that asks Gemini goes through `services_gemini.ask`, which names the model in one place: the `GEMINI_MODEL` setting, or `gemini-3.8-flash` when it isn't set. The copilot uses the `google-genai` Python SDK and:
 - Enforces strict JSON Schema return types (`response_mime_type="application/json"`).
 - Uses system instructions embedding SapthaEvent domain taxonomy.
 - Normalizes variations in output types (e.g. mapping "Hackathon Competition" to canonical template type `hackathon`).

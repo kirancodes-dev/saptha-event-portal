@@ -83,3 +83,29 @@ def test_only_the_events_own_spoc_moves_its_stage(project):
     assert c['owner'].post(address, json={'stage': 'Prototype'}).status_code == 200
     assert _sub(c)['milestone_stage'] == 'Prototype'
     assert c['owner'].post('/api/hackathon/stage/sub-nobody-sent', json={'stage': 'Prototype'}).status_code == 404
+
+
+# UPG-640: editing a project keeps its stage and the time it was first sent
+def test_editing_a_project_keeps_its_stage_and_first_time(campus):  # noqa: F811
+    import datetime
+
+    from services_hackathon import parse_iso
+    c = campus
+    lead = c['person']('Student')
+    event_id = c['mine']
+    c['reg'](event_id, lead)
+    student = _login(c['app'], lead, 'Student')
+
+    def send(title):
+        return student.post(f'/hackathon/submit/{event_id}', data={'project_title': title, 'solution_overview': 'It works'})
+    first = send('Rover').headers['Location'].rsplit('/', 1)[1]
+    sent = _sub(c, first)
+    age = datetime.datetime.now(datetime.timezone.utc) - parse_iso(sent['submitted_at'])
+    assert abs(age.total_seconds()) < 60 and sent['milestone_stage'] == 'Ideation'
+
+    c['db'].collection('project_submissions').document(first).update({'milestone_stage': 'Prototype'})
+    send('Rover 2')
+    assert len(list(c['db'].collection('project_submissions').where('event_id', '==', event_id).stream())) == 1
+    edited = _sub(c, first)
+    assert edited['project_title'] == 'Rover 2' and edited['milestone_stage'] == 'Prototype'
+    assert parse_iso(edited['submitted_at']) == parse_iso(sent['submitted_at'])

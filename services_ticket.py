@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional, Tuple
 
 from utils_qr import generate_qr_base64
+from services_payment_state import is_paid, status as status_of
 
 
 def _utcnow_iso() -> str:
@@ -327,8 +328,7 @@ class TicketService:
                 if reg_doc.exists:
                     reg_info = reg_doc.to_dict()
                     fee = float(reg_info.get("fee", 0.0) or 0.0)
-                    payment_status = (reg_info.get("payment_status") or "").lower()
-                    if fee > 0 and payment_status not in ("paid", "completed", "exempt", "free"):
+                    if fee > 0 and not is_paid(reg_info) and status_of(reg_info) not in ("exempt", "free"):
                         return {
                             "status": "unpaid",
                             "message": "Payment pending — entry cannot be granted",

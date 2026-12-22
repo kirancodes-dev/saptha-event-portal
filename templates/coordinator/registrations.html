@@ -462,7 +462,7 @@
             <div class="d-flex flex-wrap gap-1">
               <span class="badge {{ 'bg-danger' if reg.cancelled else 'text-bg-light border' }}"><span class="visually-hidden">Status: </span>{{ reg.status or 'Confirmed' }}</span>
               {% if not reg.cancelled %}<span class="badge {{ 'text-bg-success' if reg.on_list else 'text-bg-light border' }}" data-entry-state="{{ 'selected' if reg.on_list else 'not_selected' }}"><span class="visually-hidden">Entry list: </span>{{ 'Selected' if reg.on_list else 'Not selected' }}</span>{% endif %}
-              <span class="badge text-bg-light border" title="Payment"><span class="visually-hidden">Payment: </span>{{ reg.payment_status or reg.paymentStatus or 'Unpaid' }}</span>
+              <span class="badge text-bg-light border" title="Payment"><span class="visually-hidden">Payment: </span>{{ reg|payment if (reg.payment_status or reg.paymentStatus) else 'Unpaid' }}</span>
               <span class="badge {{ 'text-bg-success' if reg.checked_in else 'text-bg-light border' }}" title="Attendance"><span class="visually-hidden">Attendance: </span>{{ 'Checked in' if reg.checked_in else (reg.attendance or 'Not checked in') }}</span>
             </div>
             {% if reg.cancelled and reg.cancel_reason %}<div class="text-muted mt-1">{{ reg.cancel_reason }}</div>{% endif %}

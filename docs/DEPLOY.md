@@ -808,7 +808,7 @@ To go back to Gemini, remove the secret from the service:
 
 ### Gemini's model (UPG-328)
 
-Gemini scores with **`gemini-3.8-flash`**: keys made since late 2026 can't use
+Every AI feature asks **`gemini-3.8-flash`** (hackathon scoring, matching, summaries, the chatbot and the writing helpers; UPG-329): keys made since late 2026 can't use
 `gemini-2.5-flash` (Google answers 404 "no longer available to new users"). To use
 another model, add `--update-env-vars=GEMINI_MODEL=<model>` to the deploy command;
 leave it out to keep the default. When Gemini answers busy (429 or 503), the call is

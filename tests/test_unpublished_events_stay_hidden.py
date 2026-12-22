@@ -74,11 +74,17 @@ def test_its_spoc_opens_them_and_everyone_does_once_it_is_published(event):
     spoc, visitor = _login(event['app'], event['spoc'], 'ClubSPOC'), event['app'].test_client()
     staff = {e: _look(spoc, p)[0] for e, p in pages}
     assert staff['event_details'] == staff['sports.fixtures'] == staff['tech_stage.board'] == 200, staff
-    assert staff['forms.registration_page'] == staff['checkin.self_checkin_page'] == 200, staff
+    assert staff['checkin.self_checkin_page'] == _look(spoc, f"/forms/register/{event['id']}")[0] == 200, staff
     event['status']('active')
     published = {e: _look(visitor, p)[0] for e, p in pages}
     assert {e for e, got in published.items() if got == 404} <= {'tech_challenges.public_scoreboard',
                                                                  'tech_challenges.public_scoreboard_json'}, published
+
+
+def test_its_registration_page_says_closed_without_a_name(event):
+    event['status']('pending_approval')
+    got, words = _look(event['app'].test_client(), f"/forms/register/{event['id']}")
+    assert got == 200 and 'Registration Closed' in words and event['title'] not in words
 
 
 def test_every_page_named_in_the_rule_exists(event):

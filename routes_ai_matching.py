@@ -1,7 +1,7 @@
 """
 routes_ai_matching.py  —  AI Judge–Team Matching
 =================================================
-Uses Gemini 2.5 Flash to intelligently match judges to teams
+Uses Gemini to intelligently match judges to teams
 based on project domain vs judge area of expertise.
 
 Replaces the random shuffle in allocate_rooms with a semantic
@@ -63,6 +63,7 @@ try:
 except ImportError:
     FieldFilter = None
 
+import services_gemini
 from models import db
 from utils import login_required, role_required, log_action
 
@@ -291,10 +292,7 @@ Return ONLY valid JSON in this exact schema — no prose, no markdown fences:
         except Exception as z_err:
             logger.warning("Zoho Zia match engine skipped: %s. Falling back to Gemini Client.", z_err)
             client   = _gemini_client()
-            response = client.models.generate_content(
-                model='gemini-2.5-flash',
-                contents=prompt
-            )
+            response = services_gemini.ask(client, prompt)
             raw = response.text.strip()
 
             # Strip markdown fences if present
@@ -451,25 +449,29 @@ def apply_match(event_id):
 # =========================================================
 # 4. UPDATE JUDGE EXPERTISE (AJAX)
 # =========================================================
-@ai_bp.route('/update_expertise', methods=['POST'])
+@ai_bp.route('/update_expertise/<event_id>', methods=['POST'])
 @login_required
 @role_required(COORD_ROLES)
-def update_expertise():
+def update_expertise(event_id):
     """
-    POST /ai/update_expertise
+    POST /ai/update_expertise/<event_id>
     Body: {email: str, expertise: str}
-    Saves expertise to the judge's user doc.
+    Saves what one of this event's judges knows, on their account (UPG-639).
     """
-    body      = request.get_json() or {}
-    email     = body.get('email', '').strip().lower()
-    expertise = body.get('expertise', '').strip()
+    body      = request.get_json(silent=True) or {}
+    email     = str(body.get('email') or '').strip().lower()
+    expertise = str(body.get('expertise') or '').strip()[:300]
 
     if not email:
         return jsonify({'status': 'error', 'message': 'Email required'}), 400
 
-    db.collection('users').document(email).set(
-        {'expertise': expertise}, merge=True
-    )
+    event = db.collection('events').document(event_id).get()
+    judges = {str(s.get('email') or '').strip().lower() for s in ((event.to_dict() or {}).get('staff') or [])
+              if s.get('role') == 'Judge'} if event.exists else set()
+    account = db.collection('users').document(email)
+    if email not in judges or not account.get().exists:
+        return jsonify({'status': 'error', 'message': 'That person is not a judge of this event.'}), 404
+    account.update({'expertise': expertise})
     return jsonify({'status': 'ok', 'message': f'Expertise saved for {email}'})
 
 
@@ -768,10 +770,7 @@ def generate_summaries(event_id):
         try:
             prompt   = _build_summary_prompt(event_title, criteria, scored, event_category)
             client   = _gemini_client()
-            response = client.models.generate_content(
-                model='gemini-2.5-flash',
-                contents=prompt
-            )
+            response = services_gemini.ask(client, prompt)
             raw = response.text.strip()
             if raw.startswith('```'):
                 raw = raw.split('\n', 1)[1] if '\n' in raw else raw[3:]
@@ -936,8 +935,7 @@ def regenerate_summary(reg_id):
             event_data.get('title', 'Event'), criteria, [team],
             event_data.get('category', 'General'))
         client   = _gemini_client()
-        response = client.models.generate_content(
-            model='gemini-2.5-flash', contents=prompt)
+        response = services_gemini.ask(client, prompt)
         raw = response.text.strip()
         if raw.startswith('```'):
             raw = raw.split('\n', 1)[1] if '\n' in raw else raw[3:]

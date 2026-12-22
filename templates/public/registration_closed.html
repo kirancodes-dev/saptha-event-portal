@@ -3,10 +3,10 @@
 {% set rs = reg_state or reg_state_of(event) %}
 {% set status_tone = 'warning' %}
 {% set status_icon = {'not_open': 'fa-hourglass-start', 'full': 'fa-user-slash', 'ended': 'fa-flag-checkered', 'cancelled': 'fa-ban'}.get(rs.key, 'fa-lock') %}
-{% block title %}{{ rs.label }} — {{ event.title }}{% endblock %}
+{% block title %}{{ rs.label }}{% if event.title %} — {{ event.title }}{% endif %}{% endblock %}
 {% block status %}
   <h1 data-reg-state="{{ rs.key }}">{{ {'not_open': "Registration isn't open yet", 'closed': 'Registration Closed', 'ended': 'This event is over', 'cancelled': 'This event was cancelled', 'unpublished': 'Registration Closed', 'full': 'This event is full', 'programme': 'Register for an event in the programme'}.get(rs.key, 'Registration Closed') }}</h1>
-  <p><strong>{{ event.title }}</strong>: <span data-reg-explanation>{{ rs.explanation }}</span></p>
+  <p>{% if event.title %}<strong>{{ event.title }}</strong>: {% endif %}<span data-reg-explanation>{{ rs.explanation }}</span></p>
   <div class="status-actions">
     {% if rs.key in ('not_open', 'programme') %}<a href="/event/{{ event.id }}" class="btn btn-primary">See the event page</a>{% endif %}
     <a href="/events" class="btn {{ 'btn-outline-primary' if rs.key in ('not_open', 'programme') else 'btn-primary' }}">Browse other events</a>

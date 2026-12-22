@@ -3,6 +3,7 @@
 
 from flask import Blueprint, Response, abort, jsonify, redirect, render_template, request, session
 from models import db
+from services_payment_state import is_paid
 from utils import login_required, role_required
 
 analytics_bp = Blueprint('analytics', __name__)
@@ -124,10 +125,9 @@ def api_stats():
         # Total revenue
         total_revenue = 0.0
         for r in registrations:
-            ps = str(r.get('payment_status', r.get('paymentStatus', ''))).lower()
-            if 'paid' in ps:
+            if is_paid(r):
                 try:
-                    fee = float(r.get('fee', 0) or 0)
+                    fee = float(r.get('amount_paid') or r.get('fee') or 0)
                     total_revenue += fee
                 except (ValueError, TypeError):
                     pass
@@ -161,7 +161,7 @@ def api_stats():
         payment_stats = {'paid': 0, 'unpaid': 0, 'waived': 0}
         for r in registrations:
             ps = str(r.get('payment_status', r.get('paymentStatus', 'unpaid'))).lower()
-            if 'paid' in ps:
+            if is_paid(r):
                 payment_stats['paid'] += 1
             elif 'waiv' in ps:
                 payment_stats['waived'] += 1

@@ -3,7 +3,7 @@
 {% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
 {% block title %}AI judge matching — {{ event.title }}{% endblock %}
 {% block page_title %}AI judge matching{% endblock %}
-{% block page_sub %}{{ event.title }} — Gemini matches judges to teams by expertise. <span class="se-badge se-badge--brand ms-1"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Gemini 2.5 Flash</span>{% endblock %}
+{% block page_sub %}{{ event.title }} — Gemini matches judges to teams by expertise. <span class="se-badge se-badge--brand ms-1"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Gemini</span>{% endblock %}
 {% block page_actions %}<a href="/coordinator/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Dashboard</a>{% endblock %}
 {% block extra_css %}
 <style>
@@ -286,7 +286,7 @@ let   lastPlan  = null;
 async function saveExpertise(email, idx) {
   const val = document.getElementById('exp-' + idx).value.trim();
   try {
-    const res  = await fetch('/ai/update_expertise', {
+    const res  = await fetch('/ai/update_expertise/' + EVENT_ID, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({email, expertise: val})
@@ -296,6 +296,8 @@ async function saveExpertise(email, idx) {
       const tick = document.getElementById('tick-' + idx);
       tick.style.display = 'inline';
       setTimeout(() => tick.style.display = 'none', 2500);
+    } else {
+      alert(data.message || 'Not saved. Please try again.');
     }
   } catch(e) { alert('Save failed: ' + e.message); }
 }

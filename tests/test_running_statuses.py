@@ -153,3 +153,12 @@ def test_a_students_public_page_lists_what_is_coming_up(run):
     for status, shown in (('registration_open', True), ('in_progress', True), ('completed', False), ('cancelled', False)):
         run['put'](status)
         assert ('Upcoming Events' in guest.get(f'/u/{usn}').get_data(as_text=True)) is shown, status
+
+
+def test_an_odd_event_does_not_silence_the_assistant(run, prompts):
+    """UPG-641: a judge without a name, or a list saved as something else, on
+    one event stopped every answer for everyone."""
+    run['put']('registration_open', visibility='Public', rooms=['Hall 1', None], agenda='To be announced',
+               staff=[{'role': 'Judge', 'email': 'j1@test.edu'}, {'role': 'Judge', 'name': 'Dr Rao'}, 'someone'])
+    assert _heard(run, prompts) == (True, True)
+    assert 'Dr Rao' in prompts[0]

@@ -84,7 +84,7 @@ def test_unreadable_gemini_answers_fall_back_to_score_summaries(scored_event, mo
     class _Client:
         class models:
             @staticmethod
-            def generate_content(model, contents):
+            def generate_content(model, contents, config=None):
                 return _Resp()
     monkeypatch.setattr(routes_ai_matching, '_gemini_client', lambda: _Client())
     resp = spoc.post(f'/ai/generate_summaries/{event_id}')
@@ -105,7 +105,7 @@ def test_gemini_summaries_are_kept_when_gemini_answers(scored_event, monkeypatch
     class _Client:
         class models:
             @staticmethod
-            def generate_content(model, contents):
+            def generate_content(model, contents, config=None):
                 assert 'Innovation' in contents and "{'name'" not in contents
                 return _Resp(re.findall(r'^  \[([^\]]+)\]$', contents, re.M))
     monkeypatch.setattr(routes_ai_matching, '_gemini_client', lambda: _Client())

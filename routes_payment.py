@@ -5,6 +5,7 @@ import json
 import os
 import secrets
 from flask import (Blueprint, flash, jsonify, redirect, render_template, request, session)
+from services_payment_state import is_paid
 from services_payments import (PaymentError, amount_inr, attach_registration, check_order, claim_order,
                                claim_paid_order, get_order, give_back_coupon_use, mark_unmatched,
                                note_failed_attempt, note_order, order_for_payment, priced_as, record_order,
@@ -489,7 +490,7 @@ def _complete_registration(event_id, reg_data, payment_status='Paid',
             to_email=email, name=name, event_title=event_title,
             reg_id=reg_id, event_date=event_date, venue=venue,
         )
-        if str(payment_status).lower().startswith('paid') and float(amount_paid or 0) > 0:
+        if is_paid(payment_status) and float(amount_paid or 0) > 0:
             send_payment_receipt_email_task.delay(  # UPG-30
                 to_email=email, name=name, event_title=event_title, amount=amount_paid,
                 reg_id=reg_id, payment_id=razorpay_payment_id,

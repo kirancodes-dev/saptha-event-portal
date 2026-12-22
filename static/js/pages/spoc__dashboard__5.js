@@ -25,6 +25,7 @@ const tourSteps = [
     element: '#tour-stats-row',
     title: 'This event in numbers',
     content: 'Registrations, people checked in, money collected and staff for this event. They update by themselves.',
+    tab: 'overview',   // they are on the first tab, which Back has to open again (UPG-643)
     requiresEvent: true
   },
   {
@@ -53,9 +54,12 @@ const tourSteps = [
 ];
 
 let currentTourStep = 0;
+let shownTourStep = 0;        // the last step that was put on the screen
+let tourOpenedEvent = false;  // the tour itself opened an event to show its tabs
 
 function startTour() {
   currentTourStep = 0;
+  tourOpenedEvent = false;
   document.getElementById('tour-overlay').style.display = 'block';
   document.getElementById('tour-tooltip').style.display = 'block';
   setTimeout(() => {
@@ -76,7 +80,18 @@ function exitTour() {
   localStorage.setItem('spoc-dashboard-tour-completed', 'true');
 }
 
-function showTourStep() {
+// A step with nothing on the screen is passed over, onwards or, for Back,
+// backwards; with nothing earlier to show, the tour stays where it is (UPG-643).
+function skipTourStep(back) {
+  currentTourStep += back ? -1 : 1;
+  if (currentTourStep < 0) {
+    currentTourStep = shownTourStep;
+    return;
+  }
+  showTourStep(back);
+}
+
+function showTourStep(back) {
   const step = tourSteps[currentTourStep];
   if (!step) {
     exitTour();
@@ -89,22 +104,28 @@ function showTourStep() {
     if (firstCard) {
       const firstEventId = firstCard.id.replace('card-', '');
       selectEvent(firstEventId);
+      tourOpenedEvent = true;
     } else {
-      currentTourStep++;
-      showTourStep();
+      skipTourStep(back);
       return;
     }
+  }
+  if (!step.requiresEvent && back && tourOpenedEvent) {
+    selectGlobalOverview();   // Back past the event the tour opened: to the list again
+    tourOpenedEvent = false;
   }
   
   // An event's step is looked for inside the open event: every other event's
   // panel is on the page too, hidden (UPG-627).
   const scope = step.requiresEvent ? document.getElementById('detail-panel-' + activeEventId) : document;
+  const tabButton = scope && step.tab && scope.querySelector(`.tab-btn[data-tab="${step.tab}"]`);
+  if (tabButton) switchTab(step.tab, tabButton);
   const el = scope && scope.querySelector(step.element);
   if (!el || el.offsetParent === null) {
-    currentTourStep++;
-    showTourStep();
+    skipTourStep(back);
     return;
   }
+  shownTourStep = currentTourStep;
   
   // A tab opens only when its own step is shown
   if (step.requiresEvent && el.dataset.tab) switchTab(el.dataset.tab, el);
@@ -155,7 +176,7 @@ function nextTourStep() {
 function prevTourStep() {
   if (currentTourStep > 0) {
     currentTourStep--;
-    showTourStep();
+    showTourStep(true);
   }
 }
 

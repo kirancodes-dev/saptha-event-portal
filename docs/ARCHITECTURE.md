@@ -27,7 +27,7 @@ SapthaEvent is an enterprise-grade, multi-tenant Event Operating System engineer
                          │                          │                          │
            ┌─────────────▼────────────┐ ┌───────────▼──────────┐ ┌─────────────▼───────────┐
            │   Zero-Trust Security    │ │ AI Event Copilot (HITL)│ │ Turnkey Ticketing & HUD │
-           │  • JWT + Role Hierarchy  │ │ • Gemini 2.5 Flash   │ │ • HMAC Anti-Replay Tokens│
+           │  • JWT + Role Hierarchy  │ │ • Google Gemini      │ │ • HMAC Anti-Replay Tokens│
            │  • Anti-Brute-Force Lock │ │ • Structured Output  │ │ • Offline Vault & Sync   │
            │  • Multi-Tenant Isolation│ │ • Human-Approval Gate│ │ • Camera-Stream HUD      │
            └──────────────────────────┘ └──────────────────────┘ └─────────────────────────┘
@@ -85,5 +85,5 @@ SapthaEvent is an enterprise-grade, multi-tenant Event Operating System engineer
 - Encodes a verification SHA-256 hash enabling public third-party verification without login.
 
 ### 2.7 AI Copilot (`services_copilot.py`)
-- Natural language to production event schema compiler using Google Gemini 2.5 Flash.
+- Natural language to production event schema compiler using Google Gemini.
 - Two-stage proposal lifecycle prevents unreviewed AI hallucinations from reaching live attendees.

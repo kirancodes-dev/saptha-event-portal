@@ -256,7 +256,13 @@ def test_returning_visitors_get_the_shape_too(real_app):
 # ── Criterion 3 ─────────────────────────────────────────────────────────────
 
 def _questions(client, url):
-    """How many statements a page sends to the database, asked twice so caches are warm."""
+    """How many statements a page sends to the database, asked twice so caches are warm.
+    Counted twice, the lower kept: settings are read again every 30 seconds, and
+    that one read can fall in either count."""
+    return min(_count(client, url), _count(client, url))
+
+
+def _count(client, url):
     from db_pg import get_engine
     sent = []
 

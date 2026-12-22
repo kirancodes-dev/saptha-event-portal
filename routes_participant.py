@@ -37,6 +37,7 @@ class DynamicDBProxy:
             raise AttributeError(f"No DB available for attribute '{name}'")
 
 db = DynamicDBProxy()
+import services_gemini
 from utils import (login_required, role_required, log_action, venue_label)
 
 participant_bp = Blueprint('participant', __name__, url_prefix='/participant')
@@ -524,10 +525,7 @@ def submit_feedback(reg_id):
                     f"Classify the sentiment strictly as one of: 'Positive', 'Neutral', or 'Negative'.\n"
                     f"Respond ONLY with the sentiment label and nothing else."
                 )
-                response = client.models.generate_content(
-                    model='gemini-2.5-flash',
-                    contents=prompt
-                )
+                response = services_gemini.ask(client, prompt)
                 res_text = response.text.strip()
                 if res_text in ('Positive', 'Neutral', 'Negative'):
                     sentiment = res_text

@@ -18,6 +18,8 @@ so they keep working on their own and inside the combined form.
 """
 from typing import Callable, Dict, List, Optional, Tuple
 
+from services_payment_state import is_paid
+
 CANCELLED = ('cancelled', 'refunded')
 
 # (argument, [(value, label)]) in the order the form shows them
@@ -137,8 +139,8 @@ def apply(regs: List[dict], picked: Dict[str, str], event: dict, on_list: Callab
             'not_selected': lambda r: on_list(r) is False,
         }.get(picked.get('entry', ''))),
         ('pay', {
-            'paid': lambda r: str(r.get('payment_status') or '').strip().lower() in ('paid', 'completed'),
-            'unpaid': lambda r: str(r.get('payment_status') or '').strip().lower() not in ('paid', 'completed'),
+            'paid': is_paid,
+            'unpaid': lambda r: not is_paid(r),
         }.get(picked.get('pay', ''))),
         ('origin', {
             'inside': lambda r: not _outside(r),

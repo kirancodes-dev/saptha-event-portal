@@ -27,6 +27,7 @@ from utils_email import (send_appointment_email, send_broadcast_email,
                          send_ticket_email, send_result_email)
 from services_accounts import create_unverified_account, send_set_password_link
 import services_staff
+import services_payment_state as payment_state
 try:
     from utils_whatsapp import (send_room_assignment_whatsapp, send_result_whatsapp,
         send_elimination_whatsapp, send_broadcast_whatsapp,
@@ -885,13 +886,10 @@ def cancel_team(event_id):
             from flask import current_app
             current_app.logger.warning("Cancellation email to %s failed", lead, exc_info=True)
 
-    paid = str(reg.get('payment_status') or reg.get('paymentStatus') or '').strip().lower() in ('paid', 'completed')
+    paid = payment_state.is_paid(reg)
     flash(f"{team} is cancelled; its seat is free and its ticket no longer works."
           + (" It had paid: ask the admin to refund it from Payments." if paid else ''), "success")
     return redirect(back)
-
-
-PAID = ('paid', 'completed', 'refunded', 'refunding', 'refund_pending')
 
 
 def kept_records(db, event_id: str):
@@ -918,7 +916,7 @@ def delete_refusal(reg_id: str, reg: dict, certified=(), submitted=()) -> str:
     is cancelled instead, so nothing points at a team that's gone."""
     if checked_in(reg):
         return "It was checked in, so it can't be deleted."
-    if (str(reg.get('payment_status') or reg.get('paymentStatus') or '').strip().lower() in PAID
+    if (payment_state.has_payment(reg)
             or str(reg.get('status') or '').strip().lower() == 'refunded'):
         return "It has a payment, so it can't be deleted; cancel it instead."
     if reg_id in certified:
@@ -1861,7 +1859,8 @@ def mark_attendance_granular():
         if event is None:
             return jsonify({'status': 'error', 'message': 'Not authorised for this event'}), 403
         reg_ref  = db.collection('registrations').document(reg_id)
-        if reg_data.get('payment_status') == 'Pending':
+        from routes_ticket import payment_allows_entry   # the scanner's own rule (UPG-642)
+        if payment_state.status(reg_data) == 'pending' or not payment_allows_entry(reg_data, event):
             return jsonify({'status': 'error', 'message': 'PAYMENT PENDING!'})
         members = [dict(m) if isinstance(m, dict) else m for m in reg_data.get('members') or []]
         present = data.get('present')

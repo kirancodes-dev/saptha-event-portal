@@ -17,6 +17,8 @@ from datetime import datetime, timezone
 from typing import Any, Dict
 from collections import defaultdict
 
+from services_payment_state import is_paid
+
 
 def _utcnow_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -64,7 +66,7 @@ class AnalyticsService:
             pay_stat = str(r.get("payment_status", "")).lower()
             fee = r.get("fee")
 
-            if stat in ("confirmed", "checked_in") or pay_stat == "paid":
+            if stat in ("confirmed", "checked_in") or is_paid(r):
                 confirmed_count += 1
             elif fee == 0 and pay_stat not in ("pending", "failed", "unpaid"):
                 confirmed_count += 1

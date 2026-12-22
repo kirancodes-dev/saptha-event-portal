@@ -56,6 +56,8 @@ from utils_email import send_registration_confirmed_email
 from services_accounts import (REGISTRATION_EMAIL_NOT_SENT, cancel_url_for, create_unverified_account,
                                email_login_link, load_cancel_token, resolve_registrant)
 
+import services_gemini
+from services_payment_state import is_paid
 from extensions import limiter
 from werkzeug.exceptions import HTTPException
 
@@ -905,6 +907,9 @@ def registration_page(event_id):
 
     if registration_closed(event) and not organiser:
         import services_registration_state
+        from services_event_visibility import hidden_from
+        if hidden_from(db, event_id, session, event):      # not published: say it's closed, not whose it is (UPG-638)
+            event = {'id': event_id, 'status': event.get('status')}
         return render_template('public/registration_closed.html', event=event,
                                reg_state=services_registration_state.for_event(db, event_id, event))
 
@@ -1804,10 +1809,7 @@ def _gemini_generate(description: str, is_team: bool) -> list:
             f"Description:\n{description}\n\n"
             "Output: JSON array only."
         )
-        resp = client.models.generate_content(
-            model='gemini-2.5-flash',
-            contents=prompt
-        )
+        resp = services_gemini.ask(client, prompt)
         raw = (resp.text or '').strip()
         # strip markdown fences if the model added them anyway
         raw = re.sub(r'^```(?:json)?\s*|\s*```$', '', raw, flags=re.IGNORECASE).strip()
@@ -1880,7 +1882,7 @@ def cancel_by_link(token):
                                expired=error == 'expired'), 400
     event_doc = db.collection('events').document(str(reg.get('event_id', ''))).get()
     title = ((event_doc.to_dict() or {}) if event_doc.exists else {}).get('title') or reg.get('event_title', '')
-    paid = str(reg.get('payment_status') or '').lower().startswith('paid')
+    paid = is_paid(reg)
     if str(reg.get('status') or '').lower() == 'cancelled':
         return render_template('public/cancel_registration.html', state='done', title=title, paid=paid)
     if request.method == 'POST':

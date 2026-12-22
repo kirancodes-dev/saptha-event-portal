@@ -594,7 +594,7 @@
         {% endif %}
         {% endfor %}
     </div><!-- /row -->
-    {% include "includes/pagination.html" %}
+    {% if page.total %}{% include "includes/pagination.html" %}{% endif %}{#- the list says it is empty itself (UPG-643) -#}
 
 
 

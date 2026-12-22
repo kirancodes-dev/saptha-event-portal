@@ -13,6 +13,8 @@ competition (eliminated in a round) can't come in while the switch is on.
 """
 import datetime
 
+from services_payment_state import is_paid
+
 SWITCH = 'entry_selection'      # event: only selected teams may enter
 LIMIT = 'entry_hall_limit'      # event: seats in the hall (0 = no limit), a warning only
 FIELD = 'entry_selected'        # registration: the SPOC ticked it
@@ -124,8 +126,7 @@ def set_selected(db, regs, value: bool, actor: str) -> dict:
         db.collection('registrations').document(rid).update(
             {FIELD: value, 'entry_selected_by': actor, 'entry_selected_at': now})
         out['changed'] += 1
-        if not value and str(r.get('payment_status') or r.get('paymentStatus') or '').strip().lower() \
-                in ('paid', 'completed'):
+        if not value and is_paid(r):
             out['paid_out'] += 1
     return out
 

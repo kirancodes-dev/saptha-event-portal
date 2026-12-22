@@ -11,8 +11,9 @@ HIDDEN_STATUSES = ('draft', 'pending_approval', 'rejected', 'deleted')
 # Every page of one event that opens without being on its staff.
 # tests/test_unpublished_events_stay_hidden.py asks every address of the app,
 # so a new page that shows an unpublished event fails there until it's added.
+# The registration form isn't here: it says "Registration Closed", without a name.
 PAGES = frozenset((
-    'event_details', 'forms.registration_page', 'forms.get_schema', 'dynamic_pricing.get_dynamic_price',
+    'event_details', 'forms.get_schema', 'dynamic_pricing.get_dynamic_price',
     'sports.fixtures', 'sports.screen', 'sports.screen_body', 'sports.screen_qr', 'sports.live_board',
     'sports.live_state', 'sports.score_sheet', 'sport_events.athletics_results', 'sport_events.chess_standings',
     'tech_stage.board', 'tech_stage.board_json', 'tech_challenges.public_scoreboard',

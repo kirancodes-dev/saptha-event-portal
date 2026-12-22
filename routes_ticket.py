@@ -18,6 +18,7 @@ from flask import (Blueprint, abort, flash, jsonify,
 from itsdangerous import URLSafeSerializer
 
 from utils import login_required, log_action, safe_int
+import services_payment_state as payment_state
 from utils_qr import generate_qr_base64, generate_qr_response
 from routes_checkin import _can_manage_event, COORD_ROLES
 
@@ -118,15 +119,14 @@ def _base_url() -> str:
 
 
 # ── Check-in: one implementation for every scanner and desk (UPG-02) ──
-ENTRY_PAYMENT_STATUSES = ('free', 'waived', 'exempt', 'paid', 'completed')
+ENTRY_PAYMENT_STATUSES = ('free', 'waived', 'exempt')
 
 
 def payment_allows_entry(reg: dict, event: Optional[dict]) -> bool:
     """Free, waived and paid registrations may enter, in any case and with a
     suffix such as 'Paid (Stripe)'. On an event with a fee, anything else
     (Pending, unpaid, Refunded, none) may not; on a free event nothing is owed."""
-    status = str(reg.get('payment_status') or '').strip().lower()
-    if status in ENTRY_PAYMENT_STATUSES or status.startswith('paid'):
+    if payment_state.is_paid(reg) or payment_state.status(reg) in ENTRY_PAYMENT_STATUSES:
         return True
     event = event or {}
     fee = safe_int(event.get('entry_fee')) or safe_int((event.get('fees') or {}).get('regular')) \

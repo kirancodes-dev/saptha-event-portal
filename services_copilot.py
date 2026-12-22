@@ -14,6 +14,8 @@ import re
 from datetime import datetime, timezone
 from typing import Dict, Any, Optional
 
+import services_gemini
+
 try:
     from services_event import EventService
 except ImportError:
@@ -81,15 +83,13 @@ class AICopilotService:
                     "capacity (int), fee (float), form_fields (list of {id, label, type, required}), "
                     "rubric (list of {name, weight, description}), workflow_steps (list of {id, label, order})."
                 )
-                response = client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=f"Generate event proposal for: {clean_prompt}",
-                    config={"response_mime_type": "application/json", "system_instruction": system_instruction}
-                )
+                response = services_gemini.ask(client, f"Generate event proposal for: {clean_prompt}",
+                                               response_mime_type="application/json",
+                                               system_instruction=system_instruction)
                 if response and response.text:
                     parsed = json.loads(response.text)
                     proposal = AICopilotService._normalize_proposal_structure(parsed, event_type, clean_prompt, organization_id)
-                    proposal["ai_model"] = "gemini-2.5-flash"
+                    proposal["ai_model"] = services_gemini.model()
                     return proposal
             except Exception:
                 # Fallback gracefully to heuristic generation

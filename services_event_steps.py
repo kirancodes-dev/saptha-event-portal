@@ -17,6 +17,8 @@ from __future__ import annotations
 import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
+import services_payment_state as payment_state
+
 ADD_JUDGES = '#add-judges'      # the console opens its "Add judges" window for this one
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 UNKNOWN = object()              # student_line: whether the team submitted wasn't looked up
@@ -324,10 +326,12 @@ def student_line(event: dict, reg: Optional[dict] = None, submission: Any = UNKN
     tools, over = used(ev), event_ended(ev)
     published = bool(ev.get('results_published'))
 
-    unpaid = str(reg.get('payment_status') or '').strip().lower() == 'pending'
+    pay = payment_state.status(reg)
+    unpaid = pay in ('pending', 'unpaid') or pay.startswith('upi')   # UPG-642
+    wait = "The organiser is checking your payment." if pay.startswith('upi paid') else "Waiting for your payment."
     closes = hk._reg_closes(ev)
     line = [_step('registration', 'Registration', 'current' if unpaid else 'done',
-                  "Waiting for your payment." if unpaid else
+                  wait if unpaid else
                   f"Registration closes {hk.show(hk._iso(closes), ev)}." if closes and now < closes else "Registered.")]
     plan = services_event_stages.stages(ev, now) if own else []
     team_page = 'submissions' in tools or 'problems' in tools

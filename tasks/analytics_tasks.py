@@ -13,6 +13,7 @@ import logging
 import datetime
 from celery_app import celery
 from models import db
+from services_payment_state import is_paid
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,7 @@ def daily_rollup(self):
             d = r.to_dict() or {}
             if d.get('status') == 'Confirmed':
                 confirmed_regs += 1
-            if d.get('payment_status') == 'Paid':
+            if is_paid(d):
                 paid_regs    += 1
                 total_revenue += float(d.get('amount_paid', 0) or 0)
 
@@ -109,7 +110,7 @@ def event_registration_snapshot(self, event_id: str):
 
         total     = len(regs)
         confirmed = sum(1 for r in regs if (r.to_dict() or {}).get('status') == 'Confirmed')
-        paid      = sum(1 for r in regs if (r.to_dict() or {}).get('payment_status') == 'Paid')
+        paid      = sum(1 for r in regs if is_paid(r.to_dict() or {}))
         present   = sum(1 for r in regs if (r.to_dict() or {}).get('attendance') == 'Present')
 
         db.collection('events').document(event_id).update({

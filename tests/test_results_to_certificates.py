@@ -114,10 +114,19 @@ def test_a_cultural_competition_runs_from_the_wizard_to_the_winners_certificate(
     for act in acts[:3]:
         _check_in(w, eid, act)                       # Hema doesn't come
     w['spoc'].post(f'/cultural/{eid}/order', data={'method': 'registration', 'start': '18:00', 'minutes': '5'})
+
+    def own_page(act):                               # the performer's own page (UPG-348)
+        page = act['client'].get(f"/cultural/{eid}/entry/{act['id']}").get_data(as_text=True)
+        return ' '.join(re.sub(r'<[^>]+>', ' ', page).split())
+
+    assert 'Be backstage two acts before yours' in own_page(acts[0]) and 'on at about' in own_page(acts[0])
     for act in acts[:3]:
         w['spoc'].post(f"/cultural/{eid}/act/{act['id']}/start")
+        assert "You're on stage now" in own_page(act)
         w['spoc'].post(f"/cultural/{eid}/act/{act['id']}/finish")
+        assert 'You have performed' in own_page(act)
     w['spoc'].post(f"/cultural/{eid}/act/{acts[3]['id']}/no-show")
+    assert 'marked you as not there' in own_page(acts[3])
     stage = w['db'].collection('events').document(eid).get().to_dict()['stage']
     status = {a['id']: a['status'] for a in stage['acts']}
     assert [status[act['id']] for act in acts] == ['done', 'done', 'done', 'no_show']
@@ -129,7 +138,10 @@ def test_a_cultural_competition_runs_from_the_wizard_to_the_winners_certificate(
         assert client.post(f"/judge/submit_score/{act['id']}",
                            data={f: str(mark) for f in fields}).status_code == 302
         assert _reg(w, act)['scores'][judge]['total'] > 0
+    assert 'Your result' not in own_page(acts[1])    # nothing before the results are out
     w['spoc'].post(f'/spoc/publish_results/{eid}')
     assert _status(w['db'], eid) == 'completed'
     assert [_reg(w, a).get('final_rank') for a in acts] == [2, 1, 3, None]
     _winner_has_their_certificate(w, eid, acts[1])
+    assert 'Your result: 1st place' in own_page(acts[1]) and 'See your certificate' in own_page(acts[1])
+    assert 'Your result: 3rd place' in own_page(acts[2]) and 'Your result' not in own_page(acts[3])

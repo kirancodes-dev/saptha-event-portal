@@ -287,6 +287,15 @@ def score_sheet(event_id):
                            total=sum(c[1] for c in sc.criteria(event)), limit=sc.time_limit_seconds(event))
 
 
+def _outcome(event, reg):
+    """What the show gave this performer: their place once results are out, and
+    whether the signed-in person has a certificate for it (UPG-348)."""
+    import services_certificates as certs
+    return {'place': reg.get('final_rank') if event.get('results_published') else None,
+            'certified': any(str(c['event_id']) == str(event['id']) and c['status'] == 'valid'
+                             for c in certs.for_person([session.get('user_id', '')]))}
+
+
 @cultural_bp.route('/<event_id>/entry/<reg_id>', methods=['GET', 'POST'])
 @login_required
 def entry(event_id, reg_id):
@@ -311,14 +320,14 @@ def entry(event_id, reg_id):
             flash(str(exc), "warning")
             return render_template('participant/stage_entry.html', event=event, reg=reg, reg_id=reg_id,
                                    p=request.form, limit=limit, act=act_, sc=sc,
-                                   position=sc.position_of(stage, reg_id)), 400
+                                   position=sc.position_of(stage, reg_id), **_outcome(event, reg)), 400
         db.collection('registrations').document(reg_id).update({'performance': performance})
         log_action(db, "STAGE_ENTRY", f"{session.get('user_id')} saved the performance of {reg_id} at {event_id}")
         flash("Performance details saved. The organisers can see them now.", "success")
         return redirect(f'/cultural/{event_id}/entry/{reg_id}')
     return render_template('participant/stage_entry.html', event=event, reg=reg, reg_id=reg_id,
                            p=reg.get('performance') or {}, limit=limit, act=act_, sc=sc,
-                           position=sc.position_of(stage, reg_id))
+                           position=sc.position_of(stage, reg_id), **_outcome(event, reg))
 
 
 @cultural_bp.route('/lineup/<event_id>')

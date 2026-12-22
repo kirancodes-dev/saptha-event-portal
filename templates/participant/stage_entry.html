@@ -10,9 +10,17 @@
 {% block content %}
 <div class="card mb-3"><div class="card-body">
   {% if act %}
-  <p class="mb-0"><i class="fas fa-list-ol" aria-hidden="true"></i> You are act <strong>{{ position }}</strong> in the running order{% if act.slot %}, on at about <strong>{{ act.slot }}</strong>{% endif %}. Be backstage two acts before yours.{% if act.status == 'done' %} You have performed: {{ sc.duration_text(act.seconds) }} on stage.{% endif %}</p>
+  <p class="mb-0"><i class="fas fa-list-ol" aria-hidden="true"></i> You are act <strong>{{ position }}</strong> in the running order{% if act.slot %}, on at about <strong>{{ act.slot }}</strong>{% endif %}.
+    {%- if act.status == 'on_stage' %} <strong>You're on stage now.</strong>
+    {%- elif act.status == 'done' %} You have performed: {{ sc.duration_text(act.seconds) }} on stage.
+    {%- elif act.status == 'no_show' %} The organisers marked you as not there when your turn came. If that's wrong, tell them now.
+    {%- else %} Be backstage two acts before yours.{% endif %}</p>
   {% else %}
   <p class="mb-0 text-muted">The running order isn't out yet. You'll see your place here once the organisers make it.</p>
+  {% endif %}
+  {% if place or certified %}
+  <p class="mb-0 mt-2" data-outcome>{% if place %}<i class="fas fa-trophy" aria-hidden="true"></i> Your result: <strong>{{ {1: '1st place', 2: '2nd place', 3: '3rd place'}.get(place) or 'place ' ~ place }}</strong>.{% endif %}
+    {% if certified %}<a href="/certificates/mine">See your certificate</a>{% endif %}</p>
   {% endif %}
 </div></div>
 <div class="card"><div class="card-body">

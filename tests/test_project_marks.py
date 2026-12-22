@@ -109,3 +109,26 @@ def test_editing_a_project_keeps_its_stage_and_first_time(campus):  # noqa: F811
     edited = _sub(c, first)
     assert edited['project_title'] == 'Rover 2' and edited['milestone_stage'] == 'Prototype'
     assert parse_iso(edited['submitted_at']) == parse_iso(sent['submitted_at'])
+
+
+def test_a_project_keeps_the_time_it_was_first_sent(project):
+    """UPG-202: `submitted_at` is the moment of sending, in UTC, not an identifier."""
+    import datetime
+    c = project
+    lead = c['person']('Student')
+    c['reg'](c['mine'], lead)
+    student = _login(c['app'], lead, 'Student')
+    before = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=2)
+    form = {'project_title': 'Night Bus Map', 'problem_statement': 'Late buses', 'solution_overview': 'A live map'}
+
+    def sent():
+        return [d.to_dict() for d in c['db'].collection('project_submissions').where('event_id', '==', c['mine']).stream()
+                if (d.to_dict() or {}).get('project_title', '').startswith('Night Bus Map')]
+    assert student.post(f"/hackathon/submit/{c['mine']}", data=form).status_code == 302
+    first = sent()
+    assert len(first) == 1
+    when = datetime.datetime.fromisoformat(first[0]['submitted_at'])
+    assert when.tzinfo and before <= when <= datetime.datetime.now(datetime.timezone.utc)
+    student.post(f"/hackathon/submit/{c['mine']}", data=dict(form, project_title='Night Bus Map 2'))
+    again = sent()
+    assert len(again) == 1 and again[0]['submitted_at'] == first[0]['submitted_at']      # an update keeps it

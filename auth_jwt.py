@@ -359,7 +359,7 @@ def jwt_roles_required(roles):
                 import services_staff
                 s_role = session.get("role")
                 if session.get("user_id") and s_role and (
-                        s_role in roles or "SuperAdmin" in roles and s_role == "SuperAdmin"
+                        s_role in roles or _canonical_role(s_role) in roles
                         or _on_event_staff(roles, services_staff.of_session(session), kwargs)):
                     failure = _session_csrf_failure()
                     if failure:
@@ -387,7 +387,8 @@ def jwt_roles_required(roles):
                 g.jwt_user = payload
                 return f(*args, **kwargs)
 
-            if user_role not in roles and not _on_event_staff(roles, _account_staff_roles(payload), kwargs):
+            # an account kept under an old role name counts as the role it is now
+            if user_role not in roles and _canonical_role(user_role) not in roles and not _on_event_staff(roles, _account_staff_roles(payload), kwargs):
                 return jsonify({
                     "error": "insufficient_permissions",
                     "message": f"Requires one of: {roles}. You have: {user_role}",

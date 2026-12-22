@@ -449,7 +449,7 @@ def _save_api_draft(data):
 
 
 @api_v1_bp.route("/events", methods=["POST"])
-@jwt_roles_required(["ClubSPOC", "Admin", "EventCoordinator"])
+@jwt_roles_required(["SuperAdmin", "ClubSPOC", "Admin", "EventCoordinator"])
 def api_create_event():
     """Create an event as a draft, with the wizard's checks (UPG-82).
 
@@ -461,7 +461,7 @@ def api_create_event():
 
 
 @api_v1_bp.route("/events/<event_id>", methods=["PUT"])
-@jwt_roles_required(["ClubSPOC", "Admin", "EventCoordinator"])
+@jwt_roles_required(["SuperAdmin", "ClubSPOC", "Admin", "EventCoordinator"])
 def api_update_event(event_id):
     """Update an existing event."""
     db = _db()
@@ -886,7 +886,7 @@ def api_get_template(template_id):
 
 
 @api_v1_bp.route("/events/from-template", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "ClubSPOC"])
 def api_create_event_from_template():
     """Create a draft from a catalogue template: the event type whose preset
     (or key) is the template, checked and saved like the wizard (UPG-82)."""
@@ -906,7 +906,7 @@ def api_create_event_from_template():
 
 
 @api_v1_bp.route("/events/<event_id>/workflow-transition", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "ClubSPOC"])
 def api_transition_event_workflow(event_id):
     """Execute guarded state transition on an event with audit trail."""
     from services_workflow import WorkflowEngine, WorkflowError
@@ -991,7 +991,7 @@ def _transition_permission(target_state):
 
 
 @api_v1_bp.route("/registrations/<reg_id>/workflow-transition", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer", "Judge", "Volunteer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "ClubSPOC", "Judge", "Volunteer"])
 def api_transition_participant_workflow(reg_id):
     """Execute guarded participant state transition with audit trail."""
     from services_workflow import WorkflowEngine, WorkflowError
@@ -1062,7 +1062,7 @@ def api_get_workflow_history(entity_type, entity_id):
 # ═══════════════════════════════════════════════════════════════════════════
 
 @api_v1_bp.route("/events/<event_id>/ticket-manifest", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer", "EventCoordinator"])
+@jwt_roles_required(["SuperAdmin", "Admin", "ClubSPOC", "EventCoordinator"])
 def api_get_ticket_manifest(event_id):
     """Download attendee & ticket manifest for offline scanner IndexedDB caching."""
     db = _db()
@@ -1131,7 +1131,7 @@ def api_get_ticket_manifest(event_id):
 
 
 @api_v1_bp.route("/events/<event_id>/checkin-batch", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer", "EventCoordinator"])
+@jwt_roles_required(["SuperAdmin", "Admin", "ClubSPOC", "EventCoordinator"])
 def api_sync_checkin_batch(event_id):
     """
     Synchronize offline check-ins queue to server with deterministic conflict resolution.
@@ -1207,7 +1207,7 @@ def api_sync_checkin_batch(event_id):
 # ═══════════════════════════════════════════════════════════════════════════
 
 @api_v1_bp.route("/events/<event_id>/scores", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer", "Judge", "EventCoordinator"])
+@jwt_roles_required(["SuperAdmin", "Admin", "ClubSPOC", "Judge", "EventCoordinator"])
 def api_submit_score(event_id):
     """Submit an evaluation / score for a participant in an event."""
     from services_evaluation import EvaluationEngine
@@ -1282,7 +1282,7 @@ def api_event_leaderboard(event_id):
 
 
 @api_v1_bp.route("/events/<event_id>/issue-certificates", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "ClubSPOC"])
 def api_bulk_issue_certificates(event_id):
     """Issue an event's certificates through the web's issuing (UPG-137): the
     same `certificates` records, in the background, each person once. Optional
@@ -1348,7 +1348,7 @@ def api_verify_certificate(cert_id):
 # ═══════════════════════════════════════════════════════════════════════════
 
 @api_v1_bp.route("/events/<event_id>/broadcast", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "ClubSPOC"])
 def api_broadcast_event_trigger(event_id):
     """Broadcast an automated notification trigger to all event participants."""
     from services_automation import NotificationAutomationEngine
@@ -1385,7 +1385,9 @@ def api_broadcast_event_trigger(event_id):
 
 
 @api_v1_bp.route("/notifications/trigger", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer", "EventCoordinator"])
+# Not for a SPOC: it names no event, so whose participant it writes to can't be
+# checked. Theirs is /events/<event_id>/broadcast (UPG-284).
+@jwt_roles_required(["SuperAdmin", "Admin", "EventCoordinator"])
 def api_dispatch_single_trigger():
     """Dispatch an automated trigger to a specific participant."""
     from services_automation import NotificationAutomationEngine
@@ -1461,7 +1463,7 @@ def api_currency_convert():
 
 
 @api_v1_bp.route("/events/<event_id>/payout-summary", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "ClubSPOC"])
 def api_event_payout_summary(event_id):
     """Aggregate financial ledger, revenue, and net payout for an event."""
     from services_finance import FinanceEngine
@@ -1613,7 +1615,7 @@ def api_verify_security_nonce():
 # ═══════════════════════════════════════════════════════════════════════════
 
 @api_v1_bp.route("/analytics/events/<event_id>/funnel", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "ClubSPOC"])
 def api_event_conversion_funnel(event_id):
     """Retrieve registration-to-attendance conversion funnel metrics."""
     from services_analytics import AnalyticsService
@@ -1635,7 +1637,7 @@ def api_event_conversion_funnel(event_id):
 
 
 @api_v1_bp.route("/analytics/events/<event_id>/throughput", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer", "EventCoordinator"])
+@jwt_roles_required(["SuperAdmin", "Admin", "ClubSPOC", "EventCoordinator"])
 def api_event_throughput(event_id):
     """Retrieve gate check-in scanner velocity and hourly peaks."""
     from services_analytics import AnalyticsService
@@ -1651,7 +1653,7 @@ def api_event_throughput(event_id):
 
 
 @api_v1_bp.route("/analytics/events/<event_id>/demographics", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "ClubSPOC"])
 def api_event_demographics(event_id):
     """Retrieve attendee institution, branch, and demographic distributions."""
     from services_analytics import AnalyticsService
@@ -1667,7 +1669,7 @@ def api_event_demographics(event_id):
 
 
 @api_v1_bp.route("/analytics/events/<event_id>/executive-summary", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "ClubSPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin", "ClubSPOC"])
 def api_event_executive_summary(event_id):
     """Retrieve unified executive BI report card for an event."""
     from services_analytics import AnalyticsService
@@ -1747,9 +1749,11 @@ def api_root():
 # ═══════════════════════════════════════════════════════════════════════════
 # AI EVENT COPILOT (PROPOSAL & HUMAN-IN-THE-LOOP APPROVAL)
 # ═══════════════════════════════════════════════════════════════════════════
+# The admin's only (its button is on the admin dashboard): approving a proposal
+# makes the event at once, and a SPOC's event goes through approval (UPG-284).
 
 @api_v1_bp.route("/ai/copilot/propose", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin"])
 def api_ai_copilot_propose():
     """Generate structured event proposal from natural language prompt."""
     from services_copilot import AICopilotService
@@ -1775,7 +1779,7 @@ def api_ai_copilot_propose():
 
 
 @api_v1_bp.route("/ai/copilot/proposals/<proposal_id>", methods=["GET"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin"])
 def api_ai_copilot_get_proposal(proposal_id):
     """Fetch stored AI proposal by ID for review."""
     from services_copilot import AICopilotService
@@ -1790,7 +1794,7 @@ def api_ai_copilot_get_proposal(proposal_id):
 
 
 @api_v1_bp.route("/ai/copilot/proposals/<proposal_id>/approve", methods=["POST"])
-@jwt_roles_required(["SuperAdmin", "Admin", "SPOC", "Organizer"])
+@jwt_roles_required(["SuperAdmin", "Admin"])
 def api_ai_copilot_approve(proposal_id):
     """Approve and apply an AI-generated event proposal into a production event."""
     from services_copilot import AICopilotService

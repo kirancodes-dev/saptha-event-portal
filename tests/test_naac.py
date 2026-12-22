@@ -192,6 +192,20 @@ def test_overdue_reports_get_one_reminder_a_day_and_the_iqac_coordinator_can_rem
     assert not_yet
 
 
+@pytest.mark.parametrize('utc', ['2026-12-10T18:40:00', '2026-12-10T23:50:00', '2026-12-11T06:00:00'])
+def test_one_reminder_a_day_also_just_after_midnight_in_india(world, monkeypatch, utc):
+    """UPG-295, UPG-332, UPG-361: 00:10 and 05:20 in India are still the day before in UTC."""
+    d = world
+    d['event']('Night Report', days_ago=60)
+    now = datetime.datetime.fromisoformat(utc).replace(tzinfo=datetime.timezone.utc)
+    ist = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+    monkeypatch.setattr(naac, '_now', lambda: now)
+    monkeypatch.setattr(naac, '_today', lambda: now.astimezone(ist).date())
+    naac.daily_reminders(d['db'])
+    naac.daily_reminders(d['db'])
+    assert len([m for m in d['mail'] if 'Night Report' in m['subject']]) == 1
+
+
 # ── Criteria 5 and 6 ────────────────────────────────────────────────────────
 
 def _year_of_data(d):

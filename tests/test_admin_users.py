@@ -44,6 +44,11 @@ def _set_password_links(mail, email):
             for link in re.findall(r'href="https?://[^/"]+(/set_password/[^"]+)"', m['html'])]
 
 
+def _find(client, email):
+    """The page's row for this account, by its own search: with many accounts it isn't on page 1 (UPG-154)."""
+    return _row(client.get('/admin/users', query_string={'q': email}).get_data(as_text=True), email)
+
+
 def _resend(client, email):
     return client.post('/admin/users/resend_set_password', data={'email': email})
 
@@ -63,13 +68,13 @@ def test_the_super_admin_sees_who_is_waiting_and_a_resend_button_only_for_them(r
     html = resp.get_data(as_text=True)
     assert 'id="main-content"' in html and 'href="/admin/users"' in html  # shared layout, nav link
 
-    row = _row(html, waiting)
+    row = _find(client, waiting)
     assert 'Wanda Waiting' in row and 'Judge' in row and 'Waiting for first password' in row
     form = re.search(r'<form method="POST" action="/admin/users/resend_set_password">(.*?)</form>', row, re.S)
     assert form and f'name="email" value="{waiting}"' in form.group(1)
     assert 'name="csrf_token"' in form.group(1) and 'Resend set-password link' in form.group(1)
 
-    row = _row(html, has_password)
+    row = _find(client, has_password)
     assert 'Pat Password' in row and 'ClubSPOC' in row and 'Waiting' not in row
     assert '<form' not in row and 'Resend' not in row
 
@@ -109,7 +114,7 @@ def test_a_resend_emails_one_working_link_and_is_audit_logged(real_app, mail):
     assert len(resent) == 1 and spoc in resent[0]['details']
 
     # Now that the password is set, the page offers no button for it
-    assert 'Resend' not in _row(client.get('/admin/users').get_data(as_text=True), spoc)
+    assert 'Resend' not in _find(client, spoc)
 
 
 # ── Criterion 3 ─────────────────────────────────────────────────────────────
@@ -141,8 +146,7 @@ def test_accounts_with_a_password_and_super_admins_are_refused(real_app, mail):
     other_admin = f"{_unique('newadmin')}@test.edu"
     create_unverified_account(db, other_admin, 'Second Admin', role='SuperAdmin')
 
-    html = client.get('/admin/users').get_data(as_text=True)
-    row = _row(html, other_admin)
+    row = _find(client, other_admin)
     assert 'Waiting for first password' in row and '<form' not in row
 
     resp = _resend(client, has_password)

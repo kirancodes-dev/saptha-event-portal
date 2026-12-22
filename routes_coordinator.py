@@ -1203,6 +1203,11 @@ def assign_staff(event_id):
         db.collection('events').document(event_id).update({
             'staff': firestore.ArrayUnion([{'name': name, 'email': email, 'role': role}])})
         services_staff.refresh(db, email)
+        if role == 'Judge':
+            import services_own_entry
+            note = services_own_entry.note_for_spoc(db, event_id, email, name)   # UPG-633
+            if note:
+                flash(note, "warning")
         log_action(db, "STAFF_ASSIGNED", f"{name} ({role}) to event {event_id}")
         flash(f"{name} appointed as {role}!", "success")
     except Exception as exc:
@@ -1229,16 +1234,27 @@ def allocate_rooms(event_id):
                               .where(filter=_ff('event_id', '==', event_id)).stream())
                 if not r.to_dict().get('is_eliminated')]
         random.shuffle(regs)
+        # Nobody marks their own entry (UPG-633): the entries a judge is in go
+        # first, to a room with another judge
+        import services_own_entry
+        usns  = {j['email']: services_own_entry.usn_of(db, j['email']) for j in judges}
+        in_it = {r.id: {e for e, usn in usns.items() if services_own_entry.is_in(r.to_dict(), e, usn)} for r in regs}
+        regs.sort(key=lambda r: not in_it[r.id])
         reg_index = 0
         for i, (room, cap) in enumerate(zip(room_names, capacities)):
             judge = judges[i]
             for _ in range(cap):
-                if reg_index >= len(regs): break
-                db.collection('registrations').document(regs[reg_index].id).update({
+                reg = next((r for r in regs if judge['email'] not in in_it[r.id]), None)
+                if reg is None: break
+                regs.remove(reg)
+                db.collection('registrations').document(reg.id).update({
                     'assigned_room': room.strip(),
                     'assigned_judge_email': judge['email'],
                     'assigned_judge_name': judge['name']})
                 reg_index += 1
+        left = [str(r.to_dict().get('team_name') or r.to_dict().get('lead_name') or r.id) for r in regs if in_it[r.id]]
+        if left:
+            flash(f"Not placed, because the judge with a free seat is in the entry: {', '.join(left)}.", "warning")
         log_action(db, "ROOMS_ALLOCATED",
                    f"{reg_index} teams in {len(room_names)} rooms for event {event_id}")
         flash(f"{reg_index} teams allocated across {len(room_names)} rooms!", "success")

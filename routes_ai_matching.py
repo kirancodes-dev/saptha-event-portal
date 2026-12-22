@@ -399,16 +399,31 @@ def apply_match(event_id):
             matches   = event_doc.to_dict().get('ai_match_plan', {}).get('matches', [])
 
         applied = 0
+        # Nobody marks their own entry (UPG-633): such a team goes to the judge
+        # with the fewest teams who isn't in it, or stays without one
+        import services_own_entry
+        load = {m['judge_email']: len(m.get('assigned_teams', [])) for m in matches}
+        names = {m['judge_email']: m['judge_name'] for m in matches}
+        usns = {email: services_own_entry.usn_of(db, email) for email in names}
+        left = []
         for match in matches:
-            judge_email = match['judge_email']
-            judge_name  = match['judge_name']
-            # Use judge name as room label (clean, readable on tickets)
-            room_label  = f"Judge: {judge_name}"
-
             for team in match.get('assigned_teams', []):
+                judge_email = match['judge_email']
                 reg_id = team.get('reg_id')
                 if not reg_id:
                     continue
+                reg = db.collection('registrations').document(reg_id).get()
+                entry = (reg.to_dict() or {}) if reg.exists else {}
+                if services_own_entry.is_in(entry, judge_email, usns[judge_email]):
+                    others = [e for e in names if not services_own_entry.is_in(entry, e, usns[e])]
+                    if not others:
+                        left.append(str(entry.get('team_name') or reg_id))
+                        continue
+                    judge_email = min(others, key=lambda e: load[e])
+                    load[judge_email] += 1
+                judge_name = names[judge_email]
+                # Use judge name as room label (clean, readable on tickets)
+                room_label = f"Judge: {judge_name}"
                 db.collection('registrations').document(reg_id).update({
                     'assigned_judge_email': judge_email,
                     'assigned_judge_name':  judge_name,
@@ -424,7 +439,9 @@ def apply_match(event_id):
                    f'Applied AI match for event {event_id}: {applied} assignments')
 
         return jsonify({'status': 'ok', 'applied': applied,
-                        'message': f'{applied} teams assigned to judges successfully.'})
+                        'message': f'{applied} teams assigned to judges successfully.'
+                                   + (f" Not assigned, because the only judge is in the team: {', '.join(left)}."
+                                      if left else '')})
 
     except Exception as exc:
         logger.error('Apply match error: %s', exc)

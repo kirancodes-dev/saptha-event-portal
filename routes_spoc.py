@@ -2061,6 +2061,10 @@ def add_judge(event_id):
         db.collection('events').document(event_id).update({'staff': staff})
         import services_staff
         services_staff.refresh(db, email)   # their judge panel opens beside their own pages (UPG-632)
+    import services_own_entry
+    note = services_own_entry.note_for_spoc(db, event_id, email, name)   # UPG-633
+    if note:
+        flash(note, "warning")
 
     return redirect(f'/spoc/dashboard#event-{event_id}')
 

@@ -132,10 +132,16 @@ def judge_teams(event_id: str, event: dict, judge_email: str) -> list:
     assigned to this judge. In a submission round scored by judges: after
     the deadline, every team still in that submitted; a team assigned to a
     judge is that judge's only."""
+    import services_own_entry   # nobody marks their own entry (UPG-633)
+    usn = services_own_entry.usn_of(db, judge_email)
+
+    def own(entry):
+        return services_own_entry.is_in(entry, judge_email, usn)
+
     cur_round = event.get('active_round', 1)
     if finale_round(event):
         from services_rounds import round_teams
-        return [(t['id'], t['reg']) for t in round_teams(db, event_id, event)]
+        return [(t['id'], t['reg']) for t in round_teams(db, event_id, event) if not own(t['reg'])]
     sub_round = submission_round(event)
     if sub_round is not None:
         if sub_round['open']:
@@ -146,7 +152,7 @@ def judge_teams(event_id: str, event: dict, judge_email: str) -> list:
         out = []
         for r in regs:
             d = r.to_dict() or {}
-            if d.get('is_eliminated') or d.get('current_round', 1) != cur_round or r.id not in submitted:
+            if d.get('is_eliminated') or d.get('current_round', 1) != cur_round or r.id not in submitted or own(d):
                 continue
             mine = d.get('assigned_judge_email')
             if not event.get('open_hall_mode') and mine and mine != judge_email:
@@ -160,13 +166,22 @@ def judge_teams(event_id: str, event: dict, judge_email: str) -> list:
     out = []
     for r in regs:
         d = r.to_dict() or {}
-        if d.get('is_eliminated') or d.get('current_round', 1) != cur_round:
+        if d.get('is_eliminated') or d.get('current_round', 1) != cur_round or own(d):
             continue
         # In normal mode, only show teams assigned to this judge
         if not event.get('open_hall_mode', False) and d.get('assigned_judge_email') != judge_email:
             continue
         out.append((r.id, d))
     return out
+
+
+def _own_entry_refusal(reg: dict):
+    """Why the signed-in judge can't mark this entry: they are in it (UPG-633)."""
+    import services_own_entry
+    email = session.get('user_id')
+    if services_own_entry.is_in(reg, email, services_own_entry.usn_of(db, email)):
+        return services_own_entry.OWN_ENTRY
+    return None
 
 
 def _submission_round_refusal(event: dict, reg_id: str):
@@ -213,7 +228,10 @@ def dashboard():
             else:
                 regs    = [r.to_dict() or {} for r in db.collection('registrations')
                            .where(filter=_ff('event_id', '==', e.id)).stream()]
-                present = [d for d in regs if d.get('attendance') == 'Present' and not d.get('is_eliminated')]
+                import services_own_entry
+                usn     = services_own_entry.usn_of(db, email)
+                present = [d for d in regs if d.get('attendance') == 'Present' and not d.get('is_eliminated')
+                           and not services_own_entry.is_in(d, email, usn)]
             scored_by_me = sum(1 for d in present if email in (d.get('scores') or {}))
             data['teams_total']    = len(present)
             data['teams_scored']   = scored_by_me
@@ -295,6 +313,12 @@ def submit_score(reg_id):
             if request.is_json or 'json' in request.headers.get('Accept', ''):
                 return jsonify({'status': 'locked', 'message': 'Scoring is locked by the SPOC for this round.'}), 403
             return "locked", 403
+        own = _own_entry_refusal(reg_data)
+        if own:
+            if request.is_json or 'json' in request.headers.get('Accept', ''):
+                return jsonify({'status': 'error', 'message': own}), 403
+            flash(own, "warning")
+            return redirect(f'/judge/event/{event_id}')
         from services_rounds import can_score   # only teams still in this round (UPG-149)
         if not can_score(event_doc, reg_data):
             message = "This team isn't in the current round, so it can't be scored."
@@ -410,6 +434,9 @@ def score_inline(reg_id):
         if event_doc.get('scoring_locked'):
             return jsonify({'status': 'locked',
                             'message': 'Scoring is locked by the SPOC for this round.'}), 403
+        own = _own_entry_refusal(reg_data)
+        if own:
+            return jsonify({'status': 'error', 'message': own}), 403
         from services_rounds import can_score   # only teams still in this round (UPG-149)
         if not can_score(event_doc, reg_data):
             return jsonify({'status': 'error',

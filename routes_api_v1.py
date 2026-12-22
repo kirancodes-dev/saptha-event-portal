@@ -1221,6 +1221,9 @@ def api_submit_score(event_id):
         return api_error("not_found", "Registration not found in this event", status=404)
 
     judge_id = g.jwt_user.get("sub", "anonymous_judge")
+    import services_own_entry   # nobody marks their own entry (UPG-633)
+    if services_own_entry.is_in(reg_doc.to_dict(), judge_id, services_own_entry.usn_of(db, judge_id)):
+        return api_error("own_entry", services_own_entry.OWN_ENTRY, status=403)
     judge_name = g.jwt_user.get("name") or judge_id
 
     try:

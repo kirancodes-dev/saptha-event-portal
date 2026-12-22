@@ -29,6 +29,7 @@ import time
 
 import services_gemini
 import services_hackathon as hk
+from services_registration_state import taking_part
 
 log = logging.getLogger(__name__)
 
@@ -998,7 +999,7 @@ def _event_regs(db, event_id: str) -> list:
     for eid in id_variants(event_id):
         for doc in db.collection('registrations').where('event_id', '==', eid).stream():
             reg = doc.to_dict() or {}
-            if doc.id in seen or str(reg.get('status') or '').strip().lower() in hk.INACTIVE | {'refunded'}:
+            if doc.id in seen or not taking_part(reg):
                 continue
             seen.add(doc.id)
             out.append((doc.id, reg))

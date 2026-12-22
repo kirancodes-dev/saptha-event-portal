@@ -22,6 +22,7 @@ Anyone (when the scoreboard is public; frozen after `freeze_at`):
 """
 from flask import Blueprint, Response, abort, flash, jsonify, redirect, render_template, request, session, url_for
 
+import services_own_entry
 import services_tech
 import services_tech_challenges as ch
 from models import db
@@ -172,6 +173,10 @@ def team_board(event_id):
     if not reg_id:
         if _staff(event):
             return redirect(url_for('tech_challenges.manage', event_id=event_id))
+        due = services_own_entry.payment_due(db, event_id, _me())   # UPG-661
+        if due:
+            flash(due[0], 'warning')
+            return redirect(due[1])
         flash("The challenge board is for teams registered for this event. "
               "Log in with the email you registered with.", 'warning')
         return redirect(f'/event/{event_id}')

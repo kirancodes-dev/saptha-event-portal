@@ -75,6 +75,7 @@ import threading
 import time
 
 import services_sport_rules as rules_mod
+from services_registration_state import taking_part
 from services_sport_rules import RulesError
 
 log = logging.getLogger(__name__)
@@ -181,12 +182,12 @@ def change(db, event_id: str, fn) -> dict:
 
 
 def confirmed_teams(db, event_id: str) -> list:
-    """[{'id', 'name'}] for every registration that isn't cancelled, in registration order;
+    """[{'id', 'name'}] for every registration taking part (UPG-661), in registration order;
     with 'logo' when the lead uploaded the team's logo at registration (UPG-405)."""
     teams = []
     regs = [(d.id, d.to_dict() or {}) for d in db.collection('registrations').where('event_id', '==', event_id).stream()]
     for rid, r in sorted(regs, key=lambda x: str(x[1].get('registered_at') or '')):
-        if str(r.get('status') or '').strip().lower() in ('cancelled', 'refunded', 'waitlisted', 'pending payment'):
+        if not taking_part(r):
             continue
         name = r.get('team_name') if r.get('team_name') not in (None, '', 'Individual') else r.get('lead_name')
         team = {'id': rid, 'name': name or rid}

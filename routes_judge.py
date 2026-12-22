@@ -134,6 +134,7 @@ def judge_teams(event_id: str, event: dict, judge_email: str) -> list:
     the deadline, every team still in that submitted; a team assigned to a
     judge is that judge's only."""
     import services_own_entry   # nobody marks their own entry (UPG-633)
+    from services_registration_state import taking_part
     usn = services_own_entry.usn_of(db, judge_email)
 
     def own(entry):
@@ -153,7 +154,8 @@ def judge_teams(event_id: str, event: dict, judge_email: str) -> list:
         out = []
         for r in regs:
             d = r.to_dict() or {}
-            if d.get('is_eliminated') or d.get('current_round', 1) != cur_round or r.id not in submitted or own(d):
+            if (d.get('is_eliminated') or not taking_part(d) or d.get('current_round', 1) != cur_round
+                    or r.id not in submitted or own(d)):
                 continue
             mine = d.get('assigned_judge_email')
             if not event.get('open_hall_mode') and mine and mine != judge_email:
@@ -167,7 +169,7 @@ def judge_teams(event_id: str, event: dict, judge_email: str) -> list:
     out = []
     for r in regs:
         d = r.to_dict() or {}
-        if d.get('is_eliminated') or d.get('current_round', 1) != cur_round or own(d):
+        if d.get('is_eliminated') or not taking_part(d) or d.get('current_round', 1) != cur_round or own(d):
             continue
         # In normal mode, only show teams assigned to this judge
         if not event.get('open_hall_mode', False) and d.get('assigned_judge_email') != judge_email:

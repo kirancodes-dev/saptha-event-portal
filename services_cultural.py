@@ -40,10 +40,11 @@ import re
 import secrets
 from typing import Optional
 
+from services_registration_state import taking_part
+
 STATUSES = ('waiting', 'on_stage', 'done', 'no_show')
 STATUS_NAMES = {'waiting': 'Waiting', 'on_stage': 'On stage', 'done': 'Performed', 'no_show': 'No-show'}
 ORDER_METHODS = {'draw': 'Draw of lots', 'registration': 'Registration order', 'manual': 'By hand'}
-INACTIVE = ('cancelled', 'refunded', 'waitlisted', 'pending payment')
 MAX_ACTS = 300
 SUGGESTED_AWARDS = ('Best choreography', 'Best costume', 'Best vocalist', 'Best instrumentalist',
                     'Best actor', 'Best actress', 'Best script', 'Best direction', 'Best stage presence',
@@ -105,22 +106,18 @@ def discipline(event: dict) -> str:
 
 # ── Performers ──────────────────────────────────────────────────────────────
 
-def _active(reg: dict) -> bool:
-    return str(reg.get('status') or '').strip().lower() not in INACTIVE
-
-
 def display_name(reg: dict, reg_id: str = '') -> str:
     team = reg.get('team_name')
     return str(team if team not in (None, '', 'Individual') else (reg.get('lead_name') or reg_id))
 
 
 def performers(db, event_id: str) -> list:
-    """[{'id', 'name', 'members', 'performance', 'registered_at', 'penalty'}] for every active
-    registration, in registration order."""
+    """[{'id', 'name', 'members', 'performance', 'registered_at', 'penalty'}] for every
+    registration taking part (UPG-661), in registration order."""
     rows = []
     for d in db.collection('registrations').where('event_id', '==', event_id).stream():
         r = d.to_dict() or {}
-        if not _active(r):
+        if not taking_part(r):
             continue
         members = [m.get('name') for m in (r.get('members') or []) if isinstance(m, dict) and m.get('name')]
         rows.append({'id': d.id, 'name': display_name(r, d.id), 'lead': r.get('lead_name') or '',

@@ -14,6 +14,7 @@ the same score and place everywhere:
 from typing import Optional
 
 import services_rooms
+from services_registration_state import taking_part
 
 TIEBREAK_CRITERIA = ('innovation', 'impact', 'clarity', 'presentation')
 
@@ -85,7 +86,7 @@ def score_text(score) -> str:
 
 
 def _excluded(reg: dict) -> bool:
-    return bool(reg.get('is_eliminated')) or str(reg.get('status') or '').lower() in ('cancelled', 'refunded')
+    return bool(reg.get('is_eliminated')) or not taking_part(reg)
 
 
 def rank(regs, *, include_unscored: bool = False) -> list:

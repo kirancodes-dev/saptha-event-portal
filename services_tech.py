@@ -28,6 +28,8 @@ from __future__ import annotations
 import datetime
 from typing import Dict, List, Optional, Tuple
 
+from services_registration_state import taking_part, unpaid
+
 # The tools, by event type. A type not listed gets none; "custom" gets them all.
 TOOLS_BY_TYPE: Dict[str, Tuple[str, ...]] = {
     'hackathon':          ('submissions', 'test', 'challenges'),
@@ -66,8 +68,6 @@ SCORE_NAMES = {
     'quizmaster': 'Stage score',
     'scores_import': 'Contest platform',
 }
-
-INACTIVE = {'cancelled', 'waitlisted', 'refunded'}
 
 
 def now() -> datetime.datetime:
@@ -164,10 +164,6 @@ def save_part(db, event_id: str, event: dict, name: str, value: dict) -> dict:
 
 # ── Who is taking part ──────────────────────────────────────────────────────
 
-def _status(reg: dict) -> str:
-    return str(reg.get('status') or '').strip().lower()
-
-
 def _event_regs(db, event_id: str) -> List[Tuple[str, dict]]:
     from services_event_types import id_variants
     seen, out = set(), []
@@ -180,10 +176,11 @@ def _event_regs(db, event_id: str) -> List[Tuple[str, dict]]:
     return out
 
 
-def active_regs(db, event_id: str) -> List[Tuple[str, dict]]:
-    """This event's registrations that are still in: not cancelled, waitlisted or eliminated."""
+def active_regs(db, event_id: str, held: bool = False) -> List[Tuple[str, dict]]:
+    """This event's registrations that are still in: taking part (UPG-661) and
+    not eliminated. `held` adds the seats kept for a payment."""
     return [(rid, reg) for rid, reg in _event_regs(db, event_id)
-            if _status(reg) not in INACTIVE and not reg.get('is_eliminated')]
+            if (taking_part(reg) or held and unpaid(reg)) and not reg.get('is_eliminated')]
 
 
 def emails_of(reg: dict) -> List[str]:
@@ -199,7 +196,7 @@ def registration_for(db, event_id: str, email) -> Tuple[Optional[str], dict]:
     email = str(email or '').strip().lower()
     if not email:
         return None, {}
-    regs = [(rid, reg) for rid, reg in _event_regs(db, event_id) if _status(reg) not in INACTIVE]
+    regs = [(rid, reg) for rid, reg in _event_regs(db, event_id) if taking_part(reg)]
     for rid, reg in regs:
         if str(reg.get('lead_email') or reg.get('student_email') or '').strip().lower() == email:
             return rid, reg

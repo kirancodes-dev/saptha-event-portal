@@ -9,12 +9,7 @@ departments, as a printable page or a CSV.
 """
 from __future__ import annotations
 
-INACTIVE = ('cancelled', 'refunded', 'rejected')
-
-
-def _active(reg):
-    return str(reg.get('status') or '').strip().lower() not in INACTIVE
-
+from services_registration_state import taking_part
 
 def _people(reg):
     """Everyone on a registration: the lead first, then members, once each."""
@@ -48,7 +43,7 @@ def my_letters(db, email):
     regs += member_registrations(email)
     cache, out, seen = {}, [], set()
     for rid, reg in regs:
-        if rid in seen or not _active(reg):
+        if rid in seen or not taking_part(reg):
             continue
         seen.add(rid)
         ev = _event(db, reg.get('event_id'), cache)
@@ -74,7 +69,7 @@ def event_list(db, event_id):
     rows = []
     for d in db.collection('registrations').where('event_id', '==', event_id).stream():
         reg = d.to_dict() or {}
-        if not _active(reg):
+        if not taking_part(reg):
             continue
         for p in _people(reg):
             rows.append(dict(p, team=reg.get('team_name') or '', reg_id=d.id))

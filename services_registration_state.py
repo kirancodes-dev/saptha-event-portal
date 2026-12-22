@@ -263,6 +263,26 @@ def organiser_status(event: dict, view: Optional[dict] = None) -> dict:
     return {'label': label, 'tone': tone, 'explanation': view['explanation'], 'key': view['key']}
 
 
+UNPAID = ('pending_payment', 'pending payment')
+NOT_TAKING_PART = ('cancelled', 'refunded', 'rejected', 'waitlisted') + UNPAID
+
+
+def _status(reg) -> str:
+    return str((reg or {}).get('status') or '').strip().lower()
+
+
+def unpaid(reg) -> bool:
+    """A seat held until its fee is paid, or until the organiser has checked the payment."""
+    return _status(reg) in UNPAID
+
+
+def taking_part(reg) -> bool:
+    """Whether this registration is in the event: not cancelled, refunded or
+    waiting for a seat, and its fee settled (UPG-661). Fixtures, the running
+    order, contests, rounds, marks and on-duty letters ask this."""
+    return _status(reg) not in NOT_TAKING_PART
+
+
 def own_team(name) -> str:
     """The team's name as it was typed, or '' for someone who came alone, whom
     the form saves as 'Individual' (UPG-303)."""

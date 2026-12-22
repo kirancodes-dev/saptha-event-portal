@@ -54,3 +54,24 @@ def note_for_spoc(db, event_id, email, name) -> str:
         return ''
     return (f"{name or email} also takes part in this event ({', '.join(names[:3])}). "
             "They won't see or mark that entry; another judge has to.")
+
+
+def payment_due(db, event_id, email):
+    """(what to say, where to go) for someone whose place in the event waits for
+    the fee, or None (UPG-661). Only the lead can pay for the entry."""
+    from services_event_types import id_variants
+    from services_registration_state import unpaid
+    usn, email = usn_of(db, email), _clean(email)
+    for variant in id_variants(event_id):
+        for doc in db.collection('registrations').where('event_id', '==', variant).stream():
+            entry = doc.to_dict() or {}
+            if not unpaid(entry) or not is_in(entry, email, usn):
+                continue
+            if 'verified' in _clean(entry.get('payment_status')):
+                return ("The organiser is checking your payment. This page opens as soon as it is confirmed.",
+                        f'/event/{event_id}')
+            if email == _clean(entry.get('lead_email')):
+                return ("Your seat is held: finish the payment, and this page opens.", f'/payment/pay/{doc.id}')
+            return ("Your team's seat is held until the fee is paid. Ask your team lead to finish the payment.",
+                    f'/event/{event_id}')
+    return None

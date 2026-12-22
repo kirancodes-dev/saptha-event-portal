@@ -9,6 +9,8 @@ from models import db
 from utils import login_required, role_required
 import services_hackathon
 import services_hackathon_eval
+import services_own_entry
+import services_registration_state
 
 logger = logging.getLogger(__name__)
 
@@ -49,12 +51,18 @@ def submit_project(event_id):
         from services_event_types import id_variants
         for eid in id_variants(event_id):
             for r in db.collection('registrations').where('event_id', '==', eid).stream():
-                if str((r.to_dict() or {}).get('student_email') or '').lower() == str(user_email or '').lower():
-                    reg_id, reg_data = r.id, r.to_dict() or {}
+                entry = r.to_dict() or {}
+                if (services_registration_state.taking_part(entry)
+                        and str(entry.get('student_email') or '').lower() == str(user_email or '').lower()):
+                    reg_id, reg_data = r.id, entry
                     break
             if reg_id:
                 break
     if not reg_id:
+        due = services_own_entry.payment_due(db, event_id, user_email)   # UPG-661
+        if due:
+            flash(due[0], 'warning')
+            return redirect(due[1])
         flash("You must be registered for this hackathon to submit a project.", "warning")
         return redirect(url_for('event_details', event_id=event_id))
 
@@ -348,6 +356,10 @@ def portal(event_id):
     if not reg_id:
         if _staff(event):
             return redirect(url_for('hackathon.manage', event_id=event_id))
+        due = services_own_entry.payment_due(db, event_id, _me())   # UPG-661
+        if due:
+            flash(due[0], 'warning')
+            return redirect(due[1])
         flash("This page is for teams registered for this event. Team leads log in with the email they registered with.",
               "warning")
         return redirect(url_for('event_details', event_id=event_id))

@@ -26,6 +26,8 @@ import re
 import uuid
 from zoneinfo import ZoneInfo
 
+from services_registration_state import taking_part
+
 log = logging.getLogger(__name__)
 
 PORTAL, ALL = 'portal', 'all'
@@ -645,7 +647,7 @@ def assign(db, event_id: str, event: dict, reg_id: str, pid: str, by: str) -> tu
     doc = db.collection('registrations').document(str(reg_id)).get()
     reg = (doc.to_dict() or {}) if doc.exists else {}
     if not doc.exists or str(reg.get('event_id') or '') not in set(id_variants(event_id)) | {str(event_id)} \
-            or _status(reg) in INACTIVE:
+            or not taking_part(reg):
         return False, "Team not found."
     old = choice_of(reg).get('pid', '')
     team = reg.get('team_name') or reg.get('lead_name') or 'The team'
@@ -832,7 +834,7 @@ def _status(reg: dict) -> str:
 
 
 def team_for(db, event_id: str, email):
-    """(reg_id, reg) of the active registration this account leads, or (None, None).
+    """(reg_id, reg) of the registration taking part (UPG-661) that this account leads, or (None, None).
     Looks only at this event's registrations, by lead email (indexed)."""
     email = str(email or '').strip().lower()
     if not email:
@@ -841,7 +843,7 @@ def team_for(db, event_id: str, email):
     for eid in id_variants(event_id):
         for doc in db.collection('registrations').where('event_id', '==', eid).where('lead_email', '==', email).stream():
             reg = doc.to_dict() or {}
-            if _status(reg) not in INACTIVE:
+            if taking_part(reg):
                 return doc.id, reg
     return None, None
 

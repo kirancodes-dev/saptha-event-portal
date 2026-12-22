@@ -47,7 +47,7 @@ def same_time(a: dict, b: dict) -> bool:
 
 def _registered(db, event_id: str) -> set:
     from services_tech import active_regs, emails_of
-    return {email for _, reg in active_regs(db, event_id) for email in emails_of(reg)}
+    return {email for _, reg in active_regs(db, event_id, held=True) for email in emails_of(reg)}
 
 
 def student_clashes(db, event_id: str, event: dict) -> Tuple[List[Dict], int, int]:

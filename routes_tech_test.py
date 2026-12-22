@@ -27,6 +27,7 @@ import logging
 from flask import (Blueprint, Response, abort, flash, jsonify, redirect, render_template, request, session,
                    url_for)
 
+import services_own_entry
 import services_tech
 import services_tech_test as stt
 from models import db
@@ -228,6 +229,10 @@ def _team(event_id):
 
 
 def _not_registered(event):
+    due = services_own_entry.payment_due(db, event['id'], _me())   # UPG-661
+    if due:
+        flash(due[0], 'warning')
+        return redirect(due[1])
     flash("The online test is for registered participants. Log in with the email you registered with "
           "(your team lead's or a member's).", 'warning')
     return redirect(url_for('event_details', event_id=event['id']))

@@ -26,6 +26,7 @@ import logging
 from google.cloud import firestore   # a pinned requirement; the adapter honours its sentinels
 
 from services_leaderboard import score_of
+from services_registration_state import taking_part
 
 log = logging.getLogger(__name__)
 
@@ -54,10 +55,6 @@ def round_info(event: dict) -> dict:
             'multi': total > 1}
 
 
-def _out(reg: dict) -> bool:
-    return str(reg.get('status') or '').lower() in ('cancelled', 'refunded')
-
-
 def round_teams(db, event_id: str, event: dict) -> list:
     """The teams still in the event's current round, with their score:
     [{'id', 'reg', 'score', 'judges', 'present'}]."""
@@ -65,7 +62,7 @@ def round_teams(db, event_id: str, event: dict) -> list:
     rows = []
     for doc in db.collection('registrations').where('event_id', '==', event_id).stream():
         reg = doc.to_dict() or {}
-        if reg.get('is_eliminated') or _out(reg) or _int(reg.get('current_round'), 1) != cur:
+        if reg.get('is_eliminated') or not taking_part(reg) or _int(reg.get('current_round'), 1) != cur:
             continue
         score, judges = score_of(reg)
         rows.append({'id': doc.id, 'reg': reg, 'score': score, 'judges': judges,
@@ -299,6 +296,6 @@ def _notify(event, advanced, eliminated, cur, nxt, db=None, event_id='', texts=N
 
 def can_score(event: dict, reg: dict) -> bool:
     """A judge may score only a team that's still in the event's current round."""
-    if not reg or reg.get('is_eliminated') or _out(reg):
+    if not reg or reg.get('is_eliminated') or not taking_part(reg):
         return False
     return _int(reg.get('current_round'), 1) == round_info(event)['current']

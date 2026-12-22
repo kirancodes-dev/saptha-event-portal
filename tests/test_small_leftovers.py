@@ -13,8 +13,12 @@ UPG-223: a USN or phone question added by hand is the lead's USN or phone.
 UPG-401: two teams with one name are named before they confuse the fixtures.
 UPG-406: a player who joins later gives a jersey number too.
 UPG-575: a certificate goes on a LinkedIn profile in one tap.
+UPG-580: the filtered list's download and WhatsApp message hold what the page
+shows, with what to fix.
 """
+import csv
 import datetime
+import io
 import re
 from urllib.parse import parse_qs, urlparse
 
@@ -28,7 +32,7 @@ from scripts.fill_lead_details import fill
 from tests.test_certificate_delivery import _issue, mail, site  # noqa: F401
 from tests.test_entry_selection import _flashes, gate  # noqa: F401
 from tests.test_fixture_sheet_upload import _upload
-from tests.test_integration_flow import _login, _unique, _user
+from tests.test_integration_flow import _create_event, _login, _unique, _user
 from tests.test_sports_team_details import SPORTS, sports_form, stored  # noqa: F401
 from tests.test_sports_tournament import _t, cup  # noqa: F401
 from tests.test_spoc_waitlist import _accept, _full_event, _join, _page, _regs_of, host  # noqa: F401
@@ -397,7 +401,73 @@ def test_a_certificate_goes_on_a_linkedin_profile_in_one_tap(site):  # noqa: F81
     assert (given['issueYear'], given['issueMonth']) == (str(now.year), str(now.month))
     assert given['certId'] == cert['number'] and urlparse(given['certUrl']).path == f"/verify/{cert['number']}"
     assert asha not in href                                                         # no address goes to LinkedIn
+    public = d['app'].test_client().get(f"/verify/{cert['number']}")                   # anyone may check it, only its holder adds it
+    assert public.status_code == 200 and 'data-linkedin-add' not in public.get_data(as_text=True)
 
     d['owner'].post(f'/certificates/events/{event_id}/revoke', data={'number': cert['number'], 'reason': 'Issued by mistake'})
     assert certs.for_event(event_id)[0]['status'] == 'revoked'
     assert 'data-linkedin-add' not in client.get('/certificates/mine').get_data(as_text=True)
+
+
+# ── UPG-580: the filtered list, downloaded and sent on WhatsApp ─────────────
+
+@pytest.fixture()
+def listed(real_app):
+    """A team event of 2 to 4 with one full team, two short ones and their SPOC."""
+    flask_app, db = real_app
+    spoc = f"{_unique('listspoc')}@test.edu"
+    _user(db, spoc, 'ClubSPOC')
+    client = _login(flask_app, spoc, 'ClubSPOC')
+    day = (datetime.date.today() + datetime.timedelta(days=20)).isoformat()
+    event_id = _create_event(client, db, _unique('Listed Teams'), day)
+    for team_name, phone, others in (('Whole Team', '9800000001', [{'name': 'Mina', 'email': 'mina@test.edu'}]),
+                                     ('Short Falcons', '9800000002', []), ('Short Eagles', '9800000003', [])):
+        name, email = f'Lead of {team_name}', f"{_unique('listlead')}@test.edu"
+        db.collection('registrations').add({
+            'event_id': event_id, 'team_name': team_name, 'lead_name': name, 'lead_phone': phone, 'lead_email': email,
+            'members': [{'name': name, 'email': email}] + others, 'status': 'confirmed'})
+    return {'app': flask_app, 'db': db, 'spoc': client, 'event': event_id}
+
+
+def test_the_filtered_download_holds_the_teams_shown_and_what_to_fix(listed):  # noqa: F811
+    url = f"/coordinator/registrations/{listed['event']}/export_filtered"
+
+    def teams(query):
+        got = listed['spoc'].get(url + query)
+        assert got.status_code == 200 and got.mimetype == 'text/csv'
+        rows = [r for r in csv.reader(io.StringIO(got.get_data(as_text=True).lstrip('\ufeff'))) if any(r)]
+        return rows[0], [dict(zip(rows[0], r)) for r in rows[1:]]
+
+    columns, everyone = teams('')
+    assert {r['Team'] for r in everyone} == {'Whole Team', 'Short Falcons', 'Short Eagles'}
+    _, short = teams('?size=below_min')
+    assert {r['Team'] for r in short} == {'Short Falcons', 'Short Eagles'}
+    assert {r['What to fix'] for r in short} == {'team has 1 of at least 2'}
+    _, one = teams('?size=below_min&q=Eagles')
+    assert [r['Team'] for r in one] == ['Short Eagles']
+    # every column of the full file is there, and the one that says what to fix
+    full, _ = services_export.registration_table(listed['db'], listed['event'])
+    assert set(full) <= set(columns) and 'What to fix' in columns and 'What to fix' not in full
+
+    for role in ('Judge', 'Student', 'ClubSPOC'):      # a judge, a student, another event's SPOC
+        email = f"{_unique('nolist')}@test.edu"
+        _user(listed['db'], email, role)
+        refused = _login(listed['app'], email, role).get(url)
+        assert refused.status_code in (302, 403) and 'Short Falcons' not in refused.get_data(as_text=True), role
+
+
+def test_the_whatsapp_message_lists_each_team_and_is_cut_to_fit(listed):  # noqa: F811
+    page = listed['spoc'].get(f"/coordinator/registrations/{listed['event']}?size=below_min").get_data(as_text=True)
+    [link] = {h.replace('&amp;', '&') for h in re.findall(r'href="(https://wa\.me/[^"]+)"', page) if 'Short' in h}
+    text = parse_qs(urlparse(link).query)['text'][0]
+    for team_name, phone in (('Short Falcons', '9800000002'), ('Short Eagles', '9800000003')):
+        assert f'{team_name} – Lead of {team_name} ({phone})\n   • team has 1 of at least 2' in text
+    assert 'Whole Team' not in text and text.startswith('*Listed Teams') and '(2)' in text.split('\n')[0]
+
+    event = dict(listed['db'].collection('events').document(listed['event']).get().to_dict(), id=listed['event'])
+    many = [{'team_name': f'Team {n:03}', 'lead_name': f'Lead {n:03}', 'lead_phone': '9800000009', 'status': 'confirmed'}
+            for n in range(1, 101)]
+    text = filters.whatsapp_text(many, event, {'size': 'below_min'}, '', False)
+    named = len(re.findall(r'^\d+\. Team', text, re.M))
+    assert len(text) <= 1800 and 0 < named < 100
+    assert text.split('\n')[-1].startswith(f'…and {100 - named} more')

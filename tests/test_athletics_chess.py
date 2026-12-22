@@ -10,6 +10,7 @@ import pytest
 
 import services_athletics as ath
 import services_chess as chess
+from tests.test_certificate_delivery import _signature, mail  # noqa: F401
 from tests.test_integration_flow import _create_event, _login, _unique, _user
 
 
@@ -236,6 +237,71 @@ def test_an_athletics_meet_through_the_pages(meet_event):
     assert d['other'].get(f'/athletics/{eid}').status_code == 403
     assert d['other'].post(f'/athletics/{eid}/d1/draw').status_code == 403
     assert d['owner'].get(f'/athletics/{eid}').status_code == 200
+
+
+def _final(rid_marks, kind='field'):
+    entries = [{'id': rid, 'lane': i, 'mark': mark, 'status': ''} for i, (rid, mark) in enumerate(rid_marks, 1)]
+    return [{'stage': 'final', 'heats': [{'no': 1, 'entries': entries}]}]
+
+
+def test_a_medal_winners_line_names_every_medal_and_stays_short_enough():
+    def meet(names):
+        return {'disciplines': [{'id': f'd{i}', 'name': n, 'kind': 'field', 'lanes': 8,
+                                 'rounds': _final([('a', 9.0), ('b', 8.0), ('c', 7.0), ('e', 6.0)])}
+                                for i, n in enumerate(names)]}
+    two = meet(['Long jump', 'Shot put'])
+    two['disciplines'][1]['rounds'] = _final([('b', 9.0), ('a', 8.0), ('e', 7.0)])
+    lines = ath.medal_wording(two)
+    assert lines['a'] == 'for winning gold in Long jump and silver in Shot put at'
+    assert lines['b'] == 'for winning gold in Shot put and silver in Long jump at'      # gold first
+    assert lines['c'] == 'for winning bronze in Long jump at' and lines['e'] == 'for winning bronze in Shot put at'
+    many = ath.medal_wording(meet([f'Long jump for the under {n} group' for n in range(17, 25)]))
+    assert many['a'] == 'for winning 8 gold medals at'
+    assert ath.unfinished(two) == [] and ath.unfinished(meet([])) == []
+    two['disciplines'][0]['rounds'][0]['heats'][0]['entries'][0]['mark'] = None
+    assert ath.unfinished(two) == ['Long jump']
+
+
+def test_the_medal_winners_get_one_certificate_naming_their_medals(meet_event, mail):  # noqa: F811
+    """From the event's creation to the certificates (UPG-349's athletics part)."""
+    import services_certificates as certs
+    import services_signatories
+    d, eid = meet_event, meet_event['event_id']
+    d['owner'].post(f'/athletics/{eid}/setup', data={'events': 'Long jump, Shot put'})
+
+    def enter(disc, order):
+        d['owner'].post(f'/athletics/{eid}/{disc}/draw')
+        entries = next(x for x in _ev(d)['athletics']['disciplines'] if x['id'] == disc)['rounds'][0]['heats'][0]['entries']
+        ids = sorted((e['id'] for e in entries), key=lambda x: _ev(d)['athletics']['people'][x]['bib'])
+        d['coord'].post(f'/athletics/{eid}/{disc}/0/1/marks', data=dict(
+            {'athlete': ids}, **{f'mark_{x}': f'{9 - order.index(i) / 10 if i in order else 3:.2f}'
+                                 for i, x in enumerate(ids)}))
+
+    def merit():
+        return {c['name']: c for c in certs.for_event(eid) if c['cert_type'] == 'merit'}
+
+    enter('d1', [0, 1, 2])
+    page = d['owner'].get(f'/athletics/{eid}').get_data(as_text=True)
+    assert 'data-medal-certificates-wait' in page and 'Still open: Shot put' in page
+    d['owner'].post(f'/athletics/{eid}/certificates')
+    assert not merit()                                            # not before every final is in
+    enter('d2', [1, 3, 0])
+    d['db'].collection('events').document(eid).update({'status': 'completed'})      # over, with a signatory
+    services_signatories.add(d['db'], eid, name='Dr. A. Kumar', title='Principal', image=_signature(), actor='test')
+    assert 'data-medal-certificates>' in d['owner'].get(f'/athletics/{eid}').get_data(as_text=True)
+    for who in ('coord', 'other'):
+        assert d[who].post(f'/athletics/{eid}/certificates').status_code == 403
+    assert not merit()
+    d['owner'].post(f'/athletics/{eid}/certificates')
+    got = merit()
+    assert {n: c['data']['phrase'] for n, c in got.items()} == {
+        'Athlete 0': 'for winning gold in Long jump and bronze in Shot put at',
+        'Athlete 1': 'for winning gold in Shot put and silver in Long jump at',
+        'Athlete 2': 'for winning bronze in Long jump at', 'Athlete 3': 'for winning silver in Shot put at'}
+    number = got['Athlete 1']['number']
+    assert 'Athlete 1' in d['app'].test_client().get(f'/verify/{number}').get_data(as_text=True)
+    d['owner'].post(f'/athletics/{eid}/certificates')             # a second press gives nobody a second one
+    assert {c['number'] for c in merit().values()} == {c['number'] for c in got.values()}
 
 
 def test_a_chess_swiss_through_the_pages(meet_event):

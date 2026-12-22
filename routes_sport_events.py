@@ -77,7 +77,8 @@ def athletics(event_id):
                            suggested=', '.join(ath.parse_disciplines(details.get('disciplines'))) or
                            '100 m, 200 m, 400 m, 4x100 m relay, Long jump, High jump, Shot put',
                            medals=ath.medal_table(meet) if meet else [],
-                           can_setup=_can(event, 'edit_event'))
+                           can_setup=_can(event, 'edit_event'), can_certify=_can(event, 'issue_certificates'),
+                           unfinished=ath.unfinished(meet) if meet else [])
 
 
 @sport_events_bp.route('/athletics/<event_id>/setup', methods=['POST'])
@@ -151,6 +152,28 @@ def athletics_marks(event_id, disc_id, round_index, heat_no):
         return out
     return _a_change(event_id, disc_id, change, permissions=('edit_event', 'manage_registrations'),
                      message="Marks saved.")
+
+
+@sport_events_bp.route('/athletics/<event_id>/certificates', methods=['POST'])
+@login_required
+def athletics_certificates(event_id):
+    """A merit certificate for every medal winner, naming the events they won (UPG-346)."""
+    import services_athletics as ath
+    import services_certificates as certs
+    event = _staff(event_id, 'issue_certificates')
+    meet = event.get('athletics') or {}
+    waiting = ath.unfinished(meet)
+    if waiting or not meet.get('disciplines'):
+        flash("Enter every final first: a winner's certificate names all their medals. "
+              f"Still open: {', '.join(waiting) or 'the meet is not set up'}.", "warning")
+        return _a_back(event_id, 'medals')
+    try:
+        issued, had = certs.award_entries(db, event_id, ath.medal_wording(meet), 'merit', session.get('user_id', ''))
+    except certs.CertificateError as exc:
+        flash(str(exc), "warning")
+        return _a_back(event_id, 'medals')
+    flash(f"{issued} medal certificate(s) issued and emailed" + (f", {had} already had one." if had else "."), "success")
+    return _a_back(event_id, 'medals')
 
 
 @sport_events_bp.route('/athletics/results/<event_id>')

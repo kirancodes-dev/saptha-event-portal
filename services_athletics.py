@@ -336,6 +336,36 @@ def medal_table(meet: dict) -> list:
     return sorted(rows.values(), key=lambda r: (-r['gold'], -r['silver'], -r['bronze'], r['name']))
 
 
+def unfinished(meet: dict) -> list:
+    """The names of the events whose final isn't fully entered yet."""
+    return [d['name'] for d in meet.get('disciplines') or [] if not final_results(d)]
+
+
+def medal_wording(meet: dict, limit: int = 160) -> dict:
+    """{registration id: "for winning gold in 100 m and silver in Long jump at"}: a
+    person holds one merit certificate an event, so it names every medal (UPG-346).
+    A line too long for the certificate counts the medals instead."""
+    won = {}
+    for d in meet.get('disciplines') or []:
+        for e in final_results(d):
+            if e['medal']:
+                won.setdefault(e['id'], []).append((MEDALS.index(e['medal']), d['name']))
+
+    def listed(parts):
+        return parts[0] if len(parts) == 1 else ', '.join(parts[:-1]) + ' and ' + parts[-1]
+
+    out = {}
+    for rid, medals in won.items():
+        medals.sort(key=lambda m: m[0])                    # gold first, then in the meet's order
+        line = f"for winning {listed([f'{MEDALS[m]} in {name}' for m, name in medals])} at"
+        if len(line) > limit:
+            counts = [(sum(1 for m, _ in medals if m == i), name) for i, name in enumerate(MEDALS)]
+            line = f"for winning {listed([f'{n} {name}' for n, name in counts if n])} " \
+                   f"medal{'s' if len(medals) > 1 else ''} at"
+        out[rid] = line
+    return out
+
+
 def progress(d: dict) -> str:
     if not d.get('rounds'):
         return 'Not drawn'

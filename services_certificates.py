@@ -275,6 +275,21 @@ def award(db, event_id: str, person: str, kind: str, note: str = '', actor: str 
     return cert
 
 
+def award_entries(db, event_id: str, notes: Dict[str, str], kind: str, actor: str = '') -> tuple:
+    """The same award for everyone on each entry in `notes` ({registration id: the
+    certificate's line}). (issued, already had one); CertificateError when the
+    event can't issue yet."""
+    issued = had = 0
+    for person in registered_people(db, event_id):
+        if person['reg_id'] not in notes:
+            continue
+        if award(db, event_id, person['person_key'], kind, notes[person['reg_id']], actor):
+            issued += 1
+        else:
+            had += 1
+    return issued, had
+
+
 def recipients(db, event_id: str, event: Optional[dict] = None) -> List[dict]:
     """Every certificate the event's people are owed: one dict per person and type."""
     if event is None:

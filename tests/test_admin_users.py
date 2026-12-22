@@ -161,3 +161,23 @@ def test_accounts_with_a_password_and_super_admins_are_refused(real_app, mail):
     assert mail == []
     entries = [d.to_dict() for d in db.collection('audit_log').where('actor_email', '==', admin).stream()]
     assert not [e for e in entries if e['action'] == 'SET_PASSWORD_LINK_RESENT']
+
+
+# ── UPG-154 ─────────────────────────────────────────────────────────────────
+
+def test_an_account_behind_thirty_others_is_found_by_the_pages_search(real_app):
+    """The page lists the accounts 25 at a time, so page 1 alone can't be asked about one of them."""
+    flask_app, db = real_app
+    client, _ = _admin(flask_app, db)
+    prefix = _unique('aaa')
+    ahead = [f'{prefix}-{n:02d}@test.edu' for n in range(30)]
+    last = f"{_unique('zzlast')}@test.edu"
+    try:
+        for email in ahead + [last]:
+            _user(db, email, 'Student', name='Kept Apart')
+        first_page = client.get('/admin/users').get_data(as_text=True)
+        assert f'<td>{ahead[0]}</td>' in first_page and f'<td>{last}</td>' not in first_page
+        assert 'Kept Apart' in _find(client, last)
+    finally:
+        for email in ahead + [last]:
+            db.collection('users').document(email).delete()

@@ -202,6 +202,15 @@ def _owner_unit():
     return unit or 'central'
 
 
+def _owner():
+    """Who an event started now belongs to (UPG-586)."""
+    email = session.get('user_id', '')
+    doc = db.collection('users').document(email).get()
+    user = (doc.to_dict() or {}) if doc.exists else {}
+    return {'email': email, 'name': session.get('name') or user.get('name') or '',
+            'phone': user.get('phone') or '', 'department': user.get('department') or ''}
+
+
 def _fest_for(parent_id, need_edit=True):
     """The fest a sub-event is added to, if it exists and the SPOC may edit it."""
     if not parent_id:
@@ -300,7 +309,13 @@ def _render_wizard(values=None, errors=None, parent=None, status=200, editing=No
     spec = get_type(kind) if kind or not parent else {'key': '', 'fest': False}
     picked = (values or {}).get('tools')
     on_tools = event_tools.clean(picked) if isinstance(picked, list) else event_tools.default_tools(spec)
-    return render_template('spoc/create_event.html', rooms=_rooms(), groups=grouped(), types=TYPES,
+    templates = []
+    if not (editing or errors):   # start from a saved set-up instead (UPG-586)
+        import services_event_templates as event_templates
+        templates = [dict(t, holds=event_templates.summary(t)) for t in
+                     event_templates.visible(db, session.get('user_id', ''), fests=not parent)]
+    return render_template('spoc/create_event.html', templates=templates,
+                           rooms=_rooms(), groups=grouped(), types=TYPES,
                            categories=CATEGORIES, values=values or {}, errors=errors or [],
                            parent=parent, fests=[] if editing else _my_fests(), editing=editing,
                            profile_phone=profile.get('phone', ''),
@@ -464,6 +479,12 @@ def _review_checklist(ev, sub_events):
     from services_event_types import get_type
     spec = get_type(ev.get('event_type'))
     items = [('warning', w) for w in (ev.get('warnings') or [])]
+    if not ev.get('date'):   # a copy or a template's event (UPG-586)
+        items.append(('warning', 'No date yet. Choose it with Edit, step 3; the event can go live after that.'))
+    if any(isinstance(s, dict) and s.get('name') and not s.get('date') for s in ev.get('plan') or []):
+        items.append(('info', "Some stages have no date yet. Add them with Edit, step 3."))
+    if ev.get('made_from') and str(ev.get('status') or '').lower() == 'draft':
+        items.append(('info', 'Started from another event: check the description, rules and banner for old names and dates.'))
     if not ev.get('banner_url'):
         items.append(('info', 'No banner image: the event card will show its category icon.'))
     if len((ev.get('description') or '').strip()) < 40 and not spec['fest']:
@@ -1616,36 +1637,21 @@ def clone_event(event_id):
         flash("Not authorised to clone this event.", "danger")
         return redirect('/spoc/dashboard')
 
-    # Strip run-specific fields; keep structural config
-    _STRIP = {
-        'registration_count', 'status', 'ended_at', 'created_at',
-        'velocity_alert_sent', 'velocity_alert_sent_at',
-        'results_published', 'registration_closed_at',
-        'leaderboard_public', 'leaderboard_public_changed_at', 'leaderboard_public_changed_by',   # a copy starts hidden (UPG-300)
-    }
-    clone = {k: v for k, v in src.items() if k not in _STRIP}
-    clone['title']               = f"Copy of {src.get('title', 'Event')}"
-    clone['date']                = ''
-    clone['reg_deadline']        = ''
-    clone['registration_count']  = 0
-    clone['status']              = 'active'
-    clone['has_custom_form']     = False
-    clone['created_at']          = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-
-    _, new_ref = db.collection('events').add(clone)
-    new_id = new_ref.id
-
-    # Clone the form schema if it exists
-    form_doc = db.collection('event_forms').document(event_id).get()
-    if form_doc.exists:
-        form_data = dict(form_doc.to_dict() or {})
-        form_data['event_id'] = new_id
-        db.collection('event_forms').document(new_id).set(form_data)
-        db.collection('events').document(new_id).update({'has_custom_form': True})
+    # Only how it is set up, as a draft: never people, dates, scores or results (UPG-586)
+    import services_event_templates as event_templates
+    parent, _ = _fest_for(src.get('parent_event_id'))
+    today = datetime.datetime.now(registration_state.IST).date().isoformat()
+    if parent and str(parent.get('end_date') or parent.get('date') or today)[:10] < today:
+        parent = None   # a fest's event stays in it until the fest is over
+    new_id = event_templates.start(db, src, event_templates.form_of(db, event_id), owner=_owner(),
+                                   unit=(parent or {}).get('org_unit_id') or _owner_unit(),
+                                   title=f"Copy of {src.get('title', 'Event')}", made_from='copy', parent=parent,
+                                   extras=event_templates.own_extras(src))
 
     log_action(db, "EVENT_CLONED",
                f"SPOC {session.get('user_id')} cloned event {event_id} → {new_id}")
-    flash("✅ Event cloned! Update the date and deadline, then save.", "success")
+    flash("Copied as a draft. Registrations, dates, staff and results stay with the first event. "
+          "Choose the new dates, then save.", "success")
     return redirect(f'/spoc/edit_event/{new_id}')
 
 
@@ -1687,6 +1693,9 @@ def edit_event(event_id):
         abort(403)
 
     if request.method == 'GET':
+        if event.get('status') == 'draft' and not event.get('date'):
+            # A copy: the wizard asks for every date it needs, this form for one (UPG-586)
+            return redirect(f'/spoc/event/{event_id}/setup#step-3')
         from services_placement import is_placement
         return render_template('spoc/edit_event.html', event=dict(event, is_placement=is_placement(event)))
 

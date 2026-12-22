@@ -171,6 +171,11 @@ class WorkflowEngine:
                 f"Allowed target states: {allowed}"
             )
 
+        # ── No Date Yet: a copy or a template's event (UPG-586) ──
+        if (t_state in ("pending_approval", "published", "registration_open") and event_data
+                and "date" in event_data and not str(event_data["date"] or "").strip()):
+            return False, "Choose the event's date first: open Edit, step 3, and save."
+
         # ── Approval Guard for Unit-Created Events ──
         if event_data:
             org_unit_id = event_data.get("org_unit_id") or event_data.get("orgUnitId")

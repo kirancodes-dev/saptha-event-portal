@@ -339,7 +339,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-298 | A hackathon's submission round is scored by AI or by judges, as the SPOC chooses | DONE | "Who scores the submissions" on the hackathon page; in a judges round every judge sees each team that submitted after the deadline (no check-in), the SPOC ranks by the judges' average and shortlists; the finale is judged as before. |
 | UPG-299 | AI criteria have a description for the AI and marks that add up to 100 | DONE | Each criterion: name, what it means, marks; all marks or none (equal weights); the AI total is weighted; fixed once a submission is scored. |
 | UPG-300 | Every leaderboard is hidden from the public until the SPOC makes it public | DONE | A switch on the results page, the round panel and the hackathon page; the public, students and the projector see "Not public yet", the API answers 403 `not_public`; the event's staff always see it, marked as not public. |
-| UPG-301 | A copied hackathon keeps the old event's shortlist, AI run, updates and extensions | TODO | `clone_event` copies the whole `hackathon` block (`routes_spoc.py:1513`, in `clone_event` at `:1495`; was `:1458`, re-verified 2026-11-21), and `active_round`, `total_rounds`, `shortlist_published`, `scoring_locked` too. |
+| UPG-301 | A copied hackathon keeps the old event's shortlist, AI run, updates and extensions | DONE | A copy starts on round 1 without the old shortlist, AI run, updates, extensions or times; it keeps the form's questions, criteria, unreleased problem statements and empty rooms. |
 | UPG-302 | The SPOC finds someone on the waitlist with a search that ignores capitals | DONE | A "Find on the waitlist" box on the waitlist card (any part of the team, the lead's name, email, USN or phone, a member's name, USN or email, in any case); places stay the places in the whole line; a long line scrolls inside the card with its headings in view; accepting from a search keeps it. |
 | UPG-303 | On an individual event every waitlist entry is titled "Individual" | TODO | The form saves `team_name` "Individual" when there is no team (`routes_forms.py:517`); the waitlist card and the Accept message show it instead of the person's name. |
 | UPG-304 | The Super Admin asks every participant for website feedback, in rounds, until they answer | DONE | Two sample forms (now, and mid-event) the Super Admin edits; one round on at a time, for everyone registered or chosen events; a participant is sent to the form from every page at every sign-in until they send it (ticket, sign out, privacy and help stay open; staff never asked); anonymous answers, quotes only when allowed; results, a search and a CSV with no names. |
@@ -604,8 +604,11 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-583 | A tick for every tool, and a create form that asks only what is ticked | DONE | Eleven ticks, one per tool; the form asks only what is ticked, and tools can be changed from the console later. |
 | UPG-584 | A custom event the SPOC names and shapes | DONE | Its own kind name and dated stages, shown on every page; no tools ticked at first. |
 | UPG-585 | "What to do now" and the student's progress line fit the event | DONE | The console's steps and the student's line are built from the tools the event uses. |
-| UPG-586 | Event templates for official use | TODO | Save an event as a template; the admin publishes college-approved ones; copies start as a clean draft. |
+| UPG-586 | Event templates for official use | DONE | Any event saves as a template; the admin publishes college-approved ones; a copy or a template's event starts as a clean draft that needs a date and the usual approval. |
 | UPG-625 | The home page slides sideways on a phone when two or more matches are live | DONE | Only the strip of live matches scrolls; the page stays as wide as the phone. |
+| UPG-626 | "Open it again" makes a draft live without approval | TODO | The console's status button turns every status but one into live: a draft or one waiting for approval goes out unapproved. |
+| UPG-627 | The first-visit tour changes the tab under a SPOC's hands | TODO | On an event's page the tour skips to its last step and leaves the Judging tab open, whatever the SPOC had opened. |
+| UPG-628 | "Participants submit" and the old certificate upload are saved but never used | TODO | Two settings in the SPOC's pages change nothing. |
 | UPG-587 | On a phone the SPOC console shows no events | DONE | The console's column shows at every width. |
 | UPG-588 | A coordinator test has a fixed date that has passed | DONE | The test counts its dates from today. |
 | UPG-589 | Volleyball and other sets sports: set-by-set results, live scoring from the court, FIVB tables | DONE | Kinnu (owner), 2026-12-13: "in sports also do the best you can, volleyball is main needed now". Tournaments took one score per match; no sets, no live score. |
@@ -1459,18 +1462,6 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 - **Acceptance criteria:**
   1. The suite passes with the clock set to 2027-01-15 for these files (`services_registration_state.today` patched), with no assertion removed.
 
-#### UPG-301 — A copied hackathon keeps the old event's shortlist, AI run, updates and extensions
-- **Status:** TODO
-- **Last verified:** 2026-11-16, uncommitted on `a4809a8` [C]
-- **Problem:** Found while building UPG-300 (a copied event must start with its leaderboard hidden). `clone_event` (`routes_spoc.py:1440-1483`) drops a short list of run-specific fields and copies the rest. The `hackathon` block goes across whole: the confirmed shortlist (`shortlist`, with its `before` snapshot of the old teams), the AI run's state and call count (`ai_eval`), posted updates, deadline extensions and the submission form's old open and close times; so do `active_round`, `total_rounds`, `shortlist_published` and `scoring_locked`. A copy can open on round 2 with "Finalists announced" naming another event's teams, and with the old event's AI calls counted against its limit. Not run.
-- **Who benefits:** SPOCs who copy last year's hackathon.
-- **What to build:** a copy keeps the hackathon's set-up (problem statements unreleased, the submission form's fields, criteria, who scores the round, email mode) and drops what belongs to a run (shortlist, AI state, updates, extensions, the form's times, the round fields).
-- **Effort:** S · **Depends on:** none · **Risk:** low.
-- **Acceptance criteria:**
-  1. Test: copying a hackathon that has a shortlist, AI scores, updates and an extension gives an event on round 1 with none of them, and the same form fields and criteria.
-- **Re-verified 2026-11-17 (rule 8, UPG-308 to UPG-313; uncommitted on `25640b5`):** still TODO; `clone_event` is still `routes_spoc.py:1440-1483`. The copied `hackathon` block now also carries UPG-308's kept upload (`marks_upload`), the record of submitted marks (`marks_submitted`) and UPG-309's `finale_open`: the copy should drop all three (and keep the mode `evaluation_mode`).
-- **Re-verified 2026-11-18 (rule 8, UPG-316; uncommitted on `88afa47`):** still TODO; `clone_event` is still `routes_spoc.py:1440-1483` and still copies every field but `_STRIP`. That includes the whole `room_plan` (UPG-306): the copy keeps the old event's rooms (fine) but also its `draft`, `final` and `told`, which name the old event's registrations, and the Mixed/Separate choice (`by_size`, UPG-316). The fix should keep the rooms and the choice and drop the rest.
-
 #### UPG-303 — On an individual event every waitlist entry is titled "Individual"
 - **Status:** TODO
 - **Last verified:** 2026-11-22, uncommitted on `ef41c78` [C] (line numbers moved by UPG-417 to UPG-425; the problem unchanged)
@@ -2178,17 +2169,6 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 
 ### One flow per kind of event, and a custom one (owner, 2026-12-22)
 
-#### UPG-586 — Event templates for official use
-- **Status:** TODO
-- **Last verified:** 2026-12-22, branch `claude/portal-refresh` at `c07cd33` [C]
-- **Problem:** Kinnu (owner), 2026-12-22: each kind of event needs its own flow ("in a hackathon we need … problem statement selection … in other we don't need"), one custom kind to use any way they want, and a SPOC portal that is easier and fit for official use; then "Add and build first". `routes_spoc.clone_event` copies an event with `status='active'` and removes only eight fields, so the copy skips approval and carries the old fixtures and running order.
-- **What to build:** "Save as template" on an event (its kind, tools, form, judging, stages and certificate design; no people, dates, scores or money received); a templates list on the create page with the SPOC's own and the college-approved ones the admin publishes; "Copy event" uses the same rules and starts as a draft.
-- **Effort:** M · **Depends on:** UPG-582 · **Risk:** medium: a copy must never carry personal data.
-- **Acceptance criteria:**
-  1. Test: an event made from a template or a copy is a draft with no registrations, dates, fixtures, running order, submissions, scores or results.
-  2. Test: only an admin publishes a template for everyone; a SPOC sees their own and the published ones.
-  3. Test: an event made from a template goes through the same approval as any other.
-
 #### UPG-618 — Keep only the roles the portal needs
 - **Status:** TODO
 - **Last verified:** 2026-12-22, on the merge of `be308b9` into `77a82cf` [C]
@@ -2247,11 +2227,40 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 
 *Decided decisions: `docs/archive/FEATURE_REVIEW_DONE.md` ("Decisions needed").*
 
+### Found building event templates (2026-12-22)
+
+#### UPG-626 — "Open it again" makes a draft live without approval
+- **Status:** TODO
+- **Last verified:** 2026-12-22, on `b544918` [C, seen in Chromium]
+- **Problem:** `toggle_status` (`routes_spoc.py`) sets `active` for every status that isn't `active`, without asking the workflow. The console's Settings tab shows its button on every event, so "Open it again" on a draft, or on one waiting for approval, makes it public with no approval and no date. An event taking registrations (`registration_open`) offers "Open it again" where it should offer "Mark as finished".
+- **What to build:** "Mark as finished" on an event that is running (open, closed or on its day); "Open it again" only on a finished one; no button before it is published or after it is cancelled. The route refuses everything else.
+- **Effort:** S · **Depends on:** none · **Risk:** medium: it is the way back for an event finished by mistake.
+- **Acceptance criteria:**
+  1. Test: the route leaves a draft, an event waiting for approval, a published one and a cancelled one as they are, and says why.
+  2. Test: an event in each running status can be marked as finished, and a finished one opened again; the console shows the button that fits and none on a draft.
+
+#### UPG-627 — The first-visit tour changes the tab under a SPOC's hands
+- **Status:** TODO
+- **Last verified:** 2026-12-22, on `b544918` [Chromium]
+- **Problem:** `static/js/pages/spoc__dashboard__5.js` starts the tour 1.5 seconds after a SPOC's first visit. Its steps look for the first match on the whole page, which is another event's hidden panel, so on an event's page they are all skipped, but the tab steps have already switched the open event to Event day and then Judging. A SPOC who had opened Settings loses it.
+- **What to build:** a step looks inside the open event, and a tab is switched only when its step is shown. The tour doesn't start by itself on an event's own page.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Browser test: on a first visit straight to an event, the tab the SPOC opens stays open; on the list the tour starts and its event steps point into the event it opened.
+
+#### UPG-628 — "Participants submit" and the old certificate upload are saved but never used
+- **Status:** TODO
+- **Last verified:** 2026-12-22, on `b544918` [C]
+- **Problem:** the wizard's "Participants submit" (`submission_type`) is read only to fill the wizard again, and the console's certificate template upload (`/spoc/upload_cert_templates`, `cert_templates`) is not read when certificates are made (the design page's own upload is). A SPOC who sets either sees nothing change.
+- **What to build:** decide per setting: use it or take it away. The certificate design page already does the second one's job.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: no setting on the SPOC's pages is saved without something reading it, for these two.
+
 ## Changelog (last 20)
 
 | Date | Commit | Item ID | What changed |
 |---|---|---|---|
-| 2026-12-14 | (on `7bc2de0`, branch `claude/tech-events`) | UPG-607 to UPG-612 | **Tech events (owner's request: a separate part for tech):** an online test with a window, negative marks, autosave and a shortlist (UPG-607); a challenge board with hashed answers and a public scoreboard with a freeze (UPG-608); stage scoring for quiz finals and robotics with a live public board (UPG-609); the submission page for paper presentations, ideathons, design challenges and project expos (UPG-610); a public `/tech` page, a tools page per event and dashboard links (UPG-611); score import from outside platforms that keeps judges' scores (UPG-612). IDs from UPG-607 so the cultural, sports and home page work in parallel can take the numbers after UPG-598. Shared files changed: `app.py` (four blueprints), `services_spoc_panel.py`, `templates/spoc/dashboard.html`, `routes_participant.py`, `templates/participant/dashboard.html`, `routes_hackathon.py`, `templates/hackathon/portal.html`. 86 tests in 4 files. Tests changed: none. FULLRUN ruff clean. |
 | 2026-12-14 | (branch `claude/sports-all-events`) | UPG-613 to UPG-616 | **Every sport scored its own way (owner's request):** a live scorer with +1/+2/+3 taps for football, kabaddi, basketball and the rest (UPG-613); cricket with overs and wickets, a ball-by-ball scorer, results in runs or wickets, super over and NRR (UPG-614); athletics with heats, lanes, Q and q to the final, marks, medals and a medal table (UPG-615); a Swiss chess tournament with Buchholz (UPG-616). Shared files touched, minimal: `services_sports.py` (cricket tables get NRR), `routes_sports.py` (overs and wickets choices; `/score` sends non-sets sports to `/live`), `app.py` (two blueprints), the SPOC dashboard, the public event page and the tournament macros. 45 tests (`tests/test_sports_live_cricket.py`, `tests/test_athletics_chess.py`). Tests changed: none. FULLRUN ruff clean. |
 | 2026-12-14 | (`a478dc1`, merged into `claude/volleyball-and-event-types`) | UPG-598 to UPG-603 | **Cultural competitions on the day (owner's request):** running order by draw of lots, registration order or by hand with slots (UPG-598); a public line-up with on stage now and up next (UPG-599); backstage control with the time on stage and a time penalty off the score on every board (UPG-600); the judges' printable score sheet (UPG-601); performers' details (UPG-602); special awards with special-mention certificates (UPG-603). `services_cultural.py`, `routes_cultural.py`, guide `docs/guides/CULTURAL_EVENTS.md`. 23 tests (`tests/test_cultural_stage.py`). Tests changed: none. Full pytest: 1,669 passed, 41 skipped, 18 xfailed, 4 failed, none in cultural code: a fixtures link in templates/spoc/tournament.html, the NAAC daily reminder, the pyrefly config (fails on master too), and the home page live-scores test, which passes alone. ruff clean. |
 | 2026-12-16 | (branch `claude/simple-menu-and-gaps`, off `fcc7aa0`) | UPG-501 to UPG-508 | **A simpler layout and the top market gaps (owner's request: "use 3bar section" … "do a market research and if you find any gap fill them"):** a ☰ side menu per role with a line under every link, pinnable, a Menu button on phones, and `/results` (UPG-501, fixes Q-23); AI summaries read the wizard's criteria and fall back to score summaries without Gemini (UPG-502); multi-step approval with a queue, reasons, notices and audit entries (UPG-503, Q-28); a budget ledger (UPG-504); a coupon screen and coupons only on your own events (UPG-505, fixes Q-15); OD letters and an OD list (UPG-506); a room calendar (UPG-507). Market research in the project files (`market/`). **New item** UPG-508. 51 new tests (counting parameters) in 7 files. Tests changed: the Q-15 and Q-23 tests lose their xfail marks (bodies unchanged). Full pytest in 4 parts on SQLite: 1,870 passed, 41 skipped, 14 xfailed, 1 failed: the pyrefly config test, which needs a local `.venv` and fails without these changes too. ruff clean. |
@@ -2271,3 +2280,4 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 | 2026-12-22 | (on `40e0d8e`) | UPG-621, UPG-622, UPG-623, UPG-624 | **Four faults the join's full runs showed:** on the live database a team's members could come back in another order, so the gate's ticks could land on the wrong person: they now keep the order they were saved in, older teams too (UPG-623). A phone whose clock was past the deadline reloaded the team's hackathon page every 1.5 seconds: it goes by the server's clock (UPG-624). The "Install" window no longer opens by itself over an organiser's or judge's work (UPG-621). On SQLite, used only by the tests and locally, an ID that reads as a number is kept as text (UPG-622). **Tests changed:** none. Not deployed. |
 | 2026-12-22 | (on `fb8d832`) | UPG-583, UPG-584, UPG-585, UPG-625 | **Each event has its own flow, and a custom one takes any shape (owner: "everything need to work accordingly … and one custom however they can use it"):** a tick for each of eleven tools, changed from the console at any time without losing anything (UPG-583); a custom event has the SPOC's own name for its kind and its own dated stages on every page (UPG-584); "What to do now" and the student's progress line follow the tools the event uses (UPG-585). Full SQLite run before UPG-585: 2,795 passed, 9 skipped; UPG-585's own and related files after it: 198 passed. **Tests changed:** a fixture in `tests/test_event_tick_tools.py` deletes the event it made, so its live match is not counted by the home page's tests. **Found:** the home page slides sideways on a phone when two or more matches are live (UPG-625). Not deployed. |
 | 2026-12-22 | (on `5280d1f`) | UPG-625 | **The home page no longer slides sideways on a phone on match days:** with two or more live matches, hidden labels in the live strip made the page wider than the screen; the strip now keeps them. **Tests changed:** none; one new browser test. Not deployed. |
+| 2026-12-22 | (on `b544918`) | UPG-586, UPG-301 | **Start from last time (owner: "one custom … use it how they want … fit for official use"):** Save as template on any event, a list above the create steps with the SPOC's own and the college-approved ones, and Event templates in the admin menu to publish them. A copy or a template's event is a draft with the set-up only: no people, dates, scores, payments or staff, and it goes through approval like any other. It can't go out until it has a date. A copied hackathon starts on round 1 with its problem statements unreleased. **Changed:** "Make a copy" used to give a live event at once. Tests: `tests/test_event_templates.py` (20), no existing test changed. New: UPG-626, UPG-627, UPG-628. Not deployed. |

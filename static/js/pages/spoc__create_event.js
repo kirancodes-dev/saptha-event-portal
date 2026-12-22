@@ -49,6 +49,8 @@
   function show(n) {
     current = Math.max(1, Math.min(steps.length, n));
     steps.forEach(function (s) { s.classList.toggle('is-active', +s.dataset.step === current); });
+    var saved = document.getElementById('templates');   // a way to start, so only on step 1 (UPG-586)
+    if (saved) saved.hidden = current !== 1;
     $$('[data-step-go]', nav).forEach(function (b) {
       var i = +b.dataset.stepGo;
       if (i === current) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');

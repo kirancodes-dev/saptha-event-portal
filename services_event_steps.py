@@ -184,7 +184,11 @@ def next_steps(event_id: str, event: dict, current: str) -> List[Step]:
 
     if current == 'draft':
         published = str(ev.get('status') or '').strip().lower() == 'published'
-        return [('Open registration' if published else 'Review and publish',
+        undated = 'date' in ev and not str(ev['date'] or '').strip()   # a copy or a template's event (UPG-586)
+        choose = [('Choose the date and place', f"/spoc/event/{event_id}/setup#step-3",
+                   "It can go live once it has a date.")] if undated else []
+        return [*choose,
+                ('Open registration' if published else 'Review and publish',
                  f"/spoc/event/{event_id}/review", "Check every detail, then make it live."),
                 ('Edit the details', f"/spoc/event/{event_id}/setup", "Date, venue, limits, fees."),
                 ('Build the registration form', f"/forms/builder/{event_id}", "The questions people answer."),

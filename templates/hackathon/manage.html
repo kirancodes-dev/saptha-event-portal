@@ -67,7 +67,7 @@
       <tr>
         <td><strong>{{ p.title }}</strong></td>
         <td>{{ p.track or '—' }}</td>
-        <td>{% if is_released(p) %}<span class="se-badge se-badge--success">Released</span>{% else %}<span class="se-badge se-badge--warning">Scheduled</span>{% endif %}<br><span class="hk-note">{{ show(p.release_at) }}</span></td>
+        <td>{% if is_released(p) %}<span class="se-badge se-badge--success">Released</span>{% else %}<span class="se-badge se-badge--warning">{{ 'Scheduled' if p.release_at else 'Not released' }}</span>{% endif %}<br><span class="hk-note">{{ show(p.release_at) }}</span></td>
         <td>{% if p.pdf_key %}<a href="/hackathon/{{ event.id }}/problem/{{ p.id }}/pdf" target="_blank" rel="noopener">{{ p.pdf_name }}</a>{% else %}—{% endif %}</td>
         <td class="text-nowrap">{% if not is_released(p) %}
           <form method="POST" action="/spoc/hackathon/{{ event.id }}/problems/{{ p.id }}/release" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-success" type="submit">Release now</button></form>

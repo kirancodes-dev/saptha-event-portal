@@ -151,6 +151,7 @@ def _admin():
             _i('/admin/users', 'fa-users', 'Users', 'Accounts, roles and invites'),
             _i('/admin/org_units', 'fa-sitemap', 'Units and roles', 'Departments, clubs and who runs them'),
             _i('/admin/approval_chain', 'fa-list-ol', 'Approval steps', 'Who approves events, in what order'),
+            _i('/admin/event_templates', 'fa-bookmark', 'Event templates', 'Ready-made set-ups every SPOC can start from'),
             _i('/admin/venues', 'fa-map-marker-alt', 'Venues', 'Campuses, buildings and rooms'),
             _i('/admin/venues/calendar', 'fa-calendar-week', 'Room calendar', 'Which rooms are free this week'),
             _i('/admin/send_email', 'fa-bullhorn', 'Announcements', 'Email or notify students'),

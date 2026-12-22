@@ -5,6 +5,7 @@
     and checked on the review page. -#}
 {% set app_active = 'dashboard' %}
 {% from "spoc/_tool_ticks.html" import tool_ticks %}
+{% from "spoc/_event_templates.html" import template_list with context %}
 {% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
 {% block title %}{% if editing %}Edit {{ editing.title }}{% elif parent %}Add an event to {{ parent.title }}{% else %}Create an event{% endif %}{% endblock %}
 {% block page_title %}{% if editing %}Edit event{% elif parent %}Add an event to {{ parent.title }}{% else %}Create an event{% endif %}{% endblock %}
@@ -71,6 +72,18 @@
 @media (max-width: 575.98px) { .wz-summary dl { grid-template-columns: 1fr; } .wz-summary dd { margin-bottom: 6px; } }
 .banner-preview { max-width: 360px; aspect-ratio: 2 / 1; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); display: block; margin-top: 8px; }
 .only-when-hidden { display: none !important; }
+/* Start from a template (UPG-586) */
+.tpl-panel { margin-bottom: 20px; }
+.tpl-panel h2 { font-size: 1.1rem; margin: 0 0 4px; }
+.tpl-panel .wz-lead { color: var(--text-muted); font-size: var(--fs-sm); margin-bottom: 14px; }
+.tpl-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 10px; }
+.tpl-card { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; background: var(--surface-card); }
+.tpl-card > i { width: 34px; height: 34px; flex: 0 0 34px; border-radius: var(--radius-sm); background: var(--brand-navy-50); color: var(--brand-ink); display: inline-flex; align-items: center; justify-content: center; }
+.tpl-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tpl-text strong { display: block; font-size: var(--fs-sm); color: var(--text-strong); }
+.tpl-text small, .tpl-kind { display: block; color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.45; margin-top: 2px; }
+.tpl-do { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.tpl-do form { margin: 0; }
 </style>
 <noscript><style>[data-tool-part][hidden], [data-custom-only][hidden] { display: block !important; }</style></noscript>
 {% endblock %}
@@ -85,6 +98,8 @@
     <ul class="mb-0 mt-1">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
   </div>
   {% endif %}
+
+  {% if templates %}{{ template_list(templates, parent) }}{% endif %}
 
   <ol class="wz-steps" aria-label="Steps" hidden id="wz-nav">
     {% for label in ['Kind of event', 'Basics', 'When & where', 'Who can take part', 'Details & judging', 'Form & extras', 'Check & save'] %}

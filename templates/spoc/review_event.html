@@ -78,15 +78,15 @@
       <h2 class="h5 mb-3">What participants will see</h2>
       {% if ev.banner_url %}<img class="rv-banner" src="{{ ev.banner_url }}" alt="">{% endif %}
       <dl class="rv-facts">
-        <dt>When</dt><dd>{{ ev.date }}{% if ev.time %} {{ ev.time }}{% endif %}{% if ev.end_date and (ev.end_date != ev.date or ev.end_time) %} to {{ ev.end_date }}{% if ev.end_time %} {{ ev.end_time }}{% endif %}{% endif %}</dd>
+        <dt>When</dt><dd>{{ ev.date or 'No date yet' }}{% if ev.time %} {{ ev.time }}{% endif %}{% if ev.end_date and (ev.end_date != ev.date or ev.end_time) %} to {{ ev.end_date }}{% if ev.end_time %} {{ ev.end_time }}{% endif %}{% endif %}</dd>
         <dt>How</dt><dd>{{ mode_labels.get(ev.event_mode or 'offline', ev.event_mode) }}</dd>
-        {% if (ev.event_mode or 'offline') != 'online' %}<dt>Where</dt><dd>{{ ev.venue or ev.room_name or '—' }}{% if ev.map_link %} · <a href="{{ ev.map_link }}" target="_blank" rel="noopener">Map</a>{% endif %}</dd>{% endif %}
+        {% if (ev.event_mode or 'offline') != 'online' %}<dt>Where</dt><dd>{{ ev.venue or ev.room_name or 'No venue yet' }}{% if ev.map_link %} · <a href="{{ ev.map_link }}" target="_blank" rel="noopener">Map</a>{% endif %}</dd>{% endif %}
         {% if ev.online_link %}<dt>Meeting link</dt><dd><a href="{{ ev.online_link }}" target="_blank" rel="noopener">{{ ev.online_link }}</a> <span class="text-muted">(registered participants only)</span></dd>{% endif %}
         <dt>Category</dt><dd>{{ ev.category }}</dd>
         {% set own_stages = stages_of(ev) %}{#- UPG-584 -#}
         {% if own_stages %}{% from 'includes/event_stages.html' import event_stages %}<dt>Stages</dt><dd>{{ event_stages(own_stages) }}</dd>{% endif %}
         {% if not ev.is_fest %}
-        <dt>Registration</dt><dd>{% if ev.reg_opens %}From {{ ev.reg_opens }} {% endif %}until {{ ev.reg_deadline or '—' }}</dd>
+        <dt>Registration</dt><dd>{% if ev.reg_opens %}From {{ ev.reg_opens }} {% endif %}{% if ev.date or ev.reg_deadline %}until {{ ev.reg_deadline or '—' }}{% else %}No dates yet{% endif %}</dd>
         <dt>Who can register</dt><dd>{{ eligibility(ev).line }}{% if (ev.limits or {}).allowed_years %} · years {{ ev.limits.allowed_years|join(', ') }}{% endif %}</dd>
         <dt>Seats</dt><dd>{{ ev.capacity if ev.capacity else 'No limit' }}</dd>
         <dt>Taking part as</dt><dd>{% if ev.is_team_event %}{{ 'Teams' if ev.participation_type == 'Team' else 'Individuals or teams' }} of {{ (ev.limits or {}).team_min }}–{{ (ev.limits or {}).team_max }}{% if (ev.limits or {}).max_teams %} · up to {{ ev.limits.max_teams }} teams{% endif %}{% else %}Individuals{% endif %}</dd>

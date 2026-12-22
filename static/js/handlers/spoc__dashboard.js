@@ -90,7 +90,7 @@ Object.assign(window.SE_H = window.SE_H || {}, {
     return confirm('Send participation certificates to all checked-in attendees of \'' + this.dataset.hA8 + '\'?')
   } } } },
   "spoc/dashboard:31": function (event) { with (document) { with (this.form || {}) { with (this) {
-    return confirm('Clone \'' + this.dataset.hA9 + '\'? You can edit the date and details after.')
+    return confirm('Make a copy of \'' + this.dataset.hA9 + '\'? It starts as a draft with no dates, people or results.')
   } } } },
   "spoc/dashboard:32": function (event) { with (document) { with (this.form || {}) { with (this) {
     return confirm(this.dataset.msg)

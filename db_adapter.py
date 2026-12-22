@@ -1134,7 +1134,12 @@ class SQLDocumentReference:
         the column was changed some other way, the column value wins.
         """
         columns = record.__mapper__.columns
-        for key, val in _load_shadow(record).items():
+        shadow = _load_shadow(record)
+        # A copy or a template's event has no date until its SPOC chooses one. The
+        # column can't be empty and holds the day it was made; a draft reads back
+        # as saved, with none (UPG-586). A published event always has a date.
+        undated = self.collection_name == 'events' and shadow.get('status') == 'draft'
+        for key, val in shadow.items():
             attr = FIELD_MAP.get(key, key)
             col = columns.get(attr)
             if col is None:
@@ -1146,6 +1151,9 @@ class SQLDocumentReference:
                 # The column could only hold its default for an empty value, so
                 # the document's empty value is the real one (UPG-44)
                 d[key] = val
+                continue
+            if undated and attr == 'date' and val in (None, ''):
+                d[key] = ''
                 continue
             if val in (None, '') and current not in (None, ''):
                 # An empty document value never hides a real column value

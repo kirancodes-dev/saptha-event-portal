@@ -323,6 +323,10 @@ h1, h2, h3, h4, h5, h6 {
   background: var(--brand-gold);
   color: var(--snpsu-blue-dark) !important;
 }
+.save-template[open] { flex: 0 0 100%; padding: 12px; border: 1px solid var(--border-subtle, rgba(15,23,42,.12)); border-radius: 12px; }
+.save-template[open] > summary { display: inline-flex; margin-bottom: 10px; }
+.save-template__form { max-width: 560px; }
+.save-template__form .form-control { flex: 1 1 220px; width: auto; }
 .tab-pane {
   display: none;
   animation: fadeInUp 0.3s var(--ease) forwards;
@@ -1512,7 +1516,7 @@ h1, h2, h3, h4, h5, h6 {
               </div>
               <h3 class="fw-extrabold mb-1" style="color:var(--ink-900); font-family: var(--font-heading); font-size:24px;">{{ event.title }}</h3>
               <div class="small text-muted">
-                <i class="fas fa-calendar-alt me-1" aria-hidden="true"></i><time datetime="{{ event.date }}">{{ event.date | nice_date }}</time> &nbsp;·&nbsp; <i class="fas fa-clock me-1"></i>{{ event.time or "Time to be announced" }}
+                <i class="fas fa-calendar-alt me-1" aria-hidden="true"></i>{% if event.date %}<time datetime="{{ event.date }}">{{ event.date | nice_date }}</time>{% else %}Date not set{% endif %} &nbsp;·&nbsp; <i class="fas fa-clock me-1"></i>{{ event.time or "Time to be announced" }}
               </div>
             </div>
             
@@ -1527,13 +1531,15 @@ h1, h2, h3, h4, h5, h6 {
               </span>
               <span class="small text-muted text-end" data-visitor-state="{{ rs.key }}" data-live-event="{{ event.id }}" data-live-scope="ops">Visitors see: <strong data-live-label>{{ rs.label }}</strong><br><span data-live-explanation>{{ rs.explanation }}</span>
                 <span data-live-when-known hidden><br>Registered <strong data-live-count="registered"></strong> · checked in <strong data-live-count="checked_in"></strong> · waiting <strong data-live-count="waiting"></strong> · <span data-live-status role="status"></span></span></span>
-              {% set forward = (event.allowed_transitions or []) | reject('in', stage_quiet) | list %}
+              {% set undated = event.status == 'draft' and not event.date %}{#- a copy or a template's event (UPG-586) -#}
+              {% set forward = [] if undated else (event.allowed_transitions or []) | reject('in', stage_quiet) | list %}
               {% set quiet = (event.allowed_transitions or []) | select('in', stage_quiet) | list %}
               <div class="d-flex gap-2 flex-wrap justify-content-end align-items-start">
                 {# Review, edit in the wizard, and publish (UPG-73); a fest adds its events there (UPG-74) #}
-                <a href="/spoc/event/{{ event.id }}/review" class="btn btn-sm {{ 'btn-gold' if event.status in ('draft', 'published') else 'btn-outline-primary' }}">
-                  <i class="fas fa-{{ 'rocket' if event.status in ('draft', 'published') else 'eye' }}" aria-hidden="true"></i>
-                  {{ 'Review & publish' if event.status == 'draft' else ('Open registration' if event.status == 'published' and not event.is_fest else ('Fest & its events' if event.is_fest else 'Review')) }}
+                {% if undated %}<a href="/spoc/event/{{ event.id }}/setup#step-3" class="btn btn-sm btn-gold" data-choose-date><i class="fas fa-calendar-plus" aria-hidden="true"></i> Choose the date</a>{% endif %}
+                <a href="/spoc/event/{{ event.id }}/review" class="btn btn-sm {{ 'btn-gold' if event.status in ('draft', 'published') and not undated else 'btn-outline-primary' }}">
+                  <i class="fas fa-{{ 'rocket' if event.status in ('draft', 'published') and not undated else 'eye' }}" aria-hidden="true"></i>
+                  {{ 'Review' if undated else 'Review & publish' if event.status == 'draft' else ('Open registration' if event.status == 'published' and not event.is_fest else ('Fest & its events' if event.is_fest else 'Review')) }}
                 </a>
                 <a href="/spoc/event/{{ event.id }}/setup" class="btn btn-sm btn-outline-secondary"><i class="fas fa-pen" aria-hidden="true"></i> Edit</a>
                 {% if quiet %}
@@ -2008,6 +2014,19 @@ h1, h2, h3, h4, h5, h6 {
                   {{ 'Mark as finished' if event.status == 'active' else 'Open it again' }}
                 </button>
               </form>
+              {#- UPG-586: its set-up, for the next event of this kind -#}
+              <details class="save-template" data-save-template>
+                <summary class="action-btn btn-outline"><i class="fas fa-bookmark" aria-hidden="true"></i> Save as template</summary>
+                <form method="POST" action="/spoc/event/{{ event.id }}/save_template" class="save-template__form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <label class="form-label small mb-1" for="tpl-name-{{ event.id }}">Name of the template</label>
+                  <div class="d-flex flex-wrap gap-2">
+                    <input class="form-control form-control-sm" id="tpl-name-{{ event.id }}" name="name" maxlength="80" required value="{{ event.title[:80] }}" aria-describedby="tpl-hint-{{ event.id }}">
+                    <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                  </div>
+                  <div class="small text-muted mt-1" id="tpl-hint-{{ event.id }}">Keeps the kind, tools, form, judging, stage names, prices and certificate design. Never people, dates, scores or payments.</div>
+                </form>
+              </details>
             </div>
             
             <!-- Danger Zone -->

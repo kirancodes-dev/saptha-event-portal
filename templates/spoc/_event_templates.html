@@ -1,0 +1,51 @@
+{#- Start from a saved set-up (UPG-586): the SPOC's own templates, then the ones an
+    admin published for everyone. Its own forms, so it sits above the wizard's. -#}
+{% macro template_facts(h) %}
+{%- set facts = [] -%}
+{%- if h.tools %}{% set _ = facts.append(h.tools | join(', ')) %}{% endif -%}
+{%- if h.questions %}{% set _ = facts.append(h.questions ~ ' form question' ~ ('s' if h.questions != 1 else '')) %}{% endif -%}
+{%- if h.criteria %}{% set _ = facts.append(h.criteria ~ ' judging criteri' ~ ('a' if h.criteria != 1 else 'on')) %}{% endif -%}
+{%- if h.stages %}{% set _ = facts.append(h.stages | length ~ ' stage' ~ ('s' if h.stages | length != 1 else '')) %}{% endif -%}
+{%- if h.design %}{% set _ = facts.append('own certificate design') %}{% endif -%}
+{{ facts | join(' · ') or 'Registration, check-in and certificates' }}
+{%- endmacro %}
+
+{% macro template_card(t, parent) %}
+<li class="tpl-card" data-template="{{ t.id }}">
+  <i class="fas {{ t.holds.icon }}" aria-hidden="true"></i>
+  <div class="tpl-text">
+    <strong>{{ t.name }}</strong>
+    <span class="tpl-kind">{{ t.holds.kind }}{% if t.published %} <span class="se-badge se-badge--info">For everyone</span>{% elif t.mine %} <span class="se-badge se-badge--neutral">Yours</span>{% endif %}</span>
+    <small>{{ template_facts(t.holds) }}</small>
+  </div>
+  <div class="tpl-do">
+    <form method="POST" action="/spoc/templates/{{ t.id }}/use">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if parent %}<input type="hidden" name="parent_event_id" value="{{ parent.id }}">{% endif %}
+      <button type="submit" class="btn btn-sm btn-primary" aria-label="Use the template {{ t.name }}">Use</button>
+    </form>
+    {% if t.mine and not t.published %}
+    <form method="POST" action="/spoc/templates/{{ t.id }}/delete">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-sm btn-link text-danger" data-confirm="Delete the template '{{ t.name }}'? Events made from it stay as they are." aria-label="Delete the template {{ t.name }}">Delete</button>
+    </form>
+    {% endif %}
+  </div>
+</li>
+{% endmacro %}
+
+{% macro template_list(templates, parent) %}
+<section class="panel tpl-panel" id="templates" aria-labelledby="tpl-title">
+  <h2 id="tpl-title">Start from a template</h2>
+  <p class="wz-lead">It fills in everything but the title, dates and people. Or choose a kind of event below and start fresh.</p>
+  <ul class="tpl-list">
+    {% for t in templates[:4] %}{{ template_card(t, parent) }}{% endfor %}
+  </ul>
+  {% if templates | length > 4 %}
+  <details class="mt-2">
+    <summary>{{ templates | length - 4 }} more</summary>
+    <ul class="tpl-list mt-2">{% for t in templates[4:] %}{{ template_card(t, parent) }}{% endfor %}</ul>
+  </details>
+  {% endif %}
+</section>
+{% endmacro %}

@@ -231,7 +231,8 @@ def sse_stream(event_id):
 def live_data(event_id):
     snapshot = _compute_leaderboard(event_id, staff=_staff_of(event_id))
     if not snapshot:
-        return jsonify({'error': 'Event not found'}), 404
+        # The same answer for no such event and one not open to this visitor (a draft)
+        return jsonify({'error': 'Event not found', 'hidden': True}), 404
     return jsonify(snapshot)
 
 # ── 3b. What changes during an event, for pages that are already open (UPG-267) ──

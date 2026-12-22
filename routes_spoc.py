@@ -1975,38 +1975,83 @@ def upload_judges_csv(event_id):
         flash("No CSV file provided.", "warning")
         return redirect(f'/spoc/dashboard#event-{event_id}')
 
-    content = f.read().decode('utf-8', errors='ignore')
+    import services_own_entry
+    event = dict(doc.to_dict() or {}, id=event_id)
+    content = f.read().decode('utf-8-sig', errors='ignore')   # Excel puts a mark before the first heading
     reader = csv.DictReader(io.StringIO(content))
-    created, skipped = 0, 0
+    counts = {'new': 0, 'added': 0, 'there': 0}
+    emails, refused, notes = [], [], []
 
     for row in reader:
         name  = (row.get('name') or row.get('Name') or '').strip()
         email = (row.get('email') or row.get('Email') or '').strip().lower()
         expertise = (row.get('expertise') or row.get('Expertise') or '').strip()
+        if not name and not email:
+            continue   # an empty line
         if not name or not email:
-            skipped += 1
+            refused.append(f"Line {reader.line_num} ({name or email}): the {'email' if name else 'name'} is missing.")
             continue
 
-        # Check if user already exists
-        existing = db.collection('users').where('email', '==', email).limit(1).stream()
-        if any(True for _ in existing):
-            # Just link as judge to this event
-            db.collection('events').document(event_id).update({
-                'judges': db.field_path_to_sentinel('judges') or []
-            })
+        # The same as "Add judge": the same checks, on the staff list once (UPG-636)
+        result, message = _put_judge_on_event(event_id, event, name, email, expertise)
+        if result == 'refused':
+            refused.append(f"{name}: {message}")
         else:
-            # New judge: a one-time set-password link, never a password (UPG-33)
-            create_unverified_account(db, email, name, role='Judge', expertise=expertise, event_id=event_id)
-            send_set_password_link(db, email, name, reason=(
-                f"when you were appointed as a judge for {(doc.to_dict() or {}).get('title', 'an event')}"))
-        created += 1
+            counts[result] += 1
+            emails.append(email)
+            note = services_own_entry.note_for_spoc(db, event_id, email, name)   # UPG-633
+            if note:
+                notes.append(note)
 
-    flash(f"✅ {created} judge(s) created. {skipped} row(s) skipped.", "success")
+    services_staff.refresh(db, *emails)
+    said = [f"{counts['new']} new" if counts['new'] else '', f"{counts['added']} with an account already" if counts['added'] else '',
+            f"{counts['there']} were on it before" if counts['there'] else '']
+    on_it = sum(counts.values())
+    flash(f"{on_it} judge{'' if on_it == 1 else 's'} from the list on this event's staff"
+          + (f" ({', '.join(x for x in said if x)})" if on_it else '') + ".", "success" if on_it else "warning")
+    for message in [f"Left out — {r}" for r in refused[:10]] + notes[:5]:
+        flash(message, "warning")
+    if len(refused) > 10:
+        flash(f"{len(refused) - 10} more rows were left out.", "warning")
     return redirect(f'/spoc/dashboard#event-{event_id}')
 
 
 JUDGE_ACCOUNT_ROLES = {'Judge', 'ClubSPOC', 'SPOC', 'UnitAdmin', 'EventOrganizer', 'EventCoordinator',
                        'Coordinator', 'SuperAdmin', 'Super Admin', 'UniversityAdmin', 'Admin'}
+
+
+def _put_judge_on_event(event_id, event, name, email, expertise=''):
+    """One judge onto the event's staff list, once: ('new', 'added', 'there' or
+    'refused', what to say). `event` is kept up to date for the next one."""
+    if '@' not in email:
+        return 'refused', f"{email} isn't an email address."
+    existing = list(db.collection('users').where('email', '==', email).limit(1).stream())
+    if not existing:
+        by_id = db.collection('users').document(email).get()
+        existing = [by_id] if by_id.exists else []
+    if existing:
+        # QA Q-21 (UPG-510): like assign_coordinator, only staff accounts can judge;
+        # a student (who would then get a judge certificate) is refused.
+        user = existing[0].to_dict() or {}
+        user_role = str(getattr(user.get('role', ''), 'value', user.get('role', '')) or '')
+        if user_role not in JUDGE_ACCOUNT_ROLES:
+            return 'refused', (f"{email} is registered as '{user_role or 'no role'}', so they can't be a judge. "
+                               "Ask the Super Admin to change their role first.")
+        name = user.get('name', name)
+        result, message = 'added', f"⚠️ {email} already has an account — added to event staff."
+    else:
+        # New judge: a one-time set-password link, never a password (UPG-33)
+        create_unverified_account(db, email, name, role='Judge', expertise=expertise)
+        send_set_password_link(db, email, name, reason=(
+            f"when you were appointed as a judge for {event.get('title', 'an event')}"))
+        result, message = 'new', f"✅ Judge {name} created; a link to set their password was emailed."
+    staff = event.get('staff') or []
+    # Someone already on the staff in another role becomes a judge as well (UPG-632)
+    if any(s.get('email') == email and s.get('role') == 'Judge' for s in staff):
+        return 'there', message
+    event['staff'] = staff + [{'name': name, 'email': email, 'role': 'Judge'}]
+    db.collection('events').document(event_id).update({'staff': event['staff']})
+    return result, message
 
 
 @spoc_bp.route('/add_judge/<event_id>', methods=['POST'])
@@ -2028,39 +2073,12 @@ def add_judge(event_id):
         flash("Name and email are required.", "warning")
         return redirect(f'/spoc/dashboard#event-{event_id}')
 
-    existing = list(db.collection('users').where('email', '==', email).limit(1).stream())
-    if not existing:
-        by_id = db.collection('users').document(email).get()
-        existing = [by_id] if by_id.exists else []
-    if existing:
-        # QA Q-21 (UPG-510): like assign_coordinator, only staff accounts can judge;
-        # a student (who would then get a judge certificate) is refused.
-        user_role = str(getattr((existing[0].to_dict() or {}).get('role', ''), 'value',
-                                (existing[0].to_dict() or {}).get('role', '')) or '')
-        if user_role not in JUDGE_ACCOUNT_ROLES:
-            flash(f"{email} is registered as '{user_role or 'no role'}', so they can't be a judge. "
-                  "Ask the Super Admin to change their role first.", "warning")
-            return redirect(f'/spoc/dashboard#event-{event_id}')
-    if not existing:
-        # New judge: a one-time set-password link, never a password (UPG-33)
-        create_unverified_account(db, email, name, role='Judge', expertise=expertise)
-        send_set_password_link(db, email, name, reason=(
-            f"when you were appointed as a judge for {(doc.to_dict() or {}).get('title', 'an event')}"))
-        flash(f"✅ Judge {name} created; a link to set their password was emailed.", "success")
-    else:
-        existing_name = existing[0].to_dict().get('name', name)
-        name = existing_name
-        flash(f"⚠️ {email} already has an account — added to event staff.", "info")
-
-    # Always ensure judge is in the event's staff list so they can see it
-    event_data = doc.to_dict() or {}
-    staff = event_data.get('staff', [])
-    # Someone already on the staff in another role becomes a judge as well (UPG-632)
-    if not any(s.get('email') == email and s.get('role') == 'Judge' for s in staff):
-        staff.append({'name': name, 'email': email, 'role': 'Judge'})
-        db.collection('events').document(event_id).update({'staff': staff})
-        import services_staff
-        services_staff.refresh(db, email)   # their judge panel opens beside their own pages (UPG-632)
+    event = dict(doc.to_dict() or {}, id=event_id)
+    result, message = _put_judge_on_event(event_id, event, name, email, expertise)
+    flash(message, {'new': 'success', 'refused': 'warning'}.get(result, 'info'))
+    if result == 'refused':
+        return redirect(f'/spoc/dashboard#event-{event_id}')
+    services_staff.refresh(db, email)   # their judge panel opens beside their own pages (UPG-632)
     import services_own_entry
     note = services_own_entry.note_for_spoc(db, event_id, email, name)   # UPG-633
     if note:

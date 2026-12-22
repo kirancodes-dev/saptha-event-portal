@@ -388,8 +388,9 @@
         }
         if (r.data && r.data.ok) {
           phoneState(r.data.scorer);
-          // While more taps wait, keep their scores shown; the last answer has them all
-          if (!queue.length) {
+          // While more taps wait, keep their scores shown; the last tap's answer has them all,
+          // even with a question to the server behind it (taps kept from before, UPG-475)
+          if (!taps().length) {
             render(root, r.data.state, clock);
             renderEntries(r.data.entries);
             renderPanel(r.data.panel);

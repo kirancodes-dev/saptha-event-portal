@@ -229,6 +229,44 @@ def test_taps_made_offline_survive_a_reload_and_are_saved_once(match):
         p.stop()
 
 
+def test_the_score_is_right_when_the_page_says_the_kept_taps_were_sent(match):
+    """The page asks for the match after sending them; on a slow line that answer
+    comes later, and the score must not wait for it."""
+    d, event_id, m = match
+    url = f"/tournament/{event_id}/match/{m['id']}/score"
+    before = _total(d, event_id, m)
+    with d['coord'].session_transaction() as sess:
+        coord = sess['user_id']
+    p, browser = headless.chromium()
+    try:
+        with headless.live_server(d['app']) as server:
+            d['db'].collection(live.COLLECTION).document(live.doc_id(event_id, m['id'])).update({'scorer': {}})
+            ctx, page = _phone(browser, server, d, url, coord, 'EventCoordinator')
+            page.wait_for_load_state('networkidle')
+            ctx.set_offline(True)
+            for _ in range(3):
+                _raid(page)
+            page.wait_for_selector('[data-waiting]:not([hidden])')
+            page.close()
+            ctx.set_offline(False)
+            page = ctx.new_page()
+            held = []
+            page.route('**/match/*/score', lambda route: held.append(route)
+                       if '"op":"state"' in (route.request.post_data or '') else route.fallback())
+            page.goto(server.url + url)
+            page.wait_for_function(
+                '() => document.querySelector(".live-message").textContent.includes("3 taps sent from before")')
+            page.wait_for_timeout(300)
+            assert held                                                         # the question is still unanswered
+            assert page.locator('[data-score="home"]').first.inner_text().strip() == str(before + 3)
+            assert _total(d, event_id, m) == before + 3
+            for route in held:
+                route.abort()
+    finally:
+        browser.close()
+        p.stop()
+
+
 def test_the_page_says_another_phone_is_scoring_and_offers_take_over(match):
     d, event_id, m = match
     url = f"/tournament/{event_id}/match/{m['id']}/score"

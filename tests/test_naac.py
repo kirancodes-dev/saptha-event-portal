@@ -196,8 +196,8 @@ def test_overdue_reports_get_one_reminder_a_day_and_the_iqac_coordinator_can_rem
 def test_one_reminder_a_day_also_just_after_midnight_in_india(world, monkeypatch, utc):
     """UPG-295, UPG-332, UPG-361: 00:10 and 05:20 in India are still the day before in UTC."""
     d = world
-    d['event']('Night Report', days_ago=60)
     now = datetime.datetime.fromisoformat(utc).replace(tzinfo=datetime.timezone.utc)
+    d['event']('Night Report', days_ago=(datetime.date.today() - now.date()).days + 60)   # 60 days before that night
     ist = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
     monkeypatch.setattr(naac, '_now', lambda: now)
     monkeypatch.setattr(naac, '_today', lambda: now.astimezone(ist).date())

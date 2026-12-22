@@ -8376,3 +8376,13 @@ the tests. Commit messages before that date on `claude/portal-refresh` still say
 - **Acceptance criteria:**
   1. ✅ Test: on the event day a sports event's first step is its fixtures, a hackathon's its submissions, a cultural event's its running order, and a talk's is check-in. `tests/test_event_steps.py:59` (14 kinds, before and after set-up), `:69` (events with no ticks), `:83`, `:107`, `:114` (every kind, every stage), `:128` (the console; every step opens).
   2. ✅ Test: the student's progress line names only stages the event has. Same file, `:163` (nine kinds), `:167`, `:178`, `:195`, `:211`, and `:229` in a browser at 375px.
+
+#### UPG-625 — The home page slides sideways on a phone when two or more matches are live
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on `5280d1f` [T, Chromium]
+- **Problem:** Found by a full run on 2026-12-22. On a 375px phone the page is as wide as the screen with one live match, 456px with two and 718px with three, so on a match day the whole home page moves sideways under the finger. `static/css/home.css` `.live-strip__list` scrolls by itself; the hidden text inside its cards probably escapes it (not confirmed).
+- **What to build:** only the strip of live matches scrolls; the page stays as wide as the phone.
+- **What was built:** `static/css/home.css:49`: the strip holds its own hidden labels (`position: relative`). The cause was those labels, placed outside the strip and widening the page.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test (browser, 375px): with three live matches the page is no wider than the screen, and the strip still scrolls to the last match. `tests/test_live_strip_on_a_phone.py` at 320, 375 and 768px (fails without the fix: 718px on a 320px screen).

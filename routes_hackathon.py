@@ -144,6 +144,28 @@ def kanban_pipeline(event_id):
                            total_submissions=len(event_subs))
 
 
+def _event_of(submission):
+    """The event a submission belongs to. It decides who may mark it (UPG-634)."""
+    event_id = str((submission or {}).get('event_id') or '')
+    doc = db.collection('events').document(event_id).get() if event_id else None
+    return dict((doc.to_dict() or {}) if doc is not None and doc.exists else {}, id=event_id)
+
+
+def _may_mark(event) -> bool:
+    from services_permission import can
+    return bool(session.get('user_id')) and can(session, 'score', event, db=db)
+
+
+def _own_project(submission) -> bool:
+    """Whether the signed-in person is in the team that sent it (UPG-633)."""
+    import services_own_entry
+    reg_id = str((submission or {}).get('registration_id') or '')
+    reg = db.collection('registrations').document(reg_id).get() if reg_id else None
+    email = session.get('user_id')
+    return bool(email) and reg is not None and reg.exists and services_own_entry.is_in(
+        reg.to_dict(), email, services_own_entry.usn_of(db, email))
+
+
 @hackathon_bp.route('/hackathon/project/<submission_id>')
 def project_detail(submission_id):
     """Detailed Hackathon Project View with multi-criterion scoring rubric."""
@@ -156,11 +178,12 @@ def project_detail(submission_id):
     sub_data['id'] = sub_doc.id
 
     # Fetch event title
-    event_doc = db.collection('events').document(str(sub_data.get('event_id'))).get()
-    event_title = event_doc.to_dict().get('title', 'Hackathon') if event_doc.exists else 'Hackathon'
+    event = _event_of(sub_data)
+    event_title = event.get('title') or 'Hackathon'
 
     return render_template('hackathon/project_detail.html',
                            project=sub_data,
+                           may_mark=_may_mark(event) and not _own_project(sub_data),
                            event_title=event_title)
 
 
@@ -179,6 +202,9 @@ def update_milestone_stage(submission_id):
     sub_doc = sub_ref.get()
     if not sub_doc.exists:
         return jsonify({'status': 'error', 'message': 'Submission not found.'}), 404
+    from services_permission import can
+    if not can(session, 'edit_event', _event_of(sub_doc.to_dict()), db=db):   # this event's SPOC (UPG-634)
+        return jsonify({'status': 'error', 'message': "This project isn't in one of your events."}), 403
 
     sub_ref.set({'milestone_stage': new_stage}, merge=True)
     return jsonify({'status': 'ok', 'stage': new_stage})
@@ -187,20 +213,34 @@ def update_milestone_stage(submission_id):
 @hackathon_bp.route('/api/hackathon/score/<submission_id>', methods=['POST'])
 @login_required
 def score_project_rubric(submission_id):
-    """Judge Multi-Criterion Rubric Scoring endpoint (Impact, Tech Stack, UX, Pitch)."""
-    user_role = session.get('role', '')
-    if user_role not in ['Judge', 'ClubSPOC', 'Admin', 'SuperAdmin']:
-        return jsonify({'status': 'error', 'message': 'Permission denied.'}), 403
+    """Judge Multi-Criterion Rubric Scoring endpoint (Impact, Tech Stack, UX, Pitch).
+    Only this event's judges and organisers, each mark from 0 to 10 (UPG-634)."""
+    sub_ref = db.collection('project_submissions').document(submission_id)
+    sub_doc = sub_ref.get()
+    if not sub_doc.exists:
+        return jsonify({'status': 'error', 'message': 'Submission not found.'}), 404
+    submission = sub_doc.to_dict() or {}
+    if not _may_mark(_event_of(submission)):
+        return jsonify({'status': 'error', 'message': 'You are not a judge of this event.'}), 403
+    if _own_project(submission):
+        import services_own_entry
+        return jsonify({'status': 'error', 'message': services_own_entry.OWN_ENTRY}), 403
 
-    data = request.get_json() or {}
-    impact = float(data.get('impact', 0.0))
-    tech = float(data.get('tech', 0.0))
-    ux = float(data.get('ux', 0.0))
-    pitch = float(data.get('pitch', 0.0))
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    marks = []
+    for name in ('impact', 'tech', 'ux', 'pitch'):
+        try:
+            mark = float(data.get(name, 0.0))
+        except (TypeError, ValueError):
+            mark = -1.0
+        if not 0 <= mark <= 10:   # also refuses "nan"
+            return jsonify({'status': 'error', 'message': 'Each mark is a number from 0 to 10.'}), 400
+        marks.append(mark)
+    impact, tech, ux, pitch = marks
 
     total = round((impact + tech + ux + pitch) / 4.0, 2)
 
-    sub_ref = db.collection('project_submissions').document(submission_id)
     sub_ref.set({
         'score_impact': impact,
         'score_tech': tech,

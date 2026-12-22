@@ -1,157 +1,89 @@
 {% extends "base_classic.html" %}
-{#- On the app layout and portal design system (UPG-63). -#}
-{% block title %}Scoring audit — {{ event.title }}{% endblock %}
-{% block page_title %}Scoring audit{% endblock %}
-{% block page_sub %}Event: <span class="text-strong fw-semibold">{{ event.title }}</span> | Analytics layer for normalized grading consistency.{% endblock %}
-{% block page_actions %}<a href="/spoc/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Console</a>
-<button type="button" class="btn btn-primary " data-h-click="spoc/judging_audit:1">
-                        <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Apply Normalization Matrix
-                    </button>{% endblock %}
+{#- How the judges' marks compare, before the results go out (UPG-669). It counts
+    the marks as they are (services_marks_check.py) and never changes one. -#}
+{% import 'includes/ui.html' as ui with context %}
+{% block title %}Judges' marks — {{ event.title }}{% endblock %}
+{% block page_title %}Judges' marks{% endblock %}
+{% block page_sub %}{{ event.title }}{% endblock %}
+{% block page_actions %}<a href="/spoc/dashboard#event-{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Console</a>
+{% if check.marks and not event.results_published %}<a href="/spoc/round_panel/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-pen" aria-hidden="true"></i> Change a mark</a>{% endif %}
+<a href="/spoc/results/{{ event.id }}" class="btn btn-primary"><i class="fas fa-trophy" aria-hidden="true"></i> Results</a>{% endblock %}
 {% block extra_css %}
 <style>
-/* Scoring audit (UPG-63) */
-.glass-panel { background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-xs); }
-.metric-card, .kpi-card { padding: 20px; text-align: center; }
-.metric-val, .kpi-val { font-size: 1.8rem; font-weight: 800; font-family: var(--font-heading); color: var(--text-strong); font-variant-numeric: tabular-nums; }
-.uppercase { text-transform: uppercase; letter-spacing: .05em; }
-.audit-container { max-width: 1300px; }
-.badge-strictness, .sentiment-badge { padding: 3px 9px; border-radius: var(--radius-pill); font-size: var(--fs-xs); font-weight: 700; }
-.badge-strictness { text-transform: uppercase; }
-.strict, .neg { background: var(--danger-soft); color: var(--danger-text); }
-.lenient, .pos { background: var(--success-soft); color: var(--success-text); }
-.normal { background: var(--info-soft); color: var(--info-text); }
-.neu { background: var(--warning-soft); color: var(--warning-text); }
-.table-glass { width: 100%; border-collapse: separate; border-spacing: 0 8px; color: var(--text); }
-.table-glass th { border: 0; color: var(--text-subtle); font-weight: 600; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .05em; padding: 10px 12px; }
-.table-glass td { background: var(--surface-card); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 14px 12px; }
-.table-glass tr:hover td { background: var(--hover-bg); }
-.table-glass td:first-child { border-left: 1px solid var(--border); border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
-.table-glass td:last-child { border-right: 1px solid var(--border); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
-.review-card { padding: 14px; border-radius: var(--radius-sm); background: var(--surface-sunken); border: 1px solid var(--divider); margin-bottom: 12px; }
+.mk-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.mk-list { margin: 0; padding: 0; list-style: none; }
+.mk-list li { padding: 12px 0; border-bottom: 1px solid var(--divider); }
+.mk-list li:last-child { border-bottom: 0; }
+.mk-num { font-variant-numeric: tabular-nums; }
 </style>
 {% endblock %}
+{% macro words(n) %}{{ n }} {{ word }}{{ '' if n == 1 else 's' }}{% endmacro %}
 {% block content %}
+<div class="mk-stats">
+    {{ ui.stat_tile('fa-list-check', check.scored ~ ' of ' ~ check.entries, (word|capitalize) ~ 's with a mark') }}
+    {{ ui.stat_tile('fa-gavel', check.judges|length, 'Judge' if check.judges|length == 1 else 'Judges') }}
+    {{ ui.stat_tile('fa-chart-simple', check.average if check.average is not none else '—', 'Average mark, out of ' ~ check.out_of) }}
+    {{ ui.stat_tile('fa-arrows-left-right', check.apart|length, 'Big differences') }}
+</div>
 
-    
-
-    <div class="audit-container">
-
-        <!-- Stats row -->
-        <div class="row g-4 mb-4">
-            <div class="col-md-4">
-                <div class="glass-panel metric-card">
-                    <span class="text-muted small fw-bold uppercase">GLOBAL SCORE AVG</span>
-                    <div class="metric-val text-primary mt-2">{{ global_avg }} <span style="font-size: 14px; font-weight: normal;">/ 10</span></div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="glass-panel metric-card">
-                    <span class="text-muted small fw-bold uppercase">POSITIVE SENTIMENT RATIO</span>
-                    <div class="metric-val text-success mt-2">{{ sentiment.score }}%</div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="glass-panel metric-card">
-                    <span class="text-muted small fw-bold uppercase">TOTAL RESPONDENTS</span>
-                    <div class="metric-val text-warning mt-2">{{ sentiment.total }} Students</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="row g-4">
-            <!-- Left Side: Judges strictness summary -->
-            <div class="col-lg-8">
-                <div class="glass-panel p-4 h-100">
-                    <h5 class="fw-bold text-strong mb-3"><i class="fas fa-user-tie text-primary me-2"></i>Judge Reliability & Variance Matrix</h5>
-                    <p class="text-muted small">Standard deviation (SD) maps variance in scoring. Standard Deviation Normalization automatically adjusts scores based on judge deviations to ensure fair results.</p>
-
-                    <div class="table-responsive">
-                        <table class="table table-glass align-middle">
-                            <thead>
-                                <tr>
-                                    <th>Judge Email</th>
-                                    <th class="text-center">Scores Given</th>
-                                    <th class="text-center">Mean Score</th>
-                                    <th class="text-center">Std Dev (SD)</th>
-                                    <th class="text-center">Strictness Status</th>
-                                    <th class="text-center">Normalization Mod</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% if judges %}
-                                    {% for j in judges %}
-                                    <tr>
-                                        <td class="font-monospace text-strong small">{{ j.email }}</td>
-                                        <td class="text-center fw-bold">{{ j.count }}</td>
-                                        <td class="text-center text-primary fw-bold">{{ j.avg }}</td>
-                                        <td class="text-center text-warning font-monospace">{{ j.std_dev }}</td>
-                                        <td class="text-center">
-                                            <span class="badge-strictness {{ j.strictness.lower() }}">{{ j.strictness }}</span>
-                                        </td>
-                                        <td class="text-center font-monospace text-info fw-bold">x{{ j.multiplier }}</td>
-                                    </tr>
-                                    {% endfor %}
-                                {% else %}
-                                    <tr>
-                                        <td colspan="6" class="text-center text-muted py-4">No scores submitted by judges yet.</td>
-                                    </tr>
-                                {% endif %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Right Side: Sentiment Analysis feed -->
-            <div class="col-lg-4">
-                <div class="glass-panel p-4 h-100">
-                    <h5 class="fw-bold text-strong mb-3"><i class="fas fa-face-smile-beam text-success me-2"></i>Student Sentiment Reviews</h5>
-                    <p class="text-muted small">Realtime text processing on feedback reviews to detect event atmosphere polarity.</p>
-
-                    <div class="reviews-feed" style="max-height: 380px; overflow-y: auto;">
-                        {% for r in reviews %}
-                        <div class="review-card">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <div class="text-warning">
-                                    {% for idx in range(r.rating) %}★{% endfor %}
-                                </div>
-                                <span class="sentiment-badge {% if r.polarity == 'Positive' %}pos{% elif r.polarity == 'Neutral' %}neu{% else %}neg{% endif %}">
-                                    {{ r.polarity }}
-                                </span>
-                            </div>
-                            <p class="small text-opacity-80 m-0">"{{ r.comments }}"</p>
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
-            </div>
-        </div>
+{% if not check.judges %}
+<div class="card"><div class="card-body">
+    {{ ui.empty_state('fa-gavel', 'No judges yet', 'Add the judges from the event on your console. Their marks show here as they give them.') }}
+</div></div>
+{% else %}
+<div class="card mb-4"><div class="card-body">
+    <h2 class="h5">Each judge</h2>
+    <p class="text-muted small">Compared only on {{ word }}s that another judge also marked, so a judge who had the stronger ones isn't called generous for it.</p>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0" data-judge-marks>
+            <thead><tr><th>Judge</th><th>Marked</th><th>Average</th><th>Lowest to highest</th><th>Strictness Status</th></tr></thead>
+            <tbody>
+            {% for j in check.judges %}
+            <tr data-judge="{{ j.email }}">
+                <td><strong>{{ j.name }}</strong>{% if j.name != j.email %}<br><span class="text-muted small">{{ j.email }}</span>{% endif %}</td>
+                <td class="mk-num">{{ j.scored }} of {{ j.of }}
+                    {%- if j.left %}<details class="small"><summary>{{ j.left|length }} left</summary>{{ j.left|join(', ') }}</details>{% endif %}</td>
+                <td class="mk-num">{{ j.average if j.average is not none else '—' }}</td>
+                <td class="mk-num">{% if j.low is not none %}{{ j.low }} to {{ j.high }}{% else %}—{% endif %}</td>
+                <td>
+                    {%- if not j.of %}<span class="se-badge se-badge--neutral">Nothing to mark now</span>
+                    {%- elif not j.scored %}<span class="se-badge se-badge--warning">No marks yet</span>
+                    {%- elif j.level == 'none' %}<span class="se-badge se-badge--neutral">Nothing to compare</span>
+                    {%- elif j.level == 'same' %}<span class="se-badge se-badge--success">In line with the others</span>
+                    {%- else %}<span class="se-badge se-badge--warning">{{ j.gap }} {{ j.level }} than the others</span>
+                    {%- endif %}
+                    {%- if j.shared %}<div class="text-muted small">on {{ words(j.shared) }}</div>{% endif %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
     </div>
+</div></div>
 
-    <!-- Normalization Alert overlay -->
-    <div class="modal fade" id="normModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border text-strong rounded-4">
-                <div class="modal-header border-bottom bg-light bg-opacity-20">
-                    <h5 class="modal-title fw-bold text-primary"><i class="fas fa-square-check me-2"></i>Matrix Normalization Success</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body p-4 text-center">
-                    <div style="width:60px; height:60px; border-radius:50%; display:flex; align-items:center; justify-content:center; background: rgba(16,185,129,0.1); color:#10b981; border: 2px solid rgba(16,185,129,0.2); margin:0 auto 20px;" class="fs-3">
-                        <i class="fas fa-check-double"></i>
-                    </div>
-                    <h6 class="fw-bold mb-2">Score Normalization Applied Successfully!</h6>
-                    <p class="text-muted small mb-0">Judge bias metrics updated. Adjusted scores have been successfully cached for active leaderboards.</p>
-                </div>
-                <div class="modal-footer border-top bg-light bg-opacity-20">
-                    <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Close Dialog</button>
-                </div>
-            </div>
-        </div>
-    </div>
+{% if check.apart %}
+<div class="card mb-4" data-far-apart><div class="card-body">
+    <h2 class="h5">Where the judges are far apart</h2>
+    <p class="text-muted small">Their marks differ by a fifth of the total or more. Ask them before you publish.</p>
+    <ul class="mk-list">
+        {% for a in check.apart %}
+        <li><strong>{{ a.name }}</strong> <span class="se-badge se-badge--warning">{{ a.spread }} apart</span>
+            <div class="text-muted small">{% for m in a.marks %}{{ m.judge }}: <strong class="mk-num">{{ m.mark }}</strong>{% if not loop.last %} · {% endif %}{% endfor %}</div></li>
+        {% endfor %}
+    </ul>
+</div></div>
+{% endif %}
 
-    {% include "layouts/_bootstrap_js.html" %}
-    <script src="/static/js/pages/spoc__judging_audit.js"></script>
-{% endblock %}
-{% block handler_scripts %}{{ super() }}<script src="/static/js/handlers/spoc__judging_audit.js"></script>
+{% if check.unscored %}
+<div class="card mb-4" data-unscored><div class="card-body">
+    <h2 class="h5">{{ words(check.unscored|length)|capitalize }} without any mark</h2>
+    <p class="mb-0">{{ check.unscored|join(', ') }}</p>
+</div></div>
+{% endif %}
+
+{% if not check.entries %}
+<p class="text-muted" data-nothing-to-mark><i class="fas fa-circle-info" aria-hidden="true"></i> There is nothing to mark yet. {{ word|capitalize }}s count here once they check in.</p>
+{% elif check.marks and not check.apart and not check.judges|selectattr('left')|list %}
+<p class="text-muted"><i class="fas fa-circle-check" aria-hidden="true"></i> Every judge has finished, and their marks are close to each other.</p>
+{% endif %}
+{% endif %}
 {% endblock %}

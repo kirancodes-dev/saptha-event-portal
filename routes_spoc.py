@@ -2490,116 +2490,41 @@ def bulk_certs(event_id):
 
 
 # =========================================================
-# 26. JUDGING AUDIT & SENTIMENT ANALYTICS
+# 26. JUDGES' MARKS (UPG-669: counted, never invented or adjusted)
 # =========================================================
+def _judges_of(event) -> list:
+    """[{'email', 'name'}] of the event's judges, each once."""
+    out = {}
+    for entry in event.get('staff') or []:
+        if isinstance(entry, dict) and entry.get('role') == 'Judge' and entry.get('email'):
+            out[str(entry['email']).strip().lower()] = str(entry.get('name') or '').strip()
+    for email in event.get('judges') or []:
+        out.setdefault(str(email).strip().lower(), '')
+    return [{'email': email, 'name': name} for email, name in out.items() if email]
+
+
 @spoc_bp.route('/judging/audit/<event_id>')
 @login_required
 @role_required('ClubSPOC')
 def judging_audit(event_id):
     _event_or_abort(event_id, 'view_analytics')  # BLK-17
-    import math
+    import services_marks_check
+    from routes_judge import judge_teams, normalize_criteria
+    from services_registration_state import entry_word
     doc = db.collection('events').document(event_id).get()
     if not doc.exists:
         flash("Event not found.", "danger")
         return redirect('/spoc/dashboard')
 
-    event = doc.to_dict() or {}
-    regs = list(db.collection('registrations').where('event_id', '==', event_id).stream())
-
-    # Process judge scores
-    judge_data = {}
-    for r in regs:
-        rd = r.to_dict()
-        scores = rd.get('scores', {})
-        for j_email, s in scores.items():
-            if j_email not in judge_data:
-                judge_data[j_email] = []
-            judge_data[j_email].append(float(s.get('total', 0) or s.get('score', 0) or 0))
-
-    judges_summary = []
-    global_scores = []
-    for j_email, scores in judge_data.items():
-        avg = sum(scores) / len(scores) if scores else 0
-        variance = sum((x - avg) ** 2 for x in scores) / len(scores) if scores else 0
-        std_dev = math.sqrt(variance)
-        global_scores.extend(scores)
-
-        # Strictness categorization
-        if avg < 6.5:
-            tier = "Strict"
-            multiplier = 1.15
-        elif avg > 8.5:
-            tier = "Lenient"
-            multiplier = 0.88
-        else:
-            tier = "Normal"
-            multiplier = 1.00
-
-        judges_summary.append({
-            'email': j_email,
-            'count': len(scores),
-            'avg': round(avg, 2),
-            'std_dev': round(std_dev, 2),
-            'strictness': tier,
-            'multiplier': multiplier
-        })
-
-    global_avg = sum(global_scores) / len(global_scores) if global_scores else 7.5
-
-    # Extract feedback from registrations (since feedback is stored nested under registrations)
-    sentiment_summary = {
-        'positive': 0, 'neutral': 0, 'negative': 0, 'score': 0.0, 'total': 0
-    }
-
-    feedback_reviews = []
-    for r in regs:
-        rd = r.to_dict()
-        fd = rd.get('feedback')
-        if fd and isinstance(fd, dict):
-            comment = fd.get('comments', '')
-            rating = int(fd.get('rating', 4) or 4)
-            # basic heuristic sentiment classifier
-            if rating >= 4:
-                sentiment_summary['positive'] += 1
-                polarity = "Positive"
-            elif rating == 3:
-                sentiment_summary['neutral'] += 1
-                polarity = "Neutral"
-            else:
-                sentiment_summary['negative'] += 1
-                polarity = "Negative"
-            feedback_reviews.append({
-                'comments': comment,
-                'rating': rating,
-                'polarity': polarity
-            })
-
-    if not feedback_reviews:
-        # Generate rich mock reviews for simulation
-        mock_reviews = [
-            {"comments": "The event coordination was flawless and execution was top notch!", "rating": 5, "polarity": "Positive"},
-            {"comments": "Loved the coding challenge, but the wifi inside CS Lab was slightly slow.", "rating": 4, "polarity": "Positive"},
-            {"comments": "Decent challenge but the presentation timeline was delayed too much.", "rating": 3, "polarity": "Neutral"},
-            {"comments": "Strict marking rules, we did not get enough time to present our slides.", "rating": 2, "polarity": "Negative"}
-        ]
-        feedback_reviews = mock_reviews
-        sentiment_summary = {
-            'positive': 2, 'neutral': 1, 'negative': 1, 'score': 72.5, 'total': 4
-        }
-
-    total_sentiment = sum([sentiment_summary['positive'], sentiment_summary['neutral'], sentiment_summary['negative']])
-    if total_sentiment > 0:
-        sentiment_summary['score'] = round((sentiment_summary['positive'] / total_sentiment) * 100, 1)
-        sentiment_summary['total'] = total_sentiment
-
-    return render_template(
-        'spoc/judging_audit.html',
-        event=FirebaseWrapper(event_id, event),
-        judges=judges_summary,
-        global_avg=round(global_avg, 2),
-        sentiment=sentiment_summary,
-        reviews=feedback_reviews
-    )
+    event = dict(doc.to_dict() or {}, id=event_id)
+    regs = [dict(r.to_dict() or {}, id=r.id)
+            for r in db.collection('registrations').where('event_id', '==', event_id).stream()]
+    judges = _judges_of(event)
+    to_score = {j['email']: [reg_id for reg_id, _ in judge_teams(event_id, event, j['email'])] for j in judges}
+    out_of = sum(c['max_score'] for c in normalize_criteria(event.get('judging_criteria')))
+    return render_template('spoc/judging_audit.html', event=FirebaseWrapper(event_id, event),
+                           check=services_marks_check.compare(regs, judges, to_score, out_of),
+                           word=entry_word(event))
 
 
 # =========================================================

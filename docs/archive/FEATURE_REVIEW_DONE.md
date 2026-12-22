@@ -8747,3 +8747,13 @@ the tests. Commit messages before that date on `claude/portal-refresh` still say
   1. ✅ Test: moving a booked event with either short form or the create steps moves its booking and its transfer cut-off to the new day and time. (`tests/test_moving_an_event_moves_its_room.py:42`, all three forms)
   2. ✅ Test: moving it onto a time when another event has the room saves nothing and names the clash. (`tests/test_moving_an_event_moves_its_room.py:62`)
   3. ✅ Test: an event without a room, and an edit that changes no day or time, save as before. (`tests/test_moving_an_event_moves_its_room.py:84`)
+
+#### UPG-652 — A submission field's type is cut off in its list
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on `7bb4658` [T, SQLite and PostgreSQL 17]
+- **Problem:** `services_hackathon.py:40`: "Link (GitHub, deployed app, video…)" is 31px wider than its box on the hackathon page's submission form.
+- **What to build:** every field type fits its list.
+- **What was built:** the long one reads "Link (code, app or video)" (`services_hackathon.py:40`).
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Browser test: at 1440px every type's name fits. (`tests/test_live_board_fits.py:78`)

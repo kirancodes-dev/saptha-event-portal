@@ -37,7 +37,7 @@ PORTAL_MODE_EMAILS = frozenset({'registration', 'password', 'result', 'member_co
 FIELD_KINDS = {
     'text': 'Short text',
     'textarea': 'Long text',
-    'link': 'Link (GitHub, deployed app, video…)',
+    'link': 'Link (code, app or video)',
     'pdf': 'PDF upload',
     'problem': 'Choose a problem statement',
 }

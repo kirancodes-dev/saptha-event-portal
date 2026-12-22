@@ -96,7 +96,11 @@ def test_the_hackathons_email_choice_is_readable(scored):
                     return {text: pen.measureText(s.selectedOptions[0].text).width,
                             room: r.width - parseFloat(c.paddingLeft) - Math.max(arrow, parseFloat(c.paddingRight)), arrow, right: r.right}}""")
                 assert box['right'] <= width
-                if width == 1440:
+                if width == 1440:                                   # and the submission form's field types (UPG-652)
+                    assert page.evaluate("""() => { const pen = document.createElement('canvas').getContext('2d');
+                        return [...document.querySelectorAll('[data-field-row] select')].flatMap(s => { const c = getComputedStyle(s); pen.font = c.font;
+                            const room = s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight);
+                            return [...s.options].filter(o => pen.measureText(o.text).width > room).map(o => o.text) }) }""") == []
                     assert box['arrow'] >= 20 and box['text'] <= box['room'], box      # the arrow's own place
     finally:
         browser.close()

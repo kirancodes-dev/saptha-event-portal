@@ -15,6 +15,7 @@ Usage:
 """
 import logging
 import time
+import uuid
 from datetime import datetime, timezone, timedelta
 from functools import wraps
 from typing import Optional
@@ -39,6 +40,91 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 _token_blacklist: set = set()
 
+# QA Q-26 / Q-13 (UPG-509): revocations are also kept in the database, so a
+# logout holds across restarts and every worker. Documents in
+# ``jwt_revocations``: "jti_<id>" (one token), "sid_<id>" (both tokens of one
+# login) and "sub_<email>" (every token of a deleted account issued before it).
+REVOCATIONS = "jwt_revocations"
+
+
+def _store():
+    try:
+        from models import db
+        return db
+    except Exception:
+        return None
+
+
+def _revoke(key: str, kind: str) -> None:
+    db = _store()
+    if db is None or not key:
+        return
+    try:
+        db.collection(REVOCATIONS).document(key).set({"kind": kind, "at": time.time()})
+    except Exception:
+        logger.exception("Could not store the token revocation %s", key)
+
+
+def _revoked_at(key: str):
+    db = _store()
+    if db is None or not key:
+        return None
+    try:
+        doc = db.collection(REVOCATIONS).document(key).get()
+        return (doc.to_dict() or {}).get("at") if doc.exists else None
+    except Exception:
+        logger.exception("Could not read the token revocation %s", key)
+        return None
+
+
+def revoke_subject(email: str) -> None:
+    """Every token issued to this account so far stops working (account deleted)."""
+    _revoke(f"sub_{(email or '').strip().lower()}", "subject")
+
+
+def subject_revoked(email: str) -> bool:
+    """True when this account was deleted (its tokens and sessions end)."""
+    return _revoked_at(f"sub_{(email or '').strip().lower()}") is not None
+
+
+def _canonical_role(role) -> str:
+    role = str(getattr(role, "value", role) or "").strip()
+    return {"Super Admin": "SuperAdmin", "Admin": "SuperAdmin", "UniversityAdmin": "SuperAdmin",
+            "Coordinator": "EventCoordinator", "SPOC": "ClubSPOC", "UnitAdmin": "ClubSPOC",
+            "Participant": "Student"}.get(role, role)
+
+
+def account_problem(payload: dict, require_account: bool = False) -> Optional[str]:
+    """Why this token's account may no longer use it, or None (QA Q-13).
+
+    A deactivated account, or one whose role was changed since the token was
+    issued, is refused. With ``require_account`` (refresh), a missing account
+    is refused too; access tokens of a deleted account are ended by
+    ``revoke_subject``.
+    """
+    db = _store()
+    if db is None or not payload:
+        return None
+    email = str(payload.get("sub") or "").strip().lower()
+    try:
+        doc = db.collection("users").document(email).get()
+    except Exception:
+        logger.exception("Account check failed for %s", email)
+        return None   # a database hiccup shouldn't sign everyone out
+    if not doc.exists:
+        return "account_deleted" if require_account else None
+    user = doc.to_dict() or {}
+    if not isinstance(user, dict):
+        return None
+    if user.get("is_active") is False:
+        return "account_deactivated"
+    if not isinstance(getattr(user.get("role"), "value", user.get("role")), str):
+        return None
+    stored = _canonical_role(user.get("role"))
+    if stored and _canonical_role(payload.get("role")) != stored:
+        return "role_changed"
+    return None
+
 
 def _get_secret() -> str:
     return current_app.config.get("JWT_SECRET_KEY") or current_app.config["SECRET_KEY"]
@@ -56,7 +142,8 @@ def _refresh_ttl() -> int:
 # Token creation
 # ---------------------------------------------------------------------------
 
-def create_access_token(user_email: str, role: str, org_id: str = "", extra: Optional[dict] = None) -> str:
+def create_access_token(user_email: str, role: str, org_id: str = "", extra: Optional[dict] = None,
+                        sid: str = "") -> str:
     """Create a short-lived access token."""
     now = datetime.now(timezone.utc)
     payload = {
@@ -66,14 +153,15 @@ def create_access_token(user_email: str, role: str, org_id: str = "", extra: Opt
         "type": "access",
         "iat": now,
         "exp": now + timedelta(seconds=_access_ttl()),
-        "jti": f"acc_{int(time.time() * 1000)}",
+        "jti": f"acc_{uuid.uuid4().hex}",
+        "sid": sid or uuid.uuid4().hex,
     }
     if extra:
         payload.update(extra)
     return pyjwt.encode(payload, _get_secret(), algorithm="HS256")
 
 
-def create_refresh_token(user_email: str, role: str, org_id: str = "") -> str:
+def create_refresh_token(user_email: str, role: str, org_id: str = "", sid: str = "") -> str:
     """Create a long-lived refresh token."""
     now = datetime.now(timezone.utc)
     payload = {
@@ -83,16 +171,20 @@ def create_refresh_token(user_email: str, role: str, org_id: str = "") -> str:
         "type": "refresh",
         "iat": now,
         "exp": now + timedelta(seconds=_refresh_ttl()),
-        "jti": f"ref_{int(time.time() * 1000)}",
+        "jti": f"ref_{uuid.uuid4().hex}",
+        "sid": sid or uuid.uuid4().hex,
     }
     return pyjwt.encode(payload, _get_secret(), algorithm="HS256")
 
 
-def create_tokens(user_email: str, role: str, org_id: str = "", extra: Optional[dict] = None) -> dict:
-    """Create both access and refresh tokens."""
+def create_tokens(user_email: str, role: str, org_id: str = "", extra: Optional[dict] = None,
+                  sid: str = "") -> dict:
+    """Create both access and refresh tokens. Both carry the same ``sid``, so
+    logging out ends the refresh token too (QA Q-26)."""
+    sid = sid or uuid.uuid4().hex
     return {
-        "access_token": create_access_token(user_email, role, org_id, extra),
-        "refresh_token": create_refresh_token(user_email, role, org_id),
+        "access_token": create_access_token(user_email, role, org_id, extra, sid=sid),
+        "refresh_token": create_refresh_token(user_email, role, org_id, sid=sid),
         "token_type": "Bearer",
         "expires_in": _access_ttl(),
     }
@@ -112,6 +204,14 @@ def decode_token(token: str) -> Optional[dict]:
         if payload.get("jti") in _token_blacklist:
             logger.warning("Attempt to use blacklisted token: %s", payload.get("jti"))
             return None
+        if _revoked_at(f"jti_{payload.get('jti')}") is not None or (
+                payload.get("sid") and _revoked_at(f"sid_{payload['sid']}") is not None):
+            logger.warning("Attempt to use a revoked token: %s", payload.get("jti"))
+            return None
+        gone = _revoked_at(f"sub_{str(payload.get('sub') or '').lower()}")
+        if gone is not None and float(payload.get("iat") or 0) <= float(gone):
+            logger.warning("Attempt to use a token of a deleted account: %s", payload.get("sub"))
+            return None
         return payload
     except pyjwt.ExpiredSignatureError:
         logger.debug("JWT expired")
@@ -126,6 +226,9 @@ def blacklist_token(token: str) -> None:
     payload = decode_token(token)
     if payload and payload.get("jti"):
         _token_blacklist.add(payload["jti"])
+        _revoke(f"jti_{payload['jti']}", "token")
+        if payload.get("sid"):
+            _revoke(f"sid_{payload['sid']}", "login")   # the refresh token of this login too
 
 
 def refresh_access_token(refresh_token: str) -> Optional[dict]:
@@ -137,10 +240,12 @@ def refresh_access_token(refresh_token: str) -> Optional[dict]:
         return None
     # Blacklist old refresh token (rotation)
     _token_blacklist.add(payload["jti"])
+    _revoke(f"jti_{payload['jti']}", "token")
     return create_tokens(
         user_email=payload["sub"],
         role=payload.get("role", ""),
         org_id=payload.get("org_id", ""),
+        sid=payload.get("sid", ""),
     )
 
 
@@ -149,11 +254,13 @@ def refresh_access_token(refresh_token: str) -> Optional[dict]:
 # ---------------------------------------------------------------------------
 
 def _extract_token() -> Optional[str]:
-    """Extract JWT from Authorization header or query param."""
+    """The JWT from the Authorization header only. A token in the address
+    (?token=) ends up in server logs, browser history and Referer headers, so
+    it is not accepted (QA Q-43)."""
     auth_header = request.headers.get("Authorization", "")
     if auth_header.startswith("Bearer "):
         return auth_header[7:]
-    return request.args.get("token")
+    return None
 
 
 def _session_csrf_failure():
@@ -204,6 +311,9 @@ def jwt_required(f):
             return jsonify({"error": "invalid_token", "message": "Token is invalid or expired"}), 401
         if payload.get("type") != "access":
             return jsonify({"error": "wrong_token_type", "message": "Access token required"}), 401
+        problem = account_problem(payload)
+        if problem:
+            return jsonify({"error": problem, "message": "This account can no longer use this token"}), 401
         g.jwt_user = payload
         return f(*args, **kwargs)
     return decorated
@@ -245,6 +355,9 @@ def jwt_roles_required(roles):
                 return jsonify({"error": "invalid_token", "message": "Token is invalid or expired"}), 401
             if payload.get("type") != "access":
                 return jsonify({"error": "wrong_token_type", "message": "Access token required"}), 401
+            problem = account_problem(payload)
+            if problem:
+                return jsonify({"error": problem, "message": "This account can no longer use this token"}), 401
 
             user_role = payload.get("role", "")
             # SuperAdmin bypasses role check

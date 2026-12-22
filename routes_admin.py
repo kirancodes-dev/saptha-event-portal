@@ -232,7 +232,7 @@ def analytics_export(kind):
             ])
         filename = 'revenue.csv'
 
-    log_action(session.get('user_id'), 'analytics_export', kind)
+    log_action(db, 'ANALYTICS_EXPORT', f"{kind} CSV exported by {session.get('user_id')}")
     return Response(
         buf.getvalue(),
         mimetype='text/csv',
@@ -309,6 +309,8 @@ def delete_user(email):
         return redirect('/admin/users')
     try:
         db.collection('users').document(email).delete()
+        import auth_jwt
+        auth_jwt.revoke_subject(email)   # its API tokens stop too (QA Q-13, UPG-509)
         log_action(db, "USER_DELETED",
                    f"User {email} deleted by {session.get('user_id')}")
         flash(f"User {email} deleted.", "warning")
@@ -404,6 +406,7 @@ def import_student_roster():
 
     created_count = 0
     updated_count = 0
+    skipped_staff = 0
 
     for row in reader:
         norm = {
@@ -468,6 +471,12 @@ def import_student_roster():
         user_doc = doc_ref.get()
 
         if user_doc.exists:
+            current = user_doc.to_dict() or {}
+            # A student roster is the record for students only: a row that
+            # matches a staff account leaves that account alone (QA Q-41)
+            if str(current.get('role') or 'Student') not in ('Student', 'Participant'):
+                skipped_staff += 1
+                continue
             update_data = {}
             if name:
                 update_data['name'] = name
@@ -498,8 +507,12 @@ def import_student_roster():
             created_count += 1
 
     log_action(db, "STUDENT_ROSTER_IMPORTED",
-               f"Roster imported: {created_count} created, {updated_count} updated by {session.get('user_id')}")
-    flash(f"✅ Student roster imported: {created_count} created, {updated_count} updated.", "success")
+               f"Roster imported: {created_count} created, {updated_count} updated, {skipped_staff} staff skipped "
+               f"by {session.get('user_id')}")
+    note = ''
+    if skipped_staff:
+        note += f" {skipped_staff} row{'s' if skipped_staff != 1 else ''} matched a staff account and {'were' if skipped_staff != 1 else 'was'} left alone."
+    flash(f"✅ Student roster imported: {created_count} created, {updated_count} updated.{note}", "success")
     return redirect('/admin/users')
 
 
@@ -965,14 +978,20 @@ def report():
         cat_counts = {}
         unique_staff = set()
 
+        # Count the registrations themselves; the registration_count counter can be stale (Q-18, UPG-513)
+        reg_counts = {}
+        for r in db.collection('registrations').stream():
+            eid = str((r.to_dict() or {}).get('event_id') or '')
+            reg_counts[eid] = reg_counts.get(eid, 0) + 1
+            total_regs += 1
         for e in db.collection('events').order_by('date').stream():
             d = e.to_dict()
             d['id'] = e.id
-            rc  = int(d.get('registration_count', 0) or 0)
+            rc  = reg_counts.get(str(e.id), 0)
+            d['registration_count'] = rc
             fee = int((d.get('fees') or {}).get('regular', 0) or d.get('entry_fee', 0) or 0)
             d['_fee'] = fee
             d['_revenue'] = fee * rc
-            total_regs    += rc
             total_revenue += fee * rc
             cat = d.get('category', 'Other')
             cat_counts[cat] = cat_counts.get(cat, 0) + 1
@@ -1116,6 +1135,11 @@ def create_org_unit():
     return redirect('/admin/org_units')
 
 
+# Roles an assignment may give: the login roles and the scoped ones they map to
+SCOPED_ASSIGN_ROLES = frozenset(['SuperAdmin', 'Admin', 'UniversityAdmin', 'ClubSPOC', 'UnitAdmin', 'EventOrganizer',
+                              'EventCoordinator', 'Coordinator', 'Judge', 'Volunteer', 'Student', 'Participant'])
+
+
 @admin_bp.route('/roles/assign', methods=['POST'])
 @login_required
 @role_required(SUPER_ROLES)
@@ -1129,6 +1153,9 @@ def assign_role():
         if not user_id or not role:
             flash("User email and role are required.", "warning")
             return redirect('/admin/org_units')
+        if role not in SCOPED_ASSIGN_ROLES:   # QA Q-39: any text was taken as a role
+            flash(f"'{role}' isn't a role here. Pick one from the list.", "warning")
+            return redirect('/admin/org_units')
 
         if scope_type == 'university' and not scope_id:
             scope_id = 'default'
@@ -1138,19 +1165,26 @@ def assign_role():
         clean_scope = scope_id.replace('@', '_').replace('.', '_')
         ra_id = f"ra_{clean_user}_{scope_type}_{clean_scope}"
 
+        # The account's role before this assignment, so revoking it gives that
+        # role back (QA Q-39); a repeat assignment keeps the first one's record
+        udoc = db.collection('users').document(user_id)
+        usnap = udoc.get()
+        earlier = db.collection('role_assignments').document(ra_id).get()
+        previous = ((earlier.to_dict() or {}).get('previous_role') if earlier.exists else None) or \
+            ((usnap.to_dict() or {}).get('role') if usnap.exists else '')
         db.collection('role_assignments').document(ra_id).set({
             'id': ra_id,
             'user_id': user_id,
             'role': role,
             'scope_type': scope_type,
             'scope_id': scope_id,
+            'previous_role': previous or '',
             'created_at': now_iso,
         })
 
         # Update user record role if exists
         try:
-            udoc = db.collection('users').document(user_id)
-            if udoc.get().exists:
+            if usnap.exists:
                 udoc.update({'role': role})
         except Exception:
             pass
@@ -1162,14 +1196,40 @@ def assign_role():
     return redirect('/admin/org_units')
 
 
+def _restore_role(ra):
+    """After a revoke, give the account back the role it had before the
+    assignment, when nothing else has changed it since and no other
+    assignment of theirs stands (QA Q-39). Returns the role given back."""
+    user_id, role, previous = ra.get('user_id') or '', ra.get('role') or '', ra.get('previous_role') or ''
+    if not user_id or not previous or previous == role:
+        return ''
+    try:
+        if any(True for _ in db.collection('role_assignments').where('user_id', '==', user_id).stream()):
+            return ''
+        udoc = db.collection('users').document(user_id)
+        usnap = udoc.get()
+        if not usnap.exists or (usnap.to_dict() or {}).get('role') != role:
+            return ''
+        udoc.update({'role': previous})
+        return previous
+    except Exception:
+        current_app.logger.warning("Could not restore the role of %s", user_id, exc_info=True)
+        return ''
+
+
 @admin_bp.route('/roles/revoke/<assignment_id>', methods=['POST'])
 @login_required
 @role_required(SUPER_ROLES)
 def revoke_role(assignment_id):
     try:
-        db.collection('role_assignments').document(assignment_id).delete()
-        log_action(db, "ROLE_REVOKED", f"Role assignment {assignment_id} revoked by {session.get('user_id')}")
-        flash("✅ Role assignment revoked.", "success")
+        ref = db.collection('role_assignments').document(assignment_id)
+        snap = ref.get()
+        ra = (snap.to_dict() or {}) if snap.exists else {}
+        ref.delete()
+        restored = _restore_role(ra)
+        log_action(db, "ROLE_REVOKED", f"Role assignment {assignment_id} revoked by {session.get('user_id')}"
+                   + (f"; account role back to {restored}" if restored else ''))
+        flash("✅ Role assignment revoked." + (f" Their role is {restored} again." if restored else ''), "success")
     except Exception as exc:
         flash(f"Error revoking role: {exc}", "danger")
     return redirect('/admin/org_units')
@@ -1325,6 +1385,8 @@ def create_building():
 
         bldg_slug = re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
         bldg_id = f"bldg_{bldg_slug}" if bldg_slug else f"bldg_{uuid.uuid4().hex[:8]}"
+        if db.collection('buildings').document(bldg_id).get().exists:   # same name elsewhere: keep both (Q-19)
+            bldg_id = f"{bldg_id}-{uuid.uuid4().hex[:6]}"
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         db.collection('buildings').document(bldg_id).set({
@@ -1342,6 +1404,15 @@ def create_building():
     return redirect('/admin/venues')
 
 
+def _room_capacity(raw):
+    """Seats in a room: a whole number from 1 to 100000, else None (QA Q-42)."""
+    try:
+        value = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return None
+    return value if 1 <= value <= 100000 else None
+
+
 @admin_bp.route('/venues/room/create', methods=['POST'])
 @login_required
 @role_required(SUPER_ROLES)
@@ -1350,7 +1421,10 @@ def create_room():
         building_id = request.form.get('building_id', '').strip()
         name = request.form.get('name', '').strip()
         room_number = request.form.get('room_number', '').strip()
-        capacity = int(request.form.get('capacity', 50) or 50)
+        capacity = _room_capacity(request.form.get('capacity', 50) or 50)
+        if capacity is None:
+            flash("Capacity is the number of seats: a whole number from 1 to 100000.", "warning")
+            return redirect('/admin/venues')
         room_type = request.form.get('type', 'classroom').strip().lower()
         facilities_raw = request.form.get('facilities', '').strip()
 
@@ -1361,6 +1435,12 @@ def create_room():
         facilities = [f.strip() for f in facilities_raw.split(',') if f.strip()]
         room_slug = re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
         room_id = f"room_{room_slug}" if room_slug else f"room_{uuid.uuid4().hex[:8]}"
+        clash = db.collection('rooms').document(room_id).get()
+        if clash.exists:
+            if (clash.to_dict() or {}).get('building_id') == building_id:
+                flash(f"'{name}' is already a room in this building. Edit it, or pick another name.", "warning")
+                return redirect('/admin/venues')
+            room_id = f"{room_id}-{uuid.uuid4().hex[:6]}"   # same name in another building: keep both (Q-19)
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         db.collection('rooms').document(room_id).set({
@@ -1399,10 +1479,11 @@ def edit_room(room_id):
                 updates[f] = val
 
         if request.form.get('capacity'):
-            try:
-                updates['capacity'] = int(request.form.get('capacity'))
-            except (ValueError, TypeError):
-                pass
+            capacity = _room_capacity(request.form.get('capacity'))
+            if capacity is None:
+                flash("Capacity is the number of seats: a whole number from 1 to 100000.", "warning")
+                return redirect('/admin/venues')
+            updates['capacity'] = capacity
 
         if 'facilities' in request.form:
             facilities = [f.strip() for f in request.form.get('facilities', '').split(',') if f.strip()]
@@ -1422,6 +1503,17 @@ def edit_room(room_id):
 @login_required
 @role_required(SUPER_ROLES)
 def delete_room(room_id):
+    # Deleting a room removes its bookings with it (QA Q-30), so a room that
+    # still has bookings is kept until they are moved or cancelled
+    try:
+        live = [b for b in db.collection('venue_bookings').where('room_id', '==', room_id).stream()
+                if str((b.to_dict() or {}).get('status') or '').lower() not in ('cancelled', 'released')]
+    except Exception:
+        live = []
+    if live:
+        flash(f"This room has {len(live)} booking{'s' if len(live) != 1 else ''}. Move or cancel "
+              f"{'them' if len(live) != 1 else 'it'} on the room calendar first, then delete the room.", "warning")
+        return redirect('/admin/venues')
     try:
         db.collection('rooms').document(room_id).delete()
         log_action(db, "ROOM_DELETED", f"Room {room_id} deleted by {session.get('user_id')}")
@@ -1700,8 +1792,11 @@ def set_attendance(reg_id):
     if not snap.exists:
         flash("Registration not found.", "warning")
         return _back('/admin/registrations')
+    import services_entry
+    if value == 'Present' and services_entry.inactive(snap.to_dict() or {}):   # QA Q-29
+        flash("This registration is cancelled, so it can't be marked present.", "warning")
+        return _back('/admin/registrations')
     if value == 'Present':   # the SPOC's entry list (UPG-214)
-        import services_entry
         reg = snap.to_dict() or {}
         ev = db.collection('events').document(str(reg.get('event_id') or '')).get()
         if ev.exists and not services_entry.may_enter(ev.to_dict() or {}, reg):
@@ -1717,6 +1812,24 @@ def set_attendance(reg_id):
     return _back('/admin/registrations')
 
 
+def _tell_cancelled(reg, reason):
+    """Email the team lead that the office cancelled their registration."""
+    to = str(reg.get('lead_email') or '').strip()
+    if not to:
+        return
+    ev = db.collection('events').document(str(reg.get('event_id') or '')).get()
+    title = ((ev.to_dict() or {}).get('title') if ev.exists else '') or 'the event'
+    try:
+        from utils_email import send_email_notification
+        send_email_notification(to, f"Your registration for {title} was cancelled",
+                                f"Hello {reg.get('lead_name') or ''},\n\nThe university office cancelled your "
+                                f"registration for {title}.\nReason: {reason}\n\nIf you paid, the refund is "
+                                f"handled separately. Reply to the event's organiser if this looks wrong.",
+                                event_name=title)
+    except Exception:
+        current_app.logger.warning("Could not email the cancel notice for %s", reg.get('event_id'), exc_info=True)
+
+
 @admin_bp.route('/registrations/<reg_id>/cancel', methods=['POST'])
 @login_required
 @role_required(SUPER_ROLES)
@@ -1726,14 +1839,22 @@ def cancel_registration(reg_id):
         flash("Give a reason for cancelling.", "warning")
         return _back('/admin/registrations')
     ref = db.collection('registrations').document(reg_id)
-    if not ref.get().exists:
+    snap = ref.get()
+    if not snap.exists:
         flash("Registration not found.", "warning")
         return _back('/admin/registrations')
+    reg = snap.to_dict() or {}
+    # The same cancel as the student's own: frees the seat once and promotes
+    # the waitlist (QA Q-29: the admin's cancel did neither and told nobody)
+    from routes_participant import cancel_registration_record
+    if not cancel_registration_record(reg_id, reg, session.get('user_id'), reason):
+        flash("This registration was already cancelled.", "info")
+        return _back('/admin/registrations')
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    ref.update({'status': 'cancelled', 'cancel_reason': reason, 'cancelled_at': now,
-                'cancelled_by': session.get('user_id')})
-    log_action(db, "REGISTRATION_CANCELLED", f"{reg_id} cancelled by {session.get('user_id')}: {reason}")
-    flash("Registration cancelled. If it was paid, refund it from Payments.", "success")
+    ref.update({'status': 'cancelled', 'cancelled_at': now, 'cancelled_by': session.get('user_id')})
+    _tell_cancelled(reg, reason)
+    flash("Registration cancelled and the team lead told by email. If it was paid, refund it from Payments.",
+          "success")
     return _back('/admin/registrations')
 
 

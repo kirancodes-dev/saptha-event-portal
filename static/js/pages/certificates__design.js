@@ -49,6 +49,12 @@
         var corner = select ? select.value : 'br';
         var margin = 24 / pageW * 100;                          // as certificate_pdf.QR_MARGIN
         qr.style.left = qr.style.right = qr.style.top = qr.style.bottom = '';
+        if (corner === 'box' && qr.getAttribute('data-size')) {      // placed in the designer (UPG-553)
+            qr.style.width = qr.getAttribute('data-size') + '%';
+            qr.style.left = qr.getAttribute('data-x') + '%';
+            qr.style.top = qr.getAttribute('data-y') + '%';
+            return;
+        }
         qr.style.width = (62 / pageW * 100) + '%';
         if (corner.charAt(1) === 'l') { qr.style.left = margin + '%'; } else { qr.style.right = margin + '%'; }
         if (corner.charAt(0) === 't') { qr.style.top = (24 / pageH * 100) + '%'; }

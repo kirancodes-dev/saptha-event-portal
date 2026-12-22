@@ -1,3 +1,10 @@
+{#- The three-bar menu on phones (UPG-501): opens the same side menu as ☰ -#}
+{%- macro _mn_menu_button() -%}
+  <button type="button" class="mobile-nav-item" id="mn-menu" data-h-click="menu:toggle" aria-controls="side-menu" aria-expanded="false">
+    <i class="fas fa-bars" aria-hidden="true"></i>
+    <span>Menu</span>
+  </button>
+{%- endmacro -%}
 {# ── Mobile Bottom Navigation (styles: global.css §33, UPG-63) ── #}
 {%- set mn_role = session.get('role') -%}
 {%- set mn_path = request.path -%}
@@ -21,12 +28,13 @@
 <nav class="mobile-nav-bar" aria-label="Mobile navigation">
 {%- if mn_links %}
   {#- Staff roles: the same workspace links as the app bar (UPG-63) #}
-  {%- for href, icon, label, prefix in mn_links %}
+  {%- for href, icon, label, prefix in mn_links if not (has_side_menu and href == '/profile/') %}
   <a href="{{ href }}" class="mobile-nav-item"{% if mn_path.startswith(prefix) %} aria-current="page"{% endif %}>
     <i class="fas {{ icon }}" aria-hidden="true"></i>
     <span>{{ label }}</span>
   </a>
   {%- endfor %}
+  {%- if has_side_menu %}{{ _mn_menu_button() }}{% endif %}
 {%- else %}
   <a href="/" class="mobile-nav-item" id="mn-home"{% if request.path == '/' %} aria-current="page"{% endif %}>
     <i class="fas fa-home" aria-hidden="true"></i>
@@ -40,12 +48,15 @@
     <i class="fas fa-ticket-alt" aria-hidden="true"></i>
     <span>Tickets</span>
   </a>
-  <a href="/live/streams" class="mobile-nav-item" id="mn-results"{% if request.path.startswith('/live') %} aria-current="page"{% endif %}>
+  {#- Winners of finished events (UPG-501; was /live/streams, a 404 unless demo pages are on: QA Q-23) #}
+  <a href="/results" class="mobile-nav-item" id="mn-results"{% if request.path.startswith('/results') %} aria-current="page"{% endif %}>
     <i class="fas fa-trophy" aria-hidden="true"></i>
     <span>Results</span>
   </a>
 
-  {% if session.get('user_id') %}
+  {% if session.get('user_id') and has_side_menu %}
+    {{ _mn_menu_button() }}
+  {% elif session.get('user_id') %}
     <a href="/profile/" class="mobile-nav-item" id="mn-profile"{% if request.path.startswith('/profile') %} aria-current="page"{% endif %}>
       <i class="fas fa-user-circle" aria-hidden="true"></i>
       <span>Profile</span>

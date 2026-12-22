@@ -320,6 +320,7 @@ body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100vh;
+    min-height: 100dvh;   /* iOS Safari: the visible height, not under the toolbar (UPG-536) */
     overflow-x: hidden;
 }
 
@@ -1450,6 +1451,7 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
 .main-content {
     margin-left: var(--sidebar-width);
     min-height: 100vh;
+    min-height: 100dvh;   /* iOS Safari: the visible height, not under the toolbar (UPG-536) */
     display: flex;
     flex-direction: column;
     background: var(--surface-page);
@@ -2107,6 +2109,9 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
 }
 .site-footer a { color: var(--text-muted); text-decoration: underline; }
 .site-footer--fixed { border-top: 0; }
+/* The language switch (UPG-173) */
+.site-footer__langs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 6px; }
+.site-footer__langs a, .site-footer__langs strong { padding: 6px 2px; }
 
 /* Event detail modal on the home page */
 .event-modal-banner { width: 100%; height: 220px; object-fit: cover; border-radius: var(--radius-sm); margin-bottom: 1.1rem; }
@@ -2329,6 +2334,12 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
 button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
 @supports (padding-bottom: env(safe-area-inset-bottom)) {
     body { padding-bottom: env(safe-area-inset-bottom); }
+    /* UPG-536: pages now draw edge to edge (viewport-fit=cover), so they keep
+       clear of the iPhone's notch and rounded corners in landscape, and the
+       header sits below the status bar when SapthaEvent is opened from the
+       home screen */
+    body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+    .app-bar { padding-top: env(safe-area-inset-top); }
 }
 @media print {
     .app-bar, .snav, .navbar, .btn, .modal, .sidebar, .chat-fab, .site-footer, .site-ft, .no-print, #sp-toast-container { display: none !important; }
@@ -2345,6 +2356,7 @@ button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
     position: fixed;
     left: 0; right: 0; bottom: 0;
     height: 62px;
+    height: calc(62px + env(safe-area-inset-bottom, 0px));
     background: var(--brand-navy-900);
     border-top: 2px solid var(--brand-gold);
     display: none;
@@ -2491,7 +2503,7 @@ button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
 /* --------------------------------------------------------------------------
    37. STATUS PAGES (layouts/status.html)
    -------------------------------------------------------------------------- */
-body.status-page { background: var(--surface-page); min-height: 100vh; }
+body.status-page { background: var(--surface-page); min-height: 100vh; min-height: 100dvh; }
 .status-wrap { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px 16px 64px; }
 .status-card { width: 100%; max-width: 440px; background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); overflow: hidden; text-align: center; }
 .status-card__brand { background: var(--brand-navy); border-bottom: 3px solid var(--brand-gold); padding: 16px; display: flex; justify-content: center; }
@@ -2607,3 +2619,112 @@ body.status-page { background: var(--surface-page); min-height: 100vh; }
     .profile-hero__avatar-wrap { margin-top: -46px; }
     .profile-hero__avatar { font-size: 1.9rem; }
 }
+
+/* --------------------------------------------------------------------------
+   40. THREE-BAR SIDE MENU (includes/side_menu.html, static/js/side-menu.js; UPG-501)
+       The role's pages live here, so the app bar keeps only the tools and the
+       page gets the whole width. Pinned on a wide screen, it sits beside the page.
+   -------------------------------------------------------------------------- */
+.app-bar__menu-toggle {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 42px; height: 42px; flex-shrink: 0;
+    border: 0; border-radius: var(--radius, 10px);
+    background: rgba(255, 255, 255, 0.08); color: var(--text-on-brand);
+    cursor: pointer;
+}
+.app-bar__menu-toggle:hover, .app-bar__menu-toggle[aria-expanded="true"] { background: rgba(255, 255, 255, 0.18); }
+.app-bar__menu-toggle:focus-visible { outline: 3px solid var(--brand-gold); outline-offset: 2px; }
+.menu-bars { display: inline-flex; flex-direction: column; gap: 4px; width: 20px; }
+.menu-bars span { display: block; height: 2px; border-radius: 2px; background: currentColor; }
+.side-menu {
+    position: fixed; top: 0; bottom: 0; left: 0;
+    width: min(320px, 86vw);
+    background: var(--surface-card, #fff); color: var(--text);
+    border-right: 1px solid var(--border);
+    box-shadow: var(--shadow-lg, 0 10px 30px rgba(0, 0, 0, 0.2));
+    transform: translateX(-105%);
+    transition: transform 0.2s ease;
+    z-index: 1060;
+    display: flex; flex-direction: column;
+    visibility: hidden;
+}
+.side-menu.is-open { transform: translateX(0); visibility: visible; }
+.side-menu { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }   /* scrolling the menu never scrolls the page behind (iOS, UPG-536) */
+@media (prefers-reduced-motion: reduce) { .side-menu { transition: none; } }
+.side-menu-backdrop { position: fixed; inset: 0; background: rgba(0, 8, 40, 0.45); z-index: 1055; }
+body.menu-open { overflow: hidden; }
+.side-menu__head {
+    display: flex; align-items: center; gap: 6px;
+    padding: 12px 12px 12px 18px; min-height: var(--header-height, 64px);
+    background: var(--surface-header); color: var(--text-on-brand);
+    border-bottom: 3px solid var(--brand-gold);
+}
+.side-menu__title { font-weight: 700; flex: 1; }
+.side-menu__pin, .side-menu__close {
+    width: 38px; height: 38px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--text-on-brand); cursor: pointer;
+}
+.side-menu__pin:hover, .side-menu__close:hover { background: rgba(255, 255, 255, 0.14); }
+.side-menu__pin[aria-pressed="true"] { color: var(--brand-gold); }
+.side-menu__pin { display: none; }
+@media (min-width: 1200px) { .side-menu__pin { display: inline-block; } }
+.side-menu__who { padding: 12px 18px; border-bottom: 1px solid var(--divider, var(--border)); display: flex; flex-direction: column; }
+.side-menu__who span { color: var(--text-muted); font-size: var(--fs-xs, 0.75rem); }
+.side-menu__nav { overflow-y: auto; padding: 6px 0 24px; flex: 1; }
+.side-menu__section { padding: 6px 10px; }
+.side-menu__heading {
+    font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--text-muted); margin: 10px 8px 4px;
+}
+.side-menu__section ul { list-style: none; margin: 0; padding: 0; }
+.side-menu__item {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 9px 10px; border-radius: 8px;
+    color: var(--text-strong); text-decoration: none;
+    min-height: 44px;
+}
+.side-menu__item i { width: 18px; text-align: center; margin-top: 3px; color: var(--brand-navy-600, var(--text-muted)); }
+.side-menu__item:hover { background: var(--hover-bg, rgba(0, 24, 94, 0.06)); color: var(--text-strong); }
+.side-menu__item:focus-visible { outline: 3px solid var(--brand-gold); outline-offset: -2px; }
+.side-menu__item.is-current { background: var(--brand-navy-50, rgba(0, 24, 94, 0.08)); box-shadow: inset 3px 0 0 var(--brand-gold); }
+.side-menu__text { display: flex; flex-direction: column; min-width: 0; }
+.side-menu__label { font-weight: 600; font-size: var(--fs-sm, 0.9rem); }
+.side-menu__detail { font-size: var(--fs-xs, 0.75rem); color: var(--text-muted); line-height: 1.3; }
+/* Pinned beside the page on a wide screen: the page moves over, no backdrop */
+@media (min-width: 1200px) {
+    body.menu-pinned .side-menu { top: 0; box-shadow: none; z-index: 1030; }
+    body.menu-pinned .side-menu__head { visibility: hidden; height: var(--header-height, 64px); }
+    body.menu-pinned .app-bar, body.menu-pinned .app-main, body.menu-pinned .site-footer { margin-left: 320px; }
+    body.menu-pinned .side-menu { padding-top: 0; }
+    body.menu-pinned .side-menu__head { visibility: visible; }
+}
+@media print { .side-menu, .side-menu-backdrop, .app-bar__menu-toggle { display: none !important; } }
+
+/* The menu button shows three dots (⋮), and on a phone the menu fills the
+   screen (owner, 2026-12-17: "a three-dot button that opens only what's needed, full screen") */
+.menu-dots { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; width: 20px; }
+.menu-dots span { display: block; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+@media (max-width: 767.98px) {
+    .side-menu { width: 100vw; border-right: 0; padding-top: env(safe-area-inset-top, 0); padding-bottom: env(safe-area-inset-bottom, 0); }
+    .side-menu__item { padding-top: 12px; padding-bottom: 12px; }
+}
+
+/* UPG-529: lists filter as you type, so the Search button only shows without JS */
+form.list-search.is-live .list-search__go { display: none; }
+[data-live-region][aria-busy="true"] .table,
+[data-live-region][aria-busy="true"] .row { opacity: .6; transition: opacity .15s; }
+.table-filter .form-control { max-width: 22rem; }
+
+/* "How this page works" under the page title on organiser pages (UPG-561) */
+.page-help { margin: 0 0 14px; border: 1px solid var(--ink-200, #e2e8f0); border-left: 3px solid var(--brand-navy, #00185e); border-radius: 8px; background: var(--bg-card, #fff); font-size: 13.5px; }
+.page-help > summary { cursor: pointer; list-style: none; padding: 9px 14px; font-weight: 600; color: var(--ink-700, #334155); min-height: 40px; display: flex; align-items: center; gap: 8px; }
+.page-help > summary::-webkit-details-marker { display: none; }
+.page-help > summary i { color: var(--brand-navy, #00185e); }
+.page-help > summary::after { content: "Show"; margin-left: auto; font-weight: 500; font-size: 12px; color: var(--ink-500, #64748b); }
+.page-help[open] > summary::after { content: "Hide"; }
+.page-help__body { padding: 0 14px 12px 36px; color: var(--ink-700, #334155); }
+.page-help__purpose { margin: 0 0 6px; font-weight: 600; color: var(--ink-900, #0f172a); }
+.page-help__steps { margin: 0; padding-left: 18px; }
+.page-help__steps li { margin: 2px 0; }
+[data-theme="dark"] .page-help > summary i { color: var(--brand-gold, #c69d67); }
+[data-theme="dark"] .page-help { border-left-color: var(--brand-gold, #c69d67); }

@@ -1,0 +1,24 @@
+{% extends "base_classic.html" %}
+{#- Approval steps, in order (UPG-503) -#}
+{% block title %}Approval steps{% endblock %}
+{% block page_sub %}Who approves an event before it goes live, in order. Leave every step empty to keep one-step admin approval.{% endblock %}
+{% block content %}
+<form method="POST" action="/admin/approval_chain" class="panel">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for s in rows %}
+  <fieldset class="row g-2 mb-3">
+    <legend class="h6">Step {{ loop.index }}</legend>
+    <div class="col-md-4">
+      <label class="form-label small" for="name_{{ loop.index0 }}">Name</label>
+      <input class="form-control" id="name_{{ loop.index0 }}" name="name_{{ loop.index0 }}" value="{{ s.name }}" placeholder="{{ ['Head of department', 'Dean', 'IQAC'][loop.index0] if loop.index0 < 3 else '' }}">
+    </div>
+    <div class="col-md-8">
+      <label class="form-label small" for="approvers_{{ loop.index0 }}">Approver emails (any one of them can approve)</label>
+      <input class="form-control" id="approvers_{{ loop.index0 }}" name="approvers_{{ loop.index0 }}" value="{{ (s.approvers|join(', ')) if s.approvers is not string else s.approvers }}" placeholder="name@college.edu, other@college.edu">
+    </div>
+  </fieldset>
+  {% endfor %}
+  <button class="btn btn-primary" type="submit"><i class="fas fa-save" aria-hidden="true"></i> Save steps</button>
+  <a class="btn btn-link" href="/approvals">See the approval queue</a>
+</form>
+{% endblock %}

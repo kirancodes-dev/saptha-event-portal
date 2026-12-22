@@ -158,8 +158,10 @@ def sets_to_win(rules: Dict[str, Any]) -> int:
 
 
 def target(rules: Dict[str, Any], set_index: int) -> int:
-    """Points needed to win set number `set_index` (0-based); the last possible set is the decider."""
-    return rules['decider_points'] if set_index == rules.get('best_of', 3) - 1 else rules['set_points']
+    """Points needed to win set number `set_index` (0-based); the last possible set is the decider.
+    A one-set match has no decider: its only set is a normal set (QA Q-36)."""
+    best_of = rules.get('best_of', 3)
+    return rules['decider_points'] if best_of > 1 and set_index == best_of - 1 else rules['set_points']
 
 
 def set_winner(rules: Dict[str, Any], set_index: int, home: int, away: int) -> Optional[str]:
@@ -187,6 +189,11 @@ def check_set(rules: Dict[str, Any], set_index: int, home: int, away: int) -> st
     hi, lo = max(home, away), min(home, away)
     if cap and hi > cap:
         raise RulesError(f"Set {n}: nobody can score past the cap of {cap}.")
+    if cap and hi == cap and hi > t and lo < cap - by:
+        # At the cap the set can only end from cap-1 all or a lead of `by` just before it: 30-29 or 30-28,
+        # never 30-27 (29-27 had already won it). QA Q-32, UPG-513
+        raise RulesError(f"Set {n} ({home}-{away}) would have ended earlier: it can only reach {cap} "
+                         f"from {cap - by}-{cap - by} or later.")
     if hi > t and not (cap and hi == cap) and hi - lo != by:
         # Past the target the set ends the moment the lead reaches `by`
         raise RulesError(f"Set {n} ({home}-{away}) would have ended earlier: past {t} a set ends at a "
@@ -266,6 +273,10 @@ def undo_point(rules: Dict[str, Any], sets: List[Dict[str, int]], side: str) -> 
     if not sets or sets[-1][side] <= 0:
         raise RulesError("There's no point to take back.")
     sets[-1][side] -= 1
+    # A set that would still be won after the undo was never this side's last
+    # point: taking it back would leave an impossible score like 26-23 (QA Q-37)
+    if set_winner(rules, len(sets) - 1, sets[-1]['home'], sets[-1]['away']):
+        raise RulesError("That set's last point went to the other team, so take back their point instead.")
     if sets[-1]['home'] == 0 and sets[-1]['away'] == 0:
         sets.pop()
     return sets

@@ -31,17 +31,25 @@ LOW_RES = 2000
 LONG_SIDE = 3508
 CORNERS = ('br', 'bl', 'tr', 'tl')
 ALIGNS = ('left', 'center', 'right')
-FIELDS = ('name', 'team', 'usn', 'college')
-LABELS = {'name': 'Name', 'team': 'Team name', 'usn': 'USN', 'college': 'College / institution'}
-SAMPLES = {'team': 'Team Sample', 'usn': '1SG22CS000', 'college': 'Sample Institute of Technology'}
+FIELDS = ('name', 'team', 'usn', 'college', 'event', 'date')
+LABELS = {'name': 'Name', 'team': 'Team name', 'usn': 'USN', 'college': 'College / institution',
+          'event': 'Event name', 'date': 'Event date'}
+SAMPLES = {'team': 'Team Sample', 'usn': '1SG22CS000', 'college': 'Sample Institute of Technology',
+           'event': 'Sample Event', 'date': '20 December 2026'}
 
 DEFAULT_FIELDS = {
     'name':    {'on': True, 'x': 20.0, 'y': 47.0, 'w': 60.0, 'size': 40.0, 'color': '#1a1a1a', 'align': 'center', 'bold': True},
     'team':    {'on': False, 'x': 25.0, 'y': 56.0, 'w': 50.0, 'size': 18.0, 'color': '#1a1a1a', 'align': 'center', 'bold': False},
     'usn':     {'on': False, 'x': 25.0, 'y': 62.0, 'w': 50.0, 'size': 14.0, 'color': '#1a1a1a', 'align': 'center', 'bold': False},
     'college': {'on': False, 'x': 20.0, 'y': 67.0, 'w': 60.0, 'size': 16.0, 'color': '#1a1a1a', 'align': 'center', 'bold': False},
+    'event':   {'on': False, 'x': 15.0, 'y': 30.0, 'w': 70.0, 'size': 22.0, 'color': '#1a1a1a', 'align': 'center', 'bold': True},
+    'date':    {'on': False, 'x': 30.0, 'y': 74.0, 'w': 40.0, 'size': 14.0, 'color': '#1a1a1a', 'align': 'center', 'bold': False},
 }
 DEFAULT_QR = {'corner': 'br'}
+# The QR code placed by hand in the designer (UPG-553): where its top-left
+# corner sits, as % of the page's width (x) and height (y), and its side as
+# % of the page's width. Kept inside the page and between about 14 and 50 mm.
+QR_BOX_SIZE = (5.0, 17.0)
 
 
 class DesignError(ValueError):
@@ -122,7 +130,26 @@ def get(event: dict) -> Optional[dict]:
         fields[key] = dict(DEFAULT_FIELDS[key], **(saved if isinstance(saved, dict) else {}))
     fields['name']['on'] = True
     qr = dict(DEFAULT_QR, **(design.get('qr') if isinstance(design.get('qr'), dict) else {}))
+    box = qr_box(qr.get('box'), design.get('orientation') or 'landscape')
+    qr = {'corner': qr['corner'] if qr.get('corner') in CORNERS else 'br', **({'box': box} if box else {})}
     return dict(design, fields=fields, qr=qr)
+
+
+def qr_box(value, orientation: str = 'landscape') -> Optional[dict]:
+    """A QR position from the designer, clamped to the page, or None (UPG-553)."""
+    if not isinstance(value, dict):
+        return None
+    try:
+        x, y, size = float(value['x']), float(value['y']), float(value['size'])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if x != x or y != y or size != size:            # NaN
+        return None
+    size = min(max(size, QR_BOX_SIZE[0]), QR_BOX_SIZE[1])
+    ratio = A4_RATIO if orientation != 'portrait' else 1 / A4_RATIO   # width / height
+    tall = size * ratio * 1.25                       # the square and the number under it, as % of the height
+    return {'x': round(min(max(x, 0.0), 100 - size), 2), 'y': round(min(max(y, 0.0), 100 - tall), 2),
+            'size': round(size, 2)}
 
 
 def covers(event: dict, cert_type: str) -> bool:
@@ -193,13 +220,20 @@ def save_settings(db, event_id: str, event: dict, form, actor: str = '') -> dict
     if design is None:
         raise DesignError("Upload a design first.")
     corner = str(form.get('qr_corner') or design['qr']['corner'])
-    design = dict(design, fields=parse_fields(form, design['fields']),
-                  qr={'corner': corner if corner in CORNERS else design['qr']['corner']})
+    qr = {'corner': corner if corner in CORNERS else design['qr']['corner']}
+    # 'box' keeps the place set in the designer; choosing a corner replaces it (UPG-553)
+    box = qr_box(form.get('qr_box'), design['orientation']) if 'qr_box' in form else (
+        design['qr'].get('box') if corner == 'box' else None)
+    if box:
+        qr['box'] = box
+    design = dict(design, fields=parse_fields(form, design['fields']), qr=qr)
     db.collection('events').document(event_id).update({FIELD: design})
     name = design['fields']['name']
     _audit(db, actor, "CERT_DESIGN_CHANGED",
            f"event {event_id}: name at {name['y']}% from the top, {name['x']}% from the left, "
-           f"{name['w']}% wide, {name['size']} pt; QR {design['qr']['corner']}")
+           f"{name['w']}% wide, {name['size']} pt; QR "
+           + (f"at {design['qr']['box']['x']}%, {design['qr']['box']['y']}%" if design['qr'].get('box')
+              else design['qr']['corner']))
     return design
 
 
@@ -222,7 +256,188 @@ def image(design: dict) -> bytes:
     return get_private(design['image_key'])
 
 
+MONTHS = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
+          'October', 'November', 'December')
+
+
+def nice_date(value) -> str:
+    """2026-12-20 as 20 December 2026; anything else as it is."""
+    m = re.match(r'(\d{4})-(\d{2})-(\d{2})', str(value or '').strip())
+    if not m or not 1 <= int(m.group(2)) <= 12:
+        return str(value or '').strip()
+    return f"{int(m.group(3))} {MONTHS[int(m.group(2)) - 1]} {m.group(1)}"
+
+
+def date_text(data: dict) -> str:
+    """The event's date for the Event date box: one day, or the first and last."""
+    start, end = nice_date(data.get('date')), nice_date(data.get('end_date'))
+    return f'{start} to {end}' if end and end != start else start
+
+
 def values(name: str, data: dict) -> dict:
     """What goes in each box for one certificate."""
     return {'name': name, 'team': data.get('team') or '', 'usn': data.get('usn') or '',
-            'college': data.get('institution') or data.get('college') or ''}
+            'college': data.get('institution') or data.get('college') or '',
+            'event': data.get('event_title') or '', 'date': date_text(data)}
+
+
+# ── The designer (UPG-532) ──────────────────────────────────────────────────
+# The organiser builds the certificate in the portal (templates/certificates/
+# designer.html, Fabric.js). The browser sends the finished page as one A4
+# image without the name boxes, the boxes' places, and the editable layout so
+# the design opens again exactly as left. From here the design is the same as
+# an uploaded one: same checks, same bulk issue, same snapshot per certificate.
+
+LAYOUT_FIELD = 'cert_designer'
+MAX_LAYOUT_BYTES = 8 * 1024 * 1024
+PAGE_POINTS = {'landscape': 842.0, 'portrait': 595.0}   # A4 width in points
+
+
+def _data_url_bytes(value: str, kinds=('image/jpeg', 'image/png')) -> bytes:
+    import base64
+    m = re.fullmatch(r'data:([a-z/+.-]+);base64,([A-Za-z0-9+/=\s]+)', str(value or '').strip())
+    if not m or m.group(1) not in kinds:
+        raise DesignError("The designer sent no page image. Try Save again.")
+    try:
+        return base64.b64decode(m.group(2), validate=False)
+    except ValueError:
+        raise DesignError("The designer sent a broken page image. Try Save again.")
+
+
+def boxes_to_form(boxes: dict, canvas_w: float, orientation: str) -> dict:
+    """The designer's placeholder boxes (in canvas pixels) as the settings form
+    parse_fields reads: percentages of the page, font size in points."""
+    form = {}
+    canvas_w = float(canvas_w or 0) or 1.0
+    canvas_h = canvas_w / A4_RATIO if orientation == 'landscape' else canvas_w * A4_RATIO
+    points_per_px = PAGE_POINTS.get(orientation, PAGE_POINTS['landscape']) / canvas_w
+    for key in FIELDS:
+        b = (boxes or {}).get(key)
+        if not isinstance(b, dict):
+            continue
+        try:
+            left, top = float(b.get('left', 0)), float(b.get('top', 0))
+            width, height = float(b.get('width', 0)), float(b.get('height', 0))
+            size_px = float(b.get('fontSize', 0))
+        except (TypeError, ValueError):
+            continue
+        form.update({
+            f'{key}_on': '1',
+            f'{key}_x': round(left / canvas_w * 100, 2),
+            f'{key}_y': round((top + height / 2) / canvas_h * 100, 2),
+            f'{key}_w': round(width / canvas_w * 100, 2),
+            f'{key}_size': round(size_px * points_per_px, 1),
+            f'{key}_color': str(b.get('fill') or ''),
+            f'{key}_align': str(b.get('textAlign') or 'center'),
+            f'{key}_bold': '1' if str(b.get('fontWeight') or '') in ('bold', '700', '800', '900') else '',
+        })
+    return form
+
+
+def save_from_designer(db, event_id: str, payload: dict, actor: str = '') -> dict:
+    """Store what the designer sent. Raises DesignError with what to fix."""
+    import datetime
+    import json
+    from utils_storage import put_private
+    if not isinstance(payload, dict):
+        raise DesignError("The designer sent nothing to save.")
+    page = _data_url_bytes(payload.get('page'))
+    boxes = payload.get('boxes') or {}
+    if 'name' not in boxes:
+        raise DesignError("Add the Name placeholder to the certificate before saving: "
+                          "it marks where each person's name goes.")
+    layout = payload.get('layout')
+    layout_bytes = json.dumps(layout if isinstance(layout, dict) else {}).encode()
+    if len(layout_bytes) > MAX_LAYOUT_BYTES:
+        raise DesignError("The design is too large to save (over 8 MB). Use smaller pictures.")
+    design = upload(db, event_id, page, filename='Made in the portal designer', actor=actor)
+    form = boxes_to_form(boxes, payload.get('canvasWidth'), design['orientation'])
+    corner = str(payload.get('qrCorner') or 'br')
+    form['qr_corner'] = corner if corner in CORNERS else 'br'
+    form['qr_box'] = payload.get('qrBox')            # None: the corner (UPG-553)
+    event = db.collection('events').document(event_id).get().to_dict() or {}
+    design = save_settings(db, event_id, event, form, actor=actor)
+    version = uuid.uuid4().hex
+    key = put_private(layout_bytes, f"cert_designs/{event_id}/layout-{version}.json", 'application/json')
+    entry = {'id': version, 'layout_key': key, 'saved_by': actor,
+             'saved_at': datetime.datetime.now(datetime.timezone.utc).isoformat()}
+    older = [v for v in versions(event) if v.get('id') != version][:KEEP_VERSIONS - 1]
+    db.collection('events').document(event_id).update({LAYOUT_FIELD: dict(entry, versions=[entry] + older)})
+    return design
+
+
+KEEP_VERSIONS = 10
+
+
+def versions(event: dict) -> list:
+    """The layouts saved from the designer, newest first, at most KEEP_VERSIONS (UPG-555).
+    A design saved before versions were kept counts as one."""
+    meta = (event or {}).get(LAYOUT_FIELD) or {}
+    listed = [v for v in (meta.get('versions') or []) if isinstance(v, dict) and v.get('layout_key')]
+    if not listed and meta.get('layout_key'):
+        listed = [{'id': 'current', 'layout_key': meta['layout_key'], 'saved_by': meta.get('saved_by', ''),
+                   'saved_at': meta.get('saved_at', '')}]
+    return listed[:KEEP_VERSIONS]
+
+
+def saved_layout(event: dict, version: str = '') -> Optional[dict]:
+    """The editable layout last saved from the designer (or the saved version
+    asked for), or None."""
+    import json
+    from utils_storage import get_private
+    meta = (event or {}).get(LAYOUT_FIELD) or {}
+    key = meta.get('layout_key')
+    if version:
+        key = next((v['layout_key'] for v in versions(event) if v.get('id') == version), None)
+    if not key:
+        return None
+    try:
+        return json.loads(get_private(key).decode() or '{}')
+    except Exception:
+        return None
+
+
+# ── A proof to print (UPG-556) ──────────────────────────────────────────────
+
+PAPERS = {'a4': (595.28, 841.89), 'letter': (612.0, 792.0)}
+PRINT_MARGIN = 17.0          # 6 mm: most home and office printers leave this edge blank
+
+
+def proof_pdf(page: str, paper: str = 'a4', margin: bool = False) -> bytes:
+    """The designer's page (a PNG or JPEG data URL) as a one-page PDF on A4 or
+    US Letter, turned to match the design. A4 without a margin is edge to edge,
+    as the certificates are issued; with a margin, or on Letter (another shape),
+    the page is scaled to fit and centred, never cropped or stretched."""
+    from PIL import Image, UnidentifiedImageError
+    from reportlab.lib.utils import ImageReader
+    from reportlab.pdfgen import canvas as rl_canvas
+    data = _data_url_bytes(page)
+    try:
+        img = Image.open(io.BytesIO(data))
+        img.load()
+    except (UnidentifiedImageError, OSError):
+        raise DesignError("The designer sent a broken page image. Try again.")
+    w, h = img.size
+    if not w or not h or w * h > 60_000_000:
+        raise DesignError("The page image is too large to export.")
+    short, long_ = PAPERS.get(paper, PAPERS['a4'])
+    W, H = (long_, short) if w >= h else (short, long_)
+    edge = PRINT_MARGIN if margin else 0.0
+    scale = min((W - 2 * edge) / w, (H - 2 * edge) / h)
+    dw, dh = w * scale, h * scale
+    if paper not in PAPERS or (paper == 'a4' and not margin):
+        dw, dh = W, H                                  # A4 page on A4 paper: edge to edge
+    if img.mode not in ('RGB', 'L'):
+        flat = Image.new('RGB', img.size, (255, 255, 255))
+        flat.paste(img.convert('RGBA'), mask=img.convert('RGBA').split()[-1])
+        img = flat
+    buf_img = io.BytesIO()
+    img.convert('RGB').save(buf_img, format='JPEG', quality=92)
+    buf_img.seek(0)
+    buf = io.BytesIO()
+    c = rl_canvas.Canvas(buf, pagesize=(W, H))
+    c.setTitle('Certificate proof')
+    c.drawImage(ImageReader(buf_img), (W - dw) / 2, (H - dh) / 2, width=dw, height=dh)
+    c.showPage()
+    c.save()
+    return buf.getvalue()

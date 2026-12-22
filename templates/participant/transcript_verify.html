@@ -1,0 +1,36 @@
+{% extends "layouts/status.html" %}
+{% set site_footer_fixed = false %}
+{#- Public check of a co-curricular transcript number (UPG-179): valid with the
+    totals it printed, or not found. Never the student's email or activities. -#}
+{% if record %}{% set status_tone = 'success' %}{% set status_icon = 'fa-circle-check' %}
+{% else %}{% set status_tone = 'danger' %}{% set status_icon = 'fa-circle-xmark' %}{% endif %}
+{% block title %}{% if record %}Transcript {{ record.number }}{% else %}Transcript not found{% endif %}{% endblock %}
+{% block extra_css %}
+<meta name="robots" content="noindex">
+<style>
+.verify-facts { text-align: left; margin: 1rem 0 0; }
+.verify-facts dt { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted, #5b6275); margin-top: .6rem; }
+.verify-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.verify-number { font-family: var(--font-mono, monospace); }
+</style>
+{% endblock %}
+{% block status %}
+{% if not record %}
+  <h1 id="transcript-state">Transcript not found</h1>
+  <p>No transcript has the number <span class="verify-number">{{ number }}</span>. Check it against the transcript, or scan its QR code.</p>
+{% else %}
+  <h1 id="transcript-state">Valid transcript</h1>
+  <p>This co-curricular transcript was issued through SapthaEvent and lists only verified records.</p>
+  <dl class="verify-facts" id="transcript-totals">
+    <dt>Issued to</dt><dd>{{ record.name }}</dd>
+    <dt>Period</dt><dd>{{ record.year }}</dd>
+    <dt>Events attended</dt><dd data-total="events">{{ record.totals.events }}</dd>
+    <dt>Volunteer shifts</dt><dd data-total="shifts">{{ record.totals.shifts }}</dd>
+    <dt>Hours</dt><dd data-total="hours">{{ '%g' % record.totals.hours }}</dd>
+    <dt>Activity points</dt><dd data-total="points">{{ '%g' % record.totals.points }}</dd>
+    <dt>Certificates</dt><dd data-total="certificates">{{ record.totals.certificates }}</dd>
+    <dt>Issued on</dt><dd>{{ record.issued_at[:10] }}</dd>
+    <dt>Number</dt><dd class="verify-number">{{ record.number }}</dd>
+  </dl>
+{% endif %}
+{% endblock %}

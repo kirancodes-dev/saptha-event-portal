@@ -1250,7 +1250,8 @@ def broadcast_message(event_id):
         import services_entry   # teams not on the SPOC's entry list hear nothing more (UPG-214)
         regs        = [r for r in db.collection('registrations')
                        .where(filter=_ff('event_id', '==', event_id)).stream()
-                       if not services_entry.left_out(event_doc.to_dict() or {}, r.to_dict() or {})]
+                       if not services_entry.left_out(event_doc.to_dict() or {}, r.to_dict() or {})
+                       and not services_entry.inactive(r.to_dict() or {})]   # QA Q-22 (UPG-510)
         email_list  = list({r.to_dict().get('lead_email') for r in regs
                             if r.to_dict().get('lead_email')})
         phone_list  = list({_phone(r.to_dict()) for r in regs if _phone(r.to_dict())})
@@ -1507,7 +1508,7 @@ def process_walkin():
 # 15. QR SCANNER
 @coord_bp.route('/scanner')
 @login_required
-@role_required(['EventCoordinator', 'Volunteer', 'SuperAdmin', 'Super Admin'])   # volunteers scan where assigned (UPG-120)
+@role_required(['EventCoordinator', 'Volunteer', 'Student', 'SuperAdmin', 'Super Admin'])   # volunteers scan where assigned (UPG-120); students on a shift (UPG-167)
 def scanner_selector():
     user_email = session.get('user_id', '')
     user_name  = session.get('name', user_email.split('@')[0].title())
@@ -1556,7 +1557,7 @@ def scanner_selector():
 
 @coord_bp.route('/scan/<event_id>')
 @login_required
-@role_required(['EventCoordinator', 'Volunteer', 'SuperAdmin', 'Super Admin'])   # volunteers scan where assigned (UPG-120)
+@role_required(['EventCoordinator', 'Volunteer', 'Student', 'SuperAdmin', 'Super Admin'])   # volunteers scan where assigned (UPG-120); students on a shift (UPG-167)
 def scan_page(event_id):
     import services_sessions
     doc = db.collection('events').document(event_id).get()

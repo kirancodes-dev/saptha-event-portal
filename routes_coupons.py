@@ -11,7 +11,9 @@ import datetime
 import uuid
 import secrets
 
-from flask import Blueprint, request, session, jsonify
+import re
+
+from flask import Blueprint, abort, flash, redirect, render_template, request, session, jsonify
 try:
     from google.cloud.firestore_v1.base_query import FieldFilter
 except ImportError:
@@ -22,10 +24,52 @@ from utils import login_required, role_required
 logger = logging.getLogger(__name__)
 coupons_bp = Blueprint("coupons", __name__, url_prefix="/coupons")
 
+# What a coupon code may be, so it can be typed and read aloud (UPG-520)
+CODE_RE = re.compile(r"[A-Z0-9][A-Z0-9_-]{2,23}")
+CODE_HELP = "A coupon code is 3 to 24 letters or digits (dashes and underscores allowed), e.g. EARLY50."
+
+
+def _number(raw):
+    """A finite number from a form or JSON value, else None (no "inf", "nan" or text)."""
+    import math
+    try:
+        n = float(str(raw).strip())
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return n if math.isfinite(n) and abs(n) <= 1e9 else None
+
 
 def _db():
     from app import db
     return db
+
+
+ADMIN_ROLES = ("SuperAdmin", "Super Admin", "Admin", "UniversityAdmin")
+
+
+def _event_owned(event_id):
+    """The event, when the signed-in user runs it or is an admin (UPG-505, QA Q-15).
+    Returns (event, None), or (None, status) with 404 or 403."""
+    db = _db()
+    doc = db.collection("events").document(event_id).get() if event_id else None
+    if not doc or not doc.exists:
+        return None, 404
+    ev = dict(doc.to_dict() or {}, id=doc.id)
+    if session.get("role") in ADMIN_ROLES:
+        return ev, None
+    from services_permission import can
+    if not can(session, "edit_event", ev, db=db):
+        return None, 403
+    return ev, None
+
+
+def _coupons_for(event_id):
+    rows = []
+    for doc in _db().collection("coupons").where("event_id", "==", event_id).stream():
+        c = dict(doc.to_dict() or {}, id=doc.id)
+        c["usage_pct"] = round(c.get("current_uses", 0) / max(c.get("max_uses", 1), 1) * 100, 1)
+        rows.append(c)
+    return sorted(rows, key=lambda c: str(c.get("created_at") or ""), reverse=True)
 
 
 def _generate_code(length: int = 8) -> str:
@@ -47,18 +91,26 @@ def create_coupon():
     event_id = data.get("event_id")
     if not event_id:
         return jsonify({"error": "event_id is required"}), 400
+    _ev, denied = _event_owned(event_id)
+    if denied:
+        return jsonify({"error": "You can only add coupons to your own events"}), denied
 
     discount_type = data.get("discount_type", "percentage")
     if discount_type not in ("percentage", "fixed"):
         return jsonify({"error": "discount_type must be 'percentage' or 'fixed'"}), 400
 
-    discount_value = float(data.get("discount_value", 0))
-    if discount_value <= 0:
+    discount_value = _number(data.get("discount_value", 0))
+    if discount_value is None or discount_value <= 0:
         return jsonify({"error": "discount_value must be positive"}), 400
     if discount_type == "percentage" and discount_value > 100:
         return jsonify({"error": "Percentage discount cannot exceed 100%"}), 400
+    max_uses = _number(data.get("max_uses", 50))
+    if max_uses is None or max_uses < 1 or max_uses != int(max_uses):
+        return jsonify({"error": "max_uses must be a whole number of at least 1"}), 400
 
     code = (data.get("code") or _generate_code()).upper().strip()
+    if not CODE_RE.fullmatch(code):
+        return jsonify({"error": CODE_HELP}), 400
 
     # Check uniqueness
     existing = (
@@ -79,7 +131,7 @@ def create_coupon():
         "event_id": event_id,
         "discount_type": discount_type,
         "discount_value": discount_value,
-        "max_uses": int(data.get("max_uses", 50)),
+        "max_uses": int(max_uses),
         "current_uses": 0,
         "valid_from": data.get("valid_from", now),
         "valid_until": data.get("valid_until", ""),
@@ -161,6 +213,9 @@ def apply_coupon():
 def list_coupons(event_id):
     """List all coupons for an event."""
     db = _db()
+    _ev, denied = _event_owned(event_id)
+    if denied:
+        return jsonify({"error": "Not your event"}), denied
     coupons = []
     for doc in (
         db.collection("coupons")
@@ -180,6 +235,12 @@ def list_coupons(event_id):
 def deactivate_coupon(coupon_id):
     """Deactivate a coupon."""
     db = _db()
+    doc = db.collection("coupons").document(coupon_id).get()
+    if not doc.exists:
+        return jsonify({"error": "Coupon not found"}), 404
+    _ev, denied = _event_owned((doc.to_dict() or {}).get("event_id"))
+    if denied:
+        return jsonify({"error": "Not your event"}), denied
     try:
         db.collection("coupons").document(coupon_id).update({"is_active": False})
         return jsonify({"message": "Coupon deactivated"})
@@ -192,6 +253,9 @@ def deactivate_coupon(coupon_id):
 def coupon_analytics(event_id):
     """Get coupon usage analytics for an event."""
     db = _db()
+    _ev, denied = _event_owned(event_id)
+    if denied:
+        return jsonify({"error": "Not your event"}), denied
     coupons = []
     total_discount = 0
     total_uses = 0
@@ -223,3 +287,62 @@ def coupon_analytics(event_id):
         "estimated_discount_given": total_discount,
         "coupons": coupons,
     })
+
+
+# ──────────────────────────────────────────
+# Coupon screen for organisers (UPG-505)
+# ──────────────────────────────────────────
+@coupons_bp.route("/event/<event_id>", methods=["GET"])
+@login_required
+def manage(event_id):
+    ev, denied = _event_owned(event_id)
+    if denied:
+        abort(denied)
+    return render_template("coupons/manage.html", ev=ev, coupons=_coupons_for(event_id))
+
+
+@coupons_bp.route("/event/<event_id>/new", methods=["POST"])
+@login_required
+def manage_create(event_id):
+    ev, denied = _event_owned(event_id)
+    if denied:
+        abort(denied)
+    f = request.form
+    kind = f.get("discount_type") if f.get("discount_type") in ("percentage", "fixed") else "percentage"
+    value = _number(f.get("discount_value") or 0) or 0
+    uses = _number(f.get("max_uses") or 50)
+    max_uses = int(uses) if uses is not None and uses == int(uses) else 0
+    code = (f.get("code") or "").upper().strip() or _generate_code()
+    if value <= 0 or (kind == "percentage" and value > 100):
+        flash("Enter a discount above zero (at most 100%).", "warning")
+    elif max_uses < 1:
+        flash("Allow at least one use, as a whole number.", "warning")
+    elif not CODE_RE.fullmatch(code):
+        flash(CODE_HELP, "warning")
+    elif any(c.get("code") == code for c in _coupons_for(event_id)):
+        flash(f"{code} already exists for this event.", "warning")
+    else:
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        cid = str(uuid.uuid4())
+        _db().collection("coupons").document(cid).set({
+            "id": cid, "code": code, "event_id": event_id, "discount_type": kind,
+            "discount_value": value, "max_uses": max_uses, "current_uses": 0,
+            "valid_from": now, "valid_until": (f.get("valid_until") or "").strip(),
+            "is_active": True, "created_by": session.get("user_id", ""), "created_at": now,
+        })
+        flash(f"Coupon {code} created.", "success")
+    return redirect(f"/coupons/event/{event_id}")
+
+
+@coupons_bp.route("/event/<event_id>/<coupon_id>/off", methods=["POST"])
+@login_required
+def manage_off(event_id, coupon_id):
+    ev, denied = _event_owned(event_id)
+    if denied:
+        abort(denied)
+    doc = _db().collection("coupons").document(coupon_id).get()
+    if not doc.exists or (doc.to_dict() or {}).get("event_id") != event_id:
+        abort(404)
+    _db().collection("coupons").document(coupon_id).update({"is_active": False})
+    flash("Coupon turned off.", "info")
+    return redirect(f"/coupons/event/{event_id}")

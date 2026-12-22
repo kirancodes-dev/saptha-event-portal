@@ -118,6 +118,26 @@
           {% endif %}
         {% endfor %}
 
+        {#- UPG-531: the type is only a preset. The SPOC picks the tools the event uses. -#}
+        {% set _picked = v.get('features') if v.get('features') is iterable and v.get('features') is not string else none %}
+        {% if _picked is none and v.get('features_set') %}{% set _picked = [] %}{% endif %}
+        {% set _defaults = feature_defaults.get(chosen) or [] %}
+        <fieldset class="wz-sub" data-features data-hide-for-fest>
+          <legend class="form-label">Tools this event uses <span class="text-muted fw-normal">(ticked from the kind you picked; change any)</span></legend>
+          <input type="hidden" name="features_set" value="1">
+          <div class="d-flex flex-wrap gap-3">
+            {% for key, label, hint in features %}
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="features" value="{{ key }}" id="feat-{{ key }}"
+                     data-on-for="{% for tk, on in feature_defaults.items() if key in on %}{{ tk }} {% endfor %}"
+                     {{ 'checked' if key in (_picked if _picked is not none else _defaults) }}>
+              <label class="form-check-label" for="feat-{{ key }}">{{ label }}<br><small class="text-muted">{{ hint }}</small></label>
+            </div>
+            {% endfor %}
+          </div>
+          <div class="wz-hint">Everything else (registration, check-in, certificates, payments) is there for every event.</div>
+        </fieldset>
+
         {% if not parent and fests %}
         <div class="wz-sub" data-hide-for-fest>
           <label class="form-label" for="parent-pick">Part of a fest?</label>
@@ -161,6 +181,7 @@
             <select class="form-select" id="f-visibility" name="visibility">
               <option value="Public" {{ 'selected' if val('visibility','Public') == 'Public' }}>Everyone (listed publicly)</option>
               <option value="Department" {{ 'selected' if val('visibility') == 'Department' }}>My department only</option>
+              <option value="Members" {{ 'selected' if val('visibility') == 'Members' }}>My club's members only</option>
               <option value="Private" {{ 'selected' if val('visibility') == 'Private' }}>Only people with the link</option>
             </select>
           </div>

@@ -59,7 +59,7 @@ def admin_sponsors():
             'created_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
             'created_by': session.get('user_id'),
         })
-        log_action(session.get('user_id'), 'sponsor_add', f"{sid} {name} ({tier})")
+        log_action(db, 'SPONSOR_ADDED', f"{sid} {name} ({tier}) by {session.get('user_id')}")
         flash(f"Sponsor '{name}' added.", "success")
         return redirect('/admin/sponsors')
 
@@ -87,7 +87,7 @@ def admin_sponsor_delete(sid):
     doc = db.collection('sponsors').document(sid).get()
     if doc.exists:
         db.collection('sponsors').document(sid).delete()
-        log_action(session.get('user_id'), 'sponsor_delete', sid)
+        log_action(db, 'SPONSOR_DELETED', f"{sid} by {session.get('user_id')}")
         flash("Sponsor removed.", "success")
     else:
         flash("Sponsor not found.", "warning")

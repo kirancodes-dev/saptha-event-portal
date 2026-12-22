@@ -1,0 +1,58 @@
+{% extends "base_classic.html" %}
+{#- Match UPI payments for an event (UPG-533) -#}
+{% block title %}Match UPI payments · {{ event.title }}{% endblock %}
+{% block page_title %}Match UPI payments{% endblock %}
+{% block content %}
+<div class="card mb-3">
+    <div class="card-body">
+        <p class="mb-2"><strong>{{ waiting }}</strong> payment{{ '' if waiting == 1 else 's' }} waiting to be matched.
+           A seat is confirmed, and its ticket sent, only once you verify its payment.</p>
+        <form method="POST" action="{{ request.path }}" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-end">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div>
+                <label for="upi-statement" class="form-label mb-1">Bank statement (CSV, 5 MB at most)</label>
+                <input id="upi-statement" type="file" name="statement" accept=".csv,text/csv" class="form-control">
+            </div>
+            <button type="submit" name="action" value="statement" class="btn btn-primary">Match statement</button>
+        </form>
+        <p class="form-text mb-0">Every UTR on the statement with the right amount is verified at once. The file is read,
+           not kept. <a href="/payment/upi/settings/{{ event_id }}">UPI settings</a></p>
+    </div>
+</div>
+<div class="card"><div class="card-body" data-live-region>
+    {% set search_label = 'Search by UTR, email, registration or status' %}
+    {% include "includes/list_search.html" %}
+    <div class="table-responsive">
+        <table class="table">
+            <thead><tr><th scope="col">UTR</th><th scope="col">Payer</th><th scope="col">Amount</th>
+                <th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+            {% for p in page.items %}
+                <tr>
+                    <td><code>{{ p.utr }}</code></td>
+                    <td>{{ p.email }}<br><small><code>{{ p.reg_id }}</code></small></td>
+                    <td>₹{{ p.amount_inr }}</td>
+                    <td>{{ {'submitted': 'Waiting', 'verified': 'Verified', 'rejected': 'Not received'}.get(p.status, p.status) }}
+                        {% if p.flag %}<br><small class="text-danger">{{ p.flag }}</small>{% endif %}
+                        {% if p.method %}<br><small>{{ p.method }}{% if p.decided_by %} · {{ p.decided_by }}{% endif %}</small>{% endif %}</td>
+                    <td>
+                        {% if p.status == 'submitted' %}
+                        <form method="POST" action="{{ request.path }}" class="d-flex flex-wrap gap-1">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="payment_id" value="{{ p.id }}">
+                            <button type="submit" name="action" value="verify" class="btn btn-sm btn-success">Verify</button>
+                            <input type="text" name="reason" placeholder="Reason" aria-label="Reason" class="form-control form-control-sm" style="max-width:10rem">
+                            <button type="submit" name="action" value="reject" class="btn btn-sm btn-outline-danger">Not received</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="5">{% if page.q %}No payments match.{% else %}No UPI payments yet.{% endif %}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include "includes/pagination.html" %}
+</div></div>
+{% endblock %}

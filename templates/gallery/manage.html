@@ -1,0 +1,53 @@
+{% extends "base_classic.html" %}
+{#- Manage an event's photos (UPG-170) -#}
+{% block title %}Manage photos: {{ ev.title }}{% endblock %}
+{% block page_sub %}Photos are resized and their location data is removed before anyone sees them. Only this event's staff can add or remove photos.{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="/event/{{ ev.id }}/gallery">See the gallery</a>{% endblock %}
+{% block content %}
+<section class="panel mb-3">
+  <h2 class="h6">Add photos</h2>
+  <form method="POST" action="/event/{{ ev.id }}/gallery/upload" enctype="multipart/form-data" class="row g-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-12 col-md-6"><label class="form-label small" for="g-photos">Photos (JPG or PNG, up to 30 at a time)</label><input class="form-control" id="g-photos" name="photos" type="file" accept="image/jpeg,image/png" multiple required></div>
+    <div class="col-12 col-md-4"><label class="form-label small" for="g-cap">Caption (optional)</label><input class="form-control" id="g-cap" name="caption" maxlength="200"></div>
+    <div class="col-12 col-md-2"><button class="btn btn-primary w-100" type="submit">Upload</button></div>
+  </form>
+</section>
+{% if takedowns %}
+<section class="panel mb-3" id="takedowns">
+  <h2 class="h6">Takedown requests</h2>
+  <ul class="list-unstyled mb-0">
+  {% for r in takedowns %}
+    <li class="border-bottom py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span>{% if r.photo.src %}<img src="{{ r.photo.src }}" alt="" width="56" class="rounded me-2">{% endif %}"{{ r.reason }}" <span class="text-muted small">· {{ r.email }}</span></span>
+      {% if r.status == 'pending' %}
+      <span class="d-flex gap-1">
+        <form method="POST" action="/gallery/takedown/{{ r.id }}/accept"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-danger" type="submit">Hide photo</button></form>
+        <form method="POST" action="/gallery/takedown/{{ r.id }}/decline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary" type="submit">Keep it</button></form>
+      </span>
+      {% else %}<span class="badge bg-secondary">{{ r.status|capitalize }}</span>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<section class="panel">
+  <h2 class="h6">Photos ({{ photos|length }})</h2>
+  {% if photos %}
+  <div class="row g-2">
+  {% for p in photos %}
+    <div class="col-6 col-md-3">
+      <img src="{{ p.src }}" alt="{{ p.caption or 'Event photo' }}" class="img-fluid rounded {{ 'opacity-50' if p.hidden }}">
+      <div class="small text-muted">{% if p.hidden %}Hidden after a takedown request{% elif p.evidence_file_id %}In the NAAC report{% endif %}</div>
+      <div class="d-flex gap-1 mt-1">
+        {% if not p.evidence_file_id and not p.hidden %}
+        <form method="POST" action="/gallery/{{ p.id }}/evidence"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary" type="submit">Use as NAAC evidence</button></form>
+        {% endif %}
+        <form method="POST" action="/gallery/{{ p.id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-link text-danger" type="submit" aria-label="Remove this photo"><i class="fas fa-trash" aria-hidden="true"></i></button></form>
+      </div>
+    </div>
+  {% endfor %}
+  </div>
+  {% else %}<p class="text-muted mb-0">No photos yet.</p>{% endif %}
+</section>
+{% endblock %}

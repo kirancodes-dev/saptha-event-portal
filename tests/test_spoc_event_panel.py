@@ -43,8 +43,8 @@ def panel(real_app):
             db.collection('events').document(event_id).update(fields)
         return event_id
 
-    def page():
-        return client.get('/spoc/dashboard').get_data(as_text=True)
+    def page(query=''):
+        return client.get('/spoc/dashboard' + query).get_data(as_text=True)
     return {'app': flask_app, 'db': db, 'client': client, 'event': event, 'page': page}
 
 
@@ -67,7 +67,7 @@ def test_the_top_row_links_to_registrations_and_the_card_follows_the_stage(panel
     live = p['event']()                                   # active, registration open
     yesterday = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
     over = p['event'](status='completed', date=yesterday, end_date=yesterday)
-    page = p['page']()
+    page = p['page']('?status=all')     # the list opens on events still to run; an ended one is under All (UPG-558)
 
     for event_id in (draft, live, over):
         top = _section(_panel(page, event_id), 'data-top-row')

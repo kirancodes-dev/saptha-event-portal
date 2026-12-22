@@ -194,10 +194,10 @@ MEASURE = """() => {
 # login page's brand panel (static/css/global.css: .auth-info-panel)
 DESKTOP_ONLY = '.auth-info-panel'
 
-# Pages whose phone layout opens a panel with a tap (master/detail): what to tap
-# before comparing. The SPOC dashboard shows its event list first on a phone and
-# the overview after "Overview" (static/js/pages/spoc__dashboard.js).
-PHONE_TAP = {'/spoc/dashboard': '#tour-global-btn'}
+# Pages that open a second view with a tap: what to tap before comparing. The
+# SPOC console shows Home with its event list; tapping an event opens that
+# event's panel (UPG-560; it used to be a phone-only list/overview switch).
+PHONE_TAP = {'/spoc/dashboard': '.home-row-main'}
 
 
 def _measure(browser, html, path, width):

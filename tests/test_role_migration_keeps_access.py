@@ -133,10 +133,21 @@ def test_migrate_previews_first_and_the_superadmin_keeps_access_after_confirming
     assert spoc_client.get('/spoc/dashboard').status_code == 200
 
 
-def test_api_login_works_for_migrated_accounts(admin_app):
+def test_api_login_works_for_migrated_accounts(admin_app, monkeypatch):
     flask_app, db = admin_app
     migrated_admin = f"{_unique('ua-api')}@test.edu"
     _make(db, migrated_admin, 'UniversityAdmin')
+    # D-15 (owner, 2026-12-17): a Super Admin's API login takes an emailed code
+    # as its second step (UPG-512), so the test reads the code from the email.
+    import utils_email
+    mails = []
+    monkeypatch.setattr(utils_email, '_send', lambda to, subject, html, *a, **k: mails.append(html) or True)
     resp = flask_app.test_client().post('/api/v1/auth/login', json={
         'email': migrated_admin, 'password': PASSWORD, 'role': 'SuperAdmin'})
     assert resp.status_code == 200, resp.data
+    import re
+    code = re.search(r'>(\d{6})<', mails[-1]).group(1)
+    resp = flask_app.test_client().post('/api/v1/auth/login/code', json={
+        'challenge': resp.get_json()['data']['challenge'], 'code': code})
+    assert resp.status_code == 200, resp.data
+    assert resp.get_json()['data']['user']['role'] == 'SuperAdmin'

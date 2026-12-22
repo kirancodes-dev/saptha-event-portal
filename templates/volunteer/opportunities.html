@@ -1,0 +1,35 @@
+{% extends "base_classic.html" %}
+{#- Volunteer shifts students can apply for, and their own (UPG-167) -#}
+{% block title %}Volunteer{% endblock %}
+{% block page_sub %}Help run an event. Pick a shift, apply, and the organiser will confirm. Attended shifts add hours to your ledger.{% endblock %}
+{% block content %}
+{% if mine %}
+<section class="panel mb-3" id="my-shifts">
+  <h2 class="h6">My shifts</h2>
+  <ul class="list-unstyled mb-0">
+  {% for a in mine %}
+    <li class="border-bottom py-2 d-flex justify-content-between flex-wrap gap-2">
+      <span><strong>{{ a.shift.role or 'Shift' }}</strong> · {{ a.event.title or 'Event' }}
+        <span class="text-muted small">· {{ (a.shift.start or '')|replace('T', ' ') }} to {{ (a.shift.end or '')[11:] }}{% if a.shift.place %} · {{ a.shift.place }}{% endif %}</span></span>
+      <span class="badge bg-{{ {'approved': 'success', 'pending': 'secondary', 'rejected': 'danger'}.get(a.status, 'secondary') }}">{{ {'approved': 'Confirmed', 'pending': 'Waiting', 'rejected': 'Declined'}.get(a.status, a.status) }}{% if a.attended %} · attended{% endif %}</span>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<section class="panel">
+  <h2 class="h6">Open shifts</h2>
+  {% if rows %}
+  <ul class="list-unstyled mb-0">
+  {% for r in rows %}
+    <li class="border-bottom py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span><strong>{{ r.shift.role }}</strong> · {{ r.ev.title }}
+        <span class="text-muted small">· {{ (r.shift.start or '')|replace('T', ' ') }} to {{ (r.shift.end or '')[11:] }} ({{ r.hours }} h){% if r.shift.place %} · {{ r.shift.place }}{% endif %} · {{ r.open }} place{{ '' if r.open == 1 else 's' }} left</span></span>
+      {% if r.shift.id in applied %}<span class="badge bg-secondary">Applied</span>{% else %}
+      <form method="POST" action="/volunteer/apply/{{ r.shift.id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-primary" type="submit">Apply</button></form>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+  {% else %}<p class="text-muted mb-0">No open shifts right now.</p>{% endif %}
+</section>
+{% endblock %}

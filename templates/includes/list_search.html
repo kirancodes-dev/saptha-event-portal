@@ -1,15 +1,16 @@
 {# Search box for a paginated list (UPG-19). Needs `page` (utils_pagination.Page);
    optional `search_label`, and `search_anchor`: the part of the page to come
    back to after Search or Clear (UPG-234). Other filters in the URL are kept
-   as hidden fields. #}
+   as hidden fields. static/js/live-filter.js makes it filter as you type
+   (UPG-529): the button is hidden then and stays for browsers without JS. #}
 {% set _anchor = ('#' ~ search_anchor) if search_anchor else '' %}
-<form method="get" action="{{ request.path }}{{ _anchor }}" class="d-flex gap-2 flex-wrap align-items-end mb-3" role="search">
+<form method="get" action="{{ request.path }}{{ _anchor }}" class="list-search d-flex gap-2 flex-wrap align-items-end mb-3" role="search" data-live-search>
     {% for k, v in page.args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
     {% if page.per_page != 25 %}<input type="hidden" name="per_page" value="{{ page.per_page }}">{% endif %}
     <div>
         <label for="list-search-q" class="form-label mb-1">{{ search_label or 'Search by name, email or USN' }}</label>
-        <input type="search" id="list-search-q" name="q" value="{{ page.q }}" class="form-control" autocomplete="off">
+        <input type="search" id="list-search-q" name="q" value="{{ page.q }}" class="form-control" autocomplete="off" placeholder="Start typing, e.g. KIR" enterkeyhint="search">
     </div>
-    <button type="submit" class="btn btn-outline-primary">Search</button>
+    <button type="submit" class="btn btn-outline-primary list-search__go">Search</button>
     {% if page.q %}<a href="{{ request.path }}{% if page.args %}?{{ page.args|urlencode }}{% endif %}{{ _anchor }}" class="btn btn-link">Clear</a>{% endif %}
 </form>

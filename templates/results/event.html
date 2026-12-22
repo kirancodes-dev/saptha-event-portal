@@ -1,0 +1,24 @@
+{% extends "base_classic.html" %}
+{#- One event's results (UPG-501) -#}
+{% set app_back = ('/results', 'All results') %}
+{% block title %}Results: {{ ev.title }}{% endblock %}
+{% block page_sub %}{{ ev.category }}{% if ev.category and (ev.end_date or ev.date) %} · {% endif %}{{ ev.end_date or ev.date }}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-primary" href="/event/{{ ev.id }}"><i class="fas fa-circle-info" aria-hidden="true"></i> Event page</a>{% endblock %}
+{% block content %}
+<section class="panel">
+  {% if rows %}
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th scope="col">Rank</th><th scope="col">Name</th>{% if rows|selectattr('lead')|list %}<th scope="col">Team lead</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for w in rows %}
+        <tr><td><strong>{{ w.rank }}</strong></td><td>{{ w.name }}</td>{% if rows|selectattr('lead')|list %}<td>{{ w.lead }}</td>{% endif %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="mb-0 text-muted">The results are published, but no ranks were given for this event.</p>
+  {% endif %}
+</section>
+{% endblock %}

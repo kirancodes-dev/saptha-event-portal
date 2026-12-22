@@ -10,6 +10,29 @@ from flask import request, session, g
 # ---------------------------------------------------------------------------
 SUPPORTED_LOCALES: Dict[str, Dict[str, str]] = {
     'en': {'name': 'English',  'native': 'English',  'dir': 'ltr', 'flag': '🇬🇧'},
+    # Kannada and Hindi for the student journey (UPG-173); event content stays
+    # in the organiser's own language.
+    'kn': {'name': 'Kannada',  'native': 'ಕನ್ನಡ',    'dir': 'ltr', 'flag': ''},
+    'hi': {'name': 'Hindi',    'native': 'हिन्दी',    'dir': 'ltr', 'flag': ''},
+}
+
+# The templates of the student journey: every _t() key they use must exist in
+# every language (tests/test_languages.py).
+STUDENT_JOURNEY_TEMPLATES = (
+    'public/registration_form.html',
+    'public/event_details.html',
+    'participant/ticket.html',
+    'includes/site_footer.html',
+)
+
+# The registration form's own fields keep their English label unless the
+# organiser changed it; these are shown in the visitor's language.
+CORE_FIELD_KEYS = {
+    ('full_name', 'Full Name'): 'field_full_name',
+    ('email', 'Email Address'): 'field_email',
+    ('phone', 'Phone Number'): 'field_phone',
+    ('usn', 'USN / Roll Number'): 'field_usn',
+    ('team_name', 'Team Name'): 'field_team_name',
 }
 
 DEFAULT_LOCALE = 'en'
@@ -51,8 +74,30 @@ def t(key: str, locale: Optional[str] = None) -> str:
 # ---------------------------------------------------------------------------
 # Jinja2 helpers  — call  init_i18n(app)  once at startup
 # ---------------------------------------------------------------------------
+def field_label(field: Dict[str, Any], locale: Optional[str] = None) -> str:
+    """A registration field's label in the visitor's language, when it is
+    one of the form's own fields and the organiser kept its English label."""
+    label = str((field or {}).get('label') or '')
+    key = CORE_FIELD_KEYS.get((str((field or {}).get('id') or ''), label))
+    return t(key, locale) if key else label
+
+
 def init_i18n(app: Any) -> None:
     """Register i18n helpers on a Flask app."""
+    from flask import redirect
+
+    @app.route('/lang/<code>')
+    def pick_language(code: str):
+        """Remember the visitor's language and go back to the page (UPG-173)."""
+        nxt = request.args.get('next') or '/'
+        if not nxt.startswith('/') or nxt.startswith('//') or '\\' in nxt:
+            nxt = '/'   # only a page on this site
+        resp = redirect(nxt)
+        if code in SUPPORTED_LOCALES:
+            session['locale'] = code
+            resp.set_cookie('locale', code, max_age=365 * 24 * 3600, samesite='Lax',
+                            secure=request.is_secure, httponly=True)
+        return resp
 
     @app.before_request
     def _set_locale() -> None:
@@ -67,6 +112,7 @@ def init_i18n(app: Any) -> None:
             'locale_dir': getattr(g, 'locale_dir', 'ltr'),
             'supported_locales': SUPPORTED_LOCALES,
             '_t': lambda key: t(key, getattr(g, 'locale', DEFAULT_LOCALE)),
+            '_label': lambda field: field_label(field, getattr(g, 'locale', DEFAULT_LOCALE)),
             'translations': getattr(g, 'translations', TRANSLATIONS[DEFAULT_LOCALE]),
         }
 
@@ -140,6 +186,47 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         'dashboard_events':        'My Events',
         'dashboard_registrations': 'Registrations',
         'dashboard_analytics':     'Analytics',
+
+        # Student journey (UPG-173)
+        'lang_label': 'Language',
+        'reg_back': 'Back',
+        'reg_already_title': "You're already registered",
+        'reg_view_tickets': 'View my tickets',
+        'reg_date': 'Date',
+        'reg_venue': 'Venue',
+        'reg_entry_fee': 'Entry fee',
+        'reg_team_size': 'Team size',
+        'reg_people': 'people',
+        'reg_register_by': 'Register by',
+        'reg_privacy_note': 'Your details are used only to run this event.',
+        'reg_form_title': 'Registration Form',
+        'reg_required_note': 'Indicates a required question',
+        'reg_participant_details': 'Participant details',
+        'reg_participant_hint': 'Exactly as they should appear on your ticket and certificate.',
+        'reg_ticket': 'Ticket',
+        'reg_details': 'Registration details',
+        'reg_team': 'Team',
+        'reg_stay': 'Accommodation',
+        'reg_stay_needed': 'I need a place to stay',
+        'reg_declaration': 'Declaration',
+        'reg_consent': 'I have read the {link} and agree that SapthaEvent uses my details to run this event.',
+        'reg_privacy_notice': 'privacy notice',
+        'reg_whatsapp': 'Send me updates about this event on WhatsApp (reply STOP any time to stop).',
+        'reg_check_note': 'Check your details before you submit; your ticket is emailed to you.',
+        'reg_submit_free': 'Register now — free',
+        'reg_submit_waitlist': 'Join the waitlist (event is full)',
+        'reg_submit_pay': 'Continue to payment',
+        'field_full_name': 'Full Name',
+        'field_email': 'Email Address',
+        'field_phone': 'Phone Number',
+        'field_usn': 'USN / Roll Number',
+        'field_team_name': 'Team Name',
+        'ev_reg_fee': 'Registration fee',
+        'ev_already': 'Already registered',
+        'ticket_stay': 'Stay',
+        'ticket_room': 'room',
+        'footer_privacy': 'Privacy notice',
+        'footer_terms': 'Terms',
     },
 
     # ── Hindi ─────────────────────────────────────────────────────────────
@@ -206,6 +293,47 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         'dashboard_events':        'मेरे कार्यक्रम',
         'dashboard_registrations': 'पंजीकरण',
         'dashboard_analytics':     'विश्लेषण',
+
+        # Student journey (UPG-173)
+        'lang_label': 'भाषा',
+        'reg_back': 'वापस',
+        'reg_already_title': 'आप पहले से पंजीकृत हैं',
+        'reg_view_tickets': 'मेरे टिकट देखें',
+        'reg_date': 'तारीख',
+        'reg_venue': 'स्थान',
+        'reg_entry_fee': 'प्रवेश शुल्क',
+        'reg_team_size': 'टीम का आकार',
+        'reg_people': 'लोग',
+        'reg_register_by': 'पंजीकरण की अंतिम तिथि',
+        'reg_privacy_note': 'आपकी जानकारी केवल इस कार्यक्रम को चलाने के लिए उपयोग की जाती है।',
+        'reg_form_title': 'पंजीकरण फ़ॉर्म',
+        'reg_required_note': 'अनिवार्य प्रश्न',
+        'reg_participant_details': 'प्रतिभागी का विवरण',
+        'reg_participant_hint': 'ठीक वैसे ही लिखें जैसे आपके टिकट और प्रमाणपत्र पर होना चाहिए।',
+        'reg_ticket': 'टिकट',
+        'reg_details': 'पंजीकरण विवरण',
+        'reg_team': 'टीम',
+        'reg_stay': 'आवास',
+        'reg_stay_needed': 'मुझे ठहरने की जगह चाहिए',
+        'reg_declaration': 'घोषणा',
+        'reg_consent': 'मैंने {link} पढ़ ली है और सहमत हूँ कि सप्तइवेंट इस कार्यक्रम को चलाने के लिए मेरी जानकारी का उपयोग करे।',
+        'reg_privacy_notice': 'गोपनीयता सूचना',
+        'reg_whatsapp': 'इस कार्यक्रम की जानकारी मुझे व्हाट्सऐप पर भेजें (बंद करने के लिए कभी भी STOP लिखकर जवाब दें)।',
+        'reg_check_note': 'जमा करने से पहले अपना विवरण जाँच लें; आपका टिकट ईमेल से भेजा जाएगा।',
+        'reg_submit_free': 'अभी पंजीकरण करें — निःशुल्क',
+        'reg_submit_waitlist': 'प्रतीक्षा सूची में शामिल हों (कार्यक्रम भर गया है)',
+        'reg_submit_pay': 'भुगतान के लिए आगे बढ़ें',
+        'field_full_name': 'पूरा नाम',
+        'field_email': 'ईमेल पता',
+        'field_phone': 'फ़ोन नंबर',
+        'field_usn': 'USN / रोल नंबर',
+        'field_team_name': 'टीम का नाम',
+        'ev_reg_fee': 'पंजीकरण शुल्क',
+        'ev_already': 'पहले से पंजीकृत',
+        'ticket_stay': 'ठहराव',
+        'ticket_room': 'कमरा',
+        'footer_privacy': 'गोपनीयता सूचना',
+        'footer_terms': 'नियम',
     },
 
     # ── Kannada ───────────────────────────────────────────────────────────
@@ -272,5 +400,46 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         'dashboard_events':        'ನನ್ನ ಕಾರ್ಯಕ್ರಮಗಳು',
         'dashboard_registrations': 'ನೋಂದಣಿಗಳು',
         'dashboard_analytics':     'ವಿಶ್ಲೇಷಣೆ',
+
+        # Student journey (UPG-173)
+        'lang_label': 'ಭಾಷೆ',
+        'reg_back': 'ಹಿಂದೆ',
+        'reg_already_title': 'ನೀವು ಈಗಾಗಲೇ ನೋಂದಾಯಿಸಿದ್ದೀರಿ',
+        'reg_view_tickets': 'ನನ್ನ ಟಿಕೆಟ್\u200cಗಳನ್ನು ನೋಡಿ',
+        'reg_date': 'ದಿನಾಂಕ',
+        'reg_venue': 'ಸ್ಥಳ',
+        'reg_entry_fee': 'ಪ್ರವೇಶ ಶುಲ್ಕ',
+        'reg_team_size': 'ತಂಡದ ಗಾತ್ರ',
+        'reg_people': 'ಜನರು',
+        'reg_register_by': 'ನೋಂದಣಿಯ ಕೊನೆಯ ದಿನ',
+        'reg_privacy_note': 'ನಿಮ್ಮ ವಿವರಗಳನ್ನು ಈ ಕಾರ್ಯಕ್ರಮ ನಡೆಸಲು ಮಾತ್ರ ಬಳಸಲಾಗುತ್ತದೆ.',
+        'reg_form_title': 'ನೋಂದಣಿ ಅರ್ಜಿ',
+        'reg_required_note': 'ಕಡ್ಡಾಯ ಪ್ರಶ್ನೆ',
+        'reg_participant_details': 'ಭಾಗವಹಿಸುವವರ ವಿವರಗಳು',
+        'reg_participant_hint': 'ನಿಮ್ಮ ಟಿಕೆಟ್ ಮತ್ತು ಪ್ರಮಾಣಪತ್ರದಲ್ಲಿ ಇರಬೇಕಾದಂತೆಯೇ ಬರೆಯಿರಿ.',
+        'reg_ticket': 'ಟಿಕೆಟ್',
+        'reg_details': 'ನೋಂದಣಿ ವಿವರಗಳು',
+        'reg_team': 'ತಂಡ',
+        'reg_stay': 'ವಸತಿ',
+        'reg_stay_needed': 'ನನಗೆ ತಂಗಲು ಸ್ಥಳ ಬೇಕು',
+        'reg_declaration': 'ಘೋಷಣೆ',
+        'reg_consent': 'ನಾನು {link} ಓದಿದ್ದೇನೆ ಮತ್ತು ಈ ಕಾರ್ಯಕ್ರಮ ನಡೆಸಲು ಸಪ್ತಇವೆಂಟ್ ನನ್ನ ವಿವರಗಳನ್ನು ಬಳಸುವುದಕ್ಕೆ ಒಪ್ಪುತ್ತೇನೆ.',
+        'reg_privacy_notice': 'ಗೌಪ್ಯತಾ ಸೂಚನೆಯನ್ನು',
+        'reg_whatsapp': 'ಈ ಕಾರ್ಯಕ್ರಮದ ಮಾಹಿತಿಯನ್ನು ನನಗೆ ವಾಟ್ಸಾಪ್\u200cನಲ್ಲಿ ಕಳುಹಿಸಿ (ನಿಲ್ಲಿಸಲು ಯಾವಾಗ ಬೇಕಾದರೂ STOP ಎಂದು ಉತ್ತರಿಸಿ).',
+        'reg_check_note': 'ಸಲ್ಲಿಸುವ ಮೊದಲು ನಿಮ್ಮ ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ; ನಿಮ್ಮ ಟಿಕೆಟ್ ಇಮೇಲ್\u200cನಲ್ಲಿ ಬರುತ್ತದೆ.',
+        'reg_submit_free': 'ಈಗ ನೋಂದಾಯಿಸಿ — ಉಚಿತ',
+        'reg_submit_waitlist': 'ಕಾಯುವ ಪಟ್ಟಿಗೆ ಸೇರಿ (ಕಾರ್ಯಕ್ರಮ ಭರ್ತಿಯಾಗಿದೆ)',
+        'reg_submit_pay': 'ಪಾವತಿಗೆ ಮುಂದುವರಿಯಿರಿ',
+        'field_full_name': 'ಪೂರ್ಣ ಹೆಸರು',
+        'field_email': 'ಇಮೇಲ್ ವಿಳಾಸ',
+        'field_phone': 'ದೂರವಾಣಿ ಸಂಖ್ಯೆ',
+        'field_usn': 'USN / ಕ್ರಮ ಸಂಖ್ಯೆ',
+        'field_team_name': 'ತಂಡದ ಹೆಸರು',
+        'ev_reg_fee': 'ನೋಂದಣಿ ಶುಲ್ಕ',
+        'ev_already': 'ಈಗಾಗಲೇ ನೋಂದಾಯಿಸಲಾಗಿದೆ',
+        'ticket_stay': 'ವಸತಿ',
+        'ticket_room': 'ಕೊಠಡಿ',
+        'footer_privacy': 'ಗೌಪ್ಯತಾ ಸೂಚನೆ',
+        'footer_terms': 'ನಿಯಮಗಳು',
     },
 }

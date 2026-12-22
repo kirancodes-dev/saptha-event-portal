@@ -6,7 +6,11 @@ flows with a caption on screen, and saves the video to demo/ as
 saptha-demo.webm (plus a phone-size clip, saptha-demo-phone.webm).
 
 Run it on a laptop where the app already runs on http://localhost:5001 with the
-showcase seed and the SEED_*_PASSWORD values set (see the user guide):
+showcase seed. The script signs everyone in with one password, so seed with the
+same value in SEED_STUDENT_PASSWORD, SEED_CLUBSPOC_PASSWORD,
+SEED_EVENTCOORDINATOR_PASSWORD, SEED_JUDGE_PASSWORD, SEED_SUPERADMIN_PASSWORD and
+SEED_VOLUNTEER_PASSWORD (any role left out gets a random password), and set
+MASTER_SECRET_KEY in .env for the admin scene (see the user guide):
 
     pip install playwright
     playwright install chromium
@@ -98,6 +102,19 @@ class Demo:
         self.p.wait_for_load_state('domcontentloaded')
         self.pause(1)
 
+    def menu(self, href, caption):
+        """Open the three-dot menu (UPG-501, UPG-528) if it's closed, then pick the item linking to `href`."""
+        p = self.p
+        link = p.locator(f'#side-menu a[href="{href}"]').first
+        if not link.is_visible():
+            p.locator('#side-menu-toggle').click()
+            self.pause(0.8)
+        self.say(caption)
+        self.pause(1.5)
+        link.click()
+        p.wait_for_load_state('domcontentloaded')
+        self.pause(1.5)
+
     def event_id(self, listing, title):
         """The id of the event titled `title`, from a listing page's links."""
         self.p.goto(self.base + listing, wait_until='domcontentloaded')
@@ -156,6 +173,14 @@ class Demo:
         self.pause(2)
         self.scroll(4)
         self.go('/certificates/mine', 'Certificates, each with the student\'s own name', 2)
+
+    def side_menu(self):
+        self.login('meera.reddy@snpsu.test', 'Student')
+        self.menu('/participant/transcript', 'Everything is in the three-dot menu: the transcript, one verified PDF')
+        self.menu('/volunteer', 'Volunteer shifts: apply, get approved, hours go to the record')
+        self.menu('/clubs', 'Clubs: join, see members and the club\'s events')
+        self.login('sports.spoc@snpsu.test', 'ClubSPOC')
+        self.menu('/spoc/budgets', 'The SPOC\'s menu: budgets, with expenses, bill files and sponsor money')
 
     def spoc_wizard(self):
         self.login('tech.spoc@snpsu.test', 'ClubSPOC')
@@ -234,6 +259,8 @@ class Demo:
         self.say('The admin: users and roles, every event, rooms, analytics')
         self.pause(3)
         self.scroll(4)
+        self.menu('/approvals', 'Approvals: each step in order, HOD, Dean, Principal')
+        self.menu('/admin/budgets', 'Budget against actual for every event')
 
 
 def main():
@@ -268,6 +295,7 @@ def main():
         d.scene('Home and the event pages', d.home)
         d.scene('A team registers for volleyball', d.register_team)
         d.scene('Student dashboard', d.student)
+        d.scene('The three-dot menu', d.side_menu)
         d.scene('SPOC creates an event', d.spoc_wizard)
         d.scene('Volleyball tournament', d.volleyball)
         d.scene('Cultural SPOC', d.cultural)

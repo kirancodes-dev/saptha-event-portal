@@ -355,6 +355,27 @@ def _sport_rosters():
 TYPES['sports_tournament']['sport_rosters'] = _sport_rosters()
 
 # Events made before UPG-73 used these keys
+# UPG-531: the tools an event uses are the SPOC's to pick. Each type is only a
+# preset: the wizard ticks its tools and the SPOC adds or removes any of them.
+# An event saved without a `features` list (made before this) keeps showing
+# the tools its type implies, as before.
+FEATURES = (
+    ('hackathon', 'Project submissions and judging', 'Teams send their work and judges score it'),
+    ('rounds', 'Rounds and scores', 'Prelims, finals and a leaderboard'),
+    ('sports', 'Fixtures and match scores', 'Brackets, leagues and live scores'),
+    ('cultural', 'Stage running order', 'Who performs when, with a score sheet'),
+    ('placement', 'Placement drive', 'Companies, their rounds and offers'),
+)
+FEATURE_KEYS = tuple(k for k, _, _ in FEATURES)
+
+
+def default_features(spec: Dict[str, Any]) -> List[str]:
+    """The tools a type's preset ticks in the wizard."""
+    from services_spoc_panel import kinds
+    shown = kinds({'event_type': spec['key'], 'category': spec.get('category')})
+    return [k for k in FEATURE_KEYS if shown.get(k)]
+
+
 LEGACY_TYPES = {'competition': 'custom', 'sports': 'sports_tournament', 'cultural': 'cultural_competition'}
 
 
@@ -445,7 +466,7 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
     if category not in CATEGORIES:
         errors.append('Choose one of the listed categories.')
     visibility = _clean(form.get('visibility'), 20) or 'Public'
-    if visibility not in ('Public', 'Private', 'Department'):
+    if visibility not in ('Public', 'Private', 'Department', 'Members'):   # Members: club members only (UPG-182)
         visibility = 'Public'
 
     # When
@@ -700,6 +721,8 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
     data['competitive'] = competitive
     if deadline and deadline < today and not spec['fest']:
         warnings.append('Registration has already closed (the last date to register has passed).')
+    if form.get('features_set'):   # the wizard sent its tool checkboxes (UPG-531)
+        data['features'] = [k for k in FEATURE_KEYS if k in getlist('features')]
     return data, errors, warnings
 
 
@@ -726,15 +749,24 @@ def id_variants(event_id) -> List[str]:
 LISTED_STATUSES = ('active', 'published', 'registration_open', 'registration_closed', 'in_progress')
 
 
-def is_listed(event: dict, *, viewer_dept: str = '', is_admin: bool = False) -> bool:
+def is_listed(event: dict, *, viewer_dept: str = '', is_admin: bool = False, viewer_clubs=None) -> bool:
     """Whether an event appears in public listings: published, not private,
-    and department-only events only for that department (or admins)."""
+    department-only events only for that department, and club members-only
+    events only for the club's members (or admins)."""
     status = str(event.get('status') or 'active').strip().lower()
     if status not in LISTED_STATUSES:
         return False
     visibility = str(event.get('visibility') or 'Public').strip().lower()
     if visibility == 'private':
         return False
+    # Club members only (UPG-182): the club's members and its coordinator
+    if visibility in ('members', 'members_only', 'club_members'):
+        if is_admin:
+            return True
+        if viewer_clubs is None:
+            import services_clubs
+            viewer_clubs = services_clubs.viewer_clubs()
+        return str(event.get('org_unit_id') or '') in {str(c) for c in viewer_clubs}
     if visibility in ('department', 'department_only') or event.get('department_only') is True:
         if is_admin:
             return True
@@ -758,6 +790,7 @@ def form_values(event: dict) -> Dict[str, Any]:
     placement = ev.get('placement') or {}
     values: Dict[str, Any] = {
         'event_type': spec['key'],
+        'features': ev.get('features') if isinstance(ev.get('features'), list) else default_features(spec),  # UPG-531
         'title': ev.get('title', ''), 'category': ev.get('category', spec['category']),
         'visibility': ev.get('visibility', 'Public'), 'description': ev.get('description', ''),
         'rules': ev.get('rules', ''), 'banner_url': ev.get('banner_url', ''),
@@ -827,8 +860,19 @@ def apply_preset(event_data: Dict[str, Any], spec: Dict[str, Any]) -> List[Dict[
         if preset.get(key):
             event_data[key] = preset[key]
     if preset.get('form_config') and not spec.get('fest'):
-        return BASE_FORM_FIELDS + [dict(f, id=f.get('id') or f.get('field_name')) for f in preset['form_config']]
+        return BASE_FORM_FIELDS + [dict(f, id=f.get('id') or f.get('field_name'))
+                                   for f in preset['form_config'] if _fits(spec, f)]
     return []
+
+
+# Questions about a team or squad: never asked at an individual event, such as
+# athletics on the team-sports preset (UPG-514)
+TEAM_ONLY_FIELDS = {'team_name', 'captain_contact', 'squad_size', 'player_roster_names'}
+
+
+def _fits(spec: Dict[str, Any], field: Dict[str, Any]) -> bool:
+    fid = str(field.get('id') or field.get('field_name') or '')
+    return not (spec.get('participation') == 'Individual' and fid in TEAM_ONLY_FIELDS)
 
 
 # Asked anyway: name and email always, phone and USN as step 6's own rows, the team name by the team section
@@ -845,7 +889,7 @@ def suggested_questions(spec: Dict[str, Any]) -> List[Dict[str, Any]]:
     out = []
     for f in preset.get('form_config') or []:
         fid = str(f.get('id') or f.get('field_name') or '')
-        if not fid or fid in _NOT_SUGGESTED or not f.get('label'):
+        if not fid or fid in _NOT_SUGGESTED or not f.get('label') or not _fits(spec, f):
             continue
         ftype = f.get('type') or 'text'
         if ftype == 'checkbox' and f.get('options'):

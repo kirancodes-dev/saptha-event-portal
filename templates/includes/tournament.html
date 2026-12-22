@@ -1,34 +1,51 @@
-{#- The public tournament section (UPG-13; sports, sets, live scores, groups and podium: UPG-589 to UPG-592). -#}
-{% from "includes/_tournament_macros.html" import standings, match_card, team %}
+{#- The public tournament section, for any sport (UPG-13; kabaddi UPG-350; sets,
+    groups, live scores and the podium UPG-589 to UPG-592; one template UPG-567). -#}
+{% from "includes/_tournament_macros.html" import standings, team %}
 {% set t = event.get('tournament') if event else t %}
+{#- Kabaddi words: a tie, score difference, points scored (UPG-350) #}
+{% set kabaddi = (t.sport or '')|lower == 'kabaddi' if t else false %}
+{% set stage_names = {'final': 'Final', 'semi': 'Semi-final', 'third': 'Third place', 'qualifier1': 'Qualifier 1', 'eliminator': 'Eliminator', 'qualifier2': 'Qualifier 2'} %}
+{% set format_names = {'knockout': 'Knockout', 'league': 'League', 'league_knockout': 'League then knockout', 'groups': 'Groups then knockout'} %}
+{#- The sport's rules (services_sport_rules): sets, cricket's innings, or one score a side #}
+{% set rules = (t.rules or {}) if t else {} %}
+{% set by_sets = rules.kind == 'sets' %}
+{% set cricket = rules.scoring == 'cricket' %}
+{% set sport_name = (rules.name or t.sport or '') if t else '' %}
+{% set key = table_key(t) if t else {} %}
+{#- Pools, logos, M-01 numbers (UPG-381, UPG-385, UPG-386) #}
+{% set pool_tables = pool_tables if pool_tables is defined and pool_tables else [] %}
+{% set logos = logos if logos is defined and logos else {} %}
+{#- The fixtures page's pool choice (UPG-407): one pool's table and its matches #}
+{% set pool_view = pool_view if pool_view is defined and pool_view else '' %}
+{% set pool_tables = pool_tables|selectattr(0, 'equalto', pool_view)|list if pool_view else pool_tables %}
 {% if t %}
-{% set kind = (t.rules or {}).get('kind') or 'goals' %}
-{% set sport_name = (t.rules or {}).get('name') %}
-{% set all_matches = t.matches or [] %}
-{% set live_now = all_matches|selectattr('status', 'equalto', 'live')|list %}
 <div class="tournament-section">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-        <h2 class="h5 mb-0"><i class="fas fa-trophy me-2 text-gold" aria-hidden="true"></i>{% if sport_name and t.sport != 'other' %}{{ sport_name }} · {% endif %}{{ {'knockout': 'Knockout', 'league': 'League', 'groups': 'League then knockout'}.get(t.format, t.format|title) }}</h2>
+        <h2 class="h5 mb-0"><i class="fas fa-trophy me-2 text-gold" aria-hidden="true"></i>{% if sport_name and t.sport != 'other' or rules.name and rules.name != 'Other sport' %}{{ sport_name }} · {% endif %}{{ sports.format_name(t) if sports is defined else format_names.get(t.format, t.format|title) }}</h2>
         {% if champion %}
         <span class="se-badge se-badge--gold se-badge--plain"><i class="fas fa-trophy" aria-hidden="true"></i> Champion: {{ names.get(champion, champion) if names else champion }}</span>
         {% endif %}
     </div>
 
-    {% if kind == 'sets' and t.rules %}
-    <p class="small text-muted mb-3">Best of {{ t.rules.best_of }} sets · sets to {{ t.rules.set_points }}{% if t.rules.best_of > 1 %}, deciding set to {{ t.rules.decider_points }}{% endif %} · win by {{ t.rules.win_by }}{% if t.rules.cap %} · cap {{ t.rules.cap }}{% endif %}{% if t.rules.points_system == 'fivb' %} · table: 3 points for a 3-0 or 3-1 win (2-0 in a best of 3), 2 for a win in the deciding set, 1 for a loss in it{% endif %}</p>
+    {% if by_sets %}
+    <p class="small text-muted mb-3">Best of {{ rules.best_of }} sets · sets to {{ rules.set_points }}{% if rules.best_of > 1 %}, deciding set to {{ rules.decider_points }}{% endif %} · win by {{ rules.win_by }}{% if rules.cap %} · cap {{ rules.cap }}{% endif %}{% if rules.points_system == 'fivb' %} · table: 3 points for a 3-0 or 3-1 win (2-0 in a best of 3), 2 for a win in the deciding set, 1 for a loss in it{% endif %}</p>
+    {% elif cricket %}
+    <p class="small text-muted mb-3">{{ rules.overs }} overs a side · all out at {{ rules.wickets }} wickets</p>
     {% endif %}
 
-    {% if live_now %}
-    <div class="mb-4">
+    {#- Matches being scored now; kabaddi's live boards are on the fixtures page (UPG-592) #}
+    {% set on_now = (t.matches or [])|selectattr('status', 'equalto', 'live')|list %}
+    {% if on_now %}
+    <div class="mb-4" data-on-now>
         <h3 class="eyebrow mb-2"><span class="match-live">Live now</span></h3>
         <div class="row g-2">
-            {% for m in live_now %}<div class="col-md-6 col-12">{{ match_card(m, names) }}</div>{% endfor %}
+            {% for m in on_now %}<div class="col-md-6 col-12">{% include "includes/match_card.html" %}</div>{% endfor %}
         </div>
     </div>
     {% endif %}
 
-    {% if podium and podium.first and (podium.second or podium.third) %}
-    <div class="mb-4">
+    {% if podium is defined and podium and podium.first and (podium.second or podium.third) %}
+    <div class="mb-4" data-podium>
         <h3 class="eyebrow mb-2">Podium</h3>
         <div class="podium">
             <div class="podium__place"><span class="small text-muted">Winner</span><strong>{{ team(podium.first, names) }}</strong></div>
@@ -38,44 +55,81 @@
     </div>
     {% endif %}
 
-    {% if t.format == 'league' and table %}
-    <div class="mb-4">
-        <h3 class="eyebrow mb-2">Points table</h3>
-        {{ standings(table, kind, 'Points table') }}
-    </div>
-    {% endif %}
-
-    {% if group_tables %}
+    {% if group_tables is defined and group_tables %}
     <div class="mb-4">
         <h3 class="eyebrow mb-2">Group tables</h3>
         <p class="small text-muted">The top {{ t.advance or 2 }} of each group go through to the knockout.</p>
         {% for letter, rows in group_tables %}
-        <h4 class="h6 mt-3">Group {{ letter }}</h4>
-        {{ standings(rows, kind, 'Group ' ~ letter) }}
+        <h4 class="h6 mt-3" data-group-table="{{ letter }}">Group {{ letter }}</h4>
+        {{ standings(rows, rules.kind, 'Group ' ~ letter, logos, key.diff, t.advance or 2) }}
         {% endfor %}
+        {% include "includes/table_key.html" %}
     </div>
     {% endif %}
 
-    {% if all_matches %}
-    {% set ko = all_matches|selectattr('stage', 'equalto', 'knockout')|list %}
-    {% set early = all_matches|rejectattr('stage', 'equalto', 'knockout')|list if t.format != 'knockout' else [] %}
-    {% if t.format == 'knockout' %}{% set ko = all_matches %}{% endif %}
-    {% if early %}
-    <div class="mb-3">
-        <h3 class="eyebrow mb-2">{% if t.format == 'groups' %}Group matches{% else %}Fixtures &amp; results{% endif %}</h3>
-        <div class="row g-2">
-            {% for m in early %}<div class="col-md-6 col-12">{{ match_card(m, names) }}</div>{% endfor %}
+    {% if t.format in ('league', 'league_knockout') and (table or pool_tables) %}
+    {% for pool, rows in (pool_tables or [(None, table)]) %}
+    <div class="mb-4"{% if pool %} data-pool-table="{{ pool }}"{% endif %}>
+        <h3 class="eyebrow mb-2">{% if pool %}Pool {{ pool }}{% else %}Points table{% endif %}</h3>
+        {% if by_sets or cricket %}
+        {{ standings(rows, rules.kind, ('Pool ' ~ pool) if pool else 'Points table', logos, key.diff, 2 if pool and t.format == 'league_knockout' else 0) }}
+        {% else %}
+        <div class="table-responsive">
+            <table class="table table-striped align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th style="width:40px;">#</th>
+                        <th>Team</th>
+                        <th style="width:45px;">P</th>
+                        <th style="width:45px;">W</th>
+                        <th style="width:45px;"><abbr title="{{ 'Tied' if kabaddi else 'Drawn' }}">{{ 'T' if kabaddi else 'D' }}</abbr></th>
+                        <th style="width:45px;">L</th>
+                        <th style="width:50px;"><abbr title="{{ key.diff_name|capitalize }}">{{ key.diff }}</abbr></th>
+                        <th style="width:55px;">Pts</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    {#- The top two of each pool go to the semi-finals (UPG-393) #}
+                    <tr{% if pool and t.format == 'league_knockout' and loop.index <= 2 %} class="pool-row--through" title="In the semi-finals if the league ended now"{% endif %}>
+                        <td>{{ loop.index }}</td>
+                        <td>{% if logos.get(row.id) %}<img src="{{ logos[row.id] }}" alt="" class="team-logo me-1" width="24" height="24">{% endif %}<strong>{{ row.name }}</strong></td>
+                        <td>{{ row.played }}</td>
+                        <td>{{ row.won }}</td>
+                        <td>{{ row.drawn }}</td>
+                        <td>{{ row.lost }}</td>
+                        <td>{{ row.for - row.against }}</td>
+                        <td><strong class="text-primary">{{ row.points }}</strong></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
+        {% endif %}
     </div>
+    {% endfor %}
+    {% include "includes/table_key.html" %}
     {% endif %}
-    {% if ko %}
-    <div id="knockout-public">
-        <h3 class="eyebrow mb-2">{% if t.format == 'groups' %}Knockout{% else %}Fixtures &amp; results{% endif %}</h3>
+
+    {% if bracket is defined and bracket %}{% include "includes/bracket.html" %}{% endif %}
+
+    {% if t.matches %}
+    {#- Groups first, then the knockout drawn from them (UPG-591) #}
+    {% set grouped = t.format == 'groups' %}
+    {% set drawn = t.matches|selectattr('stage', 'equalto', 'knockout')|list if grouped else [] %}
+    {% for title, anchor, matches in ([('Group matches', 'group-matches', t.matches|selectattr('stage', 'equalto', 'group')|list), ('Knockout', 'knockout-public', drawn)] if grouped else [('Fixtures & results', 'knockout-public' if t.format == 'knockout' else 'fixtures-public', t.matches)]) if matches %}
+    <div id="{{ anchor }}"{% if not loop.last %} class="mb-3"{% endif %}>
+        <h3 class="eyebrow mb-2">{{ title }}</h3>
         <div class="row g-2">
-            {% for m in ko %}<div class="col-md-6 col-12">{{ match_card(m, names) }}</div>{% endfor %}
+            {% for m in matches if not pool_view or m.pool == pool_view or m.cross or m.stage in stage_names %}
+            <div class="col-md-6 col-12" data-match-card="{{ m.id }}">
+                {% include "includes/match_card.html" %}
+            </div>
+            {% endfor %}
         </div>
     </div>
-    {% elif t.format == 'groups' %}
+    {% endfor %}
+    {% if grouped and not drawn %}
     <p class="small text-muted mb-0">The knockout is drawn once every group match is played.</p>
     {% endif %}
     {% endif %}

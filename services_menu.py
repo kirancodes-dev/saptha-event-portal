@@ -24,7 +24,7 @@ def _i(href, icon, label, detail):
 _DISCOVER = {'title': 'Discover', 'items': [
     _i('/events', 'fa-compass', 'Events', 'Everything open for registration'),
     _i('/calendar', 'fa-calendar-alt', 'Calendar', 'Events by date, add them to your calendar'),
-    _i('/results', 'fa-trophy', 'Results', 'Winners of finished events'),
+    _i('/results', 'fa-trophy', 'Past results', 'Winners of finished events'),
     _i('/clubs', 'fa-people-group', 'Clubs', 'Club pages, members and how to join'),
 ]}
 
@@ -43,7 +43,7 @@ def _guest():
             _i('/events', 'fa-compass', 'Events', 'Everything open for registration'),
             _i('/open-events', 'fa-globe', 'Open events', 'Events outside students can join'),
             _i('/calendar', 'fa-calendar-alt', 'Calendar', 'Events by date'),
-            _i('/results', 'fa-trophy', 'Results', 'Winners of finished events'),
+            _i('/results', 'fa-trophy', 'Past results', 'Winners of finished events'),
             _i('/clubs', 'fa-people-group', 'Clubs', 'Club pages and how to join'),
         ]},
         {'title': 'Account', 'items': [
@@ -133,13 +133,14 @@ def _admin():
         {'title': 'Overview', 'items': [
             _i('/admin/dashboard', 'fa-th-large', 'Admin home', 'What needs attention today'),
             _i('/admin/analytics', 'fa-chart-line', 'Analytics', 'Figures across all events, with exports'),
+            _i('/reports/events', 'fa-table-list', 'Event summary report', 'One line per event, with downloads'),
             _i('/admin/report', 'fa-file-alt', 'A4 report', 'The printable summary report'),
         ]},
         {'title': 'Events', 'items': [
             _i('/admin/events', 'fa-calendar-check', 'All events', 'Every event, by status'),
             _APPROVALS,
             _i('/admin/registrations', 'fa-ticket', 'Registrations', 'Every registration, searchable'),
-            _i('/results', 'fa-trophy', 'Results', 'Winners of finished events'),
+            _i('/results', 'fa-trophy', 'Past results', 'Winners of finished events'),
         ]},
         {'title': 'Money', 'items': [
             _i('/admin/payments', 'fa-receipt', 'Payments and refunds', 'Online payments, refunds, exports'),
@@ -155,7 +156,10 @@ def _admin():
             _i('/admin/send_email', 'fa-bullhorn', 'Announcements', 'Email or notify students'),
         ]},
         {'title': 'System', 'items': [
+            _i('/admin/institution', 'fa-university', 'Institution setup', 'Name, logo, colours and contacts'),
+            _i('/admin/website-feedback', 'fa-comments', 'Website feedback', 'What people say about the portal'),
             _i('/admin/system', 'fa-server', 'System status', 'Email, jobs and integrations'),
+            _i('/diag/email', 'fa-stethoscope', 'Email diagnostics', 'Why an email did not go out'),
             _i('/admin/audit_log', 'fa-clipboard-list', 'Audit log', 'Who changed what, and when'),
         ]},
         {'title': 'Other views', 'items': [
@@ -268,7 +272,7 @@ MENU_TEXT = {
     'Events by date': {'kn': 'ದಿನಾಂಕದ ಪ್ರಕಾರ ಕಾರ್ಯಕ್ರಮಗಳು', 'hi': 'तारीख के अनुसार कार्यक्रम'},
     'Events by date, add them to your calendar': {'kn': 'ದಿನಾಂಕದ ಪ್ರಕಾರ ಕಾರ್ಯಕ್ರಮಗಳು, ನಿಮ್ಮ ಕ್ಯಾಲೆಂಡರ್‌ಗೆ ಸೇರಿಸಿ',
                                                   'hi': 'तारीख के अनुसार कार्यक्रम, अपने कैलेंडर में जोड़ें'},
-    'Results': {'kn': 'ಫಲಿತಾಂಶಗಳು', 'hi': 'परिणाम'},
+    'Past results': {'kn': 'ಹಿಂದಿನ ಫಲಿತಾಂಶಗಳು', 'hi': 'पिछले परिणाम'},
     'Winners of finished events': {'kn': 'ಮುಗಿದ ಕಾರ್ಯಕ್ರಮಗಳ ವಿಜೇತರು', 'hi': 'समाप्त कार्यक्रमों के विजेता'},
     'Clubs': {'kn': 'ಕ್ಲಬ್‌ಗಳು', 'hi': 'क्लब'},
     'Club pages and how to join': {'kn': 'ಕ್ಲಬ್ ಪುಟಗಳು ಮತ್ತು ಸೇರುವುದು ಹೇಗೆ', 'hi': 'क्लब पेज और जुड़ने का तरीका'},

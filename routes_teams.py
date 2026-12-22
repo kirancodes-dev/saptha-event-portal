@@ -317,6 +317,9 @@ def confirm_member(token):
                      str(getattr(category, 'value', category)), remember_me=False)
         flash(f"Confirmed and your password is set. Next time, log in with {email}.", 'success')
         return redirect(f'/teams/{reg_id}')
+    from routes_forms import player_details   # a sports team's player checks these too (UPG-423)
+    ev_doc = db.collection('events').document(str(reg.get('event_id') or '')).get() if reg.get('event_id') else None
+    player = player_details((ev_doc.to_dict() or {}) if ev_doc is not None and ev_doc.exists else {})
     return render_template('reset_password_token.html', email=email, name=member.get('name') or user.get('name'),
                            heading='Confirm your team place',
                            intro=f"{reg.get('lead_name') or 'Your team lead'} added you to team "
@@ -325,7 +328,10 @@ def confirm_member(token):
                            button='Confirm and set password',
                            details={'name': member.get('name') or user.get('name') or '',
                                     'usn': member.get('usn') or user.get('usn') or '',
-                                    'phone': member.get('phone') or user.get('phone') or ''})
+                                    'phone': member.get('phone') or user.get('phone') or '',
+                                    'dob': member.get('dob') or '', 'position': member.get('position') or '',
+                                    'ask_dob': player['dob'] or bool(member.get('dob')),
+                                    'positions': list(player['positions'])})
 
 
 @teams_bp.route('/<reg_id>/remove', methods=['POST'])
@@ -389,7 +395,9 @@ def regenerate_code(reg_id):
     if reg is None or not _is_lead(reg):
         flash("Only the team lead can change the invite code.", "danger")
         return redirect(f'/teams/{reg_id}' if reg else '/participant/dashboard')
-    db.collection('registrations').document(reg_id).update({'team_code': new_team_code(db)})
+    # The old code is kept: a file of marks made with it still matches the team (UPG-308)
+    old = [c for c in [*(reg.get('team_code_history') or []), reg.get('team_code')] if c][-10:]
+    db.collection('registrations').document(reg_id).update({'team_code': new_team_code(db), 'team_code_history': old})
     log_action(db, "TEAM_CODE_RESET", f"{_me()} replaced the invite code of {reg_id}")
     flash("New invite code made; the old one no longer works.", "success")
     return redirect(f'/teams/{reg_id}')

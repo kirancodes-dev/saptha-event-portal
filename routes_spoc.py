@@ -6,6 +6,7 @@ import re
 import io
 import json
 from utils import login_required, role_required, log_action
+import services_registration_state as registration_state   # check-in days (UPG-378)
 from services_accounts import create_unverified_account, send_set_password_link
 
 XLSX_MIMETYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -115,7 +116,7 @@ def dashboard():
     import datetime
     last_updated = datetime.datetime.now().strftime('%d/%m/%Y  %I:%M %p')
 
-    from utils_pagination import paginate_events, filter_events
+    from utils_pagination import paginate_events, filter_events, past_but_open
     import services_spoc_panel
     # UPG-558: the console opens on the events still to run, soonest first;
     # ended ones are a tap away, newest first
@@ -130,9 +131,12 @@ def dashboard():
         {'id': e.get('id'), 'title': str(e.get('title') or '')[:60], 'date': str(e.get('date') or ''),
          'badge': (e.get('panel') or {}).get('badge', '')}
         for e in coming[:8] if e.get('id')]
+    # Past their last day but never moved on: on Home until the SPOC closes them, newest first
+    still_open = [] if (status_filter or request.args.get('q')) else past_but_open(events)[::-1][:10]
     return render_template(
         'spoc/dashboard.html',
         events=events,
+        still_open=still_open,
         stage_meaning=services_spoc_panel.MEANING,      # under each stage button (UPG-253)
         stage_action=services_spoc_panel.action_label,  # the button's words (UPG-559)
         stage_quiet=services_spoc_panel.QUIET,          # back to draft, cancel, archive: under More
@@ -236,8 +240,9 @@ def _step6_form(form):
     None when the request carries no step-6 list (the API, older scripts)."""
     if form.get('form_step6') != '1':
         return None
-    from routes_forms import FIXED_IDENTITY, chosen_form_fields, member_settings
-    members = member_settings({'member_fields': {'usn': form.get('member_usn'), 'phone': form.get('member_phone')}})
+    from routes_forms import FIXED_IDENTITY, chosen_form_fields, stored_member_fields
+    members = stored_member_fields({'usn': form.get('member_usn'), 'phone': form.get('member_phone'),
+                                    'jersey_name': form.get('member_jersey_name')})
     try:
         raw = json.loads(form.get('form_step6_json') or '[]')
     except json.JSONDecodeError:
@@ -490,8 +495,12 @@ def review_event(event_id):
         parent = dict(p_doc.to_dict() or {}, id=p_doc.id) if p_doc.exists else None
     from services_event_types import type_label
     import services_approval
+    import services_reach
+    # A list the organiser typed that couldn't be saved comes back to be fixed (UPG-270)
+    typed = session.pop('invited_typed', None) or {}
     return render_template('spoc/review_event.html', ev=ev, spec=get_type(ev.get('event_type')),
-                           type_label=type_label,
+                           type_label=type_label, invited_text=services_reach.invited_text(ev),
+                           invited_typed=typed.get('text') if typed.get('event_id') == event_id else None,
                            checklist=_review_checklist(ev, sub_events), sub_events=sub_events,
                            parent=parent, approval_chain=services_approval.get_chain(db))
 
@@ -801,6 +810,8 @@ def scan_page(event_id):
     present_count = sum(1 for r in registrations if r.get('attendance') == 'Present')
     today_str      = datetime.datetime.now().strftime('%Y-%m-%d')
     event_date_str = str(event.get('date', ''))[:10]
+    # First day to last day, in India; after it the SPOC marks people present by hand (UPG-378)
+    window = registration_state.checkin_window(event)
     return render_template(
         'spoc/scan.html',
         event=FirebaseWrapper(event_id, event),
@@ -809,7 +820,8 @@ def scan_page(event_id):
         total_count=total_count,
         event_date=event_date_str,
         today=today_str,
-        scanning_open=(event_date_str == today_str),
+        scanning_open=(window['key'] == 'open'),
+        checkin=window,
         registrations=registrations,
         sessions=services_sessions.sessions_for(event),   # session mode (UPG-159)
     )
@@ -829,10 +841,16 @@ def api_checkin(event_id, reg_id):
     if not can(session, 'check_in', event, db=db):
         return jsonify({'status': 'unauthorized', 'message': 'Not your event'}), 403
 
-    today_str      = datetime.datetime.now().strftime('%Y-%m-%d')
-    event_date_str = str(event.get('date', ''))[:10]
-    if event_date_str and event_date_str != today_str:
-        return jsonify({'status': 'locked', 'message': f'Scanning only opens on {event_date_str}'}), 403
+    # From the event's first day to its last, in India (UPG-378); it was only the
+    # first day, by the server's clock, so day two of a two-day event was refused
+    window = registration_state.checkin_window(event)
+    body = request.get_json(silent=True) or {}
+    late = window['key'] == 'over' and str(body.get('late') or '').lower() in ('1', 'true', 'yes')
+    if window['key'] == 'before':
+        return jsonify({'status': 'locked', 'message': f"Check-in opens on {window['first']}."}), 403
+    if window['key'] == 'over' and not late:
+        return jsonify({'status': 'locked', 'message': f"The event ended on {window['last']}. "
+                        "Use Mark present on the list for someone who came but wasn't scanned."}), 403
 
     reg_doc = db.collection('registrations').document(reg_id).get()
     if not reg_doc.exists:
@@ -841,6 +859,9 @@ def api_checkin(event_id, reg_id):
     reg = reg_doc.to_dict()
     if reg.get('event_id') != event_id:
         return jsonify({'status': 'invalid', 'message': 'Ticket is for a different event'}), 400
+    if late:
+        return _late_checkin(event_id, event, reg_id, reg,
+                             override=str(body.get('override_entry_list') or '').lower() in ('1', 'true', 'yes'))
 
     round_to_scan = 1
     try:
@@ -901,6 +922,48 @@ def api_checkin(event_id, reg_id):
         'members':      len(reg.get('members', [])),
         'checkin_time': checkin_time,
     }), 200
+
+
+def _late_checkin(event_id, event, reg_id, reg, override=False):
+    """After the event: the SPOC marks someone who came but wasn't scanned as
+    present, so the certificates count them (UPG-378). Not a cancelled team. A
+    team the entry list leaves out (not selected, or out in a round) only once
+    the SPOC confirms it came (UPG-380); who marked whom is kept."""
+    import services_entry
+    if services_entry.inactive(reg):
+        return jsonify({'status': 'invalid', 'message': "This registration is cancelled: it can't be marked present."}), 409
+    name, team = reg.get('lead_name', ''), reg.get('team_name', '')
+    off_list = not services_entry.may_enter(event, reg)
+    if off_list and not override:
+        why = 'was out of the competition in a round' if reg.get('is_eliminated') else "isn't on the entry list"
+        return jsonify({'status': 'not_selected', 'can_override': True, 'name': name, 'team': team,
+                        'message': f"{registration_state.team_label(team) or name} {why}. "
+                                   "Mark present anyway? Only if you're sure they came."}), 409
+    if str(reg.get('attendance') or '').lower() == 'present':
+        return jsonify({'status': 'already_in', 'message': 'Already marked present', 'name': name, 'team': team,
+                        'checkin_time': reg.get('checkin_time', '')}), 200
+    who = session.get('user_id', '')
+    stamp = datetime.datetime.now(registration_state.IST).strftime('%Y-%m-%d %H:%M')
+    members = [dict(m, attendance='Present') if isinstance(m, dict) else m for m in reg.get('members') or []]
+    # the SPOC says they came: every day of the event, so a multi-day event's
+    # certificate (80% of its days) counts them
+    first = registration_state._day(event.get('date') or event.get('start_datetime'))
+    last = registration_state._day(event.get('end_date') or event.get('end_datetime')) or first
+    days = ([(first + datetime.timedelta(days=i)).isoformat() for i in range((last - first).days + 1)]
+            if first and last and last >= first else [])
+    updates = {'attendance': 'Present', 'attended': True, 'checkin_time': stamp,
+               'checkin_late': True, 'checked_in_by': who}
+    if off_list:
+        updates['checkin_off_list'] = True          # the SPOC overrode the entry list (UPG-380)
+    if days:
+        updates['attendance_days'] = sorted(set(list(reg.get('attendance_days') or []) + days))
+    if members:
+        updates['members'] = members
+    db.collection('registrations').document(reg_id).update(updates)
+    log_action(db, "LATE_CHECKIN", f"{who} marked {reg_id} ({team or name}) present after the event"
+                                   + (" (not on the entry list)" if off_list else ""))
+    return jsonify({'status': 'success', 'message': 'Marked present after the event', 'name': name, 'team': team,
+                    'members': len(members), 'checkin_time': stamp}), 200
 
 
 # --- 7. END EVENT (send certificates + award achievements) ---
@@ -1129,26 +1192,84 @@ def manage_agenda(event_id):
         flash("Event not found.", "danger")
         return redirect('/spoc/dashboard')
 
+    import services_runsheet as runsheet
+    import services_sessions
+    event = event_doc.to_dict() or {}
+    event['id'] = event_id
+    problems, typed = [], None
+
     if request.method == 'POST':
         # Each item is a session with an ID, and optionally an end, room,
-        # capacity and hours, for session check-in (UPG-159)
-        import services_sessions
-        agenda = services_sessions.parse_agenda(request.form)
-        db.collection('events').document(event_id).update({'agenda': agenda})
-        flash("Schedule saved!", "success")
-        return redirect(f'/spoc/agenda/{event_id}')
+        # capacity and hours, for session check-in (UPG-159); and a status,
+        # an owner and a staff note for the run sheet (UPG-272)
+        rows = []
+        agenda = services_sessions.parse_agenda(request.form, rows)
+        fields = runsheet.read_staff_fields(request.form, agenda, rows)
+        problems, warnings = runsheet.check(agenda, fields, one_day=not runsheet.multi_day(event))
+        if not problems:
+            actor = session.get('user_id', '')
+            warnings += runsheet.elsewhere(db, event_id, event, agenda)
+            sentences = runsheet.changes(event.get('agenda') or [], agenda)
+            db.collection('events').document(event_id).update({'agenda': agenda})
+            runsheet.save_staff_fields(db, event_id, fields, actor)
+            flash("Schedule saved!", "success")
+            for warning in warnings[:8]:
+                flash("Check this: " + warning['message'], "warning")
+            if sentences and request.form.get('announce') == '1':
+                told = runsheet.announce(db, event_id, event, sentences, actor)
+                flash(f"The change was posted to the event's announcements and sent to {told} registered "
+                      f"{'person' if told == 1 else 'people'} as a notification: " + ' '.join(sentences), "info")
+            elif sentences:
+                flash("Participants were not told about this change (the box was not ticked): " + ' '.join(sentences), "info")
+            return redirect(f'/spoc/agenda/{event_id}')
+        # nothing is saved; the page comes back with what was typed
+        typed = [dict(item, **fields.get(item['id'], {})) for item in agenda]
 
-    event  = event_doc.to_dict()
-    event['id'] = event_id
-    return render_template('spoc/agenda.html', event=event)
+    fields = runsheet.staff_fields(db, event_id)
+    items = typed if typed is not None else [dict(i, **fields.get(str(i.get('id') or ''), {}))
+                                             for i in event.get('agenda') or [] if isinstance(i, dict)]
+    wrong = {sid for p in problems for sid in p['ids']}
+    people = sorted({str(m.get('name') or m.get('email') or '').strip() for m in event.get('staff') or []
+                     if isinstance(m, dict)} - {''})
+    return render_template('spoc/agenda.html', event=event, items=items, problems=problems, wrong=wrong,
+                           statuses=[(k, runsheet.STATUS_LABELS[k]) for k in services_sessions.STATUSES],
+                           people=people, multi_day=runsheet.multi_day(event)), (400 if problems else 200)
 
 
 # --- 11. PUBLISH RESULTS ---
+@spoc_bp.route('/leaderboard_visibility/<event_id>', methods=['POST'])
+@login_required
+@role_required('ClubSPOC')
+def leaderboard_visibility(event_id):
+    """The organiser shows the event's leaderboard to the public, or hides it
+    again (UPG-300). Until then the public boards say it isn't public yet."""
+    import services_leaderboard
+    _event_or_abort(event_id, 'publish_results')
+    public = request.form.get('public') == '1'
+    services_leaderboard.set_public(db, event_id, public, session.get('user_id', ''))
+    log_action(db, "LEADERBOARD_PUBLIC" if public else "LEADERBOARD_HIDDEN",
+               f"{session.get('user_id')} {'showed' if public else 'hid'} the leaderboard of {event_id}")
+    flash("The leaderboard is public: anyone with the link and the projector screen see the scores."
+          if public else "The leaderboard is hidden: the public sees \"Not public yet\"; staff still see the scores.",
+          'success' if public else 'info')
+    back = {'rounds': f'/spoc/round_panel/{event_id}', 'hackathon': f'/spoc/hackathon/{event_id}#ranking'}
+    return redirect(back.get(request.form.get('back', ''), f'/spoc/results/{event_id}'))
+
+
 @spoc_bp.route('/publish_results/<event_id>', methods=['POST'])
 @login_required
 @role_required('ClubSPOC')
 def publish_results(event_id):
     _event_or_abort(event_id, 'publish_results')  # BLK-17
+    import services_sports
+    event = db.collection('events').document(event_id).get().to_dict() or {}
+    if services_sports.has_tournament(event):   # a tournament publishes its places (UPG-342)
+        try:
+            for note in services_sports.publish(db, event_id, session.get('user_id', '')):
+                flash(note, 'success')
+        except services_sports.TournamentError as exc:
+            flash(str(exc), 'warning')
+        return redirect(f'/spoc/results/{event_id}')
     try:
         # Mark event as "Ended" and "Results Published"
         db.collection('events').document(event_id).update({
@@ -1438,6 +1559,7 @@ def clone_event(event_id):
         'registration_count', 'status', 'ended_at', 'created_at',
         'velocity_alert_sent', 'velocity_alert_sent_at',
         'results_published', 'registration_closed_at',
+        'leaderboard_public', 'leaderboard_public_changed_at', 'leaderboard_public_changed_by',   # a copy starts hidden (UPG-300)
     }
     clone = {k: v for k, v in src.items() if k not in _STRIP}
     clone['title']               = f"Copy of {src.get('title', 'Event')}"
@@ -1848,167 +1970,156 @@ def add_judge(event_id):
 
 
 # =========================================================
-# 20. ROOM SETUP + AUTO-ALLOCATE
+# 20. ROOMS: DRAFT, FINAL CHECK, ALLOCATE FINAL (UPG-306)
 # =========================================================
+# The SPOC's rooms and the draft live on the event (services_rooms); nothing
+# reaches a registration, so nobody else sees a room, until "Allocate final".
+
+def _room_regs(event_id):
+    return [dict(d.to_dict() or {}, id=d.id)
+            for d in db.collection('registrations').where('event_id', '==', event_id).stream()]
+
+
 @spoc_bp.route('/setup_rooms/<event_id>', methods=['POST'])
 @login_required
 @role_required('ClubSPOC')
 def setup_rooms(event_id):
-    _event_or_abort(event_id, 'manage_registrations')  # BLK-17
-    doc = db.collection('events').document(event_id).get()
-    if not doc.exists:
-        flash("Event not found.", "danger")
-        return redirect('/spoc/dashboard')
-
-    room_names = request.form.getlist('room_name[]')
-    capacities = request.form.getlist('capacity[]')
-    action     = request.form.get('action', 'save')
-
-    rooms = []
-    for name, cap in zip(room_names, capacities):
-        name = name.strip()
-        try:
-            cap = int(cap)
-        except (ValueError, TypeError):
-            cap = 0
-        if name and cap > 0:
-            rooms.append({'name': name, 'capacity': cap})
-
+    event = _event_or_abort(event_id, 'manage_registrations')  # BLK-17
+    import services_rooms
+    rooms = services_rooms.parse_rooms(request.form.getlist('room_name[]'), request.form.getlist('capacity[]'),
+                                       request.form.getlist('team_size[]'))   # "Teams of 4" (UPG-316)
     if not rooms:
-        flash("Please add at least one room with a valid capacity.", "warning")
-        return redirect(f'/spoc/dashboard#event-{event_id}')
-
-    db.collection('events').document(event_id).update({'rooms': rooms})
-
-    if action == 'allocate':
-        # Sort by registration timestamp — earliest registered gets a room first
-        regs = list(db.collection('registrations')
-                    .where('event_id', '==', event_id).stream())
-        regs.sort(key=lambda r: str(r.to_dict().get('registered_at', '') or ''))
-
-        idx = 0
-        batch_updates = 0
-        for room in rooms:
-            for _ in range(room['capacity']):
-                if idx >= len(regs):
-                    break
-                db.collection('registrations').document(regs[idx].id).update(
-                    {'assigned_room': room['name']}
-                )
-                idx += 1
-                batch_updates += 1
-
-        log_action(db, "ROOMS_ALLOCATED",
-                   f"SPOC {session.get('user_id')} allocated {batch_updates} participants "
-                   f"in {len(rooms)} rooms for event {event_id}")
-        flash(f"✅ Rooms saved and {batch_updates} participant(s) allocated by registration order. "
-              f"<a href='/spoc/room_allocation/{event_id}' style='color:#fff;font-weight:700;text-decoration:underline;'>View allocation →</a>",
-              "success")
+        flash("Add at least one room with a capacity of 1 or more.", "warning")
+        return redirect(f'/spoc/room_allocation/{event_id}')
+    regs = _room_regs(event_id)
+    services_rooms.save_rooms(db, event_id, event, regs, rooms, by=session.get('user_id', ''),
+                              unit=request.form.get('per'),   # a seat is a person or a team (UPG-312)
+                              by_size=request.form.get('by_size') == '1')   # sizes kept apart (UPG-316)
+    if request.form.get('action') == 'allocate':
+        services_rooms.fill(db, event_id, event, regs, by=session.get('user_id', ''))
+        log_action(db, "ROOMS_DRAFTED", f"SPOC {session.get('user_id')} saved {len(rooms)} rooms and "
+                                        f"auto-filled a draft for event {event_id}")
+        flash(f"✅ {len(rooms)} room(s) saved and a draft made. Nobody sees it until you press "
+              f"Allocate final.", "success")
     else:
         flash(f"✅ {len(rooms)} room(s) saved.", "success")
+    return redirect(f'/spoc/room_allocation/{event_id}')
 
-    return redirect(f'/spoc/dashboard#event-{event_id}')
+
+@spoc_bp.route('/room_allocation/<event_id>/autofill', methods=['POST'])
+@login_required
+@role_required('ClubSPOC')
+def room_autofill(event_id):
+    event = _event_or_abort(event_id, 'manage_registrations')
+    import services_rooms
+    try:
+        services_rooms.fill(db, event_id, event, _room_regs(event_id), by=session.get('user_id', ''))
+        flash("✅ Draft made, each team kept together in one room. Nobody sees it yet.", "success")
+    except services_rooms.RoomError as exc:
+        flash(str(exc), "warning")
+    return redirect(f'/spoc/room_allocation/{event_id}')
 
 
-# =========================================================
-# ROOM ALLOCATION — view / manual reassign
-# =========================================================
 @spoc_bp.route('/room_allocation/<event_id>')
 @login_required
 @role_required('ClubSPOC')
 def room_allocation(event_id):
-    doc = db.collection('events').document(event_id).get()
-    if not doc.exists:
-        flash("Event not found.", "danger")
-        return redirect('/spoc/dashboard')
-    event = doc.to_dict() or {}
-    event['id'] = event_id
-    if event.get('spoc_id') != session.get('user_id'):
-        flash("Not authorised.", "danger")
-        return redirect('/spoc/dashboard')
-
-    regs_raw = list(db.collection('registrations')
-                    .where('event_id', '==', event_id).stream())
-    registrations = sorted(
-        [dict(r.to_dict(), id=r.id) for r in regs_raw],
-        key=lambda x: str(x.get('registered_at', '') or '')
-    )
-    rooms = event.get('rooms', [])
-    return render_template('spoc/room_allocation.html',
-                           event=event,
-                           registrations=registrations,
-                           rooms=rooms,
-                           email_sent_count=event.get('room_emails_sent', 0))
+    event = _event_or_abort(event_id, 'manage_registrations')
+    import services_rooms
+    regs = _room_regs(event_id)
+    summary = services_rooms.summary(event, regs)
+    return render_template('spoc/room_allocation.html', event=event, summary=summary, plan=summary['plan'],
+                           registrations=summary['teams'], rooms=summary['plan']['rooms'],
+                           size=services_rooms.size,
+                           size_choices=services_rooms.size_choices(summary['plan']['rooms'], regs))
 
 
 @spoc_bp.route('/reassign_room/<event_id>/<reg_id>', methods=['POST'])
 @login_required
 @role_required('ClubSPOC')
 def reassign_room(event_id, reg_id):
-    _event_or_abort(event_id, 'manage_registrations')  # BLK-17
+    event = _event_or_abort(event_id, 'manage_registrations')  # BLK-17
     reg_doc = db.collection('registrations').document(reg_id).get()
     if not reg_doc.exists or (reg_doc.to_dict() or {}).get('event_id') != event_id:
         abort(404)  # only this event's registrations
-    new_room = (request.get_json() or {}).get('room', '').strip()
-    if not new_room:
-        return jsonify({'status': 'error', 'message': 'No room specified'}), 400
-    db.collection('registrations').document(reg_id).update({'assigned_room': new_room})
-    return jsonify({'status': 'ok', 'room': new_room})
+    import services_rooms
+    body = request.get_json(silent=True) or {}
+    room = str(body.get('room') or '').strip()
+    regs = _room_regs(event_id)
+    try:   # a room typed by hand joins the list if it's new (UPG-313)
+        p = services_rooms.move(db, event_id, event, regs, reg_id, room, by=session.get('user_id', ''),
+                                typed=bool(body.get('typed')))
+    except services_rooms.RoomError as exc:
+        return jsonify(status='error', message=str(exc)), 400
+    # The draft only: teams see nothing until Allocate final (UPG-306)
+    return jsonify(dict(services_rooms.counts(event, regs), status='ok', room=p['room'], added=p['added'] or ''))
+
+
+@spoc_bp.route('/room_allocation/<event_id>/review')
+@login_required
+@role_required('ClubSPOC')
+def room_review(event_id):
+    event = _event_or_abort(event_id, 'manage_registrations')
+    import services_hackathon
+    import services_rooms
+    summary = services_rooms.summary(event, _room_regs(event_id))
+    plan = summary['plan']
+    return render_template('spoc/room_review.html', event=event, summary=summary, plan=plan, size=services_rooms.size,
+                           # The first time, email starts ticked unless this event tells its teams on the
+                           # portal only (UPG-582); the SPOC's own tick decides either way (UPG-306)
+                           email_ticked=plan.get('email') if plan.get('final')
+                           else not services_hackathon.portal_only(event))
+
+
+@spoc_bp.route('/room_allocation/<event_id>/export.csv')
+@login_required
+@role_required('ClubSPOC')
+def room_export(event_id):
+    event = _event_or_abort(event_id, 'manage_registrations')
+    import services_export
+    import services_rooms
+    body = services_export.to_csv(services_rooms.rows(event, _room_regs(event_id)), services_rooms.CSV_COLUMNS)
+    return Response(body, mimetype='text/csv',
+                    headers={'Content-Disposition': f'attachment; filename=rooms_{event_id}.csv'})
+
+
+@spoc_bp.route('/room_allocation/<event_id>/final', methods=['POST'])
+@login_required
+@role_required('ClubSPOC')
+def room_final(event_id):
+    event = _event_or_abort(event_id, 'manage_registrations')
+    import services_rooms
+    email, website = request.form.get('email') == '1', request.form.get('website') == '1'
+    try:
+        done = services_rooms.finalize(db, event_id, event, _room_regs(event_id), email=email, website=website,
+                                       anyway=request.form.get('anyway') == '1', by=session.get('user_id', ''))
+    except services_rooms.RoomError as exc:
+        flash(str(exc), "warning")
+        return redirect(f'/spoc/room_allocation/{event_id}/review')
+    how = ' and '.join(w for w, on in (('email to team leads', email), ('the website', website)) if on)
+    log_action(db, "ROOMS_ALLOCATED",
+               f"SPOC {session.get('user_id')} allocated rooms final for {done['teams']} teams of event "
+               f"{event_id} by {how}: {done['emailed']} emails, {done['noticed']} teams noticed, "
+               f"{done['withdrawn']} withdrawn")
+    told = []
+    if email:
+        told.append(f"{done['emailed']} lead email(s)")
+    if website:
+        told.append(f"{done['noticed']} team(s) told on the website")
+    if done['withdrawn']:
+        told.append(f"{done['withdrawn']} team(s) told their room was withdrawn")
+    flash(f"✅ Rooms allocated final for {done['teams']} team(s): " + ', '.join(told) + '.', "success")
+    return redirect(f'/spoc/room_allocation/{event_id}')
 
 
 @spoc_bp.route('/send_room_emails/<event_id>', methods=['POST'])
 @login_required
 @role_required('ClubSPOC')
 def send_room_emails(event_id):
-    doc = db.collection('events').document(event_id).get()
-    if not doc.exists:
-        flash("Event not found.", "danger")
-        return redirect(f'/spoc/room_allocation/{event_id}')
-    event = doc.to_dict() or {}
-    if event.get('spoc_id') != session.get('user_id'):
-        flash("Not authorised.", "danger")
-        return redirect('/spoc/dashboard')
-
-    from utils_email import send_room_assignment_email
-
-    regs = list(db.collection('registrations')
-                .where('event_id', '==', event_id).stream())
-    sent = skipped = 0
-    for r in regs:
-        d = r.to_dict()
-        room  = d.get('assigned_room', '')
-        email = d.get('lead_email', '')
-        name  = d.get('lead_name', 'Participant')
-        if not room or not email:
-            skipped += 1
-            continue
-        import services_hackathon
-        if not services_hackathon.email_allowed(event, 'room'):   # a portal notice instead (UPG-195)
-            services_hackathon.notify(db, {**event, 'id': event_id}, d, f"Your room: {room}",
-                                      f"{event.get('title', 'Event')}: your team is in {room}.",
-                                      link=f"/hackathon/{event_id}")
-            sent += 1
-            continue
-        try:
-            send_room_assignment_email(
-                to_email=email, name=name,
-                event_title=event.get('title', 'Event'),
-                room_name=room,
-                event_date=str(event.get('date', '')),
-                event_time=str(event.get('time', '')),
-                venue=str(event.get('venue', '')),
-            )
-            sent += 1
-        except Exception:
-            skipped += 1
-
-    db.collection('events').document(event_id).update({'room_emails_sent': sent})
-    log_action(db, "ROOM_EMAILS_SENT",
-               f"SPOC {session.get('user_id')} sent room emails to {sent} participants "
-               f"for event {event_id}")
-    flash(f"✅ Room assignment emails sent to {sent} participant(s). "
-          f"{skipped} skipped (no room assigned or missing email).", "success")
-    return redirect(f'/spoc/room_allocation/{event_id}')
+    _event_or_abort(event_id, 'manage_registrations')
+    # Rooms go out with "Allocate final" now, after the final check (UPG-306)
+    flash("Rooms are sent from the final check: choose email, website or both, then Allocate final.", "info")
+    return redirect(f'/spoc/room_allocation/{event_id}/review')
 
 
 # =========================================================
@@ -2029,6 +2140,7 @@ def round_panel(event_id):
         return redirect('/spoc/dashboard')
 
     import services_rounds   # the round, its teams and earlier rounds (UPG-149)
+    import services_hackathon_eval
     info           = services_rounds.round_info(event)
     cur_round      = info['current']
     scoring_locked = event.get('scoring_locked', False)
@@ -2045,6 +2157,7 @@ def round_panel(event_id):
             'score':         t['score'],
             'attendance':    d.get('attendance', 'Pending'),
             'judge_count':   t['judges'],
+            'marks':         services_hackathon_eval.judge_marks(d),   # the SPOC changes them here too (UPG-337)
         })
 
     leaderboard.sort(key=lambda x: (-(x['score'] or -9999), x['team_name']))

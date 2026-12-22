@@ -57,6 +57,13 @@
 .ticket-chip-attended { background: var(--success-soft); color: var(--success-text); }
 .ticket-chip-absent { background: var(--danger-soft); color: var(--danger-text); }
 .ticket-chip-room { background: var(--brand-navy-50); color: var(--brand-ink); }
+/* The ticket's other actions, folded under "More" (UPG-366) */
+.ticket-more > summary { list-style: none; }
+.ticket-more > summary::-webkit-details-marker { display: none; }
+.ticket-more[open] { flex-basis: 100%; }
+.ticket-more[open] > summary { margin-bottom: 0.5rem; }
+.ticket-more__list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ticket-more__cancel { flex-basis: 100%; margin: 0.25rem 0 0; padding-top: 0.6rem; border-top: 1px dashed var(--border); }
 .qr-box-lms { background: #fff; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px; display: inline-flex; flex-direction: column; align-items: center; gap: 6px; }
 .qr-box-lms img { width: 92px; height: 92px; image-rendering: pixelated; }
 .qr-box-lms--locked { background: var(--surface-sunken); border-style: dashed; min-width: 112px; text-align: center; color: var(--text-subtle); }
@@ -97,21 +104,13 @@
 </div>
 {% endif %}
 
-{# Tabs from the student's own registrations, with counts (UPG-104) #}
-<div class="portal-filter-pills seg" role="group" aria-label="Filter tickets">
-  {%- for key, label, n in (ticket_tabs or [('all', 'All', 0)]) %}
-  <button type="button" class="seg__btn{% if loop.first %} active{% endif %}" aria-pressed="{{ 'true' if loop.first else 'false' }}" data-filter="{{ key }}">{{ label }}<span class="seg__count">{{ n }}</span></button>
-  {%- endfor %}
-</div>
-<div id="tab-empty" class="empty-state" hidden>
-  <i class="fas fa-filter" aria-hidden="true"></i>
-  <h3>Nothing here yet</h3>
-  <p>No registrations match this tab. <a href="/events" class="fw-semibold">Explore events →</a></p>
-</div>
-
+{#- UPG-294: what the student came for is first: updates, then tickets and events to join;
+    the profile card and the activity figures follow. -#}
 <div class="page-head">
   <div class="page-head__text">
-    <h1 class="page-head__title" id="page-title">Dashboard</h1>
+    {#- The student's own name says more than "Dashboard" (UPG-297 (c)) -#}
+    {% set first_name = ((user_name or '').split('(')[0].strip().split() or [''])[0] %}
+    <h1 class="page-head__title" id="page-title">{{ ('Hello, ' ~ first_name) if first_name else 'Dashboard' }}</h1>
     {% if last_updated %}<p class="page-head__sub">Last updated {{ last_updated }}</p>{% endif %}
   </div>
   <div class="page-head__actions">
@@ -122,15 +121,11 @@
   </div>
 </div>
 
-{% set nm = (user_name or '').split('(')[0].strip() %}
-{% call ui.profile_hero(user_name or 'Student', user_email, current_avatar) %}
-    <div class="portal-hero-meta-row">
-      <span class="portal-hero-meta-item">Register number: <strong>{{ up.get('usn') or '—' }}</strong></span>
-      <span class="portal-hero-meta-item">Degree: <strong>{{ up.get('degree') or (up.get('department') and 'B.E - ' ~ up.get('department')) or '—' }}</strong></span>
-      <span class="portal-hero-meta-item">Batch: <strong>{{ up.get('batch') or '—' }}</strong></span>
-      <span class="portal-hero-meta-item">College: <strong>{{ up.get('college') or 'Sapthagiri NPS University' }}</strong></span>
-    </div>
-{% endcall %}
+{% if announcements %}
+{% for ann in announcements %}
+<div class="callout"><i class="fas fa-bullhorn" aria-hidden="true"></i>{{ ann.message }}</div>
+{% endfor %}
+{% endif %}
 
 {#- UPG-257: teammates who haven't confirmed; maybe the lead mistyped an email -#}
 {% if unconfirmed %}
@@ -161,7 +156,7 @@
   <h2 class="h6 mb-2" id="event-documents-title"><i class="fas fa-file-pdf me-2 text-danger" aria-hidden="true"></i>From the organisers</h2>
   {% for group in event_documents %}
   <div class="mb-3">
-    <h3 class="h6 fw-bold mb-2">{{ group.event_title }}{% if group.team_name %} <span class="small text-muted fw-normal">· Team {{ group.team_name }}</span>{% endif %}</h3>
+    <h3 class="h6 fw-bold mb-2">{{ group.event_title }}{% if group.team_name %} <span class="small text-muted fw-normal">· {{ group.team_name | team }}</span>{% endif %}</h3>
     <ul class="list-unstyled d-grid gap-2 mb-0">
       {% for d in group.documents %}
       <li class="border rounded p-3 bg-white" data-event-document="{{ d.id }}">
@@ -178,83 +173,17 @@
 </section>
 {% endif %}
 
-<section class="portal-widgets-grid" aria-label="Your activity">
-  <div class="panel portal-widget-card">
-    <div class="portal-widget-header"><span>Activity score</span><span class="se-badge se-badge--brand se-badge--plain">Points</span></div>
-    <div class="score-metric-label">Total points</div>
-    <div class="score-metric-value">{{ user_xp or 0 }}</div>
-    <div class="mt-2 small text-subtle"><i class="fas fa-medal me-1 text-gold" aria-hidden="true"></i> Level {{ ((user_xp or 0) // 100) + 1 }} · activity tier</div>
-  </div>
-  <div class="panel portal-widget-card">
-    <div class="portal-widget-header"><span>My registrations</span><span class="se-badge se-badge--neutral se-badge--plain">{{ active_tickets|length }} active</span></div>
-    {% if active_tickets %}
-    <div class="d-flex flex-column gap-2">
-      {% for t in active_tickets[:2] %}
-      <div class="mini-reg"><span>{{ t.event_title }}</span><span class="ticket-chip ticket-chip-upcoming">Registered</span></div>
-      {% endfor %}
-    </div>
-    {% else %}
-    <p class="text-subtle small mb-0">No upcoming registrations. <a href="/events" class="fw-semibold">Explore events →</a></p>
-    {% endif %}
-  </div>
-  <div class="panel portal-widget-card">
-    <div class="portal-widget-header"><span>Event attendance</span><span class="se-badge se-badge--success se-badge--plain">Verified</span></div>
-    <div class="attendance-metric-layout">
-      {% set turn_pct = ((attended_count / (total_regs_count or 1)) * 100)|int if total_regs_count else 0 %}
-      <div class="donut-chart-box" role="img" aria-label="Attended {{ attended_count or 0 }} of {{ total_regs_count or 0 }} events">
-        <svg viewBox="0 0 44 44" aria-hidden="true">
-          <circle cx="22" cy="22" r="18" fill="none" stroke="var(--surface-muted)" stroke-width="3.5" />
-          <circle cx="22" cy="22" r="18" fill="none" stroke="var(--brand-navy)" stroke-width="3.5" stroke-linecap="round"
-                  stroke-dasharray="113" stroke-dashoffset="{{ 113 - (turn_pct * 113 // 100) }}" />
-        </svg>
-        <div class="donut-chart-center">
-          <div class="donut-chart-center-num">{{ attended_count or 0 }}/{{ total_regs_count or 0 }}</div>
-          <div class="donut-chart-center-sub">events</div>
-        </div>
-      </div>
-      <div class="category-bars-list">
-        {% for key, label, color in [('technical', 'Technical', '#3b5bc9'), ('cultural', 'Cultural', '#b7791f'), ('sports', 'Sports', '#0f8fb0')] %}
-        <div>
-          <div class="category-bar-header"><span>{{ label }}</span><span>{{ cc.get(key, 0) }}</span></div>
-          <div class="progress" style="height:6px;" role="progressbar" aria-label="{{ label }} events" aria-valuenow="{{ cc.get(key, 0) }}" aria-valuemin="0">
-            <div class="progress-bar" style="width: {{ [(cc.get(key, 0) * 25), 100]|min }}%; background: {{ color }};"></div>
-          </div>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-  </div>
-</section>
-
-{% if announcements %}
-{% for ann in announcements %}
-<div class="callout"><i class="fas fa-bullhorn" aria-hidden="true"></i>{{ ann.message }}</div>
-{% endfor %}
-{% endif %}
-
-{% if config.get('REFERRALS_ENABLED') %}{# hidden until payouts exist (UPG-105) #}
-<section class="panel mb-4" aria-label="Referrals">
-  <div class="row align-items-center g-3">
-    <div class="col-md-7">
-      <h2 class="h6 mb-1"><i class="fas fa-gift me-2 text-gold" aria-hidden="true"></i>Refer students, earn rewards</h2>
-      <p class="text-muted small mb-3">Share your link. You get ₹50 when friends register and attend fests.</p>
-      <div class="input-group" style="max-width:460px;">
-        <input aria-label="Your referral link" type="text" id="ref-link-val" class="form-control form-control-sm font-monospace" readonly value="Loading link…">
-        <button type="button" class="btn btn-sm btn-primary" data-h-click="participant/dashboard:6"><i class="fas fa-copy" aria-hidden="true"></i> Copy</button>
-      </div>
-    </div>
-    <div class="col-md-5 text-md-end text-center">
-      <div class="ref-stats">
-        <div><span class="lbl">Referrals</span><div class="val" id="ref-count-val">—</div></div>
-        <div class="sep" aria-hidden="true"></div>
-        <div><span class="lbl">Earned</span><div class="val" id="ref-earned-val">—</div></div>
-        <div class="sep" aria-hidden="true"></div>
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-h-click="participant/dashboard:7">Withdraw</button>
-      </div>
-    </div>
-  </div>
-</section>
-{% endif %}
+{# Tabs from the student's own registrations, with counts (UPG-104) #}
+<div class="portal-filter-pills seg" role="group" aria-label="Filter tickets">
+  {%- for key, label, n in (ticket_tabs or [('all', 'All', 0)]) %}
+  <button type="button" class="seg__btn{% if loop.first %} active{% endif %}" aria-pressed="{{ 'true' if loop.first else 'false' }}" data-filter="{{ key }}">{{ label }}<span class="seg__count">{{ n }}</span></button>
+  {%- endfor %}
+</div>
+<div id="tab-empty" class="empty-state" hidden>
+  <i class="fas fa-filter" aria-hidden="true"></i>
+  <h3>Nothing here yet</h3>
+  <p>No registrations match this tab. <a href="/events" class="fw-semibold">Explore events →</a></p>
+</div>
 
     <!-- ── ACTIVE TICKETS SECTION ── -->
     <div id="tickets-section">
@@ -271,7 +200,7 @@
           <div style="flex:1;min-width:0;">
             <h3 class="ticket-title-lms">{{ reg.event_title }}</h3>
             <div class="ticket-meta-lms">
-              <i class="fas fa-calendar-alt me-1"></i> {{ reg.event_date or 'TBD' }}
+              <i class="fas fa-calendar-alt me-1"></i> {{ (reg.event_date or 'TBD')|day }}
               &nbsp;·&nbsp;
               <i class="fas fa-map-marker-alt me-1"></i> {{ reg.event_venue or 'Venue to be announced' }}
             </div>
@@ -293,7 +222,9 @@
           {% endif %}
           {% endif %}
           <div class="d-flex flex-wrap gap-2 mb-3">
-            {% if reg.days_until is not none %}
+            {% if reg.happening_now %}
+                <span class="ticket-chip ticket-chip-today" data-happening-now><i class="fas fa-bolt"></i>Happening now</span>
+            {% elif reg.days_until is not none %}
               {% if reg.days_until == 0 %}
                 <span class="ticket-chip ticket-chip-today"><i class="fas fa-star"></i>Today!</span>
               {% elif reg.days_until < 0 %}
@@ -311,8 +242,8 @@
               <span class="ticket-chip ticket-chip-absent"><i class="fas fa-times-circle"></i>Absent</span>
             {% endif %}
 
-            {% if reg.assigned_room %}
-              <span class="ticket-chip ticket-chip-room"><i class="fas fa-door-open"></i>Room {{ reg.assigned_room }}</span>
+            {% if reg.my_room %}
+              <span class="ticket-chip ticket-chip-room" data-my-room><i class="fas fa-door-open"></i>Room {{ reg.my_room }}</span>
             {% endif %}
 
             {% if reg.round_status %}{# multi-round events (UPG-149) #}
@@ -334,16 +265,10 @@
             </div>
             {% endif %}
 
-            {% if reg.my_avg_score is not none %}
-            <div class="score-box-lms"
-                 data-scores='{{ reg.get("scores", {})|tojson }}'
-                 data-event='{{ reg.event_title|e }}'
-                 data-h-click="participant/dashboard:9">
-              <div>
-                <div class="score-box-lms__label">Your score <i class="fas fa-expand-alt ms-1" aria-hidden="true"></i></div>
-                <div class="score-box-lms__value">{{ reg.my_avg_score }}<small>/100</small></div>
-              </div>
-              {% if reg.final_rank %}
+            {#- The place only, once results are out; never a score (UPG-336) #}
+            {% if reg.final_rank %}
+            <div class="score-box-lms" data-place>
+              <div class="score-box-lms__label">Your place</div>
               <div class="score-box-lms__rank">
                 <i class="fas fa-medal" aria-hidden="true"></i>
                 {% if reg.final_rank == 1 %}1st
@@ -351,7 +276,6 @@
                 {% elif reg.final_rank == 3 %}3rd
                 {% else %}#{{ reg.final_rank }}{% endif %}
               </div>
-              {% endif %}
             </div>
             {% endif %}
           </div>
@@ -374,7 +298,8 @@
           </div>
           {% endif %}
 
-          <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+          {#- UPG-366: one main button (and the hackathon page or certificate when there is one); the rest under "More", Cancel last and apart -#}
+          <div class="d-flex flex-wrap gap-2 pt-2 border-top" data-ticket-actions>
             {% if reg.hackathon_page %}
             <a href="/hackathon/{{ reg.event_id }}" class="btn btn-gold btn-sm" data-hackathon-page><i class="fas fa-code" aria-hidden="true"></i> Hackathon page</a>
             {% endif %}
@@ -385,26 +310,33 @@
             {% if reg.stage_entry %}
             <a href="/cultural/{{ reg.event_id }}/entry/{{ reg.id }}" class="btn btn-gold btn-sm" data-stage-entry><i class="fas fa-masks-theater" aria-hidden="true"></i> My performance</a>
             {% endif %}
-            {% if reg.may_edit %}
-            <a href="/participant/registration/{{ reg.id }}/edit" class="btn btn-outline-primary btn-sm" data-edit-details><i class="fas fa-pen" aria-hidden="true"></i> Edit details</a>
-            {% endif %}
-            {% if reg.team_code %}
-            <a href="/teams/{{ reg.id }}" class="btn btn-outline-secondary btn-sm" data-team-page><i class="fas fa-users" aria-hidden="true"></i> Team page</a>
-            {% endif %}
-            <a href="/participant/badge/{{ reg.id }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-id-badge" aria-hidden="true"></i> Badge</a>
-            <a href="/event/{{ reg.event_id }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-info-circle" aria-hidden="true"></i> Event info</a>
-            <a href="/participant/leaderboard/{{ reg.event_id }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-trophy" aria-hidden="true"></i> Leaderboard</a>
             {% if reg.cert_eligible %}
             <a href="/participant/certificate/{{ reg.id }}" class="btn btn-gold btn-sm"><i class="fas fa-certificate" aria-hidden="true"></i> Certificate</a>
             {% endif %}
-            {% if reg.is_lead and reg.get('status') != 'Cancelled' and reg.get('attendance') != 'Present' %}
-            <form method="POST" action="/participant/cancel/{{ reg.id }}" style="margin:0;display:inline;">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Cancel registration for {{ reg.event_title|e }}?">
-                <i class="fas fa-times-circle"></i> Cancel
-              </button>
-            </form>
-            {% endif %}
+            <details class="ticket-more" data-ticket-more>
+              <summary class="btn btn-outline-secondary btn-sm"><i class="fas fa-ellipsis-h" aria-hidden="true"></i> More</summary>
+              <div class="ticket-more__list">
+                {% if reg.may_edit %}
+                <a href="/participant/registration/{{ reg.id }}/edit" class="btn btn-outline-primary btn-sm" data-edit-details><i class="fas fa-pen" aria-hidden="true"></i> Edit details</a>
+                {% endif %}
+                {% if reg.team_code %}
+                <a href="/teams/{{ reg.id }}" class="btn btn-outline-secondary btn-sm" data-team-page><i class="fas fa-users" aria-hidden="true"></i> Team page</a>
+                {% endif %}
+                <a href="/participant/badge/{{ reg.id }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-id-badge" aria-hidden="true"></i> Badge</a>
+                <a href="/event/{{ reg.event_id }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-info-circle" aria-hidden="true"></i> Event info</a>
+                {% if reg.leaderboard_public %}
+                <a href="/participant/leaderboard/{{ reg.event_id }}" class="btn btn-outline-secondary btn-sm" data-leaderboard-link><i class="fas fa-trophy" aria-hidden="true"></i> Leaderboard</a>
+                {% endif %}
+                {% if reg.is_lead and reg.get('status') != 'Cancelled' and reg.get('attendance') != 'Present' %}
+                <form method="POST" action="/participant/cancel/{{ reg.id }}" class="ticket-more__cancel" data-ticket-cancel>
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Cancel registration for {{ reg.event_title|e }}?">
+                    <i class="fas fa-times-circle" aria-hidden="true"></i> Cancel registration
+                  </button>
+                </form>
+                {% endif %}
+              </div>
+            </details>
           </div>
         </div>
       </div>
@@ -435,12 +367,15 @@
             <div>
               <div class="past-card__title">{{ reg.event_title }}</div>
               <div class="past-card__meta">
-                {{ reg.event_date }}
+                {{ reg.event_date|day }}
                 {% if reg.final_rank %}&nbsp;·&nbsp;Rank #{{ reg.final_rank }}{% endif %}
                 {% if reg.is_cancelled %}&nbsp;<span class="ticket-chip ticket-chip-cancelled">Cancelled</span>{% endif %}
               </div>
             </div>
             <div class="d-flex gap-2">
+              {% if reg.hackathon_page %}
+              <a href="/hackathon/{{ reg.event_id }}" class="btn btn-sm btn-gold" data-hackathon-page title="Hackathon page" aria-label="Hackathon page for {{ reg.event_title }}"><i class="fas fa-code" aria-hidden="true"></i></a>
+              {% endif %}
               {% if reg.cert_eligible %}
               <a href="/participant/certificate/{{ reg.id }}" class="btn btn-sm btn-gold" title="Download certificate" aria-label="Download certificate for {{ reg.event_title }}"><i class="fas fa-certificate" aria-hidden="true"></i></a>
               {% endif %}
@@ -468,7 +403,7 @@
           <div>
             <div class="d-flex justify-content-between align-items-center mb-1">
               <span class="se-badge se-badge--brand se-badge--plain">{{ evt.category or 'General' }}</span>
-              <span class="small text-subtle"><i class="far fa-calendar-alt me-1" aria-hidden="true"></i>{{ evt.date }}</span>
+              <span class="small text-subtle"><i class="far fa-calendar-alt me-1" aria-hidden="true"></i>{{ evt.date|day }}</span>
             </div>
             <h3 class="discover-card-lms__title">{{ evt.title }}</h3>
             <div class="small text-subtle mb-3"><i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i>{{ venue_label(evt) }}</div>
@@ -477,7 +412,9 @@
             <span class="fw-bold text-strong">
               {% if evt.get('entry_fee') and evt.entry_fee|int > 0 %}₹{{ evt.entry_fee }}{% else %}Free{% endif %}
             </span>
-            <a href="/forms/register/{{ evt.id }}" class="btn btn-sm btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> Register</a>
+            {% set rs = evt.reg_state or reg_state_of(evt) %}{#- UPG-266 -#}
+            {% if rs.action %}<a href="{{ rs.action_url }}" class="btn btn-sm btn-primary" data-reg-action="{{ rs.action }}"><i class="fas {{ 'fa-user-clock' if rs.action == 'waitlist' else 'fa-plus' }}" aria-hidden="true"></i> {{ rs.action_label }}</a>
+            {% else %}<a href="/event/{{ evt.id }}" class="btn btn-sm btn-outline-secondary" data-reg-action="details" title="{{ rs.explanation }}">{{ rs.label }}</a>{% endif %}
           </div>
         </div>
         {% endfor %}
@@ -485,21 +422,91 @@
     </div>
     {% endif %}
 
-<!-- ═══ SCORE MODAL ═══ -->
-<div class="modal fade" id="scoreModal" tabindex="-1" aria-labelledby="scoreModalTitle" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <div>
-          <h2 class="modal-title" id="scoreModalTitle"><i class="fas fa-chart-bar text-gold me-2" aria-hidden="true"></i>Score breakdown</h2>
-          <div id="scoreModalEvent" class="small text-subtle mt-1"></div>
-        </div>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body" id="scoreModalBody" style="max-height:70vh;overflow-y:auto;"></div>
+
+<div class="portal-section-title" id="profile-section">
+  <i class="fas fa-id-badge" aria-hidden="true"></i>
+  <span>Your profile and activity</span>
+</div>
+{% set nm = (user_name or '').split('(')[0].strip() %}
+{% call ui.profile_hero(user_name or 'Student', user_email, current_avatar, lazy=True, short=True) %}
+    <div class="portal-hero-meta-row">
+      <span class="portal-hero-meta-item">Register number: <strong>{{ up.get('usn') or '—' }}</strong></span>
+      <span class="portal-hero-meta-item">Degree: <strong>{{ up.get('degree') or (up.get('department') and 'B.E - ' ~ up.get('department')) or '—' }}</strong></span>
+      <span class="portal-hero-meta-item">Batch: <strong>{{ up.get('batch') or '—' }}</strong></span>
+      <span class="portal-hero-meta-item">College: <strong>{{ up.get('college') or 'Sapthagiri NPS University' }}</strong></span>
+    </div>
+{% endcall %}
+
+<section class="portal-widgets-grid" aria-label="Your activity">
+  <div class="panel portal-widget-card">
+    <div class="portal-widget-header"><span>Activity score</span><span class="se-badge se-badge--brand se-badge--plain">Points</span></div>
+    <div class="score-metric-label">Total points</div>
+    <div class="score-metric-value">{{ user_xp or 0 }}</div>
+    <div class="mt-2 small text-subtle"><i class="fas fa-medal me-1 text-gold" aria-hidden="true"></i> Level {{ ((user_xp or 0) // 100) + 1 }} · activity tier</div>
+  </div>
+  {#- Without tickets the "My active tickets" section above already says so (UPG-297 (c)) -#}
+  {% if active_tickets %}
+  <div class="panel portal-widget-card" data-widget="my-registrations">
+    <div class="portal-widget-header"><span>My registrations</span><span class="se-badge se-badge--neutral se-badge--plain">{{ active_tickets|length }} active</span></div>
+    <div class="d-flex flex-column gap-2">
+      {% for t in active_tickets[:2] %}
+      <div class="mini-reg"><span>{{ t.event_title }}</span><span class="ticket-chip ticket-chip-upcoming">Registered</span></div>
+      {% endfor %}
     </div>
   </div>
-</div>
+  {% endif %}
+  <div class="panel portal-widget-card">
+    <div class="portal-widget-header"><span>Event attendance</span><span class="se-badge se-badge--success se-badge--plain">Verified</span></div>
+    <div class="attendance-metric-layout">
+      {% set turn_pct = ((attended_count / (total_regs_count or 1)) * 100)|int if total_regs_count else 0 %}
+      <div class="donut-chart-box" role="img" aria-label="Attended {{ attended_count or 0 }} of {{ total_regs_count or 0 }} events">
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <circle cx="22" cy="22" r="18" fill="none" stroke="var(--surface-muted)" stroke-width="3.5" />
+          <circle cx="22" cy="22" r="18" fill="none" stroke="var(--brand-navy)" stroke-width="3.5" stroke-linecap="round"
+                  stroke-dasharray="113" stroke-dashoffset="{{ 113 - (turn_pct * 113 // 100) }}" />
+        </svg>
+        <div class="donut-chart-center">
+          <div class="donut-chart-center-num">{{ attended_count or 0 }}/{{ total_regs_count or 0 }}</div>
+          <div class="donut-chart-center-sub">events</div>
+        </div>
+      </div>
+      <div class="category-bars-list">
+        {% for key, label, color in [('technical', 'Technical', '#3b5bc9'), ('cultural', 'Cultural', '#b7791f'), ('sports', 'Sports', '#0f8fb0')] %}
+        <div>
+          <div class="category-bar-header"><span>{{ label }}</span><span>{{ cc.get(key, 0) }}</span></div>
+          <div class="progress" style="height:6px;" role="progressbar" aria-label="{{ label }} events" aria-valuenow="{{ cc.get(key, 0) }}" aria-valuemin="0">
+            <div class="progress-bar" style="width: {{ [(cc.get(key, 0) * 25), 100]|min }}%; background: {{ color }};"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+{% if config.get('REFERRALS_ENABLED') %}{# hidden until payouts exist (UPG-105) #}
+<section class="panel mb-4" aria-label="Referrals">
+  <div class="row align-items-center g-3">
+    <div class="col-md-7">
+      <h2 class="h6 mb-1"><i class="fas fa-gift me-2 text-gold" aria-hidden="true"></i>Refer students, earn rewards</h2>
+      <p class="text-muted small mb-3">Share your link. You get ₹50 when friends register and attend fests.</p>
+      <div class="input-group" style="max-width:460px;">
+        <input aria-label="Your referral link" type="text" id="ref-link-val" class="form-control form-control-sm font-monospace" readonly value="Loading link…">
+        <button type="button" class="btn btn-sm btn-primary" data-h-click="participant/dashboard:6"><i class="fas fa-copy" aria-hidden="true"></i> Copy</button>
+      </div>
+    </div>
+    <div class="col-md-5 text-md-end text-center">
+      <div class="ref-stats">
+        <div><span class="lbl">Referrals</span><div class="val" id="ref-count-val">—</div></div>
+        <div class="sep" aria-hidden="true"></div>
+        <div><span class="lbl">Earned</span><div class="val" id="ref-earned-val">—</div></div>
+        <div class="sep" aria-hidden="true"></div>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-h-click="participant/dashboard:7">Withdraw</button>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
 
 {% endblock %}
 {% block extra_js %}
@@ -509,41 +516,6 @@
 window.SE_PALETTE_EXTRA = {{ active_tickets | map(attribute='event_title') | list | tojson }}.map(function (title, i) {
   return { name: title, url: '/event/' + {{ active_tickets | map(attribute='event_id') | list | tojson }}[i] };
 });
-
-function openScoreModal(el) {
-  var scores = JSON.parse(el.dataset.scores || '{}');
-  var eventTitle = el.dataset.event || '';
-  var body = document.getElementById('scoreModalBody');
-  document.getElementById('scoreModalEvent').textContent = eventTitle;
-
-  var entries = Object.entries(scores);
-  if (!entries.length) {
-    body.innerHTML = '<p class="text-center text-muted my-3">No score breakdown available.</p>';
-  } else {
-    var html = '';
-    entries.forEach(function(entry, i) {
-      var data = entry[1];
-      var total = data.total || 0;
-      html += '<div class="judge-score">' +
-        '<div class="d-flex justify-content-between align-items-center mb-2">' +
-        '<span class="judge-score__who">Judge ' + escapeHtml(i + 1) + '</span>' +
-        '<span class="judge-score__total">' + escapeHtml(total) + '<small>/100</small></span>' +
-        '</div>';
-      var criteria = data.criteria || {};
-      Object.entries(criteria).forEach(function(c) {
-        var pct = Math.min(100, Number(c[1]) || 0);
-        html += '<div class="mb-2">' +
-          '<div class="d-flex justify-content-between" style="font-size:12px;margin-bottom:2px;">' +
-          '<span>' + escapeHtml(c[0]) + '</span><strong>' + escapeHtml(c[1]) + '</strong></div>' +
-          '<div class="progress" style="height:4px;">' +
-          '<div class="progress-bar" style="width:' + escapeHtml(pct) + '%;"></div></div></div>';
-      });
-      html += '</div>';
-    });
-    body.innerHTML = html;
-  }
-  new bootstrap.Modal(document.getElementById('scoreModal')).show();
-}
 
 {% if config.get('REFERRALS_ENABLED') %}
 /* Referral (UPG-105: only when REFERRALS_ENABLED) */

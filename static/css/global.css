@@ -494,6 +494,7 @@ small, .small { font-size: var(--fs-sm); }
     display: flex;
     flex-direction: column;
     min-width: 0;
+    flex-shrink: 0;   /* the page's name stays whole; a long user name shortens instead (UPG-297 (b)) */
     line-height: 1.2;
 }
 .app-bar__name {
@@ -561,7 +562,8 @@ small, .small { font-size: var(--fs-sm); }
     font-weight: 600;
     max-width: 220px;
 }
-.app-bar__user { text-decoration: none; }
+.app-bar__user { text-decoration: none; min-width: 0; }
+.app-bar__nav { min-width: 0; }
 .app-bar__user:hover { color: #fff; }
 .app-bar__user span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-bar__more { position: relative; }
@@ -1233,6 +1235,17 @@ input[type="file"]::file-selector-button {
     transition: opacity var(--t), transform var(--t);
 }
 .se-toast.is-shown { opacity: 1; transform: none; }
+/* On a phone the toast sits at the bottom, above the bottom menu, clear of the page's title (UPG-363) */
+@media (max-width: 767.98px) {
+    #sp-toast-container {
+        top: auto;
+        bottom: calc(64px + env(safe-area-inset-bottom, 0px) + 12px);
+        left: 16px;
+        right: 16px;
+        max-width: none;
+    }
+    .se-toast { transform: translateY(6px); }
+}
 .se-toast__icon { flex-shrink: 0; margin-top: 1px; font-size: 1rem; }
 .se-toast__msg { flex: 1; }
 .se-toast__close { background: none; border: 0; color: var(--text-subtle); font-size: 1.1rem; line-height: 1; padding: 0 0 0 4px; cursor: pointer; }
@@ -2401,6 +2414,23 @@ button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
     body:has(.mobile-nav-bar) #sp-btt { bottom: 80px !important; }
     /* Touch targets: controls, not text links */
     .btn, .nav-link, .ftab, .seg__btn, .dropdown-item { min-height: 44px; }
+    /* A finger needs about 44×44 px, and text stays 12 px or more (UPG-364) */
+    .app-bar__link { min-width: 44px; height: 44px; justify-content: center; }
+    .app-bar__brand, .app-bar__user { min-height: 44px; display: inline-flex; align-items: center; }
+    .mobile-nav-item { font-size: 0.75rem; }
+    .hsc-cat { min-height: 44px; font-size: 0.8125rem; }
+    .pw-toggle { right: 0; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+    .login-card .form-check { display: flex; align-items: center; gap: 0.25rem; }
+    .login-card .form-check-input { width: 1.4em; height: 1.4em; margin-top: 0; }
+    .login-card .form-check-label { display: inline-flex; align-items: center; min-height: 44px; padding-left: 0.35rem; }
+    .login-card form a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; }
+}
+/* A narrow phone fits the 44 px header buttons: the bottom menu does the
+   finding, so the search button goes, and the logo and avatar take less room */
+@media (max-width: 479.98px) {
+    body:has(.mobile-nav-bar) .app-bar__link[data-h-click="palette:open"] { display: none; }
+    .app-bar .brand-logo { height: 24px; }
+    .app-bar__user { margin-left: 2px; padding-left: 0; border-left: 0; min-width: 44px; justify-content: center; }
 }
 
 /* PWA install sheet (components/mobile_nav.html) */
@@ -2451,6 +2481,8 @@ button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
    -------------------------------------------------------------------------- */
 .match-card { padding: 0.65rem 0.8rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-card); font-size: var(--fs-sm); }
 .match-card--done { background: var(--surface-sunken); }
+.match-result { margin-top: 4px; font-size: var(--fs-xs); font-weight: 700; color: #15803d; }  /* who won (UPG-456) */
+.match-result .fa-trophy { color: #ca8a04; }
 .match-card .text-muted { font-size: var(--fs-xs); }
 .match-score { min-width: 28px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--surface-muted); color: var(--text-strong); border-radius: var(--radius-xs); padding: 1px 6px; }
 /* Tournaments: live scores, sets, podium and the courtside scorer (UPG-589 to UPG-592) */
@@ -2605,6 +2637,9 @@ body.status-page { background: var(--surface-page); min-height: 100vh; min-heigh
 .profile-hero { background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-xs); margin-bottom: var(--grid-gap, 20px); }
 .profile-hero__banner { display: block; position: relative; border-bottom: 3px solid var(--brand-gold); }
 .profile-hero__banner img { display: block; width: 100%; height: auto; aspect-ratio: 1347 / 533; object-fit: cover; }
+/* UPG-297 (d): on the student dashboard the photo is a short banner */
+.profile-hero[data-banner="short"] .profile-hero__banner img { aspect-ratio: auto; height: 140px; object-position: center 40%; }
+@media (max-width: 767.98px) { .profile-hero[data-banner="short"] .profile-hero__banner img { height: 96px; } }
 .profile-hero__banner::after { content: ""; position: absolute; inset: auto 0 0 0; height: 28%; background: linear-gradient(180deg, transparent, rgba(0, 16, 70, 0.35)); pointer-events: none; }
 .profile-hero__body { padding: 0 24px 22px; position: relative; }
 .profile-hero__avatar-wrap { position: relative; width: 120px; height: 120px; margin-top: -60px; z-index: 1; }
@@ -2627,7 +2662,7 @@ body.status-page { background: var(--surface-page); min-height: 100vh; min-heigh
    -------------------------------------------------------------------------- */
 .app-bar__menu-toggle {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 42px; height: 42px; flex-shrink: 0;
+    width: 44px; height: 44px; flex-shrink: 0;
     border: 0; border-radius: var(--radius, 10px);
     background: rgba(255, 255, 255, 0.08); color: var(--text-on-brand);
     cursor: pointer;
@@ -2728,3 +2763,16 @@ form.list-search.is-live .list-search__go { display: none; }
 .page-help__steps li { margin: 2px 0; }
 [data-theme="dark"] .page-help > summary i { color: var(--brand-gold, #c69d67); }
 [data-theme="dark"] .page-help { border-left-color: var(--brand-gold, #c69d67); }
+/* The live refresh shows and hides with the hidden attribute (UPG-267); buttons and
+   flex rows set their own display, so say it once for the live regions. */
+[data-live-action][hidden], [data-live-locked][hidden], [data-live-explanation][hidden],
+[data-live-status][hidden], [data-live-when-known][hidden] { display: none !important; }
+
+/* A team logo beside its name in fixtures, tables and the scoreboard (UPG-386) */
+.team-logo { width: 24px; height: 24px; object-fit: contain; vertical-align: middle; border-radius: 4px; }
+
+/* What the points table's letters mean (UPG-425) */
+.table-key__letters { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.table-key__letters > div { display: flex; gap: 4px; }
+.table-key__letters dt { font-weight: 700; color: var(--bs-body-color, #222); }
+.table-key__letters dd { margin: 0; }

@@ -37,7 +37,7 @@ class DynamicDBProxy:
             raise AttributeError(f"No DB available for attribute '{name}'")
 
 db = DynamicDBProxy()
-from utils import (login_required, role_required, log_action, safe_int, venue_label)
+from utils import (login_required, role_required, log_action, venue_label)
 
 participant_bp = Blueprint('participant', __name__, url_prefix='/participant')
 
@@ -52,14 +52,27 @@ def _category_key(category) -> str:
     return f"cat-{slug or 'general'}"
 
 
+def _ist_today() -> datetime.date:
+    """Today in India: the server's clock is UTC, a day behind until 05:30 IST (UPG-335)."""
+    return datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30))).date()
+
+
 def _days_until(date_str: str) -> "int | None":
     """Returns days until event date, or None if unparseable."""
     try:
         event_date = datetime.datetime.strptime(date_str[:10], '%Y-%m-%d').date()
-        delta      = (event_date - datetime.date.today()).days
+        delta      = (event_date - _ist_today()).days
         return delta
     except Exception:
         return None
+
+
+def _days_left(evt: dict) -> "int | None":
+    """Days until the event's last day (its end date, else its date), or None
+    if it has no date: a two-day hackathon is still on on its second day (UPG-335)."""
+    days = [d for d in (_days_until(str(evt.get(k) or '')) for k in ('date', 'end_date', 'end_datetime'))
+            if d is not None]
+    return max(days) if days else None
 
 
 # =========================================================
@@ -146,22 +159,15 @@ def dashboard():
         r['event_banner'] = evt.get('banner_url', '')
         r['event_date']   = evt.get('date', '')
         r['event_title']  = evt.get('title', r.get('event_title', ''))
+        r['leaderboard_public'] = evt.get('leaderboard_public') is True   # the button shows once it's public (UPG-300)
         r['event_venue']  = venue_label(evt)   # UPG-111
         r['event_cat']    = evt.get('category', 'General')
         r['days_until']   = _days_until(evt.get('date', ''))
 
-        # Score & rank (from published results)
-        scores = r.get('scores', {})
-        if scores:
-            all_avgs = []
-            for s in scores.values():
-                all_avgs.append(safe_int(s.get('total', 0)))
-            r['my_avg_score'] = round(sum(all_avgs) / len(all_avgs), 1) if all_avgs else None
-        else:
-            r['my_avg_score'] = None
-
-        r['final_rank']   = r.get('final_rank')
-        r['final_score']  = r.get('final_score')
+        # A team sees its place once the results are out, never a score or the judges' marks (UPG-336)
+        r.pop('scores', None)
+        r.pop('final_score', None)
+        r['final_rank']   = r.get('final_rank') if evt.get('results_published') else None
         r['ai_summary']   = r.get('ai_summary')   # Gemini performance summary
         from services_rounds import status_for   # "Round 2 of 3" (UPG-149)
         r['round_status'] = status_for(evt, r)
@@ -180,6 +186,8 @@ def dashboard():
         # What the organiser gave registered teams to read and download (UPG-239)
         import services_event_documents
         r['documents'] = services_event_documents.documents(evt)
+        import services_rooms   # the final room, unless the SPOC sent it by email only (UPG-306)
+        r['my_room'] = services_rooms.on_site(r)
 
         # Certificate eligible: attended + event completed or certified
         r['cert_eligible'] = (
@@ -199,7 +207,11 @@ def dashboard():
         r['confirm_on'] = services_team_confirm.enabled(evt)
         r['cat_key'] = _category_key(r['event_cat'])
         live = evt.get('status') in ('active', 'published', 'registration_open', 'registration_closed', 'in_progress')
-        not_past = r['days_until'] is None or r['days_until'] >= 0
+        # Active until the event's last day has passed, or while it's in progress (UPG-335)
+        days_left = _days_left(evt)
+        not_past = days_left is None or days_left >= 0 or evt.get('status') == 'in_progress'
+        r['happening_now'] = live and not_past and r['days_until'] is not None and r['days_until'] <= 0 \
+            and (r['days_until'] < 0 or evt.get('status') == 'in_progress')
         if live and not_past and not r['is_cancelled']:
             active_tickets.append(r)
         else:
@@ -214,22 +226,30 @@ def dashboard():
     upcoming_events = []
     calendar_events = []
 
-    # Single query with date pushdown to avoid double table scan
-    active_future_events = (
-        db.collection('events')
-        .where('status', '==', 'active')
-        .where('date', '>=', today)
-        .order_by('date')
-        .limit(100)
-        .stream()
-    )
+    # Events to discover: listed for this student and taking registrations, or
+    # about to, by the same state every page shows (UPG-266). Workflow states
+    # (registration_open, published, ...) count, not only the old `active`.
+    import services_registration_state as registration_state
+    from services_event_types import is_listed
+    try:
+        me = db.collection('users').document(session.get('user_id', '')).get()
+        my_dept = ((me.to_dict() or {}).get('department') or '') if me.exists else ''
+    except Exception:
+        my_dept = ''
+    active_future_events = db.collection('events').where('date', '>=', today).order_by('date').limit(200).stream()
 
     for e in active_future_events:
         d = e.to_dict()
         d['id'] = e.id
+        if not is_listed(d, viewer_dept=my_dept):
+            continue
+        view = registration_state.for_event(db, e.id, d)
+        if view['key'] not in ('open', 'waitlist', 'not_open'):
+            continue
         if e.id not in registered_event_ids and len(upcoming_events) < 6:
             d_copy = dict(d)
             d_copy['days_until'] = _days_until(d.get('date', ''))
+            d_copy['reg_state'] = view
             upcoming_events.append(d_copy)
 
         calendar_events.append({
@@ -386,9 +406,18 @@ def view_certificate(reg_id):
         member = next((m for m in (reg_data.get('members') or [])
                        if isinstance(m, dict) and str(m.get('email') or '').strip().lower() == me), None)
         holder = (member or {}).get('name') or session.get('name') or holder
+    # An event with the SPOC's own design shows the certificate actually issued,
+    # never the built-in page; before it's issued there is nothing to show (UPG-339)
+    import services_certificate_design
+    own_design = services_certificate_design.get(event_data) is not None
+    if own_design and not own:
+        flash("Your certificate hasn't been issued yet. It will be under My certificates "
+              "once the organiser issues it.", "info")
+        return redirect('/participant/dashboard')
     return render_template('participant/certificate.html',
                             student_name=holder,
                             event=event_data,
+                            issued_image=own_design,
                             certificate_number=own[0]['number'] if own else '',
                             certificate_id=reg_data.get('certificate_id'))
 
@@ -403,19 +432,30 @@ def leaderboard(event_id):
     GET /participant/leaderboard/<event_id>
     """
     # One ranking for every board (UPG-84)
-    from services_leaderboard import for_event
+    import services_leaderboard
+    doc = db.collection('events').document(event_id).get()
+    event = (doc.to_dict() or {}) if doc.exists else {}
+    event['id'] = event_id
+    wants_html = request.headers.get('Accept', '').startswith('text/html')
+    # Hidden until the organiser makes it public; the event's staff see it (UPG-300)
+    if not services_leaderboard.may_see(event, db=db):
+        if wants_html:
+            return render_template('public/leaderboard.html', board=[], event=event, event_id=event_id,
+                                   hidden=services_leaderboard.HIDDEN_MESSAGE)
+        return jsonify({'status': 'hidden', 'message': services_leaderboard.HIDDEN_MESSAGE,
+                        'data': [], 'total': 0}), 403
     board = [{'team_name': row['team_name'], 'lead_name': row['lead_name'], 'score': row['score'],
               'score_text': row['score_text'], 'room': row['room'], 'round': row['round'],
               'judges_count': row['judges'], 'rank': row['rank'], 'tied': row['tied']}
-             for row in for_event(db, event_id)]
+             for row in services_leaderboard.for_event(db, event_id)]
+    staff_only = not services_leaderboard.is_public(event)
 
     # Also render a nice HTML page for projector display
-    if request.headers.get('Accept', '').startswith('text/html'):
-        event = db.collection('events').document(event_id).get().to_dict() or {}
-        return render_template('public/leaderboard.html',
-                                board=board, event=event, event_id=event_id)
+    if wants_html:
+        return render_template('public/leaderboard.html', board=board, event=event, event_id=event_id,
+                               staff_only=staff_only)
 
-    return jsonify({'status': 'ok', 'data': board, 'total': len(board)})
+    return jsonify({'status': 'ok', 'data': board, 'total': len(board), 'public': not staff_only})
 
 
 # =========================================================

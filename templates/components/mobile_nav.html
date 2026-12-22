@@ -36,10 +36,13 @@
   {%- endfor %}
   {%- if has_side_menu %}{{ _mn_menu_button() }}{% endif %}
 {%- else %}
+  {#- Signed in, Home is in the ☰ menu: that leaves room for the winners -#}
+  {% if not (session.get('user_id') and has_side_menu) %}
   <a href="/" class="mobile-nav-item" id="mn-home"{% if request.path == '/' %} aria-current="page"{% endif %}>
     <i class="fas fa-home" aria-hidden="true"></i>
     <span>Home</span>
   </a>
+  {% endif %}
   <a href="/events" class="mobile-nav-item" id="mn-events"{% if request.path.startswith('/events') %} aria-current="page"{% endif %}>
     <i class="fas fa-compass" aria-hidden="true"></i>
     <span>Explore</span>
@@ -48,13 +51,18 @@
     <i class="fas fa-ticket-alt" aria-hidden="true"></i>
     <span>Tickets</span>
   </a>
-  {#- Winners of finished events (UPG-501; was /live/streams, a 404 unless demo pages are on: QA Q-23) #}
-  <a href="/results" class="mobile-nav-item" id="mn-results"{% if request.path.startswith('/results') %} aria-current="page"{% endif %}>
-    <i class="fas fa-trophy" aria-hidden="true"></i>
-    <span>Results</span>
+  {#- UPG-334: was "Results" → /live/streams, a demo page off in production (404); the tab keeps
+      its id. Winners of finished events (/results, UPG-501) have their own tab once signed in. #}
+  <a href="/certificates/mine" class="mobile-nav-item" id="mn-results"{% if request.path.startswith('/certificates/mine') %} aria-current="page"{% endif %}>
+    <i class="fas fa-award" aria-hidden="true"></i>
+    <span>Certificates</span>
   </a>
 
   {% if session.get('user_id') and has_side_menu %}
+    <a href="/results" class="mobile-nav-item" id="mn-winners"{% if request.path.startswith('/results') %} aria-current="page"{% endif %}>
+      <i class="fas fa-trophy" aria-hidden="true"></i>
+      <span>Winners</span>
+    </a>
     {{ _mn_menu_button() }}
   {% elif session.get('user_id') %}
     <a href="/profile/" class="mobile-nav-item" id="mn-profile"{% if request.path.startswith('/profile') %} aria-current="page"{% endif %}>

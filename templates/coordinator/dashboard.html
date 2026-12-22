@@ -16,6 +16,10 @@
 <style>
 /* Coordinator dashboard (UPG-63) */
 .ev-status { position: absolute; top: 12px; right: 12px; z-index: 3; }
+/* An event without an image: a thin band, not an empty block (UPG-371) */
+.ev-band { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+           padding: 10px 14px; background: var(--brand-navy); border-bottom: 3px solid var(--brand-gold); }
+.ev-band .ev-cat { position: static; }
 .form-builder-badge.none { background: var(--surface-sunken); color: var(--text-muted); }
 .ev-counts { display: flex; background: var(--surface-sunken); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px; }
 .ev-counts > div { flex: 1; text-align: center; }
@@ -65,6 +69,9 @@
         {{ ui.stat_tile('fa-users', total_regs, 'Total registrations') }}
         {{ ui.stat_tile('fa-user-tie', total_staff, 'Staff appointed') }}
     </div>
+    {% if hides_finished %}
+    <p class="small text-muted mt-n2 mb-3" data-stats-note>Events that are over aren't shown or counted here.</p>
+    {% endif %}
 
     <h2 class="h5 fw-bold mb-3">
         <i class="fas fa-tasks me-2 text-gold" aria-hidden="true"></i> Event control centre
@@ -76,31 +83,30 @@
     <div class="row g-4">
         {% for event in page.items %}
         <div class="col-lg-4 col-md-6">
-            <div class="ev-card d-flex flex-column h-100">
+            <div class="ev-card d-flex flex-column h-100" data-event-card="{{ event.id }}">
+            {% set os = organiser_status(event) %}{#- UPG-362: the SPOC console's words, not "Closed" for an event yet to start -#}
 
+                {% set cat = event.get('category','General') %}
+                {% if not event.get('banner_url') %}
+                {#- No image: a thin band with the category and status, not a 150 px empty block (UPG-371) -#}
+                <div class="ev-band" data-banner="none">
+                    <span class="ev-cat cat-{{ cat|lower }}">{{ cat }}</span>
+                    <span class="se-badge se-badge--{{ os.tone }}" title="{{ os.explanation }}" data-organiser-status="{{ os.key }}">{{ os.label }}</span>
+                </div>
+                {% else %}
                 <!-- Card Banner (matches Home Page UI) -->
                 <div class="ev-banner" aria-hidden="true">
-                    {% if event.get('banner_url') %}
                         <img src="{{ event.banner_url }}" alt="" loading="lazy" data-h-error="coordinator/dashboard:5">
                         <div class="ev-overlay"></div>
-                    {% endif %}
-                    {% set cat = event.get('category','General') %}
                     {% if   cat == 'Technical'  %}<div class="ev-banner-icon"><i class="fas fa-laptop-code" aria-hidden="true"></i></div>
                     {% elif cat == 'Cultural'   %}<div class="ev-banner-icon"><i class="fas fa-masks-theater" aria-hidden="true"></i></div>
                     {% elif cat == 'Sports'     %}<div class="ev-banner-icon"><i class="fas fa-futbol" aria-hidden="true"></i></div>
                     {% elif cat == 'Management' %}<div class="ev-banner-icon"><i class="fas fa-chart-line" aria-hidden="true"></i></div>
                     {% else                     %}<div class="ev-banner-icon"><i class="fas fa-star" aria-hidden="true"></i></div>{% endif %}
                     <span class="ev-cat cat-{{ cat|lower }}">{{ cat }}</span>
-                    {% if event.status == 'active' %}
-                        <span class="se-badge se-badge--success ev-status">
-                            Live (Round {{ event.active_round | default(1) }})
-                        </span>
-                    {% else %}
-                        <span class="se-badge se-badge--neutral ev-status">
-                            Closed
-                        </span>
-                    {% endif %}
+                    <span class="se-badge se-badge--{{ os.tone }} ev-status" title="{{ os.explanation }}" data-organiser-status="{{ os.key }}">{{ os.label }}</span>
                 </div>
+                {% endif %}
 
                 <!-- Card body (matches Home Page ev-body style but with coordinator actions) -->
                 <div class="ev-body d-flex flex-column flex-grow-1">
@@ -128,11 +134,11 @@
                     <div class="ev-meta mb-3">
                         <p class="text-muted small mb-1">
                             <i class="far fa-clock me-1 text-primary"></i>
-                            <strong>Event:</strong> {{ event.date }}
+                            <strong>Event:</strong> {{ event.date|day }}
                         </p>
                         <p class="text-danger small mb-0">
                             <i class="fas fa-hourglass-end me-1" aria-hidden="true"></i>
-                            <strong>Deadline:</strong> {{ event.deadline if event.deadline else 'Not set' }}
+                            <strong>Deadline:</strong> {{ (event.deadline | day) if event.deadline else 'Not set' }}
                         </p>
                     </div>
 
@@ -148,6 +154,12 @@
                     </div>
 
                     <div class="mt-auto d-grid gap-2">
+                        {#- A sports event: the matches, results and live scoring, on every status (UPG-387) -#}
+                        {% if event.get('tournament') or event.get('category') == 'Sports' %}
+                        <a href="/tournament/{{ event.id }}" class="btn btn-success" data-tournament-link>
+                            <i class="fas fa-stopwatch me-1" aria-hidden="true"></i> Matches &amp; live scoring
+                        </a>
+                        {% endif %}
                         {% if event.status == 'active' %}
 
                             {# Only for those who can edit the event; the builder refuses others (UPG-68) #}
@@ -182,11 +194,15 @@
                                         data-bs-target="#editModal{{ event.id }}">
                                     <i class="fas fa-edit" aria-hidden="true"></i> Edit
                                 </button>
-                                <a href="/coordinator/export_registrations/{{ event.id }}"
+                                <a data-pick-columns href="/coordinator/export_registrations/{{ event.id }}"
                                    class="btn btn-outline-secondary w-50">
                                     <i class="fas fa-file-export" aria-hidden="true"></i> Export
                                 </a>
                             </div>
+
+                            <a href="/coordinator/runsheet/{{ event.id }}" class="btn btn-outline-secondary w-100 mt-1" data-runsheet-link>
+                                <i class="fas fa-clipboard-list me-1" aria-hidden="true"></i> Run sheet
+                            </a>
 
                             <!-- View students + Export Excel — NEW -->
                             <div class="btn-group w-100 mt-1 mb-1">
@@ -194,7 +210,7 @@
                                    class="btn btn-primary w-50">
                                     <i class="fas fa-users me-1" aria-hidden="true"></i> View students
                                 </a>
-                                <a href="/coordinator/export_excel/{{ event.id }}"
+                                <a data-pick-columns href="/coordinator/export_excel/{{ event.id }}"
                                    class="btn btn-outline-secondary w-50">
                                     <i class="fas fa-file-excel me-1" aria-hidden="true"></i> Excel
                                 </a>
@@ -257,16 +273,18 @@
                             </button>
 
                         {% else %}
-                            <a href="/coordinator/export_registrations/{{ event.id }}"
+                            {% if os.key == 'ended' %}
+                            <a data-pick-columns href="/coordinator/export_registrations/{{ event.id }}"
                                class="btn btn-primary w-100 mb-2">
                                 <i class="fas fa-file-excel me-1" aria-hidden="true"></i> Export final data
                             </a>
+                            {% endif %}
                             <div class="btn-group w-100 mb-2">
                                 <a href="/coordinator/registrations/{{ event.id }}"
                                    class="btn btn-primary w-50">
                                     <i class="fas fa-users me-1" aria-hidden="true"></i> View students
                                 </a>
-                                <a href="/coordinator/export_excel/{{ event.id }}"
+                                <a data-pick-columns href="/coordinator/export_excel/{{ event.id }}"
                                    class="btn btn-outline-secondary w-50">
                                     <i class="fas fa-file-excel me-1" aria-hidden="true"></i> Excel
                                 </a>
@@ -275,16 +293,11 @@
                                class="btn btn-outline-secondary w-100 mb-2">
                                 <i class="fas fa-table me-1" aria-hidden="true"></i> View form responses
                             </a>
+                            {% if os.key == 'ended' %}
                             <button type="button" class="btn btn-secondary" disabled>Event concluded</button>
+                            {% endif %}
                         {% endif %}
-
-                        <form method="POST" action="/coordinator/delete_event/{{ event.id }}" class="text-center mt-2 m-0"
-                              data-h-submit="coordinator/dashboard:7">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn btn-link text-danger small fw-bold text-decoration-none p-0">
-                                <i class="fas fa-trash me-1" aria-hidden="true"></i> Delete event
-                            </button>
-                        </form>
+                        {#- UPG-362: no "Delete event" here; the SPOC deletes from the event's own page -#}
                     </div>
                 </div>
             </div>
@@ -573,7 +586,12 @@
         </div>
 
         {% else %}
-        <p class="text-muted text-center w-100 py-5">{% if page.q %}No events match “{{ page.q }}”.{% else %}No events found. Start building one!{% endif %}</p>
+        {% if page.q %}
+        <p class="text-muted text-center w-100 py-5">No events match “{{ page.q }}”.</p>
+        {% else %}{#- UPG-294: a coordinator can't create events; say what is true and where to go -#}
+        <p class="text-muted text-center w-100 pt-5 mb-3">You aren't on the staff of any event that is still to come. The organiser adds you from the event's Staff page, and the event stays here until its day is over.</p>
+        <p class="text-center w-100 pb-4" data-coordinator-empty><a class="btn btn-primary" href="/coordinator/scanner"><i class="fas fa-qrcode" aria-hidden="true"></i> Open the entry scanner</a></p>
+        {% endif %}
         {% endfor %}
     </div><!-- /row -->
     {% include "includes/pagination.html" %}

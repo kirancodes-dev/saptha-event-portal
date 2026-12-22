@@ -52,48 +52,49 @@ Status: WORKING · PARTLY BUILT (says where it breaks) · NOT CONNECTED (code ex
 
 | Feature | Status | Evidence | Notes |
 |---|---|---|---|
-| Home / event discovery / catalogue | WORKING [T, R at UPG-92] | `app.py:564-735`, `app.py:875-1030`, `templates/index.html`, `templates/public/_event_content.html`, `static/js/pages/index.js:72`, `university_info.py` | The home page shows live events (a "Coming up" list of the next open ones) and the university's real details from `university_info.py` (schools and programmes, highlights, official social accounts, contacts, links checked to open real pages); nothing invented. The old fake fallback hackathon is gone (re-verified at UPG-86). Clicking an event opens the event page's own content in a scrollable popup (UPG-92); registration's Back returns to the page the visitor came from. No AI chat widget since UPG-205 (owner, 2026-11-06); `/chatbot/ask` remains but nothing on the home page calls it [T]. |
-| University calendar + event `.ics` | WORKING [R] | `app.py:1093`, `app.py:794` | Department-only visibility filter at `app.py:1011-1014`. |
+| Home / event discovery / catalogue | WORKING [T, R at UPG-92] | `app.py:564-735`, `app.py:875-1030`, `templates/index.html`, `templates/public/_event_content.html`, `static/js/pages/index.js:72`, `university_info.py` | The home page shows live events (a "Coming up" list of the next open ones) and the university's real details from `university_info.py` (schools and programmes, highlights, official social accounts, contacts, links checked to open real pages); nothing invented. The old fake fallback hackathon is gone (re-verified at UPG-86). Clicking an event opens the event page's own content in a scrollable popup (UPG-92); registration's Back returns to the page the visitor came from. No AI chat widget since UPG-205 (owner, 2026-11-06); `/chatbot/ask` remains but nothing on the home page calls it [T]. Since 2026-11-15: every listing shows the one registration state with its reason (UPG-266) and the catalogue and event page follow changes while open (UPG-267); each page says who can register (UPG-270); `/about` is linked from the footer and the home page (UPG-275). |
+| University calendar + event `.ics` | WORKING [R] | `app.py:1093`, `app.py:794` | Department-only visibility filter at `app.py:1011-1014`. 2026-11-15: the event file doesn't check the event's visibility (UPG-276); no feed of every public event (UPG-292). |
 | Personal calendar feed | WORKING [R at BLK-04b] | `app.py:1135-1210`, `services_accounts.py:143,149` | Own events when logged in; calendar apps use a signed, resettable per-user token; `?user=` is ignored (BLK-04). |
 | Student sign-up / login | WORKING [R at UPG-35] | `routes_auth.py:272`, `routes_auth.py:66` | USN now persists (document shadow, `db_adapter.py` `extra_json`) [R at `1f4cdc8`]; it wasn't stored at `694c729`. Failed logins and reset requests answer the same for every email (UPG-35); sign-up still tells an existing email to log in. The role menu is Admin, SPOC, Event coordinator, Judge and Student only (UPG-197, UPG-204); Volunteer, IQAC coordinator and Department admin accounts can't choose their role on the page for now (the server still accepts it) [T]. |
-| Google / Microsoft login | NOT CONNECTED [C] | `auth_oauth.py:32-135` | Login page has no link to `/auth/google` (`templates/login.html`). |
+| Google / Microsoft login | NOT CONNECTED [C] | `auth_oauth.py:32-135` | Login page has no link to `/auth/google` (`templates/login.html`). 2026-11-15: the Google button says when it isn't set up (UPG-271); `docs/INTEGRATIONS.md` has the setup; Microsoft is unverified and not offered (UPG-281). |
 | 2FA (TOTP) | NOT CONNECTED [C] | `auth_2fa.py:42-155` | No template links to `/auth/2fa/*`. `totp_*` keys now persist [R round-trip at `1f4cdc8`]. |
 | Event creation (SPOC) | WORKING [T, R headless at UPG-73] | `services_event_types.py`, `routes_spoc.py:224-540`, `templates/spoc/create_event.html`, `templates/spoc/review_event.html` | One 7-step wizard for 27 kinds of event in 8 groups (talks, competitions, cultural, sports, community, career, fests, custom), each with its own details; every event starts as a draft, is checked on a review page and published (or sent for approval) through the workflow; editing uses the same wizard; fees per participant group; fests hold sub-events (UPG-73, UPG-74). Step 6 is the registration form, saved as the SPOC's; "Also ask for" replaced by members' USN and phone (UPG-219). Since 2026-12-22: the tools ticked in the wizard decide the student's pages, the emails and the placement rules too, on any kind (UPG-531, UPG-582). |
 | Approval workflow (unit → admin) | WORKING [R] | `services_workflow.py:130-217`, `routes_admin.py:913` | Admin approval sets `published`; SPOC must still move it to `registration_open` (`published` is a closed status, `routes_forms.py:86`). |
-| Registration form (custom fields) | WORKING [R at UPG-01; layout T at UPG-150] | `routes_forms.py:99-154`, `templates/public/registration_form.html` | Every form, template, seeded or SPOC-built, is normalised on read: each field has a name and the identity fields appear once. Answers are stored and shown on the responses page (UPG-45 fixed postgres mode). Since UPG-150 the page is a full-width form beside a sticky event summary, in numbered sections (participant, details, team with one block per member, declaration), with underlined fields. Since UPG-212 a form saved from the builder shows exactly the questions built: only name and email are added and always required, choices are checked against the options, and the SPOC chooses member USN and phone (`routes_forms.py:131`, `:196`, `:528`). The builder's title, description and question order are what the page shows; name and email stay first in both (UPG-216). A form made in step 6 of the wizard is exactly the one shown; catalogue questions are only suggested (UPG-219). The hosting SPOC opens the same form with `?add=team` to add a team by hand (UPG-244 [T]). |
+| Registration form (custom fields) | WORKING [R at UPG-01; layout T at UPG-150] | `routes_forms.py:99-154`, `templates/public/registration_form.html` | Every form, template, seeded or SPOC-built, is normalised on read: each field has a name and the identity fields appear once. Answers are stored and shown on the responses page (UPG-45 fixed postgres mode). Since UPG-150 the page is a full-width form beside a sticky event summary, in numbered sections (participant, details, team with one block per member, declaration), with underlined fields. Since UPG-212 a form saved from the builder shows exactly the questions built: only name and email are added and always required, choices are checked against the options, and the SPOC chooses member USN and phone (`routes_forms.py:131`, `:196`, `:528`). The builder's title, description and question order are what the page shows; name and email stay first in both (UPG-216). A form made in step 6 of the wizard is exactly the one shown; catalogue questions are only suggested (UPG-219). The hosting SPOC opens the same form with `?add=team` to add a team by hand (UPG-244 [T]). Since 2026-11-15: the form's gate is `services_registration_state.registerable` (UPG-266); an outside participant on an invitation-only event must use an invited domain (UPG-270). |
 | Form builder | WORKING [T, R at UPG-79] | `routes_forms.py:361-406`, `templates/coordinator/form_builder.html` | Only the event's owner (or admins) can edit the form; assigned staff can see responses (BLK-04). Back returns to the page that opened it; the page says which fields every form gets and what a team event adds; unsaved changes are guarded (UPG-79). The coordinator dashboard links coordinators to it, but they get 403 (UPG-68). |
 | Auto-account on registration (no auto-login) | WORKING [R at BLK-02, T at UPG-97] | `services_accounts.py:41-80`, `routes_forms.py:613-726,1220`, `routes_auth.py:236` | Fixed by BLK-02: no path logs anyone in. Since UPG-97 (owner decision 2026-10-17), an existing account's email registers without logging in, changes no account, and is emailed a "Not you? Cancel this registration" link (it was "log in first" before). New emails get an unverified account and a one-time set-password link; no password is shown or emailed. Since UPG-33 the same goes for walk-ins and for staff and SPOC accounts someone else creates, and reset links work once. Since UPG-152 [T] a new account's registration is one email to the lead (the confirmation with the set-password link), set-password links last 48 hours and reset links 15 minutes, a registration account gets one reset email in its first 48 hours (then the organizer message), and organisers see each registration's login email status and can send a new link (`services_accounts.py:178-310`, `routes_coordinator.py:168`). Since UPG-260 an account that exists always gets its reset link (no 48-hour, one-reset rule unless `PARTICIPANT_RESET_LIMIT` is set) [T]. |
-| Waitlist | PARTLY BUILT [R at BLK-03, UPG-62] | `routes_forms.py`, `routes_waitlist.py:185-338`, `tasks/waitlist_tasks.py`, `services_ticket.py:139-217` | Promotion on a paid event holds the seat as `pending_payment` with a pay link (BLK-03); a free promotion now issues the same signed ticket as a normal registration and sends the promotion email with the canonical task arguments (UPG-62). Two promotion code paths remain (UPG-14). The SPOC's registrations page lists the waitlist in line order with each person's form details, and the hosting SPOC accepts anyone on it through the same promotion (`promote_entry`, UPG-230), emailing the person that they were accepted, also past the seat limit (UPG-235). People waiting see their place, or that they were accepted, on their dashboard and in My events (UPG-236). Whoever is moved up or accepted gets one email with a set-password link when they need one, also in portal mode, and one reminder a day later if a password or fee is outstanding (UPG-240, UPG-237) [T]. The screening round (UPG-238) was removed at the owner's request (UPG-246). A per-event switch (on by default) turns off moving up on its own: then a freed seat waits for the SPOC's Accept and newcomers join the waitlist while anyone waits (UPG-243 [T]). The old JSON list and "promote next" check the event (UPG-232). The hosting SPOC adds a team by hand, straight into the list (UPG-244 [T]); a deleted team leaves the event, keeps its accounts and can sign up again (UPG-245 [T]). |
+| Waitlist | PARTLY BUILT [R at BLK-03, UPG-62] | `routes_forms.py`, `routes_waitlist.py:185-338`, `tasks/waitlist_tasks.py`, `services_ticket.py:139-217` | Promotion on a paid event holds the seat as `pending_payment` with a pay link (BLK-03); a free promotion now issues the same signed ticket as a normal registration and sends the promotion email with the canonical task arguments (UPG-62). Two promotion code paths remain (UPG-14). The SPOC's registrations page lists the waitlist in line order with each person's form details, and the hosting SPOC accepts anyone on it through the same promotion (`promote_entry`, UPG-230), emailing the person that they were accepted, also past the seat limit (UPG-235). People waiting see their place, or that they were accepted, on their dashboard and in My events (UPG-236). Whoever is moved up or accepted gets one email with a set-password link when they need one, also in portal mode, and one reminder a day later if a password or fee is outstanding (UPG-240, UPG-237) [T]. The screening round (UPG-238) was removed at the owner's request (UPG-246). A per-event switch (on by default) turns off moving up on its own: then a freed seat waits for the SPOC's Accept and newcomers join the waitlist while anyone waits (UPG-243 [T]). The old JSON list and "promote next" check the event (UPG-232). The hosting SPOC adds a team by hand, straight into the list (UPG-244 [T]); a deleted team leaves the event, keeps its accounts and can sign up again (UPG-245 [T]). The SPOC searches the waitlist by any detail of the team, lead or members, whatever the capitals; a long line scrolls inside its card (UPG-302 [T]). The hosting SPOC deletes one person or the whole waitlist, after a tick to confirm; only those still waiting go, unannounced, and they can sign up again (UPG-317 [T]). |
 | Paid registration (Razorpay) | WORKING in tests [R at UPG-30, T at UPG-94] | `routes_payment.py`, `services_payments.py`, `routes_admin.py:586-775`, `templates/payment/checkout.html` | Server-side price, recorded orders, single-use payment IDs (BLK-03). Since UPG-94: the order carries event, registration and payer with a unique receipt and asks for automatic capture. Verify confirms only when Razorpay says the order is paid (an authorized payment is captured) and otherwise waits for the webhook. The webhook also handles `payment.authorized`, `payment.failed`, `refund.processed` (dashboard refunds cancel the registration) and `refund.failed`, and needs https in production. The checkout page shows failure, cancellation and a retry on the page. `/admin/payments/orders` lists every order's status. A receipt email after payment. Capacity is re-checked at completion; a paid order that can't complete stays paid and is listed for the admin to complete or refund (Razorpay refund with confirmation). A signed `payment.captured` webhook completes registrations whose browser closed. Admins mark registrations refunded or cancelled, and those tickets stop checking in. Not yet run against Razorpay test mode (criterion 4). Cancelling a paid event offers "Refund all through Razorpay" (once per payment, failures retryable, emailed, audited; UPG-51, built, untested). |
 | Stripe payments | REMOVED [T at UPG-14] | None (removed by UPG-14) | Removed in favor of Razorpay as the single payment provider. |
 | Coupons | NOT CONNECTED in the UI [C] | `routes_coupons.py`, `services_payments.py:36-73` | `create_order` applies a coupon validated on the server if one is sent (BLK-03), but no template or JS sends one or calls `/coupons/*`. Since UPG-36 each order holds a use when it's created (race-free), so `max_uses` holds even when payers check out together. |
 | Digital ticket page | PARTLY BUILT [R] | `routes_ticket.py:224-281` | New registrations open; the seeded registration shows "not your ticket" because `is_lead` reads `lead_email` (`routes_ticket.py:243`), which postgres mode returned as `leadEmail` at `694c729`. At `1f4cdc8` the key reads back correctly [R round-trip]; the page wasn't re-run. Re-run 2026-10-12 [R, SQLite dev seed]: the owner is sent back "not your ticket" again, because `to_dict()` returns only `leadEmail` (UPG-69). The page is restyled on the brand (UPG-63). Since UPG-242 the back shows the event's own guidelines (set on the edit page, else the general venue lines) and its support email (`routes_ticket.py:392`, `templates/participant/ticket.html:538`). |
-| Camera QR check-in (coordinator, SPOC, HUD) | WORKING [R at UPG-02] | `routes_ticket.py:123-217`, `templates/coordinator/scan.html:238`, `templates/spoc/scan.html:454`, `templates/coordinator/scan_hud.html:340` | Every scanner posts the scanned ticket to `POST /ticket/api/checkin`: signed tokens only, assigned staff only (`can`, BLK-18), one payment rule (free/waived/paid in any case; a free event owes nothing), idempotent with the first check-in time, refuses another event's ticket and a ticket whose event is gone. Tested on the real database and against the page scripts; not yet driven with a phone camera. Scanner list shows events in every event-day status since UPG-43 (built, untested). With the SPOC's entry list on, a team not selected is refused: "Not on the entry list – no entry." (UPG-214, `routes_ticket.py:211`). |
-| Manual check-in (SPOC list) | WORKING on event day [R at BLK-05] | `routes_spoc.py:481-555` | Locked until event date (intended). Names read back since BLK-09; BLK-05's journey test checks in through this route on the real database. |
+| Camera QR check-in (coordinator, SPOC, HUD) | WORKING [R at UPG-02] | `routes_ticket.py:123-217`, `templates/coordinator/scan.html:238`, `templates/spoc/scan.html:454`, `templates/coordinator/scan_hud.html:340` | Every scanner posts the scanned ticket to `POST /ticket/api/checkin`: signed tokens only, assigned staff only (`can`, BLK-18), one payment rule (free/waived/paid in any case; a free event owes nothing), idempotent with the first check-in time, refuses another event's ticket and a ticket whose event is gone. Tested on the real database and against the page scripts; not yet driven with a phone camera. Scanner list shows events in every event-day status since UPG-43 (built, untested). With the SPOC's entry list on, a team not selected is refused: "Not on the entry list – no entry." (UPG-214, `routes_ticket.py:211`). The coordinator's scanner lists everyone on a team, the lead first and marked Lead, with or without a USN, and saves each person ticked by their place on the team (UPG-318 [T]). |
+| Manual check-in (SPOC list) | WORKING from the first day to the last, and after [T at UPG-378] | `routes_spoc.py:801-911` | Open from the event's first day to its last, in India (it was the first day only, by the server's clock). After the event the button is "Mark present": present for every day, `checkin_late`, who marked them, audit-logged; not a cancelled team (UPG-378); a team off the entry list once the SPOC confirms it came (UPG-380). Names read back since BLK-09; BLK-05's journey test checks in through this route on the real database. See UPG-379 (no cancelled check or day during the event). |
 | Kiosk check-in | WORKING in the root app [R at UPG-02] | `routes_checkin.py:236-349`, `templates/public/kiosk.html:700` | Login + coordinator role + `check_in` on the event; search returns no email or phone (BLK-12). Confirm after a name search uses the shared check-in (payment rule, "already checked in at HH:MM"); a USB scanner can scan tickets into the search box (UPG-02). Search results insert names with `innerHTML` (BLK-19). **The `functions/saptha_app` copy's kiosk has no login at all** (BLK-12); removed in Phase 5 (UPG-15, D-1). |
 | Venue-QR self check-in | WORKING in the root app [R at BLK-12] | `routes_checkin.py:65-172` | Root app: needs the logged-in owner plus a signed venue code valid for 10 minutes (`routes_checkin.py:86-128`). Pinned on the real database by BLK-12. The `functions/` copy checks in by a typed email alone (removed in Phase 5, UPG-15, D-1). |
-| Offline check-in (PWA queue) | WORKING in tests [R at UPG-02] | `static/js/offline-sync.js`, `templates/coordinator/scan_hud.html:13`, `static/sw.js:20` | The HUD queues scans in IndexedDB when offline (one entry per ticket) and replays them to the shared endpoint; repeats answer "already in". Run in Node against the live app, not yet in a phone browser. `/api/v1/.../checkin-batch` is JWT-only with no UI. The scan screen keeps the SPOC's entry list on the phone and turns away a team not on it while offline (UPG-214). |
+| Offline check-in (PWA queue) | WORKING in tests [R at UPG-02] | `static/js/offline-sync.js`, `templates/coordinator/scan_hud.html:13`, `static/sw.js:20` | The HUD queues scans in IndexedDB when offline (one entry per ticket) and replays them to the shared endpoint; repeats answer "already in". Run in Node against the live app, not yet in a phone browser. `/api/v1/.../checkin-batch` is JWT-only with no UI. The scan screen keeps the SPOC's entry list on the phone and turns away a team not on it while offline (UPG-214). Since 2026-11-15 (UPG-269, T and run in a browser): a kept scan counts for the day it was made; scans belong to the account that made them and are cleared at sync and sign-out; the HUD reports what the server said; `docs/PWA.md` matches. |
 | Coordinator assignment | WORKING [R at UPG-29] | `routes_spoc.py:1187-1250`, `:1253` (remove) | The owner assigns and removes coordinators from the dashboard; another SPOC gets 403. Removing ends access to registrations, exports and check-in (`tests/test_assignment.py`). |
 | Judge assignment | WORKING [R at UPG-29] | `routes_spoc.py:1371-1430`, `:1253` (remove) | Writes `staff`; only on events the SPOC manages (BLK-17). Judges are listed and removable in the judges dialog; removing ends scoring. The judge dashboard lists events that are active, in progress or in evaluation [T at UPG-04]. |
 | Judge dashboard | PARTLY BUILT [R] | `routes_judge.py:58-59` | Lists only events with status `active`; new workflow states never appear. |
 | Judge scoring | PARTLY BUILT [R] | `routes_judge.py:158`, `templates/spoc/create_event.html:1117` | Criteria from the create form are objects; scoring crashes (`'dict' object has no attribute 'replace'` / 500) [R]. Works with string criteria [R]. |
 | Rounds, lock scoring, advance round | WORKING [T at UPG-149] | `services_rounds.py`, `routes_spoc.py` round panel / lock / advance, `routes_coordinator.py` promote | One round service for the SPOC panel and the coordinator: "Round X of N" with a final round that publishes results, top N (ties go through) or a cut-off on the average score, every round kept in `round_history`, no stranded or double-advanced teams, one result email per person; judges score only the current round's teams; students see their round on the dashboard and ticket. |
 | AI judge↔team matching | PARTLY BUILT [C] | `routes_ai_matching.py:87-116` | Reads `form_answers`/`team_name`, which persist since BLK-09/BLK-06 [R round-trip]; matching not re-run. |
-| Results + public leaderboard | WORKING [T, R at UPG-84] | `services_leaderboard.py`, `routes_spoc.py:651`, `routes_live.py:27`, `routes_participant.py:258`, `routes_judge.py:360`, `routes_coordinator.py:426` | One ranking for every board, results publishing and exports: both score fields, 2 decimals, shared places for ties, cancelled and eliminated left out; the results page lists scored teams with unscored ones apart (UPG-84). |
-| Certificates | WORKING [T at UPG-122 to UPG-141] | `services_certificates.py`, `services_certificate_runs.py`, `services_certificate_changes.py`, `services_signatories.py`, `certificate_pdf.py`, `routes_certificates.py` | One `certificates` table (migration 0008). Every type (participation, completion, extension hours, winner, runner-up and other places from published results, merit, volunteer, coordinator, organiser, judge, speaker) for the people owed it (Present, the multi-day minimum, each team member); one per person, event and type, enforced by the database. Two templates with the college's branding, Kannada and Devanagari fonts, 1–3 signatories per event with private signature images, a random number and a QR code. Issued in the background in chunks (end-event, the bulk button, the certificate page, published results, the API) with progress and a retry, or by hand; each PDF stored privately with its SHA-256; one email with a signed, expiring link; "My certificates" with PDF, LinkedIn image and share link; corrections as new versions; revocation; lists, exports and college-wide counts; all audit-logged. The participant guard checks event completion before attendance (UPG-62). Since UPG-206 an event can use its own uploaded design (A4 PNG, JPG or one-page PDF, stored privately) for its attendance certificate: the organiser drags the name box (and optional team, USN and college boxes) on it, the app writes the names, the number and a small QR, no signatory needed for that type; each certificate keeps the design it was issued with [T]. |
+| Results + public leaderboard | WORKING [T, R at UPG-84] | `services_leaderboard.py`, `routes_spoc.py:651`, `routes_live.py:27`, `routes_participant.py:258`, `routes_judge.py:360`, `routes_coordinator.py:426` | One ranking for every board, results publishing and exports: both score fields, 2 decimals, shared places for ties, cancelled and eliminated left out; the results page lists scored teams with unscored ones apart (UPG-84). Hidden from the public until the event's SPOC makes it public, on every address; staff always see it (UPG-300). |
+| Certificates | WORKING [T at UPG-122 to UPG-141] | `services_certificates.py`, `services_certificate_runs.py`, `services_certificate_changes.py`, `services_signatories.py`, `certificate_pdf.py`, `routes_certificates.py` | One `certificates` table (migration 0008). Every type (participation, completion, extension hours, winner, runner-up and other places from published results, merit, volunteer, coordinator, organiser, judge, speaker) for the people owed it (Present, the multi-day minimum, each team member); one per person, event and type, enforced by the database. Two templates with the college's branding, Kannada and Devanagari fonts, 1–3 signatories per event with private signature images, a random number and a QR code. Issued in the background in chunks (end-event, the bulk button, the certificate page, published results, the API) with progress and a retry, or by hand; each PDF stored privately with its SHA-256; one email with a signed, expiring link; "My certificates" with PDF, LinkedIn image and share link; corrections as new versions; revocation; lists, exports and college-wide counts; all audit-logged. The participant guard checks event completion before attendance (UPG-62). Since UPG-206 an event can use its own uploaded design (A4 PNG, JPG or one-page PDF, stored privately) for its attendance certificate: the organiser drags the name box (and optional team, USN and college boxes) on it, the app writes the names, the number and a small QR, no signatory needed for that type; each certificate keeps the design it was issued with [T]. Since UPG-310 the SPOC chooses who gets the participation certificate (checked in, every member of a team that submitted, everyone registered) and the portal only or email too [T]. Since UPG-315 the QR can go in a box the organiser drags onto the design (its own "scan to verify" box), printed there alone, and the certificate number is an optional box [T]. Since UPG-330 each box has a font: eight bundled ones or the organiser's own uploaded TrueType font, shown in the preview and kept by issued certificates [T]. Since UPG-331 "Issue certificates" can issue only the participation (or completion) certificates, the default on the page [T]. |
 | Certificate public verification | WORKING [T at UPG-126, UPG-127, UPG-134, UPG-135] | `routes_verification.py`, `templates/certificates/verify.html` | `/verify/<number>` shows valid, revoked (with the date) or replaced, with the name, event, dates, type and college and no personal data; a PDF can be checked against its versions; `SUPPORT_EMAIL` shown; rate-limited. Older IDs (`verified_certificates`, registration IDs) keep their legacy pages; API v1 verifies from the same table (UPG-137). |
 | Feedback | WORKING [R at UPG-05] | `routes_feedback.py`, `routes_participant.py:290-340` | Opens after check-in; each attendee (lead or team member) answers once; the event's staff see the summary and export it (others 403). An optional rule requires each person's feedback before their certificate. |
-| Hackathon submission + kanban | WORKING (page load) [R] | `routes_hackathon.py:20-206` | Pipeline and project pages are public (`routes_hackathon.py:107,137`). Submitting should be refused [C]: the form posts without a CSRF token (UPG-66). **Since 2026-11-05:** the SPOC's hackathon page `/spoc/hackathon/<id>` (problem statements released now or at a set time, a submission form the SPOC builds with an opening time, a deadline and extensions, the submissions) and the team's page `/hackathon/<id>` (stages, countdowns, updates, team, WhatsApp link, the form; a 60-second poll), `services_hackathon.py`, `routes_hackathon.py:263-489` (UPG-190, UPG-191, UPG-196 [T]). The old fixed form redirects there once a form exists. |
-| Teams (create/join by code) | WORKING [R at UPG-08] | `routes_teams.py`, `routes_forms.py:156-225` | A team is one registration: the form asks for members within the event's limits, others join with the lead's invite code, the lead removes members and replaces the code; tickets, judging and check-in read its members. Joining is atomic on PostgreSQL since UPG-52 (built, untested). Since UPG-207 each member the lead lists gets one link to confirm and set a password (or sign in), so they have their own login and see their own certificate; the lead sees Confirmed / Waiting, resends (3 a day) and corrects an email; invite-code joiners are confirmed; organisers send links to earlier teams and switch it off per event [T]. The hosting SPOC cancels a team, with a reason, until it is checked in (UPG-211). The lead corrects the team's details until check-in, the SPOC and coordinators any time (UPG-225) [T]; members see the team on their dashboard and in My events (UPG-227) [T]. The lead adds members from the team page up to the event's limit, while registration is open (UPG-241) [T]. After the deadline the hosting SPOC opens a time-limited window (30 minutes to a day, or until a set time) in which leads with room add and remove members and the invite code works; members added then are labelled on the SPOC's list and summed up in one notice when it closes (UPG-250, UPG-252) [T]. Removing is refused after check-in, for a cancelled team and after the event (UPG-259) [T]. A member fills in their own USN and phone when confirming (UPG-251) [T]. An unconfirmed member's row asks "Wrong email?" with the form open, the lead's dashboard lists them, the SPOC filters teams with one (UPG-257) [T]; the SPOC corrects a lead's mistyped email, the right address getting the login (UPG-256) [T]. A team accepted from the waitlist sends each member their link (UPG-209) [T]; the SPOC's "Send password link" sends the lead's and each unconfirmed member's (UPG-261) [T]. A member saved with no email gets one from the lead (team page) or the hosting SPOC (edit page), and their link (UPG-262) [T]. |
-| Agenda / sessions | WORKING [T at UPG-159] | `routes_spoc.py:1021`, `services_sessions.py`, `routes_ticket.py:269`, `routes_participant.py:1010-1034` | Sessions with room, seats and hours; session check-in from both scanners; "My agenda" with an `.ics`; per-session hours in the ledger; a column per session in exports (UPG-159). |
-| Announcements | not run [C] | `routes_spoc.py:696-771` | — |
+| Website feedback rounds | WORKING [T at UPG-304] | `services_site_feedback.py`, `routes_site_feedback.py`, `app.py` `site_feedback_gate` | The Super Admin runs rounds of questions about the website (two samples, editable), for everyone registered or chosen events; while one is on, each participant must answer before using the portal (ticket, sign out, privacy and help stay open; staff never asked); answers anonymous, quotes only when allowed; results and a CSV with no names. App-only users aren't asked (UPG-305). |
+| Hackathon submission + kanban | WORKING (page load) [R] | `routes_hackathon.py:20-206` | Pipeline and project pages are public (`routes_hackathon.py:107,137`). Submitting should be refused [C]: the form posts without a CSRF token (UPG-66). **Since 2026-11-05:** the SPOC's hackathon page `/spoc/hackathon/<id>` (problem statements released now or at a set time, a submission form the SPOC builds with an opening time, a deadline and extensions, the submissions) and the team's page `/hackathon/<id>` (stages, countdowns, updates, team, WhatsApp link, the form; a 60-second poll), `services_hackathon.py`, `routes_hackathon.py:263-489` (UPG-190, UPG-191, UPG-196 [T]). The old fixed form redirects there once a form exists. **Since 2026-11-19:** a time when each team's lead chooses one problem statement on the team's page (a cap per problem statement, lock, reopen, extend, the SPOC assigns), then locked; the submission is for that one (UPG-321 [T]). The SPOC deletes an update (UPG-323 [T]); with outside evaluators the marks upload is always on the page, greyed out until submissions close (UPG-324 [T]). |
+| Teams (create/join by code) | WORKING [R at UPG-08] | `routes_teams.py`, `routes_forms.py:156-225` | A team is one registration: the form asks for members within the event's limits, others join with the lead's invite code, the lead removes members and replaces the code; tickets, judging and check-in read its members. Joining is atomic on PostgreSQL since UPG-52 (built, untested). Since UPG-207 each member the lead lists gets one link to confirm and set a password (or sign in), so they have their own login and see their own certificate; the lead sees Confirmed / Waiting, resends (3 a day) and corrects an email; invite-code joiners are confirmed; organisers send links to earlier teams and switch it off per event [T]; a sports event starts with it off, the lead's registration confirming the team (UPG-389) [T]. The hosting SPOC cancels a team, with a reason, until it is checked in (UPG-211). The lead corrects the team's details until check-in, the SPOC and coordinators any time (UPG-225) [T]; members see the team on their dashboard and in My events (UPG-227) [T]. The lead adds members from the team page up to the event's limit, while registration is open (UPG-241) [T]. After the deadline the hosting SPOC opens a time-limited window (30 minutes to a day, or until a set time) in which leads with room add and remove members and the invite code works; members added then are labelled on the SPOC's list and summed up in one notice when it closes (UPG-250, UPG-252) [T]. Removing is refused after check-in, for a cancelled team and after the event (UPG-259) [T]. A member fills in their own USN and phone when confirming (UPG-251) [T]. An unconfirmed member's row asks "Wrong email?" with the form open, the lead's dashboard lists them, the SPOC filters teams with one (UPG-257) [T]; the SPOC corrects a lead's mistyped email, the right address getting the login (UPG-256) [T]. A team accepted from the waitlist sends each member their link (UPG-209) [T]; the SPOC's "Send password link" sends the lead's and each unconfirmed member's (UPG-261) [T]. A member saved with no email gets one from the lead (team page) or the hosting SPOC (edit page), and their link (UPG-262) [T]. |
+| Agenda / sessions | WORKING [T at UPG-159] | `routes_spoc.py:1021`, `services_sessions.py`, `routes_ticket.py:269`, `routes_participant.py:1010-1034` | Sessions with room, seats and hours; session check-in from both scanners; "My agenda" with an `.ics`; per-session hours in the ledger; a column per session in exports (UPG-159). Since 2026-11-15 (UPG-272): each item has a status, an owner and a staff note (owner and note kept off public pages); a room used twice at once is refused; staff run sheet at `/coordinator/runsheet/<event>`; changes can be announced. Items have no day yet (UPG-285). |
+| Announcements | not run [C] | `routes_spoc.py:696-771` | — 2026-11-15: a schedule change announced from the run sheet goes to the event's announcements and each registered person's notifications [T at UPG-272]. |
 | Email (Brevo / Resend / Gmail) | WORKING in tests [R at UPG-31, UPG-62] | `utils_email.py`, `tasks/email_tasks.py:82-96`, `routes_auth.py:473-478` | Confirmation, day-before ticket with the entry QR, and change and cancellation notices go through Brevo once each (`tests/test_notices.py`, HTTP mocked); not yet sent through a real Brevo account. Notices reach only the registration's lead (UPG-48); since UPG-152 every automated email does, team members only when `NOTIFY_TEAM_MEMBERS` is on. Every email counts, one per recipient, against `EMAIL_DAILY_LIMIT` (default 450 a UTC day, shared by all instances in the `email_quota` table); at the limit nothing is sent (`services_email_quota.py`, `utils_email.py:506-522`, UPG-152 [T]). Link tokens are redacted from the app's and gunicorn's logs (UPG-152). Every link in an email comes from `BASE_URL`, never the request's host (BLK-16). The generic task uses `body_text` and accepts the legacy `body` alias for older callers (UPG-62). No built-in sender or password: the sender is `MAIL_FROM`, else `MAIL_USER`; with neither, Brevo and Resend refuse to send (UPG-41). The SPOC blast email's `spoc_id` gate (`routes_spoc.py:972`) passes for the owner since BLK-09; not re-run. **Since 2026-11-05:** a hackathon is portal-only by default: participants are emailed at registration (with the WhatsApp group and the hackathon page), for passwords and for the final result to the lead; every other sender checks `services_hackathon.email_allowed` and posts a portal notice or an update instead (UPG-195 [T]). The blast still puts the SPOC's text into the HTML unescaped (UPG-200). A backup Brevo account (`BREVO_BACKUP_API_KEY`) sends past the main account's limit (UPG-224). The registration, set-password, ticket and waitlist seat emails say "Questions? Write to …" when the event has a support email (UPG-242 [T]). A paid plan's `EMAIL_MONTHLY_LIMIT` caps the main account's month; with Brevo main and Gmail set, Gmail SMTP sends what Brevo can't before the backup; the admin's Send email page shows today's and this month's counts (UPG-255 [T]); not yet run against a paid Brevo account (D-14). |
 | WhatsApp (Twilio) | not run [C] | `utils_whatsapp.py` | Needs a paid Twilio sender. The day-before reminder and the payment receipt tasks call their functions correctly since UPG-31; the automation's WhatsApp channel still doesn't (UPG-49). |
 | In-app notifications | WORKING [T at UPG-14] | `routes_notifications_v2.py:22-150,283-350`, `static/js/notifications.js` | One system, `notifications_v2`: a notification from `create_notification` shows in `/notifications/feed`, which the bell on every app-layout page loads (only the user's own); `mark_read` and bulk operations; v1 removed. |
 | Scheduled reminders / lifecycle | WORKING [T at UPG-07] | `routes_cron.py:45`, `tasks/scheduled_tasks.py:534`, `.github/workflows/cron.yml`, `docs/DEPLOY.md` | Self-hosted, Celery beat runs them (`docker-compose.yml`); on a single web service, Cloud Scheduler or GitHub Actions calls `POST /internal/cron/<job>` with a shared secret. The lifecycle closes registration and completes past events, and no longer deletes anything. The reminders read every event-day status since UPG-43 (built, untested); the ticket-email signature was fixed in UPG-31. |
-| Registration exports (CSV/Excel) | WORKING [R at UPG-03] | `services_export.py`, `routes_spoc.py:346,355`, `routes_coordinator.py:523,533`, `routes_admin.py:285` | One export for SPOC, coordinator and admin: lead name, USN, department, year, email, phone, team, members (each with "[Confirmed]" or "[Waiting]" when member confirmation is on, UPG-207), attendance, payment, amount, score, rank, certificate ID. 403 without `export_data` on the event. Department and year are inferred from the profile, form or USN when not asked. Since UPG-222: the lead's USN and phone also from a hand-added question or the account, department and year from the university's USNs, each member's own columns, and a column per form question. |
-| Admin dashboard / analytics / report | WORKING [T, R at UPG-83] | `routes_admin.py:44,143`, `routes_spoc.py:630`, `services_insights.py`, `templates/analytics/hub.html`, `static/js/se-echarts.js` | Analytics for the Super Admin (every event) and SPOCs (their events): period and category filters, an adjustable comparison of every event with a table view, trend, heatmap, funnel, revenue and no-shows on Apache ECharts; dashboards count real registrations (UPG-81, UPG-83). `/analytics` redirects by role. |
-| Users page (Super Admin) | WORKING [R at UPG-40] | `routes_admin.py:429-467`, `templates/admin/users.html` | Lists every account with its role and whether it has set a password; resends the set-password link to accounts still waiting (not to Super Admins or accounts with a password), audit-logged. 25 a page with search since UPG-19 (built, untested). |
+| Registration exports (CSV/Excel) | WORKING [R at UPG-03] | `services_export.py`, `routes_spoc.py:346,355`, `routes_coordinator.py:523,533`, `routes_admin.py:285` | One export for SPOC, coordinator and admin: lead name, USN, department, year, email, phone, team, members (each with "[Confirmed]" or "[Waiting]" when member confirmation is on, UPG-207), attendance, payment, amount, score, rank, certificate ID. 403 without `export_data` on the event. Department and year are inferred from the profile, form or USN when not asked. Since UPG-222: the lead's USN and phone also from a hand-added question or the account, department and year from the university's USNs, each member's own columns, and a column per form question. Since UPG-308: a "Team code" column. Since UPG-325: every Excel/CSV download button opens a box to tick the columns wanted (all ticked to start); the file has only those (`services_export.pick_columns`). |
+| Admin dashboard / analytics / report | WORKING [T, R at UPG-83] | `routes_admin.py:44,143`, `routes_spoc.py:630`, `services_insights.py`, `templates/analytics/hub.html`, `static/js/se-echarts.js` | Analytics for the Super Admin (every event) and SPOCs (their events): period and category filters, an adjustable comparison of every event with a table view, trend, heatmap, funnel, revenue and no-shows on Apache ECharts; dashboards count real registrations (UPG-81, UPG-83). `/analytics` redirects by role. Since 2026-11-15: `/reports/events`, one row per event with defined figures, filters and CSV/Excel (UPG-273). |
+| Users page (Super Admin) | WORKING [R at UPG-40] | `routes_admin.py:429-467`, `templates/admin/users.html` | Lists every account with its role and whether it has set a password; resends the set-password link to accounts still waiting (not to Super Admins or accounts with a password), audit-logged. 25 a page with search since UPG-19 (built, untested). Since 2026-11-15: the roster upload is checked and previewed before anything is written (UPG-271). |
 | Org units, scoped roles | WORKING [R at BLK-07] | `routes_admin.py:756-950` | Viewing never migrates; "Migrate roles" previews first, and migrated SuperAdmin and SPOC accounts keep access (BLK-07). |
 | Venues, rooms, conflict check | WORKING [T at UPG-09] | `routes_admin.py:957-1153`, `routes_spoc.py:244-253,292-314`, `services_workflow.py:190-235,287-296` | Admin CRUD page loads [R]. The create form's room picker refuses a room with a confirmed overlapping booking and books a free one tentatively; approval confirms it; the calendar shows the room name (`tests/test_venue_booking_on_create.py`). Edit and publish also check. |
 | Student portfolio `/u/<usn>` | WORKING [R at `1f4cdc8`] | `routes_portfolio.py:27` | Shows the right student; at `694c729` the ignored `usn` filter showed the Super Admin. |
@@ -101,14 +102,15 @@ Status: WORKING · PARTLY BUILT (says where it breaks) · NOT CONNECTED (code ex
 | Referrals | not re-run [C] | `routes_referrals.py:39` | Filters on document-only fields now apply (`tests/test_db_documents.py:95`); referral page not re-run. |
 | Teammate matchmaker | Hidden [T at UPG-14] | `routes_matchmaker.py:12-16`, `config.py:233-236` | Suggests hard-coded `MOCK_STUDENTS`, so it answers 404 unless `FEATURE_MATCHMAKER=true`. |
 | Online exams / proctoring | PARTLY BUILT [R at `1f4cdc8`] | `templates/spoc/proctor_monitor.html:1` | SPOC proctor page now 200 [R]; exam flow not run. Submitting should be refused [C]: the form posts without a CSRF token (UPG-66). |
-| Privacy (DPDP export/delete/consent) | WORKING [T at UPG-22] | `services_privacy.py`, `routes_compliance.py`, `templates/profile/dashboard.html` | Consent (time and notice version) required at registration and sign-up; own-data download and account deletion (30-day grace, then anonymised by the cron clean-up) from the profile page; privacy notice linked in the shared footer. Retention of payment and audit records: D-7. |
-| Audit log | WORKING [R at BLK-06a] | `utils.py` `log_action`, `templates/admin/audit_log.html` | The page shows the actor again (reads the document's `user` key, now preserved). The SQL `actorEmail` column holds the acting user since BLK-06a [R]. |
-| REST API v1 (JWT) + multi-tenant control plane | NOT CONNECTED [C] | `routes_api_v1.py` | Only the AI copilot endpoints are called from a template. Finance, analytics, evaluation, certificate and control-plane services are used only here. |
+| Privacy (DPDP export/delete/consent) | WORKING [T at UPG-22] | `services_privacy.py`, `routes_compliance.py`, `templates/profile/dashboard.html` | Consent (time and notice version) required at registration and sign-up; own-data download and account deletion (30-day grace, then anonymised by the cron clean-up) from the profile page; privacy notice linked in the shared footer. Retention of payment and audit records: D-7. Since 2026-11-15 (UPG-274): the download also holds feedback and certificates; deletion takes the person off their feedback (the rating stays); notice version `2026-11-15`; `docs/DATA_HANDLING.md` lists what isn't reached (UPG-286) and the legal questions (D-15). Since 2026-11-17 (UPG-304): the download lists the website feedback rounds answered; deletion removes that record (the anonymous answers stay). |
+| Audit log | WORKING [R at BLK-06a] | `utils.py` `log_action`, `templates/admin/audit_log.html` | The page shows the actor again (reads the document's `user` key, now preserved). The SQL `actorEmail` column holds the acting user since BLK-06a [R]. 2026-11-15: not tamper-evident, said in `docs/SECURITY.md` (UPG-291). |
+| REST API v1 (JWT) + multi-tenant control plane | NOT CONNECTED [C] | `routes_api_v1.py` | Only the AI copilot endpoints are called from a template. Finance, analytics, evaluation, certificate and control-plane services are used only here. 2026-11-15: `docs/API.md` lists exactly the routes served [T at UPG-271]; the public event answer returns the whole document (UPG-278); role names to check (UPG-284). One deployment serves one institution (`docs/MULTI_TENANCY.md`, UPG-268). |
 | AI copilot (admin) | not run [C] | `routes_api_v1.py:1466-1507`, `auth_jwt.py:212-242` | Session fallback exists; no Gemini key in sandbox. |
 | Android app | Webview wrapper [T at UPG-54] | `capacitor.config.json`, `scripts/configure_capacitor.py` | Server URL derived from `BASE_URL` at build time; `allowNavigation` restricted to host; documented in `docs/DEPLOY.md` (UPG-54). |
 | Payment failure page | WORKING [R at `1f4cdc8`] | `templates/payment/failed.html:1` | Now extends `base_classic.html`; 200 [R]. |
 | Login rate limiting | WORKING [R at BLK-13] | `services_login_throttle.py`, `routes_auth.py:83-86,337-341`, `routes_api_v1.py:62-88` | 5 failed logins (web + API, one counter) or reset requests per IP and per account per minute, and 20 failed logins per account per hour (UPG-37), then 429 "try again in N seconds"; counters in the database (Redis if `REDIS_URL`), shared by every instance (BLK-13). The old in-memory helpers in `security_middleware.py` are unused (UPG-14). |
-| Sessions | WORKING [R at BLK-08] | `session_store.py`, `config.py:49-64` | In the database (Redis if `REDIS_URL`): survive restarts, shared by instances, none for plain anonymous page views (BLK-08). |
+| Sessions | WORKING [R at BLK-08] | `session_store.py`, `config.py:49-64` | In the database (Redis if `REDIS_URL`): survive restarts, shared by instances, none for plain anonymous page views (BLK-08). Pictures, scripts, fonts, the service worker and the health checks never read the session (UPG-319 [T]). |
+| Traffic and database connections | WORKING [T at UPG-319; load-tested on PostgreSQL] | `db_pg.py:50-53`, `gunicorn.conf.py:21-22`, `docs/DEPLOY.md:68` | Per process at most 2 + 3 database connections, a request waits up to 15 s for one; one process × 8 threads per copy; Cloud Run `--concurrency=8 --max-instances=3 --min-instances=1` fits db-f1-micro (22 usable slots), the guide gives the sizes for bigger databases. |
 | Database migrations | WORKING [T at UPG-16, on SQLite and PostgreSQL] | `migrations/versions/0001_baseline.py`, `db_pg.py:186`, `db_adapter.py:1847` | One baseline builds an empty PostgreSQL or SQLite database; production start-up issues no DDL and refuses a database not at head; development still aligns at start-up. `docs/DEPLOY.md` has the step (UPG-16). |
 | File uploads (certificates, exports) | NOT USED by the app; helper fixed [T at UPG-21] | `utils_storage.py` | Nothing live stores files (UPG-06, UPG-03). Since UPG-21 (UPG-17 folded in): `S3_ENDPOINT_URL` for Supabase Storage, private uploads with 15-minute signed links for exports, and no silent local fallback in production. |
 | Background jobs | WORKING [T at UPG-18] | `celery_app.py:33`, `services_outbox.py` | Without a Redis broker, each task runs inline once under a timeout; failures and timeouts go to the `outbox` table, retried by `POST /internal/cron/outbox` with backoff (UPG-18). Scheduled jobs run through the cron endpoint since UPG-07. |
@@ -119,7 +121,7 @@ Status: WORKING · PARTLY BUILT (says where it breaks) · NOT CONNECTED (code ex
 | Shared page layout | WORKING [T at UPG-23] | `templates/layouts/document.html`, `templates/base_classic.html` | Every template a route renders extends the shared document (app layout, standalone or full-screen child); only unrendered templates remain standalone (UPG-15) (UPG-23). Since UPG-63 (built, untested), signed-in pages use one app bar, page head and flash (`templates/base_classic.html`, `templates/includes/ui.html`), and status pages use `templates/layouts/status.html`. |
 | Portal design system | WORKING [T at UPG-63; 375px checks at UPG-23, UPG-28] | `static/css/global.css` (v9), `static/js/chart-theme.js`, `docs/FRONTEND_CHECKLIST.md` | One navy-and-gold token set, light by default with an optional dark theme, one heading and one body font, shared components, and a validated chart palette. Every rendered template is on it (56 rebuilt on the app/status layout, 49 restyled in place). Checked at 1280px and 360px for every role (UPG-63). |
 | Super Admin control centre | WORKING [T at UPG-75] | `routes_admin.py:1588-1920`, `templates/admin/{events,user_detail,registrations,system}.html` | Every event (approvals, any workflow status, hand to another SPOC), every account (add any role, edit role/department/category, deactivate; login refuses deactivated accounts), every registration (search, attendance, cancel), system status (integrations yes/no, failed jobs, retry), announcements in the app; dashboard "needs attention" (UPG-75). |
-| Coordinator view (Super Admin) | WORKING [T, R at UPG-80] | `routes_coordinator.py:80-125`, `templates/coordinator/dashboard.html` | Labelled "Coordinator view · Seen as Super Admin" with a way back to the admin dashboard; counts real registrations. Events are created only in the wizard; the old coordinator form and route are retired (UPG-78). |
+| Coordinator view (Super Admin) | WORKING [T, R at UPG-80; T at UPG-362] | `routes_coordinator.py:80-125`, `templates/coordinator/dashboard.html` | Labelled "Coordinator view · Seen as Super Admin" with a way back to the admin dashboard; counts real registrations. Events are created only in the wizard; the old coordinator form and route are retired (UPG-78). Each card's badge is the SPOC console's status; "Event concluded" only once over; no delete on the card (UPG-362). A note that events that are over aren't shown or counted (UPG-297 (f)); see UPG-375. |
 | Profile photos | WORKING [T at UPG-71] | `routes_profile.py:119-221`, `static/img/avatars/`, `templates/profile/dashboard.html` | Every role can upload a photo (validated and re-encoded as a 512px WebP) or choose one of 8 brand avatars; shown in the app bar and on the profile; a Google/Microsoft photo is used when nothing was chosen (UPG-71). |
 | Ticket types (early bird, seats per type, team or per-head price) | WORKING [T at UPG-155] | `services_ticket_types.py`, `services_payments.py:101-119`, `routes_payment.py:428-450` | Chosen on the form, priced at checkout, seats taken race-free; exports show the type. |
 | Apple / Google Wallet passes | WORKING in tests, off until keys are set [T at UPG-156] | `services_wallet.py`, `routes_ticket.py:484,498` | Not tried with real Apple or Google accounts. |
@@ -129,7 +131,17 @@ Status: WORKING · PARTLY BUILT (says where it breaks) · NOT CONNECTED (code ex
 | Ticket transfer | WORKING [T at UPG-161] | `services_transfer.py`, `routes_participant.py:1048`, `routes_ticket.py:42-65` | Off by default; the `tickets` record isn't moved yet (UPG-189). |
 | Share links and registration sources | WORKING [T at UPG-162] | `services_share.py`, `routes_spoc.py:2494-2535` | Only the code is stored; unknown codes are "other". |
 | SPOC event panel (`/spoc/dashboard`) | WORKING [T at UPG-253, UPG-254] | `services_spoc_panel.py`, `routes_spoc.py:94-123`, `templates/spoc/dashboard.html:1408-1872` | Top row (registered of the limit, waiting, members not confirmed, checked in; Registrations & Waitlist, Share, Scanner), a "What to do now" card by stage, every earlier tool in labelled tabs and groups, hackathon, round, sports and placement tools only on those kinds (all on an event of no known type), a line under each "Advance to" button; fits 375px. No invented map; "Received" is the money paid registrations paid, paid events only. Since 2026-12-22: which tools show follows the ticks saved on the event, or its kind when it has none (UPG-582). |
-| SPOC registrations list: filter and sort | WORKING [T at UPG-264] | `services_registration_filters.py`, `routes_coordinator.py:156-166`, `templates/coordinator/registrations.html:340-365` | Filters that combine: status, members (not confirmed, everyone confirmed, no email, added during window), check-in, team size, entry list, payment; sorts by date, team or lead name, size and members not confirmed; kept with the search and across pages. The filtered list downloads with "What to fix" and goes to WhatsApp as a message (UPG-265, untested). |
+| SPOC registrations list: filter and sort | WORKING [T at UPG-264] | `services_registration_filters.py`, `routes_coordinator.py:156-166`, `templates/coordinator/registrations.html:340-365` | Filters that combine: status, members (not confirmed, everyone confirmed, no email, added during window), check-in, team size, entry list, payment; sorts by date, team or lead name, size and members not confirmed; kept with the search and across pages. The filtered list downloads with "What to fix" and goes to WhatsApp as a message (UPG-265, untested). Since 2026-11-15: an inside/outside filter and mark (UPG-270). |
+| Registration state (one rule for every page) | WORKING [T, R in a browser at UPG-266] | `services_registration_state.py`, `routes_forms.py:90`, `app.py:310,727` | Open, waitlist, full, not open yet, closed, ended, cancelled, not published, programme; each with its reason and action. |
+| Live refresh of open pages | WORKING [T, R in a browser at UPG-267] | `routes_live.py:210,231`, `static/js/live-refresh.js`, `static/sw.js:74` | Catalogue, event page, SPOC and coordinator dashboards; every 30 seconds, backs off, says when stale. Popup, open-events and student dashboard not yet (UPG-279). |
+| Institution setup and readiness list | WORKING [T, R in a browser at UPG-268] | `services_institution.py`, `routes_admin.py:1792`, `templates/admin/institution.html`, `docs/INSTITUTION_SETUP.md` | Super Admin only; one deployment per institution; no public sign-up for institutions. |
+| Who can register (three modes) | WORKING [T at UPG-270] | `services_reach.py:54-191`, `routes_reach.py:38`, `routes_forms.py:873` | This institution, invited institutions (by email domain), everyone. "This institution" isn't checked against a domain or roster (UPG-280). |
+| Student roster import (check, preview, confirm) | WORKING [T, R in a browser at UPG-271] | `services_roster.py`, `routes_admin.py:409-508`, `templates/admin/roster_import.html` | CSV only; no LMS or ERP connection (`docs/INTEGRATIONS.md`). |
+| Run sheet | WORKING [T, R in a browser at UPG-272] | `services_runsheet.py`, `routes_spoc.py:1084-1125`, `routes_coordinator.py:1591-1650`, `templates/coordinator/runsheet.html` | Staff move items along; only the organiser delays, cancels or edits. |
+| Event summary report | WORKING [T, R in a browser at UPG-273] | `services_summary.py`, `routes_analytics.py:24-80`, `templates/analytics/event_summary.html` | Counted from the records; payments not included; not an accreditation format. |
+| About page and demo marker | WORKING [T, R in a browser at UPG-275] | `routes_marketing.py`, `templates/public/about.html`, `config.py:256`, `templates/layouts/document.html` | `DEMO_ENVIRONMENT=1` puts a Demo banner on every page; `/pricing` left as it was (UPG-287). |
+| First pages: order, dates and status wording | WORKING [T, R in a browser at UPG-294 and UPG-297] | `services_activity.py`, `services_registration_state.py:173-218`, `app.py:312-319,741,869`, `templates/participant/dashboard.html`, `templates/spoc/dashboard.html:1238`, `templates/admin/dashboard.html:485`, `templates/coordinator/dashboard.html:579-586` | Home page and catalogue list what can be registered for first; dates as "25 Nov 2026"; organisers' status in plain words; student's tickets before the profile card. The admin's recent activity in words and India time; "Hello, <name>"; a short campus banner; the home page's next 6 events and "See all events" (UPG-297). |
+| What's new and the portal's version | WORKING [T, R in a browser at UPG-373] | `config/releases.json`, `services_releases.py`, `routes_marketing.py:45-49`, `templates/public/whats_new.html`, `templates/includes/site_footer.html:8-9`, `app.py:402` | Every version from v1.0 (20 Oct 2026), newest first, in plain words; the footer shows the version. A new entry after each deploy (`docs/DEPLOY.md` Release check step 10). |
 
 ---
 
@@ -148,7 +160,7 @@ Traced in code and, where marked, run in the sandbox against three SPOC-created 
 | Register (team) | **Works** [R at UPG-08; T at UPG-225, UPG-227] | The form asks for the team name and members within the event's limits; teammates join with the lead's code (`tests/test_teams.py`). The lead corrects details entered wrong until check-in (UPG-225); members see the team, ticket and team page on their dashboard and in My events (UPG-227). |
 | Pay | **Works in tests** (BLK-03, UPG-30, UPG-94) | Charged at the server's price; confirmed only when Razorpay says the order is paid; a receipt email; a webhook completes payments whose browser closed; a failed or cancelled payment says so on the page, keeps the form and offers a retry; refunds and failed refunds arrive by webhook; a paid order that can't complete stays paid for the admin to complete or refund. Not yet run against Razorpay test mode (UPG-30 criterion 4). |
 | Ticket | OK for new registrations [R] | QR hidden until 1 day before (intended, `routes_ticket.py:143-152`). The day before, the ticket email brings the same QR, and a WhatsApp reminder goes out (UPG-31, through UPG-07's cron). Changes of date, time or venue, and cancellation, are emailed once. No payment reference stored. |
-| Check-in | **Works** [R at UPG-02; entry list T at UPG-214] | The ticket's QR is accepted by every scanner; see Coordinator. When the SPOC turns on the event's entry list (UPG-214), only selected teams get in, by every way in, and the team is never told. |
+| Check-in | **Works** [R at UPG-02; entry list T at UPG-214; late T at UPG-378] | The ticket's QR is accepted by every scanner on every day of the event; see Coordinator. Someone who came but wasn't scanned is marked present by the SPOC afterwards, and gets the participation certificate when it is issued again (UPG-378). When the SPOC turns on the event's entry list (UPG-214), only selected teams get in, by every way in, and the team is never told. |
 | Attend sessions | Not found | No session-level attendance. |
 | Submit work (hackathon) | Page loads [R] | — |
 | See results | OK [R] | Names read back since BLK-09 [R round-trip]. |
@@ -160,11 +172,11 @@ Traced in code and, where marked, run in the sandbox against three SPOC-created 
 
 | Step | Result | Where it breaks |
 |---|---|---|
-| Create event (seminar / hackathon / sports) | Created [R] | All settings persist since BLK-09 [R]. Sports fixtures & standings generated on tournament page (UPG-13, tested). Since UPG-73: every kind of event, saved as a draft, then reviewed and published. |
+| Create event (seminar / hackathon / sports) | Created [R] | All settings persist since BLK-09 [R]. Sports fixtures & standings generated on tournament page (UPG-13, tested); kabaddi league then knockout, live scoring and publishing the places (UPG-342, UPG-350–352); every mistake fixed from the page: clear, reopen, walkover, withdraw, rename, replace, late team, points rule, undo playoffs, republish (UPG-353–359); pools, home and away, inter-pool round, schedule file, logos (UPG-381–386); line-ups, players tapped by jersey number, a score sheet, player profiles (UPG-417, UPG-419–425). Since UPG-73: every kind of event, saved as a draft, then reviewed and published. |
 | Build form | Page OK [R] | — |
 | Publish (pending → approve → open) | OK [R] | Two steps after approval; not obvious from the UI copy. |
-| Manage registrations / waitlist | Working [R; T at UPG-225, UPG-229, UPG-230, UPG-231, UPG-234, UPG-235, UPG-239] | Exports work since UPG-03 (CSV and Excel with every column); the SPOC and coordinators correct a registration's details from the list (UPG-225); the list is a table with Edit, Cancel and Delete per team, the hosting SPOC deleting for good a team with no record elsewhere (UPG-229), and it shows and searches USNs (UPG-226); each team opens to every detail the form gave (UPG-231); the waitlist is on the same page, and the hosting SPOC accepts anyone on it (UPG-230), who is emailed (UPG-235); Details and the Cancel, Delete and Accept dialogs work without Bootstrap's script, the waitlist folds away, search and the filters come back to the list, and a summary gives the numbers (UPG-234); the hosting SPOC gives registered teams documents (instructions, a PDF, or both), which teams download from their dashboard (UPG-239). |
-| Assign coordinators / judges / rooms | Judges and coordinators: assign and remove [R at UPG-29]; rooms not re-run | Tested end to end (`tests/test_assignment.py`). |
+| Manage registrations / waitlist | Working [R; T at UPG-225, UPG-229, UPG-230, UPG-231, UPG-234, UPG-235, UPG-239, UPG-317] | Exports work since UPG-03 (CSV and Excel with every column); the SPOC and coordinators correct a registration's details from the list (UPG-225); the list is a table with Edit, Cancel and Delete per team, the hosting SPOC deleting for good a team with no record elsewhere (UPG-229), and it shows and searches USNs (UPG-226); each team opens to every detail the form gave (UPG-231); the waitlist is on the same page, and the hosting SPOC accepts anyone on it (UPG-230), who is emailed (UPG-235); Details and the Cancel, Delete and Accept dialogs work without Bootstrap's script, the waitlist folds away, search and the filters come back to the list, and a summary gives the numbers (UPG-234); the hosting SPOC gives registered teams documents (instructions, a PDF, or both), which teams download from their dashboard (UPG-239); the hosting SPOC deletes one person or the whole waitlist (UPG-317 [T]). |
+| Assign coordinators / judges / rooms | Judges and coordinators: assign and remove [R at UPG-29]; rooms: a draft only the SPOC sees, a final check, Allocate final by email to the lead and/or on the website [T, R at UPG-306]; a seat a person or a whole team (UPG-312); a room typed by hand (UPG-313) [T]; teams of 3 and 4 in separate rooms or mixed, chosen before Auto-fill, and a room for one size or any (UPG-316) [T]; the coordinator's room-and-judge allocation still skips the draft (UPG-307) | Tested end to end (`tests/test_assignment.py`, `tests/test_room_allocation_final.py`, `tests/test_room_team_sizes.py`). |
 | Run the day | QR scans and the manual list [R at UPG-02] | Scans go through the shared check-in; the manual list still uses its own route (UPG-14); the blast email's `spoc_id` gate (`routes_spoc.py:963`) passes for the owner since BLK-09 (not re-run). WhatsApp groups used instead. |
 | Results | Publish OK [R]; lock/advance not re-run | Their `spoc_id` gates (`routes_spoc.py:1652,1673`) pass for the owner since BLK-09. |
 | Certificates | **Works** [T at UPG-124, UPG-138] | Ending the event, the bulk button or the certificate page issues each person's certificates once, in the background through one path; position certificates when results are published. |
@@ -185,7 +197,7 @@ Traced in code and, where marked, run in the sandbox against three SPOC-created 
 | Step | Result | Where it breaks |
 |---|---|---|
 | See assigned events | **Broken** for new workflow states [R] | `routes_judge.py:59` filters `status == 'active'`. Judge needs a direct link. |
-| Score with rubric | WORKING with form criteria `{name, max_score}` and string criteria [T at UPG-04: `tests/test_rubric_judging.py`]; over-maximum scores refused | `routes_judge.py:158`. Only attendees marked Present are listed (`routes_judge.py:104-105`), so this depends on check-in. |
+| Score with rubric | WORKING with form criteria `{name, max_score}` and string criteria [T at UPG-04: `tests/test_rubric_judging.py`]; over-maximum scores refused | `routes_judge.py:158`. Only attendees marked Present are listed (`routes_judge.py:104-105`), so this depends on check-in; except a hackathon submission round scored by judges, where every team that submitted is listed after the deadline (UPG-298). Since UPG-309: a judge's score is the marks added up; in a hackathon's finale with "every judge sees every finalist" (on after the evaluators' marks) every judge sees every finalist, none checked in, with a search by name or team code. |
 | Locking | WORKING [T at UPG-04] | Scoring after the SPOC locks it is refused with 403 `locked` (`tests/test_rubric_judging.py::test_scoring_after_the_spoc_locks_it_is_refused`). |
 | Conflicts of interest | MISSING | No declaration or recusal found. |
 
@@ -206,14 +218,16 @@ Traced in code and, where marked, run in the sandbox against three SPOC-created 
 
 "Works today" is in postgres mode as verified at `694c729`. BLK-09 (`1f4cdc8`) removed most of the BLK-06 field loss these rows depended on; re-check a row before relying on it. Re-checked 2026-10-02 at `986d108`: every BLK item named here is DONE, so "Needed" lists only UPG items.
 
+Since 2026-11-15 (UPG-266 to UPG-273), for every type: one registration state on every page, open pages that follow changes, three registration modes, a run sheet with owners and statuses, offline check-in that reports back, and the event summary report.
+
 | Event type | Works today | Done outside the app | Needed |
 |---|---|---|---|
-| Seminar | Create from template, approval, free registration (any form, UPG-01), ticket, QR and manual check-in (UPG-02), certificates (UPG-06), attendance export and event report (UPG-03), feedback (UPG-05), calendar; waitlist promotion issues a signed ticket and notification for a newly available free seat (UPG-62); Own type with speaker details (UPG-73) Since 2026-11-02: Live polls and Q&A for checked-in attendees (UPG-160); name badges (UPG-158); share links with sources (UPG-162). | — | — |
+| Seminar | Create from template, approval, free registration (any form, UPG-01), ticket, QR and manual check-in (UPG-02), certificates (UPG-06), attendance export and event report (UPG-03), feedback (UPG-05), calendar; waitlist promotion issues a signed ticket and notification for a newly available free seat (UPG-62); Own type with speaker details (UPG-73) Since 2026-11-02: Live polls and Q&A for checked-in attendees (UPG-160); name badges (UPG-158); share links with sources (UPG-162). Since 2026-11-15: the registration state with its reason on every page (UPG-266), the run sheet (UPG-272), the summary report (UPG-273). | — | — |
 | Workshop | Same as seminar; preset applied (`routes_spoc.py:154`); Own type with trainer, prerequisites, what to bring (UPG-73) | Same; paid workshops: payments are verified safely since BLK-03 and confirmed with Razorpay since UPG-94, not yet run against Razorpay test mode | + UPG-30 |
 | Guest lecture | Same as seminar (no own template); Own type (UPG-73) | Speaker invite and attendance list | Seminar items |
-| Hackathon | Create, judges, project submission page, rubric scoring (UPG-04), leaderboard, QR check-in (UPG-02), winner and participation certificates (UPG-06), team registration with invite codes (UPG-08); Own type: duration, themes, judging criteria, rounds, prizes in the wizard (UPG-73); its own suggested judging criteria; robotics, CTF, ideathon and design challenge types beside it (UPG-595, UPG-596); qualifying rounds with shortlists by top N or cut-off, round history, result emails and the student's round status (UPG-149); one email per new team registration, to the lead, under a daily email limit, with one-time password links (UPG-152); problem statements published after registration, now or at a set time (UPG-190); a submission form the SPOC builds, open between two times, editable until the deadline, with deadline extensions (UPG-191); participants emailed only at registration, for passwords and the final result, the rest on the team's hackathon page with stages, countdowns and updates (UPG-195, UPG-196); each listed member gets one link to confirm and get a login, so they see their own certificate (UPG-207); the college's own certificate design (UPG-206); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | WhatsApp group (link in the registration email) | AI scoring of submissions (UPG-192), the SPOC's ranking and top-N shortlist (UPG-193), the finale and results email (UPG-194); UPG-198, UPG-199 |
+| Hackathon | Create, judges, project submission page, rubric scoring (UPG-04), leaderboard, QR check-in (UPG-02), winner and participation certificates (UPG-06), team registration with invite codes (UPG-08); Own type: duration, themes, judging criteria, rounds, prizes in the wizard (UPG-73); its own suggested judging criteria; robotics, CTF, ideathon and design challenge types beside it (UPG-595, UPG-596); qualifying rounds with shortlists by top N or cut-off, round history, result emails and the student's round status (UPG-149); one email per new team registration, to the lead, under a daily email limit, with one-time password links (UPG-152); problem statements published after registration, now or at a set time (UPG-190); a submission form the SPOC builds, open between two times, editable until the deadline, with deadline extensions (UPG-191); participants emailed only at registration, for passwords and the final result, the rest on the team's hackathon page with stages, countdowns and updates (UPG-195, UPG-196); each listed member gets one link to confirm and get a login, so they see their own certificate (UPG-207); the college's own certificate design (UPG-206); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253); the submission round scored by AI with weighted criteria or by judges, as the SPOC chooses (UPG-298, UPG-299); the leaderboard hidden until the SPOC makes it public (UPG-300); round 1 marked by outside evaluators from a file with the team code, Submit sending the top N through (UPG-308); a finale every judge scores, averaged over the judges who scored (UPG-309); participation certificates for every member of a team that submitted, in the portal only (UPG-310); a set time when each team's lead chooses one problem statement, with a cap per problem statement, lock, reopen and extend, then locked, and the submission is for it (UPG-321); the SPOC deletes an update (UPG-323); the marks upload always shown with when it opens (UPG-324); the columns of each download chosen (UPG-325); Claude as the AI scorer, 25 teams per step, when its key is set (UPG-326); Gemini scoring on gemini-3.8-flash (or `GEMINI_MODEL`), busy retried (UPG-328) | WhatsApp group (link in the registration email) | AI scoring of submissions (UPG-192), the SPOC's ranking and top-N shortlist (UPG-193), the finale and results email (UPG-194); UPG-198, UPG-199 |
 | Quiz, coding contest, CTF, paper presentation, ideathon, design challenge, project expo, robotics | Own types in the wizard (UPG-73, UPG-596); an online test with a window and shortlist (UPG-607); a challenge board with a public scoreboard (UPG-608); stage scoring with a live board (UPG-609); the submission page for papers, pitches, designs and expos (UPG-610); a public tech events page and a tools page per event (UPG-611); score import from outside platforms (UPG-612) | Outside coding platforms (their scores are imported) | A link to `/tech` from the home page and menu |
-| Sports | Create, registration (teams since UPG-08), leaderboard page, fixtures & standings: knockout and league, results by the SPOC or an assigned coordinator, public fixtures page (UPG-13, tested); sport rules, set-by-set results and a courtside live scorer, FIVB tables, team lists, groups then knockout with third place, a live public page and courts scheduled in one step (UPG-589 to UPG-593); 7 more sports and the sport sets the team size (UPG-594, UPG-597); marathon / walkathon / cyclothon type (UPG-596); a live scorer for goals and points sports (UPG-613); cricket with overs, a ball-by-ball scorer and NRR (UPG-614); athletics heats, finals and a medal table (UPG-615); Swiss chess (UPG-616); tournament and fixtures pages on the design system (UPG-63); Tournament (sport, format, gender category), athletics and e-sports types; a sports meet is a fest with sub-events (UPG-73, UPG-74); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | Whiteboard/Excel replaced | — |
+| Sports | Create, registration (teams since UPG-08), leaderboard page, fixtures & standings: knockout and league, results by the SPOC or an assigned coordinator, public fixtures page (UPG-13, tested); sport rules, set-by-set results and a courtside live scorer, FIVB tables, team lists, groups then knockout with third place, a live public page and courts scheduled in one step (UPG-589 to UPG-593); 7 more sports and the sport sets the team size (UPG-594, UPG-597); marathon / walkathon / cyclothon type (UPG-596); a live scorer for goals and points sports (UPG-613); cricket with overs, a ball-by-ball scorer and NRR (UPG-614); athletics heats, finals and a medal table (UPG-615); Swiss chess (UPG-616); tournament and fixtures pages on the design system (UPG-63); Tournament (sport, format, gender category), athletics and e-sports types; a sports meet is a fest with sub-events (UPG-73, UPG-74); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253); a tournament's places become the event's result, with result emails and position certificates (UPG-342); kabaddi points (5/3/1/0, score difference) and League then knockout with playoffs and a third-place match (UPG-350); live point-by-point scoring on a phone and a public live scoreboard (UPG-351); top raiders and defenders with Super 10s and High 5s (UPG-352); two courts saving at once both kept (UPG-354); every tournament mistake fixed from the page by the SPOC or Super Admin, with a help card: clear a result, reopen a live match, remove any point, walkovers and withdrawn teams, rename, replace or add a team, set a match's teams, change the points rule, undo the playoffs, publish corrected results (UPG-353, UPG-355–359); a premier league: two pools with seeds, home and away, an inter-pool round, semi-finals across the pools (UPG-381–384), match numbers M-01 … and the whole schedule from one CSV file (UPG-385), team logos (UPG-386); the coordinator's dashboard links the matches (UPG-387); a button for every kabaddi score, two a row on a phone (UPG-388); a sports team is confirmed by the lead alone, members get no email unless the organiser turns confirmation on (UPG-389); the fixture sheet as Excel with each match's teams (UPG-391), a big screen for the hall (UPG-392; a live match across its whole width, the tables under it, UPG-434; how many watch it in the QR code's place, UPG-435), the road to the final (UPG-393), postponed matches (UPG-394), every player's points (UPG-395); PKL Season 12 points and the tie-breaker (UPG-396), PKL mode scored raid by raid (UPG-397), the college logo and a QR code on the big screen (UPG-402), the score at the tap and quicker boards (UPG-403); the team logo and every player's jersey number at registration, shown wherever the team does (UPG-405); the audience picks a pool on the fixtures page (UPG-407); the scorer's steps on the scoring page (UPG-408); line-ups of seven and players tapped by jersey number, the mat and out queue by name, substitutions (UPG-417, UPG-404, UPG-420); the public match page led by the score and the in and out boxes (UPG-421); player of the match (UPG-422); a score sheet PDF per match (UPG-419); players' date of birth and position (UPG-423); a public player search and profiles (UPG-424); a key for the points table (UPG-425); the players' jersey, DOB with the age and position, and the logo, in the SPOC's details (UPG-437); the toss with an animation on phones and the big screen (UPG-438); the half's and the break's minutes, and the time left (UPG-439); the 30-second raid clock on Space, each raid's seconds, Raid time over (UPG-413); each phone counted once (UPG-440); each team's players in a drop-down (UPG-441); initials for a team without a logo (UPG-442); every match's date in one table (UPG-443); the match page opens at the score on a hall screen (UPG-444); cards with the time left on the boards (UPG-447), every defender in a tackle and tackle assists (UPG-448), injury breaks and official time-outs with the reason on the boards (UPG-449), a technical point's reason (UPG-450), the lobby (UPG-451), a bonus tried and not given (UPG-452), "caught by" in the feed (UPG-453); who won, after full time, on the match pages, the big screen and the fixtures (UPG-456); Watch live at the top of the home page with a Men / Women pick, and the big screen on a phone (UPG-457); an uploaded fixture sheet sets each league match's pool from its teams, so the sheet's order of pools shows (UPG-459); two players of a team may share a jersey number (UPG-460); the SPOC's Jersey numbers page for every team at once, line-ups of matches not yet over updated (UPG-461); an event with odd fields no longer hides the Watch live box (UPG-462); the final score typed in on the scorer's page ends the match (UPG-463); the raid clock can be turned off, the bonus is a button, each team has a quick row of its most-used scores and its time-out boxes, the Step 3 list is gone (UPG-464 to UPG-466, UPG-468, UPG-469); Full screen scoring keeps the score, the clock and the match's buttons at the top (UPG-470); the road to the final names no team until the league is over (UPG-467); the score sheet PDF with the college logo, team logos and one table per team (UPG-472); a triangular series for 3 teams, the team missing the final third (UPG-473); IPL-style playoffs: Qualifier 1, Eliminator, Qualifier 2, final (UPG-479); Top 3 playoffs: 1st straight to the final, 2nd v 3rd in an Eliminator (UPG-480); Play the league again: every pair once more, the results kept (UPG-481) | Whiteboard/Excel replaced; a live scoreboard for the crowd | — |
 | Cultural | Template exists (`services_templates.py:494`); judging as hackathon; certificates (UPG-06); Cultural competition (discipline, solo/group, time on stage) and show/concert types; judging criteria suggested per discipline (UPG-595); battle of bands, mime, rangoli disciplines and a fun event / treasure hunt type (UPG-596); a cultural fest holds them as sub-events (UPG-73, UPG-74); running order with slots by draw or by hand (UPG-598), public line-up (UPG-599), backstage timing with penalties (UPG-600), printable judges' sheets (UPG-601), performers' details (UPG-602), special awards and their certificates (UPG-603) | — | — (rubric judging done, UPG-04) |
 | Club activities | Org units can be clubs (`routes_admin.py:812`); Club activity type (UPG-73) | Membership lists, recurring meetings, attendance across the year | Membership not yet listed (activity points ledger done, UPG-11) |
 | Placement drives | Company details, eligibility from the roster (branch, year, CGPA, backlogs) checked at registration, rounds with shortlist/reject notices and per-round exports (UPG-57, tested); Placement drive type with company and eligibility in the wizard (UPG-73) | Company communication | — |
@@ -4168,8 +4182,8 @@ All items built in the development-only run (`BUILT (untested)`), prioritized by
 | D-7 | **UPG-22: what is kept after an account is deleted?** Built: the account and the person's name, email, phone, USN and answers go; registration rows stay without them (attendance and payment totals for reports). Still holding the email: payment orders (finance records) and the audit log. Also: should API v1 registrations (the apps) require consent once the apps are updated? | UPG-22 (policy, not code) | Open (2026-10-10). Proposed: keep payment orders and the audit log for the finance and audit retention period (e.g. 8 years), then anonymise; require consent in API v1 after the next app release. |
 | D-8 | **Keep `/live/reels` and `/live/streams` public?** Both are demo pages: made-up like and viewer counts, a "Live" badge, and (until UPG-60) cartoon sample videos. UPG-60 replaced the videos with event images; the counts are still invented. | none (content, not code) | Open (2026-10-10). Proposed: hide both until there's real event media, as UPG-53 did for the home page's fake hackathon. |
 | D-9 | **Retire the Stripe and matchmaker tests?** UPG-14 removed Stripe and hid the matchmaker, so 5 existing tests (`test_global_scale.py` Stripe ×2, `test_next_gen.py` matchmaker ×3) now fail. The rules say never delete or weaken a test. | UPG-62 | **Decided (owner, 2026-10-17, production-ready run brief):** yes, delete the 5 tests. Done in UPG-62. |
-| D-15 | **UPG-512: a second factor for SuperAdmin API logins?** A master key from the environment, or an emailed one-time code. Either changes `tests/test_role_migration_keeps_access.py::test_api_login_works_for_migrated_accounts`, which logs in with a password only. | UPG-512 | **Decided (owner, 2026-12-17):** an emailed one-time code (built in UPG-512). |
-| D-16 | **UPG-522: check a self sign-up's email before they can register?** Adds a step to sign-up; the alternative is to keep it as it is and rely on the college's roster import (UPG-513). | UPG-522 | **Decided (owner, 2026-12-17):** check it, and retire the old sign-up route too (UPG-522, UPG-515). |
+| D-22 | **UPG-512: a second factor for SuperAdmin API logins?** A master key from the environment, or an emailed one-time code. Either changes `tests/test_role_migration_keeps_access.py::test_api_login_works_for_migrated_accounts`, which logs in with a password only. | UPG-512 | **Decided (owner, 2026-12-17):** an emailed one-time code (built in UPG-512). |
+| D-23 | **UPG-522: check a self sign-up's email before they can register?** Adds a step to sign-up; the alternative is to keep it as it is and rely on the college's roster import (UPG-513). | UPG-522 | **Decided (owner, 2026-12-17):** check it, and retire the old sign-up route too (UPG-522, UPG-515). |
 
 ---
 
@@ -5445,6 +5459,1815 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   2. The WhatsApp message lists each team, its lead's phone and what to fix, and opens WhatsApp.
 - **Tests changed:** none; no tests written or run (owner's instruction). Checked: ruff, the template parses, the script parses.
 
+### Ten product and operations gaps (owner's brief, 2026-11-15; payments left untouched)
+
+Built in one change, uncommitted on `a4809a8`. No migration: the new records (`settings/institution`, `run_sheets`, `roster_imports`) are documents in collections the adapter stores as they are. No payment file was changed. Checked in a browser on a throwaway local database with test data and every outbound credential blank.
+
+#### UPG-266 — One answer to "can I register?", shown the same on every page
+- **Status:** DONE
+- **Last verified:** 2026-11-15, uncommitted on `a4809a8` [T, R in a browser]
+- **Problem:** Each page worked out for itself whether an event took registrations (home, catalogue, event page and popup, open-events, student dashboard, the closed page, the admin list), from different fields, so two pages could disagree, and a page could offer "Register" that the form then refused with an unexplained "closed".
+- **What was built:** `services_registration_state.py`: `state(event)` (`:78`) gives one of open, waitlist, full, not open yet, closed, ended, cancelled, not published, programme (a fest), each with a label, a sentence saying why (with the date or the seats), and the action to offer. Days are IST; seats are the count the form uses. `for_event` (`:144`) applies the waitlist rule the form applies (UPG-243). The form's gate is the same rule (`routes_forms.py:90-91`), every listing carries it (`app.py:727`, template global `reg_state_of`, `app.py:310`), and the pages render it: `templates/index.html`, `events/catalog.html`, `public/event_details.html`, `public/event_fragment.html`, `public/_event_content.html`, `public/registration_closed.html`, `reach/open_events.html`, `participant/dashboard.html`, `spoc/dashboard.html`, `admin/events.html`.
+  - Found in the browser check and fixed here: a one-seat event said "All 1 seats are taken" (now "The one seat is taken."), and the event page's seat meter said "Fully booked" beside "Join the waitlist" (now "All seats taken: waitlist open").
+- **Acceptance criteria:**
+  1. ✅ Each state has its own rule, label and action (`tests/test_registration_state.py::test_each_state_has_its_own_rule_label_and_action`).
+  2. ✅ The form's gate is the same rule; an event not yet open takes no registration (`::test_the_forms_gate_is_the_same_rule`, `::test_a_not_yet_open_event_takes_no_registration`).
+  3. ✅ Every page shows the same state and never an unexplained "closed" (`::test_every_page_shows_the_same_state_and_never_an_unexplained_closed`, `::test_the_student_dashboard_offers_the_same_action`, `::test_the_open_events_page_and_the_admin_list_show_the_state`, `::test_a_full_events_seat_meter_says_what_the_state_says`).
+  4. ✅ After the organiser changes dates, seats or status, every page follows (`::test_after_the_organiser_changes_dates_seats_or_status_every_page_follows`); "check back soon" only when nothing is listed (`::test_check_back_soon_only_when_nothing_is_listed`).
+- **Tests:** `tests/test_registration_state.py`, 9 passed.
+- **Left:** `CLOSED_STATUSES` in `routes_forms.py:83` is no longer read (UPG-283).
+
+#### UPG-267 — A page that is already open follows registration changes
+- **Status:** DONE
+- **Last verified:** 2026-11-15, uncommitted on `a4809a8` [T, R in a browser]
+- **Problem:** A page opened before the last seat went, or before the organiser closed registration, kept offering "Register" until it was reloaded; organisers' counts stood still.
+- **What was built:** `GET /live/state.json?events=…` (`routes_live.py:210`, public, no personal data, at most 60 events, `no-store`) answers with UPG-266's state; `GET /live/ops.json` (`:231`) adds registered, checked-in, waiting and free-seat counts, only for events the signed-in person may see the numbers of. `static/js/live-refresh.js` asks every 30 seconds for the events on the page, doubles the wait after a failure up to five minutes, asks nothing while the tab is hidden, and says "showing what it last knew" when it can't reach the server. The service worker never caches either answer (`static/sw.js:74`). Wired into the catalogue, the event page, the SPOC dashboard and the coordinator dashboard.
+- **Acceptance criteria:**
+  1. ✅ The public answer is the state every page shows and holds nothing personal (`tests/test_live_refresh.py::test_the_public_answer_is_the_state_every_page_shows_and_nothing_personal`).
+  2. ✅ The organisers' answer has counts, only for their own events (`::test_the_organisers_answer_has_counts_and_only_for_their_own_events`).
+  3. ✅ The pages carry the live regions (`::test_the_pages_carry_the_live_regions`).
+  4. ✅ In a real browser, an open event page follows a change and says when it is stale (`::test_an_open_event_page_follows_a_change_and_says_when_it_is_stale`).
+- **Tests:** `tests/test_live_refresh.py`, 4 passed.
+- **Left:** the event popup, the open-events page and the student dashboard are right when loaded but don't refresh (UPG-279).
+
+#### UPG-268 — Setting a deployment up for an institution: details, first administrators, a readiness list
+- **Status:** DONE
+- **Last verified:** 2026-11-15, uncommitted on `a4809a8` [T, R in a browser]
+- **Problem:** The institution's name, support address and certificate colours were written in the code; there was no page to set them, and nothing told a new Super Admin what was left to do. `docs/MULTI_TENANCY.md` described tenants the app doesn't have.
+- **What was built:** One deployment serves one institution, so this is a setup page, not a tenant record, and there is no public sign-up for institutions. `/admin/institution` (`routes_admin.py:1792`, Super Admin only, `templates/admin/institution.html`): name, short name, public address, support email and two colours, validated with the reason beside the field (`services_institution.validate`, `:79`), saved in `settings/institution` and audit-logged (`save`, `:103`); used by the footer, the help address and the certificate (`app.py:325`, `templates/includes/site_footer.html`, `certificate_pdf.py:162`). The first administrators are invited through the existing add-a-user flow (a set-password link). A readiness list of eight lines read from the deployment itself (`checklist`, `:131`): details, public address, two administrators, support address, units, email, uploads kept outside the server, scheduled jobs. `docs/INSTITUTION_SETUP.md` is the runbook (deploy, the page, what the page doesn't change, handover, exporting the data, closing down); `docs/MULTI_TENANCY.md` now says what is true.
+- **Acceptance criteria:**
+  1. ✅ Only a Super Admin opens or saves it (`tests/test_institution_setup.py::test_only_a_super_admin_opens_or_saves_it`).
+  2. ✅ A wrong value is refused with the reason and nothing is saved; a local address may be http, optional fields may be empty (`::test_a_wrong_value_is_refused_with_the_reason_and_nothing_is_saved`, `::test_a_local_address_may_be_http_and_optional_fields_may_be_empty`).
+  3. ✅ Saved details reach the footer, the help address and the certificate (`::test_saved_details_reach_the_footer_the_help_address_and_the_certificate`).
+  4. ✅ The first administrator is invited through the add-user flow (`::test_the_first_administrator_is_invited_through_the_add_user_flow`).
+  5. ✅ The checklist says what is and isn't ready (`::test_the_checklist_says_what_is_and_is_not_ready`).
+- **Tests:** `tests/test_institution_setup.py`, 15 passed.
+- **Not built, on purpose:** more than one institution in one deployment; self-service creation of an institution. The logo file and the home page's facts about the university (`university_info.py`) are still code changes, listed in the runbook.
+
+#### UPG-269 — Check-in that survives a lost connection, and says what happened
+- **Status:** DONE
+- **Last verified:** 2026-11-15, uncommitted on `a4809a8` [T, R in a browser]
+- **Problem:** The scanner HUD already kept scans in the browser while offline (UPG-02), but a scan sent the next day counted for the wrong day, the queue was shared by every account on the device and survived sign-out, and after sending, the coordinator wasn't told which scans were accepted.
+- **What was built:** The check-in endpoint takes the time the scan was made (`routes_ticket.py:174`): it counts for that day in IST (`:243`), a time in the future or more than 72 hours old is ignored, and the first check-in to reach the server stays the record (a repeat is "already checked in"). The browser (`static/js/offline-sync.js`) keeps, per waiting scan, the ticket's own signed text, the event, the time and an opaque key for the account; no secret is in the browser and a ticket can't be verified offline: the HUD says "queued", never "granted". A scan is deleted when the server gives a final answer; signing out sends what it can, asks if some can't be sent, then deletes that account's scans and every saved entry list (`:193`, `:290-301`); another account on the device can't see or send them. After sending, the HUD shows how many were checked in, already in, refused and still waiting (`templates/coordinator/scan_hud.html:210`), and links the name search for tickets that can't be scanned. `docs/PWA.md` rewritten to match.
+- **Acceptance criteria:**
+  1. ✅ A scan kept offline counts for the day it was made; a time that can't be believed is ignored (`tests/test_offline_checkin.py::test_a_scan_kept_offline_counts_for_the_day_it_was_made`, `::test_a_time_that_cannot_be_believed_is_ignored`).
+  2. ✅ The first check-in to reach the server is the record (`::test_the_first_check_in_to_reach_the_server_is_the_record`).
+  3. ✅ The page names the account without saying who (`::test_the_page_names_the_account_without_saying_who`).
+  4. ✅ In a real browser: scans are kept, sent, reported, and cleared at sign-out (`::test_the_scanner_keeps_scans_safely_and_reports_what_the_server_said`).
+  5. ✅ The scanner links the name search (`::test_the_scanner_links_the_name_search_for_tickets_that_cannot_be_scanned`).
+- **Tests:** `tests/test_offline_checkin.py`, 10 passed.
+- **Limits, stated in `docs/PWA.md`:** the page must have been opened once online; looking a person up by name needs a connection; a ticket whose payment isn't complete is refused when the scan reaches the server, as online (payment rule unchanged).
+
+#### UPG-270 — Who can register: this institution, invited institutions, or everyone
+- **Status:** DONE
+- **Last verified:** 2026-11-15, uncommitted on `a4809a8` [T]
+- **Problem:** UPG-146 had three audiences, but "invited institutions" was a label with no list behind it, pages didn't say who could register before the form, and the organiser couldn't tell inside from outside registrations.
+- **What was built:** The organiser picks one of three modes on the event's review page and, for "invited institutions", lists each institution with its email domains (`services_reach.parse_invited`, `:54`; public mail domains such as gmail.com are refused with the line that is wrong; `set_audience`, `:191`; `routes_reach.py:38`). `eligibility(event)` (`:142`) is the one sentence shown on the event page, its popup, the open-events page and above the form. The form refuses an outside participant whose address isn't on an invited domain, with the reason (`refusal`, `:167`; `routes_forms.py:873`). The organiser's registrations list marks and filters outside registrations (`is_outside`, `:185`; `services_registration_filters.py`). The listing kit for Unstop, KnowAFest and Festooo stays copy-and-paste: nothing is posted or read automatically.
+- **Acceptance criteria:**
+  1. ✅ The invited list is read line by line and says what is wrong (`tests/test_audience_modes.py::test_the_invited_list_is_read_line_by_line_and_says_what_is_wrong`).
+  2. ✅ The organiser chooses who can register (`::test_the_organiser_chooses_who_can_register`).
+  3. ✅ Every page says who can register before the form (`::test_every_page_says_who_can_register_before_the_form`).
+  4. ✅ An invitation-only event takes outside participants from the invited domains only (`::test_an_invitation_only_event_takes_outside_participants_from_the_invited_domains`).
+  5. ✅ The organiser tells inside from outside (`::test_the_organiser_tells_inside_from_outside`).
+- **Tests:** `tests/test_audience_modes.py`, 5 passed.
+- **Left:** "This institution only" still means "no outside participant type"; it doesn't check the person against a campus domain or the roster (UPG-280).
+
+#### UPG-271 — The student roster comes in with a check first; the integration documents say only what exists
+- **Status:** DONE
+- **Last verified:** 2026-11-15, uncommitted on `a4809a8` [T, R in a browser]
+- **Problem:** The roster upload wrote every row at once with no preview and little said about rows it skipped. `docs/API.md` listed endpoints the app doesn't serve, and nothing said plainly which campus connections exist.
+- **What was built:** `services_roster.py`: `check` (`:97`) reads the CSV and changes nothing; row by row it says new, updated, unchanged or not used, and why (no or malformed email, the same email or USN twice, a USN that belongs to another account, a CGPA or backlog count that isn't a number, a staff account). The file waits at most an hour, readable only by its uploader; `apply` (`:201`) writes only the good rows when the administrator confirms, with a choice to leave existing students as they are, and is audit-logged. Routes in `routes_admin.py:409-508` (check, sample file, preview, problems as CSV, confirm, cancel), page `templates/admin/roster_import.html`, linked from Admin → Users. `docs/INTEGRATIONS.md` (new) lists what exists (roster CSV, calendar feeds, downloads, optional Google sign-in, the API) and what doesn't (no LMS or ERP connection, no SSO beyond Google, no outgoing webhooks), with the settings each needs and no secret values. `docs/API.md` now lists exactly the routes the app serves. The Google sign-in button says when it isn't set up instead of failing.
+- **Acceptance criteria:**
+  1. ✅ The file is checked first and nothing changes until it is confirmed (`tests/test_roster_import.py::test_the_file_is_checked_first_and_nothing_changes_until_it_is_confirmed`).
+  2. ✅ Rows that can't be used say why and are left out; a file that can't be read is refused with the reason (`::test_rows_that_cannot_be_used_say_why_and_are_left_out`, `::test_a_file_that_cannot_be_read_is_refused_with_the_reason`).
+  3. ✅ Existing students are updated or left as the administrator chooses (`::test_existing_students_are_updated_or_left_as_the_administrator_chooses`).
+  4. ✅ Only the uploader confirms, and the waiting file doesn't linger (`::test_only_the_uploader_confirms_and_the_waiting_file_does_not_linger`); the users page sends the file to be checked (`::test_the_users_page_sends_the_file_to_be_checked`).
+  5. ✅ The API reference lists exactly the endpoints served; the documents claim no integration that isn't built; Google sign-in says when it isn't set up; the calendar link gives a person their own events and nobody else's (`tests/test_integration_docs.py`, 4 tests).
+- **Tests:** `tests/test_roster_import.py`, 6 passed; `tests/test_integration_docs.py`, 4 passed.
+- **Left:** the one-request endpoint for scripts (`routes_admin.py:382`) runs the same checks but has no preview (UPG-282); Microsoft sign-in routes exist, unverified and not offered (UPG-281).
+
+#### UPG-272 — The run sheet: who is responsible, what is running, clashes refused, changes announced
+- **Status:** DONE
+- **Last verified:** 2026-11-15, uncommitted on `a4809a8` [T, R in a browser]
+- **Problem:** The schedule (UPG-159) had sessions with rooms and times, but no owner or status for an item, two items could be saved in one room at one time, and a changed room or time reached nobody.
+- **What was built:** `services_runsheet.py`. Each schedule item gets a status (planned, ready, running, done, delayed, cancelled; kept on the item) and an owner and staff note, kept apart in `run_sheets/<event>` so no public page or API carries them. Saving is refused, with what was typed kept and both rows marked, while two items need one room at one time or an item ends before it starts; an owner with two items at once and a room another event uses then are warnings (`check`, `:89`; `elsewhere`, `:123`; `routes_spoc.py:1084-1113`). The event's staff open `/coordinator/runsheet/<event>` (`routes_coordinator.py:1591`): their own items marked, and they move items between planned, ready, running and done (`:1615`); only the organiser delays, cancels or edits. A change participants should know about (time, room, cancelled, delayed, added, removed) can be announced when saved: it goes to the event's announcements and each registered person's notification bell; no email. Participants see "Delayed" and "Cancelled" on the schedule and never the staff fields (`templates/participant/my_agenda.html:14-15`, `templates/public/_event_content.html`).
+- **Acceptance criteria:**
+  1. ✅ A room can't be used twice at once and an item can't end before it starts (`tests/test_runsheet.py::test_a_room_cannot_be_used_twice_at_once_and_an_item_cannot_end_before_it_starts`, `::test_a_room_clash_is_refused_with_what_was_typed_and_warnings_do_not_stop_the_save`).
+  2. ✅ The schedule keeps who is responsible and a status for each item (`::test_the_schedule_keeps_who_is_responsible_and_a_status_for_each_item`).
+  3. ✅ The event's staff see the run sheet; staff move items along and only the organiser delays or cancels (`::test_the_events_staff_see_the_run_sheet_and_who_is_responsible`, `::test_staff_move_items_along_and_only_the_organiser_delays_or_cancels`).
+  4. ✅ Only changes a participant should know become sentences; a change is announced to registered people only when asked (`::test_only_changes_a_participant_should_know_become_sentences`, `::test_a_schedule_change_is_announced_to_registered_people_only_when_asked`).
+  5. ✅ Participants see delayed and cancelled and never the staff fields (`::test_participants_see_delayed_and_cancelled_and_never_the_staff_fields`).
+- **Tests:** `tests/test_runsheet.py`, 8 passed.
+- **Left:** the schedule has times, not days, so for an event longer than a day every clash is a warning (UPG-285).
+
+#### UPG-273 — An event summary report whose figures are defined and match the lists
+- **Status:** DONE
+- **Last verified:** 2026-11-15, uncommitted on `a4809a8` [T, R in a browser]
+- **Problem:** Organisers and administrators had dashboards and per-event exports, but no one report across events with registrations, attendance, no-shows, results, feedback and certificates, and no statement of what each figure counts.
+- **What was built:** `/reports/events` (`routes_analytics.py:42`, `services_summary.py`, `templates/analytics/event_summary.html`, linked from the analytics hub): one row per event and a total row, counted from the registration, feedback and certificate records when the report is opened (`build`, `:148`), never from a cached count. Fourteen columns, each with its definition on the page and in the files (`DEFINITIONS`, `:27`). No-shows are counted only after the event's last day, and a team left off the entry list is not a no-show. Filters by event date range, category and event; a filter that can't be read is said, not guessed. CSV and Excel downloads hold the page's rows and total. An organiser sees their own events; the Super Admin sees all. Payments are not in this report.
+- **Acceptance criteria:**
+  1. ✅ Each figure is the number of records the lists show (`tests/test_event_summary.py::test_each_figure_is_the_number_of_records_the_lists_show`).
+  2. ✅ A team left off the entry list is not a no-show (`::test_a_team_left_off_the_entry_list_is_not_a_no_show`).
+  3. ✅ The report filters by event date, category and event; filters are read and described (`::test_the_report_filters_by_event_date_category_and_event`, `::test_filters_read_and_described`).
+  4. ✅ The page and the files say what each column counts; the CSV and Excel files have the page's rows and total (`::test_the_page_and_the_files_say_what_each_column_counts`, `::test_the_csv_and_excel_files_have_the_same_rows_and_total_as_the_page`).
+  5. ✅ An organiser sees their events and the admin sees all (`::test_an_organiser_sees_their_events_and_the_admin_sees_all`).
+- **Tests:** `tests/test_event_summary.py`, 7 passed.
+- **Not claimed:** this is not a NAAC, NIRF or other accreditation format (UPG-144 and D-10 cover the AQAR layout, which still awaits the IQAC coordinator).
+
+#### UPG-274 — The privacy and security documents say what the code does; the download and the deletion reach feedback and certificates
+- **Status:** DONE
+- **Last verified:** 2026-11-15, uncommitted on `a4809a8` [T, R in a browser]
+- **Problem:** The public privacy notice named Firebase, Redis and bcrypt, promised "regular security audits" and data "stored in India", and `docs/SECURITY.md` and `docs/PWA.md` described controls that don't exist. A person's data download left out their feedback and certificates, and deleting an account left their name, email and comment on their feedback responses.
+- **What was built:** `services_privacy.own_data` now includes the person's feedback and the certificates issued to them (`services_privacy.py:130-131`, `_own_certificates`, `:138`). `anonymise_account` takes the name, email and comment off each feedback response and keeps the rating and tags for the event's report (`_forget_feedback`, `:151`). The notice's version is `2026-11-15`. `templates/public/privacy.html` corrected to what runs (Google Cloud hosting, Brevo and Gmail for email, WhatsApp providers only when configured, salted password hashes, TLS, server-side sessions, an audit log); the unsupported claims are gone. `docs/SECURITY.md` and `docs/PWA.md` rewritten from the code, each control with its file; `docs/DATA_HANDLING.md` (new) covers what is held, who else receives data, files, backups and who is responsible for restore, the settings it depends on, who to contact, what a person and an administrator can do, what the download and deletion don't reach, and "Questions for human review".
+- **Acceptance criteria:**
+  1. ✅ The download holds the person's feedback and certificates and nobody else's (`tests/test_data_handling.py::test_the_download_holds_the_persons_feedback_and_certificates_and_nobody_elses`).
+  2. ✅ Deleting the account takes the person off their feedback and keeps the rating (`::test_deleting_the_account_takes_the_person_off_their_feedback_and_keeps_the_rating`).
+  3. ✅ A certificate already issued is kept and the document says so (`::test_a_certificate_already_issued_is_kept_and_the_document_says_so`).
+  4. ✅ The public notice states only what the code does; the documents make no claim the repository can't support (`::test_the_public_notice_states_only_what_the_code_does`, `::test_the_documents_make_no_claim_the_repository_cannot_support`).
+  5. ✅ Every file and setting the security document names exists (`::test_every_file_and_setting_the_security_document_names_exists`).
+- **Tests:** `tests/test_data_handling.py`, 6 passed; `tests/test_privacy_rights.py`, `tests/test_compliance.py` and the feedback tests pass unchanged.
+- **Left untouched and flagged:** the notice's Razorpay and payment lines, and its "retained for 5 years" sentence, which no code enforces (UPG-288, D-15). Records the download and deletion don't reach are listed in the document and in UPG-286. Nothing here is a legal opinion: D-15.
+
+#### UPG-275 — An About page a university buyer can read, and a demo that says it is a demo
+- **Status:** DONE
+- **Last verified:** 2026-11-15, uncommitted on `a4809a8` [T, R in a browser]
+- **Problem:** The only product pages were `/platform` and `/features`, hidden behind `DEMO_PAGES_ENABLED`, with invented tenants, prices and an SSO claim. Nothing public said who the portal is for, what it covers, how an institution starts, or whether a visitor was looking at sample data.
+- **What was built:** `/about` (`routes_marketing.py:21`, `templates/public/about.html`), always on, linked from the footer and the home page: who it is for, the campus workflows it covers (with the number of event types read from the code), what it does not do (no price list, no certification, one deployment per institution, no LMS or ERP connection, no SSO beyond Google), how an institution gets started, what a demo can and cannot show, and how to ask for help (the support address from UPG-268, or a line saying none is set). `DEMO_ENVIRONMENT=1` (`config.py:256`) marks a copy as a demo: `services_institution.environment` (`:186`) tells demo, production and development apart, and every page of a demo carries a "Demo. … sample data, not real records" banner (`templates/layouts/document.html`, block `environment_banner`); scanners, kiosks and printed pages don't (`templates/layouts/fullscreen.html`). `/platform` and `/features`, when switched on, show the About page; `templates/marketing/landing.html` and `features.html` are deleted. `docs/INSTITUTION_SETUP.md` says how to mark a demo. Sapthagiri NPS University's name comes from the institution details, not the template.
+- **Acceptance criteria:**
+  1. ✅ The page answers the buyer's five questions and invents nothing: no price, testimonial, customer count, certification or uptime figure (`tests/test_product_story.py::test_the_about_page_answers_the_buyers_five_questions_and_invents_nothing`).
+  2. ✅ Every link on it opens; it carries the institution's own name and support address; the footer and the home page link it (`::test_every_link_on_the_about_page_opens`, `::test_the_page_carries_the_institutions_own_name_and_support_address`, `::test_the_footer_and_the_home_page_link_the_about_page`).
+  3. ✅ The three environments are told apart from the settings; a demo says so on every page and other copies never do; the demo section says what a demo can and cannot show; scanners and printed pages have no banner (`::test_the_three_environments_are_told_apart_from_the_settings`, `::test_a_demo_says_demo_on_every_page_and_other_copies_never_do`, `::test_the_demo_section_says_what_a_demo_can_and_cannot_show`, `::test_scanners_and_printed_pages_have_no_banner_block`).
+  4. ✅ The old platform pages stay hidden and show the About page when switched on; the setup guide says how to mark a demo (`::test_the_old_platform_pages_stay_hidden_and_show_the_about_page_when_switched_on`, `::test_the_setup_guide_says_how_to_mark_a_demo`).
+- **Tests:** `tests/test_product_story.py`, 10 passed.
+- **Left untouched and flagged:** `/pricing` (`templates/marketing/pricing.html`, hidden behind `DEMO_PAGES_ENABLED`) still states prices, a platform fee and Stripe; it is fees copy, so it was not edited (UPG-287, D-16). Whether the live Cloud Run service is a demo or the university's own deployment is the owner's to say (D-16).
+
+### The home page and each role's first page are easier to use (owner, 2026-11-16)
+
+#### UPG-294 — The home page and each role's first page are easier to use
+- **Status:** DONE
+- **Last verified:** 2026-11-16, uncommitted on `a4809a8` [T, R in a browser at 1280 px and 390 px]
+- **Problem:** Owner's request, 2026-11-16: "enhance the user experience along all roles and the home page also, make it easy to use". No item ID was given; a review of the home page and each role's first page (screenshots at desktop and phone widths, test data) found five concrete problems, and this item is those five. (1) Under "Upcoming Events · open for registration" the home page listed finished events first (it sorted by date alone); the catalogue had no order at all. (2) Dates were shown as stored, `2026-11-25`, on every first page. (3) The SPOC console's event list and the admin's event table showed the stored status, `Registration_open`, even for an event that was over, beside public pages that said "Event over" (UPG-266). (4) The student dashboard opened with the 480-px campus photo and the profile card; tickets were about 1,250 px down. (5) A coordinator with no events read "No events found. Start building one!", and a coordinator can't create events.
+- **What was built:**
+  - **Order:** `services_registration_state.listing_key` (`:188`): what can be registered for (open, waitlist, a fest's programme) first, then what opens soon, then what has closed, each soonest first; finished and cancelled events last, the most recent first. Used by the home page (`app.py:742`, also its JSON form and the "Coming up" card, which reads the same list) and the catalogue (`app.py:870`).
+  - **Dates:** `day_text` (`:173`) as the template filter `day` (`app.py:312`): `2026-11-25` is "25 Nov 2026", `2026-11-25T10:00` is "25 Nov 2026, 10:00"; text that isn't a date ("TBA") is left as it is. Used at `templates/index.html:558,594`, `templates/events/catalog.html:80`, `templates/participant/dashboard.html:194,352,385`, `templates/spoc/dashboard.html:1230,1423`, `templates/coordinator/dashboard.html:131`, `templates/coordinator/scanner_selector.html:84,91`, `templates/judge/dashboard.html:49`, `templates/admin/dashboard.html:482`. Stored dates, form fields, data attributes and the calendar's data are unchanged.
+  - **Status in plain words:** `organiser_status` (`:205`, template global at `app.py:320`): the registration state everyone else sees, except that an event the public can't see says why ("Draft", "Waiting for approval", "Changes requested", "Rejected", "Archived") and a published fest says "Published". Shown with the state's colour and its explanation as the tooltip at `templates/spoc/dashboard.html:1238` and `templates/admin/dashboard.html:485`.
+  - **Student dashboard** (`templates/participant/dashboard.html:100-470`): the same sections in a new order: title and buttons; announcements; teammates who haven't confirmed, the waitlist, documents; the ticket tabs directly above the tickets they filter (`:168`); past events; events to join; then "Your profile and activity" (`:405`): the profile card, the three figures, referrals. Nothing was removed. The campus photo and the avatar on the card, now below the first screen, load lazily (`lazy=True` at `:410`; `templates/includes/ui.html:188,202`).
+  - **Coordinator with no events** (`templates/coordinator/dashboard.html:579-586`): "You aren't on the staff of any event that is still to come. The organiser adds you from the event's Staff page, and the event stays here until its day is over." and a button to the entry scanner. A search with no match still says "No events match".
+- **Acceptance criteria:**
+  1. ✅ What can be registered for comes first on the home page and the catalogue; finished events are last (`tests/test_ux_first_pages.py::test_the_listing_order_puts_what_can_be_registered_for_first`, `::test_the_home_page_and_the_catalogue_list_open_events_before_finished_ones`).
+  2. ✅ Dates read as dates on the first pages (`::test_a_stored_date_is_worded_for_people`, `::test_the_first_pages_show_the_date_in_words`, `::test_the_staff_pages_word_the_date_the_same_way`, 7 cases).
+  3. ✅ Organisers see the status in plain words, never `Registration_open` (`::test_the_organiser_status_is_the_registration_state_or_why_it_is_not_public`, `::test_the_console_and_the_admin_table_say_event_over_not_registration_open`).
+  4. ✅ The student's updates and tickets come before the profile card, and nothing was dropped (`::test_the_student_dashboard_starts_with_updates_and_tickets`, `::test_an_announcement_is_above_the_tickets`).
+  5. ✅ A coordinator with no events is told what is true and pointed to the scanner (`::test_a_coordinator_with_no_events_is_pointed_to_the_scanner`).
+- **Tests:** `tests/test_ux_first_pages.py`, 16 passed. Full pytest, twice on 2026-11-16. After the build: 4 failed, 1,692 passed, 8 skipped, 3 files not collected (35:06); one failure was this change's: `tests/test_images_and_focus.py::test_images_below_the_first_screen_load_lazily`, because the campus photo, now below the first screen, wasn't loaded lazily. Fixed in the code, not the test: `avatar` and `profile_hero` take `lazy` (`templates/includes/ui.html:188,202`) and the student dashboard passes `lazy=True` (`templates/participant/dashboard.html:410`); other pages' output is unchanged. After the fix: 3 failed, 1,693 passed, 8 skipped, 3 files not collected (34:55), none from this change: the two `[coordinator registrations]` pagination tests (UPG-289), and `test_repo_hygiene.py::test_no_mail_password_in_tracked_files` with three certificate files not collected, all from the broken working copy of `tests/test_certificate_delivery.py` (UPG-293); with the committed copy put in for the run, those four files give 80 passed and `ruff check .` is clean (the working copy was put back unchanged; with it ruff reports that file's 1 error). One existing test's fixed date (2026-11-15, now past) was made relative in `tests/test_ticketing_and_forms.py`; nothing else in it changed (UPG-296 has the rest).
+- **Checked in a browser** (throwaway local database, test data): the home page (25 Nov open, 27 Nov waitlist, 15 Dec opens soon, 23 Nov closed, 15 Nov and 12 Nov over, in that order), the catalogue, the student dashboard, the SPOC console, the coordinator dashboard, the judge panel and the admin dashboard at 1280 px and 390 px: no sideways scroll, no console error.
+- **Left out and logged:** UPG-297 (the admin's activity list, the cut navigation title, the student's repeated empty card, the photo's height, the SPOC header's stored status, the coordinator's zero figures, the length of the home page on a phone).
+
+### Judges or AI for the submission round, weighted AI criteria, a leaderboard switch (owner, 2026-11-16)
+
+The owner's request, 2026-11-16: "judging like AI evaluation or judging manually … if the evaluation is from AI, like for an event the 1st round is AI and the 2nd round is manual judging … the criteria need to be set separately before evaluation … and until the SPOC allows the live dashboard to all publicly, like a toggle, no leaderboard needs to display to all". Asked before building, the owner chose: every event's public leaderboard hidden until its SPOC turns it on (an event that never said is hidden); AI only for the round with the submission form, later rounds always judges; the leaderboard switch on every event type; each AI criterion gets marks adding up to 100 and a short description for the AI.
+
+#### UPG-298 — A hackathon's submission round is scored by AI or by judges, as the SPOC chooses
+- **Status:** DONE
+- **Last verified:** 2026-11-16, uncommitted on `a4809a8` [T, R over HTTP on a throwaway local database]
+- **Problem:** The submission round of a hackathon could only be scored by AI (UPG-192): judges only saw checked-in teams assigned to them, so a SPOC who wanted judges to read the submissions (and AI, if at all, in another event) had no way to do it, and couldn't rank or shortlist from judges' scores.
+- **What was built:**
+  - **The choice:** `hackathon.evaluation_mode`, `'ai'` (the default, as before) or `'judges'` (`services_hackathon_eval.py:190`, `mode`). `judges_score_submissions` (`:196`): the event has a submission form, judges score it, and no shortlist has moved the event on. `set_mode` (`:208`) saves who and when, and refuses once results are published, while a shortlist stands ("undo it before changing"), once AI has started or scored anything (from AI), or once any judge has scored a team in the round (from judges). Route `POST /spoc/hackathon/<id>/evaluation_mode` (`routes_hackathon.py:539`), the event's staff only; audit line `HACKATHON_EVALUATION_MODE`.
+  - **AI refused in a judges round:** `start` and `rerun` answer "Judges score this round, not AI…" (`:287`, `:333`, message `JUDGED` at `:48`).
+  - **Judges' teams:** `routes_judge.judge_teams` (`routes_judge.py:107`) for both the teams page (`:225`) and the dashboard's counts (`:186`). In a judges round: nothing until the submission deadline (the page says "Submissions are still open"), then every team still in the round that submitted, checked in or not; a team assigned to a judge is that judge's only, unassigned teams are every judge's; open hall shows all. Otherwise the listing is as before (checked in, assigned unless open hall). Both score paths refuse before the deadline and for a team that didn't submit (`_submission_round_refusal`, `:147`, used at `:272` and `:377`). Judges open each submission from the list ("View submission"), without the AI's view.
+  - **The SPOC's ranking:** in a judges round each team's round score is the judges' average as a score out of 100: each judge's raw total over the judges' criteria's maximums added up (`judges_percent`, `:242`; `_judges_max`, `:236`), shown as "Judges (out of 100)" with the number of judges (`templates/hackathon/manage.html:288`). The SPOC's own score still overrides; Top N and ticked shortlists work as before; with no scores the preview says to wait for the judges' scores (`:580`).
+  - **The page:** "Who scores the submissions" (`templates/hackathon/manage.html:186`): AI evaluation or Judges; in a judges round, the judges' criteria (with a link to change them in the event's details), how many submitted teams are scored, how many judges are on the event (a warning if none), and how assignment works (`routes_hackathon.py:400`, `_judging_summary`).
+  - **Undo:** advancing a round moves the finalists' scores into their history and clears them, which lost nothing when only AI scored the round; undoing a shortlist now puts a finalist's judges' scores back (`services_hackathon_eval.py:694`).
+- **Acceptance criteria:**
+  1. ✅ The SPOC (only) chooses AI or judges; the page shows the judges' section; AI scoring and re-runs are refused in a judges round (`tests/test_judging_modes.py::test_the_spoc_chooses_judges_and_then_ai_scoring_is_refused`).
+  2. ✅ Judges see every team that submitted after the deadline without check-in, not the team that didn't, nothing before the deadline; an assigned team is its judge's only; the dashboard counts them; scoring is refused before the deadline and for a non-submitter (`::test_judges_score_every_submitted_team_after_the_deadline_without_check_in`).
+  3. ✅ The ranking is the judges' average out of 100 (85.0 from 70 and 100), the SPOC's score overrides, Top N shortlists from it, and undo gives the scores back (`::test_the_ranking_is_the_judges_average_and_the_spoc_shortlists_from_it`).
+  4. ✅ After the shortlist the finale is judged as before (checked in, assigned) and the choice can't change (`::test_the_finale_after_the_shortlist_is_judged_as_before`).
+  5. ✅ The choice stays once judges or AI have scored, or results are published; an AI round still lists checked-in teams only (`::test_the_round_keeps_its_scorer_once_scoring_has_started`).
+- **Tests:** see UPG-300.
+- **Checked over HTTP** (the local server on a throwaway SQLite database, outbound credentials blanked): a hackathon set to Judges with three teams (two submitted, none checked in), two judges: both judges listed the two submitted teams; three scores saved; the non-submitter refused (409); the judge's dashboard "2 / 2"; the SPOC's ranking "Team Nimbus 90.0, 1 judge(s); Team Orbit 85.0, 2 judge(s); Team Quasar No submission"; switching to AI refused after scoring.
+- **Not built:** AI for any round other than the submission round (the owner's choice); judges seeing the AI's score.
+
+#### UPG-299 — AI criteria have a description for the AI and marks that add up to 100
+- **Status:** DONE
+- **Last verified:** 2026-11-16, uncommitted on `a4809a8` [T]
+- **Problem:** The SPOC's AI criteria were names only, weighted equally; the AI wasn't told what a criterion meant, and a SPOC couldn't say that one mattered more.
+- **What was built:** each criterion row has a name, "What it means (for the AI)" (up to 200 characters, `DESCRIPTION_CHARS`, `services_hackathon_eval.py:40`) and Marks (`templates/hackathon/manage.html:211`, form read at `routes_hackathon.py:562`). `set_criteria` (`services_hackathon_eval.py:126`) refuses a description or marks without a name, marks on some criteria but not all, marks that aren't whole numbers from 1 to 100, and marks that don't add up to 100 ("The marks add up to 90; they must add up to 100."); with no marks the weights are equal (`weights`, `:98`) and nothing extra is stored, so older events read as before (`criteria`, `:78`). The AI's instructions give each criterion's description and "worth N of 100 marks" (`instructions`, `:385`); the total is each criterion's 0-10 score as a share of its marks (`total`, `:489`). Criteria stay fixed once a submission is scored (as before).
+- **Acceptance criteria:**
+  1. ✅ Marks must be all or none, whole numbers 1-100, adding up to 100; a description needs a name; nothing changes on a refusal; saved descriptions and marks show on the page; no marks means equal weights (`tests/test_judging_modes.py::test_criteria_marks_must_add_up_to_100_and_are_all_or_none`).
+  2. ✅ The AI is told each description and its marks; 70/30 marks with scores 10 and 5 give 85.0, 5 and 10 give 65.0; the criteria can't change after scoring (`::test_the_ai_is_told_each_criterion_and_its_marks_and_the_total_is_weighted`).
+- **Tests:** see UPG-300.
+
+#### UPG-300 — Every leaderboard is hidden from the public until the SPOC makes it public
+- **Status:** DONE
+- **Last verified:** 2026-11-16, uncommitted on `a4809a8` [T, R over HTTP on a throwaway local database]
+- **Problem:** Every event's leaderboard was public from the first score: the participant page and its JSON, the projector page and its live data, and two API paths showed team names and scores while judging was still going on.
+- **What was built:**
+  - **The rule:** `services_leaderboard.is_public` (`services_leaderboard.py:149`): only `leaderboard_public` set to true; a missing field is hidden, so every existing event is hidden until its SPOC turns it on (the owner's choice). The event's staff (anyone who may edit it, publish its results, score it or manage its registrations, and the Super Admin) always see it (`is_staff`, `may_see`, `:153-167`). `set_public` records who and when (`:170`).
+  - **Where it applies:** `/participant/leaderboard/<id>` shows "Not public yet" (`templates/public/leaderboard.html:31`) and its JSON answers 403 `hidden` with no rows (`routes_participant.py:410`); the projector page's data and stream send a hidden snapshot with no board (`routes_live.py:39-53`, staff worked out once per stream at `:175`), and the page shows the message (`templates/live/leaderboard.html:304`); `/api/v1/leaderboard/<id>` and `/api/v1/events/<id>/leaderboard` answer 403 `not_public` (`routes_api_v1.py:542`, used at `:561` and `:1059`; `docs/API.md` updated). Staff see the board with a note that the public can't see it yet (`templates/public/leaderboard.html:39`, `templates/live/leaderboard.html:238`). Open pages refresh, so the board appears once it's public.
+  - **The switch:** `POST /spoc/leaderboard_visibility/<id>` (`routes_spoc.py:1142`), the event's own SPOC (`publish_results`), audit lines `LEADERBOARD_PUBLIC` / `LEADERBOARD_HIDDEN`; shown as a badge and a button (`templates/includes/leaderboard_switch.html`) on the results page (`templates/spoc/results.html:44`), the round panel (`templates/spoc/round_panel.html:290`) and the hackathon page (`templates/hackathon/manage.html:253`).
+  - **Elsewhere:** a copied event starts hidden (`routes_spoc.py:1447`); the student's Leaderboard button shows only once it's public (`routes_participant.py:151`, `templates/participant/dashboard.html:310`).
+- **Acceptance criteria:**
+  1. ✅ Hidden from the public and from students on every address, with no team names or scores (`tests/test_judging_modes.py::test_a_new_leaderboard_is_hidden_from_the_public_on_every_address`).
+  2. ✅ The SPOC, a judge, a coordinator and the Super Admin see it, marked as not public; a SPOC of another event doesn't (`::test_the_events_staff_see_the_hidden_board_marked_as_not_public`).
+  3. ✅ Only the event's SPOC switches it (another SPOC 403; coordinator, judge, student refused); the switch is on the three pages; once public everyone sees it on every address; hiding it again works (`::test_only_the_events_spoc_switches_it_and_then_everyone_sees_it`).
+  4. ✅ A copy starts hidden; the student's button appears only when public (`::test_a_copied_event_starts_hidden_and_students_get_the_link_only_once_public`).
+- **Changed existing tests (setup only, assertions unchanged):** `tests/test_rubric_judging.py:45` and `tests/test_evaluation_and_certs.py:311` read a leaderboard without logging in; they now make it public first, because hidden-by-default is the owner's decision.
+- **Tests:** `tests/test_judging_modes.py`, 11 passed (UPG-298, UPG-299, UPG-300); the hackathon, judging, leaderboard and live test files, 86 passed with the two setup changes. Full pytest: 3 failed, 1,704 passed, 8 skipped, 3 files not collected (35:11), all logged before this change: UPG-289 (coordinator registrations pagination, 2) and UPG-293 (the broken `tests/test_certificate_delivery.py`: the hygiene test and the 3 files not collected).
+- **Checked over HTTP** (the same local server): before the switch, the anonymous projector data `hidden: true` with an empty board, the API 403 `not_public`, the student's page "Not public yet", the SPOC's live data `staff_only: true`; the SPOC's switch on the hackathon page ("The leaderboard is public…"), then the anonymous data with the scores, the API 200 and the student's Leaderboard button; hidden again from the results page.
+- **Not built:** publishing results doesn't make the leaderboard public by itself (the SPOC turns it on); the API has no staff view of a hidden board (it answers only once public); the team's own results card after results are published (UPG-194) is unchanged.
+
+
+### The waitlist gets its own search (owner, 2026-11-16)
+
+The owner's request, 2026-11-16: "add the search and finding option to the waitlist also always scrolling is different and remove case sensitive for searching". Checked first: every search box in the app already ignored capitals (the server lists share `utils_pagination.matches`, which lower-cases both sides; each page script that filters as you type lower-cases what is typed and what it is compared with), so the case part is pinned by tests, not changed. The gap was the waitlist: no search, a long line made the SPOC scroll the page, and a successful Accept went back to the top with the line unfiltered.
+
+#### UPG-302 — The SPOC finds someone on the waitlist with a search that ignores capitals
+- **Status:** DONE
+- **Last verified:** 2026-11-16, uncommitted on `6a132b9` [T, R over HTTP on a throwaway local database]
+- **Problem:** The waitlist card on the SPOC's registrations page (UPG-230) listed everyone waiting with no way to find one person; the page's search (`?q=`) searched the registrations only. With a long line the SPOC scrolled through the card, and the page under it, to find a team.
+- **What was built:**
+  - **The search:** `?wq=` on `/coordinator/registrations/<event_id>`, separate from the list's `?q=` (`routes_coordinator.py:230-232`). `waitlist_match` (`routes_coordinator.py:566`, fields at `:562`) matches any part of the team name, the lead's name, email, USN or phone, or a member's name, USN, email or phone, through `utils_pagination.matches`, so capitals don't matter.
+  - **The card** (`templates/coordinator/registrations.html:208-222`): a "Find on the waitlist: name, email, USN, team or phone" box with Find; with a search the card opens, says "N of M waiting match “…”. The place is their place in the whole line." or "Nobody on the waitlist matches “…”.", and "Show everyone waiting" clears it. The heading still counts everyone waiting. The search keeps the list's search, filters and sort, and the list's search keeps the waitlist's (`includes/list_search.html` carries every other argument).
+  - **Scrolling:** a long line scrolls inside the card (at most 32rem or 70% of the window), its column headings staying in view; the box takes keyboard focus (`static/css/registrations.css:27-30`).
+  - **Accepting from a search:** only the shown entries have Accept dialogs; each carries the search (`templates/coordinator/registrations.html`, `data-accept-form`). A refused accept goes back to the waitlist still searched (`routes_coordinator.py:632-635`); a done one goes to the top of the page, where its message is, still searched (`:664-665`), so the waitlist opens with the same search. Without a search, both are as before.
+- **Acceptance criteria:**
+  1. ✅ Any detail, in any capitals, finds the entry; part of a value finds every entry it is part of (`tests/test_waitlist_search.py::test_the_waitlist_search_finds_an_entry_by_any_detail_whatever_the_capitals`).
+  2. ✅ A found entry keeps its place in the whole line, the card opens, the heading counts everyone and a line says how many match; only found entries have Accept dialogs (`::test_a_found_entry_keeps_its_place_in_the_whole_line_and_the_count_says_how_many_match`).
+  3. ✅ No match says so; "Show everyone waiting" clears the search (`::test_nobody_matching_says_so_and_one_click_shows_everyone_again`).
+  4. ✅ The two searches on the page keep each other and the list's filters (`::test_the_waitlist_search_keeps_the_lists_search_and_filters_and_the_other_way_round`).
+  5. ✅ Accepting from a search comes back to it; without one, as before (`::test_accepting_from_a_search_comes_back_to_the_search`).
+  6. ✅ A coordinator searches the waitlist and still has no Accept (`::test_a_coordinator_searches_the_waitlist_too_but_still_has_no_accept`).
+  7. ✅ A long line scrolls inside its card with its headings in view (`::test_a_long_waitlist_scrolls_inside_its_card_with_its_headings_in_view`).
+  8. ✅ The registrations list's search ignores capitals, and every page script that filters as you type compares in lower case (`::test_the_registrations_lists_search_ignores_capitals`, `::test_every_search_box_script_compares_in_lower_case`).
+- **Checked by hand:** on a throwaway local database with 14 test people waiting on a full event, as the SPOC over HTTP: "GAURI", "harish naik", "1ms22cs104", a phone number and "WAIT11@MANUAL" each found the one person at their true place (#9, #10, #7, and #13 for the last two, the same person), the card open; "nobody-here" said so; accepting Harish Naik from the search "harish" went to `?wq=harish`, and the line then said "Nobody on the waitlist matches “harish”." with 13 waiting. Found there: UPG-303 (on an individual event every row is titled "Individual").
+
+### Website feedback from every participant, in rounds (owner, 2026-11-16)
+
+The owner's request, 2026-11-16: feedback about the website from each registered team member, "so I can use that feedback for the marketing and the upgradation for the website"; then: a toggle, "if it was on then pop up until each member submits it … if they submit it ignore", "build a sample feedback form and also flexible to do by the superadmin", "until they submit they can't access their portal", taken twice ("one is now and another one is at the mid of event"), with a note to answer genuinely. The owner chose: blocked except the ticket, signing out and the privacy and help pages; anonymous answers; who answers chosen per round (everyone registered, or the participants of chosen events); only the Super Admin sees the results.
+
+#### UPG-304 — The Super Admin asks every participant for website feedback, in rounds, until they answer
+- **Status:** DONE
+- **Last verified:** 2026-11-17, uncommitted on `4a2c16b` [T, R in a browser on a throwaway local database]
+- **Problem:** The only feedback was per event, after check-in (UPG-05), about the event. Nothing asked participants about the website itself, and nothing could make sure everyone answered.
+- **What was built:**
+  - **Rounds** (`services_site_feedback.py`, native documents `site_feedback_rounds`, no migration): a round has a title, an intro, up to 12 questions (stars 1–5, a 0–10 score, pick one, tick any, writing; `KINDS` `:30`), who answers (everyone registered for any event, or the participants of chosen events) and a status (draft, on, off). Two samples (`SAMPLES` `:55`): "How has SapthaEvent worked for you?" (now: signing up, recommend 0–10, what was hard, what to change, what they liked) and "How is the website helping you at the event?" (mid-event: finding the schedule, QR check-in, updates, recommend 0–10, a problem, what would help). The recommend question is the same in both, so the two rounds compare. Ratings and ticks need an answer; writing is optional.
+  - **The Super Admin's pages** (`routes_site_feedback.py`, Admin → More → Website feedback, `templates/includes/ui.html:103`): start a round from either sample or blank (`:92`); change, add, remove and reorder questions and choose who answers (`:104`, checks in `parse_form` `services_site_feedback.py:194`: a title, at least one question, at most 12, two choices for a pick or tick question, at least one event when the round is for chosen events; nothing is saved when one fails); see it as participants do, without a send button (`:136`); turn it on or off, copy it, delete it (`:147`). Only one round is on at a time (`turn_on` `:263`). The questions can't change while a round is on or once anyone has answered; "Copy into a new round" makes an editable copy (`may_edit` `:146`). A round with answers can't be deleted. Every change is in the audit log (`SITE_FEEDBACK_ROUND_*`).
+  - **The gate** (`app.py:1429-1452`, `must_answer` `services_site_feedback.py:340`): while a round is on, a participant (role Student) who leads or is a member of a registration that isn't cancelled (for chosen events: of those events) and hasn't answered is sent from every page to `/website-feedback?next=<the page>`, at every sign-in, until they send it; a JSON call or a form sent from an old tab gets 403 `feedback_required`. Their ticket, the QR, signing out, sign-in and password pages, the privacy notice and Privacy & data, the terms and About stay open (`GATE_OPEN` `:364`), and the form lists their tickets with links. Staff are never asked. Whether someone is asked is kept in their session (checked again after 10 minutes for someone not asked, so a new registration is picked up); a failure to check lets the person in and is logged. Turning a round off lets everyone in on their next page.
+  - **The form** (`templates/site_feedback/answer.html`): the note "Your answers are anonymous: we keep only that you answered, not which answers are yours. Please be honest. What didn't work helps us most." (`HONEST` `:43`), the questions, and a tick "SapthaEvent may quote what I wrote, without my name, when telling others about the website." (`:45`). A missing answer is marked and what they wrote stays. After sending, they go back to the page they wanted, with a thank-you, and are never asked that round again; a new round asks again.
+  - **Anonymous** (`submit` `:411`): two separate records. `site_feedback_done` says who answered (round, email, day; its id is the round and a hash of the email), so they aren't asked again; `site_feedback_answers` holds the answers with the day (not the time), the kind of device (phone, tablet, computer) and, for a chosen-events round, the event names, and no name or email. Nothing links them.
+  - **Results** (`results` `:439`, `templates/site_feedback/round.html`): how many of those asked have answered; per question the average and the spread, the recommend score (share giving 9–10 minus share giving 0–6, with the three counts), how many ticked each option, and the written answers with a search that ignores capitals; devices; "Quotes you may use", only from people who ticked, with how to use them. CSV of all answers with no names (`/admin/website-feedback/<id>/answers.csv`, through `services_export.to_csv`).
+  - **Privacy** (`services_privacy.py:132-138`, `:222-223`, `docs/DATA_HANDLING.md`): the person's data download lists which rounds they answered (not the answers); deleting the account deletes those records, and the answers stay, as they never named the person. The privacy notice already covers "feedback you send"; its version is unchanged.
+- **Acceptance criteria:**
+  1. ✅ The Super Admin starts a round from either sample or blank; nobody else can open or change rounds (`tests/test_website_feedback.py::test_the_super_admin_starts_a_round_from_either_sample_and_nobody_else_can`).
+  2. ✅ The Super Admin rewords, adds, removes and reorders questions (`::test_the_super_admin_adds_removes_reorders_and_rewords_questions`); a round that doesn't make sense is refused and nothing is saved (`::test_a_round_that_doesnt_make_sense_is_refused_and_nothing_is_saved`).
+  3. ✅ One round is on at a time; its questions can't change while on; a round for chosen events needs events (`::test_one_round_is_on_at_a_time_and_chosen_events_need_events`).
+  4. ✅ The lead and a team member are sent to the form from every page and at every sign-in until they answer; JSON and POST requests get 403 (`::test_every_member_of_a_team_is_sent_to_the_form_from_every_page_until_they_answer`).
+  5. ✅ The ticket, signing out and the privacy and help pages stay open (`::test_the_ticket_signing_out_and_the_privacy_and_help_pages_stay_open`).
+  6. ✅ Staff, people not registered, cancelled registrations and other events' participants are not asked; the page counts those asked (`::test_staff_people_not_registered_and_other_events_participants_are_not_asked`).
+  7. ✅ A missing answer is marked; a sent form is never asked again, also after signing in again; a second send saves nothing; an outside "next" isn't followed (`::test_a_missing_answer_is_marked_and_a_sent_form_is_never_asked_again`).
+  8. ✅ Turning a round off lets everyone in; a new round asks people who answered the last (`::test_turning_a_round_off_lets_everyone_in_and_a_new_round_asks_again`).
+  9. ✅ Answers hold no name or email and only a day; quotes only from those who ticked (`::test_answers_are_not_linked_to_the_person_and_quotes_need_their_tick`).
+  10. ✅ Averages, the recommend score, tick counts, devices, the written-answer search in any capitals, and a CSV with no emails (`::test_the_results_count_average_and_search_the_answers`).
+  11. ✅ Questions lock once answered, an answered round isn't deleted, a copy can change (`::test_questions_lock_once_answered_and_a_copy_can_change`).
+  12. ✅ The preview shows the form without a working send (`::test_the_super_admin_sees_the_form_as_participants_do`).
+  13. ✅ The person's data lists the rounds answered; deleting the account removes that and keeps the anonymous answer (`::test_the_persons_data_lists_the_rounds_answered_and_deletion_removes_it`).
+- **Checked by hand:** in a browser on a throwaway local database: as the Super Admin, "Use this sample" (now), then Turn on ("0 of 5 people have answered"); a student signing in on a phone-sized screen landed on the form, any other page sent them back, sending it empty marked the three required questions, sending it answered went to the page they wanted with the thank-you, and other pages then opened. The results showed 1 of 5, the averages, both quotes (they ticked), and the search "quick" found the written answer. Turn off worked. Fixed there: the question titles sat on the box's border on a phone.
+- **Limits, said to the owner:** someone who never signs in can't be asked; people who use only the phone app aren't asked (UPG-305); for "everyone registered", the first page a participant opens in a session reads the registrations table once (as the dashboard does), and again after 10 minutes only for someone not asked.
+
+#### UPG-306 — Rooms: a draft only the SPOC sees, a final check, then "Allocate final" by email to the lead, on the website, or both
+- **Status:** DONE
+- **Last verified:** 2026-11-17, uncommitted on `fb20296` [T, R over HTTP on a throwaway local database]
+- **Problem:** Owner's request, 2026-11-17. The SPOC's room setup (`routes_spoc.py:1843-1897` at `fb20296`) wrote `assigned_room` onto each registration on "Save & Auto-Allocate", and each change on the allocation page did too, so a room was shown to the team (dashboard, lead's and members'), on the public leaderboard and to the chatbot the moment it was drafted. Every registration got a room, cancelled ones included; capacity counted teams, not people. "Send Room Emails" emailed each lead, or on a portal-mode hackathon silently sent portal notices; there was no final check and no choice.
+- **Decisions (owner, 2026-11-17, "ok proceed" on the proposal):** capacity counts people; the SPOC's "Email the team lead" also sends on a portal-mode hackathon; "website only" sends a portal notice and no email; the coordinator's room-and-judge allocation and AI judge matching stay out (UPG-307).
+- **What was built:**
+  - **The plan** (`services_rooms.py`, no migration): everything on the event's `room_plan` (`PLAN` `:30`): rooms, the draft (`{reg_id: room}`, when and by whom), the last final (when, by whom, email and/or website) and what each team was told. `parse_rooms` `:58` (blank or 0 rows dropped, each name once); `active` `:52` (cancelled and refunded teams left out, first registered first); `size` `:47` (everyone on the team, the lead included). An event whose teams had rooms before this change has no plan: `plan` `:74` reads those rooms as already final, shown on the website, and emailed if `room_emails_sent` was set, so nothing is sent twice.
+  - **Auto-fill** (`auto_fill` `:99`, `fill` `:120`): registration order, each team whole in the first room with seats for all of it; a team too big for every room stays without one. **Moving a team** (`move` `:130`) changes the draft only.
+  - **The final check** (`summary` `:144`): per room the teams, people of capacity, seats left; problems (a room over capacity, a room not in the list) and notes (teams with no room, teams registered after the draft, teams with a room still waiting for payment); the changes since the last final. CSV (`rows` `:197`, `CSV_COLUMNS` `:211`, through `services_export.to_csv`, formula-safe).
+  - **Allocate final** (`finalize` `:228`): refused with neither tick, with an empty draft, or with problems unless "allocate anyway"; writes `assigned_room` and `room_on_site` (False for email only) onto registrations, clears rooms of cancelled teams; emails each lead (`send_room_assignment_email`, members never) and/or sends each person on the team a portal notice (type `room`); only teams whose room changed, or by a channel newly ticked, are told; a team whose room is taken away is told so (notice and/or email); pressing it again sends nothing.
+  - **Where the room shows** (`on_site` `:221`): the participant dashboard, lead's and members' (`routes_participant.py:181`, `templates/participant/dashboard.html:234`), the public leaderboard (`services_leaderboard.py:95`) and the chatbot (`chatbot_routes.py:131`) hide a room sent by email only; staff pages (scanner, judges, round panel) read `assigned_room`, written only at the final.
+  - **Routes** (`routes_spoc.py:1843-1975`, each `_event_or_abort(…, 'manage_registrations')`; the page's old owner-only check is now the BLK-17 permission): `setup_rooms` `:1851` (save rooms, or save and auto-fill; to the allocation page), `room_autofill` `:1874`, `room_allocation` `:1888`, `reassign_room` `:1901` (JSON, the draft only; returns the room cards' counts; an empty room is "no room"), `room_review` `:1917`, `room_export` `:1928`, `room_final` `:1940` (logs `ROOMS_ALLOCATED` with how and how many), `send_room_emails` `:1969` (the old button: now sends nothing and goes to the final check).
+  - **Pages:** `templates/spoc/room_allocation.html`: where the plan stands (draft: "nobody sees these rooms yet"; final: when, by whom, how; changes not sent yet), step 1 rooms and capacity in people (another row, save), step 2 Auto-fill and room cards (people of seats, teams, over capacity in red) updated live by `static/js/pages/spoc__room_allocation.js`, the team table with the draft room and the final room, search; step 3 "Final check & allocate". `templates/spoc/room_review.html`: problems and notes, each room's list, no-room list, CSV and Print, the Allocate final form (two ticks, "allocate anyway" only when there are problems). Handlers `static/js/handlers/spoc__room_allocation.js` (`:7`, `:8`) and `spoc__room_review.js`. The dashboard's Room Setup modal and link say what the draft is (`templates/spoc/dashboard.html:1679`, `:1983`).
+- **Acceptance criteria:** all in `tests/test_room_allocation_final.py` (14 tests, real database layer):
+  1. ✅ Draft in registration order, teams whole, cancelled out, nothing shown (`::test_auto_fill_drafts_in_registration_order_keeps_teams_whole_and_shows_nobody`, `::test_a_team_too_big_for_every_room_stays_without_one`).
+  2. ✅ Moving changes the draft only; another SPOC gets 403 on every room route; another event's team 404 (`::test_moving_a_team_changes_only_the_draft_and_another_spoc_cant`).
+  3. ✅ The final check and the CSV (`::test_the_final_check_lists_rooms_and_what_to_fix_and_the_csv_has_every_team`, `::test_a_room_not_in_the_list_is_named_on_the_final_check`).
+  4. ✅ No tick, an empty draft, over capacity without "allocate anyway" are refused (`::test_allocate_final_needs_a_tick_and_over_capacity_needs_allocate_anyway`, `::test_allocate_final_with_an_empty_draft_is_refused`).
+  5. ✅ Email only: one email per lead, none to members, also on a portal-mode hackathon; not on the site; the scanner sees it (`::test_email_only_reaches_each_lead_once_and_keeps_the_room_off_the_site[False/True]`).
+  6. ✅ Website only: no email; lead and each member see it and get a notice (`::test_website_only_shows_the_room_to_the_lead_and_every_member_and_sends_no_email`).
+  7. ✅ After a final: changes wait; the next final tells only the moved and the withdrawn team; again sends nothing; a channel ticked later tells once (`::test_after_a_final_a_change_waits_for_the_next_one_which_tells_only_the_teams_it_changes`, `::test_ticking_the_website_later_tells_teams_already_emailed_once_on_the_site`).
+  8. ✅ Rooms from before still show and aren't emailed again (`::test_rooms_given_before_the_draft_step_still_show_and_arent_emailed_again`); the old button sends nothing (`::test_the_old_send_room_emails_button_now_goes_to_the_final_check`).
+- **Checked by hand:** over HTTP against the app on a throwaway SQLite database (test SPOC and teams made for it, no `.env`, no mail provider): login with CSRF; six teams of 2–4 in rooms 101 (8), 102 (6), Lab 3 (4): the draft filled 101 to 7 of 8, 102 to 6 of 6, Lab 3 to 3 of 4, one team without a room; moving it to Lab 3 returned the counts with Lab 3 over; the final check named "Lab 3 has 5 people for 4 seats."; the CSV listed each team with its room; Allocate final (website, allocate anyway) told 6 teams. Not looked at in a browser (the Chrome extension wasn't connected).
+- **Limits, said to the owner:** the coordinator's allocation and AI judge matching still write rooms directly (UPG-307); a round advance still clears `assigned_room` (`services_rounds.py:244`) without changing the plan.
+
+#### UPG-308 — Round 1 marked outside the portal: a file for the evaluators with the team code, then upload "Team code, Score" and Submit picks the top N
+- **Status:** DONE
+- **Last verified:** 2026-11-17, uncommitted on `25640b5` [T]
+- **Problem:** The owner's hackathon has its submissions marked by an outside evaluation team. Each team has a 6-character team code (`team_code`, `routes_forms.py:330`, e.g. XL987A), but the registrations export didn't show it (`services_export.py:17` at `25640b5`), and the hackathon page had no file of the submissions to hand over. Round 1 could be scored only by AI or judges (`services_hackathon_eval.py:187`), so the evaluators' marks couldn't come back in. A lead can reset the team code (`routes_teams.py:387-393`), which would break the match after the file went out.
+- **What to build (owner, 2026-11-17):** the evaluators get the submissions with the team code; they send back team code and score; the SPOC uploads it, checks it and presses Submit; the portal saves the scores, ends round 1 and sends the top 10 to round 2 with no other step.
+- **What was built:**
+  - **Team code in the export:** a "Team code" column after "Team" (`services_export.py:18`).
+  - **A third way to score the round:** `FILE` "Outside evaluators (upload marks)" (`services_hackathon_eval.py:186`), chosen like AI or judges; it can't be left once marks are saved. In this mode the ranking uses the evaluators' marks and has no SPOC score (`ranking`, `:518`).
+  - **The evaluators' file** `GET /spoc/hackathon/<id>/evaluators.xlsx|.csv` (`routes_hackathon.py:687`, audit-logged): team code, an empty "Score (out of 100)", team, lead, lead email, members, problem, last saved, each answer (a PDF as its portal link) (`services_hackathon_marks.evaluator_table` `:288`).
+  - **Reading the marks** (`services_hackathon_marks.py`): CSV (UTF-8 or Windows) or Excel, up to 2 MB and 5,000 rows; by headings (team code / team ID / code; score / marks / total) or else the first two columns; codes ignore case and spaces; a score is 0–100 (`read` `:117`, `parse_score` `:55`).
+  - **The preview** `POST …/marks/preview` (`routes_hackathon.py:707`, `templates/hackathon/marks.html`): each matched team with score and rank, the top N (10 unless changed, ties at the cut together), what to fix (an unknown code, a code twice, a bad score, a team that didn't submit) and who submitted but isn't in the file. It keeps the upload on the event and saves no marks. Refused before the deadline, after a shortlist, after results.
+  - **Submit** `POST …/marks/submit` (`routes_hackathon.py:733`, `submit` `:247`): refused while anything is left to fix or if the upload changed; saves `file_score` on each submission (an older mark of a team not in this file goes), then the existing shortlist confirm sends the top N to round 2 (notices, "Finalists announced", undo); audit-logged. It also turns on UPG-309's "every judge sees every finalist".
+  - **An old code still matches:** a reset keeps the last 10 codes in `team_code_history` (`routes_teams.py:393`).
+  - **The hackathon page** (`templates/hackathon/manage.html:198`): the file links and the upload once the deadline has passed.
+- **Acceptance criteria:** all in `tests/test_hackathon_marks.py` (12 tests, real database layer):
+  1. ✅ `::test_registrations_export_has_the_team_code`.
+  2. ✅ `::test_the_file_for_the_evaluators` (also 403 for a stranger and a participant).
+  3. ✅ `::test_outside_evaluators_is_a_way_to_score_the_round`.
+  4. ✅ `::test_reading_headings_or_the_first_two_columns`, `::test_the_preview_shows_what_to_fix_and_saves_nothing`.
+  5. ✅ `::test_submit_is_refused_while_the_file_has_problems`.
+  6. ✅ `::test_submit_saves_marks_and_sends_the_top_n_through`, `::test_teams_tied_at_the_cut_go_through_together`.
+  7. ✅ `::test_an_old_team_code_still_matches`.
+  8. ✅ `::test_only_staff_may_upload_or_submit`; also `::test_marks_wait_for_the_deadline`, `::test_a_judge_scored_round_is_unchanged`.
+
+#### UPG-309 — The finale: every judge sees every finalist, finds a team by name or code, and a judge's score is the sum of the marks
+- **Status:** DONE
+- **Last verified:** 2026-11-17, uncommitted on `25640b5` [T]
+- **Problem:** After the shortlist a judge saw a finalist only if it was checked in and assigned to that judge, unless Open Hall was on (`routes_judge.py:132-143` at `25640b5`); the judge's page had no search. A judge's saved score was the criteria marks divided by the number of criteria (`routes_judge.py:313`, `:401`): 35 + 25 + 20 was saved and shown as 26.7. The finale ranking still offered the SPOC's own score, which the results never use.
+- **Decision while building (rule: never change an existing test):** `tests/test_judging_modes.py::test_the_finale_after_the_shortlist_is_judged_as_before` fixes the earlier finale (assigned, checked-in teams). So "every judge sees every finalist" is a setting, `finale_open` (`services_hackathon_eval.finale_open` `:570`): Submit of the evaluators' marks turns it on; the finale box has a switch either way (`POST /spoc/hackathon/<id>/finale_judges`, `routes_hackathon.py:555`, staff only, audit-logged).
+- **What was built:**
+  - **Every judge, every finalist:** `finale_round` (`routes_judge.py:107`): with the setting on, in the shortlist's round, a judge gets every finalist still in (`judge_teams` `:120`), none assigned or checked in; the dashboard counts the same teams (`:202`).
+  - **Finding a team:** the team code under each name and a search by name, code or lead (`templates/judge/teams.html:57`).
+  - **The sum:** a judge's score is the marks added up, which the judge routes already stored as `raw_total` (`routes_judge.py:341`, `:436`); the message says "Score saved: 80 / 100" (out of the criteria's total, `:331`, `:428`). Every reader now takes `raw_total` first (`services_leaderboard.py:28`), so a team's score is the average of its judges' sums. The stored `total` keeps the average per criterion it always held (two existing tests read it; a first build that stored the sum there failed them and was put back).
+  - **The finale ranking** (`services_hackathon_eval.ranking` `:518`): after the shortlist only the judges count: no round-1 marks, no SPOC score column. The finale box (`templates/hackathon/manage.html:300`) shows the criteria with their total (a warning when it isn't 100), how many finalists are scored, and names those no judge has scored (`_judging_summary`, `routes_hackathon.py:400`).
+  - **Results:** unchanged code; `publish_results` ranks by the judges' average; eliminated teams are left out and a finalist's round-1 scores were cleared when it went through.
+- **Acceptance criteria:** all in `tests/test_hackathon_finale.py` (8 tests, real database layer):
+  1. ✅ `::test_every_judge_sees_every_finalist`, `::test_every_judge_every_finalist_is_a_setting`.
+  2. ✅ `::test_the_judge_finds_a_team_by_name_or_code`.
+  3. ✅ `::test_a_score_is_the_sum_and_a_team_averages_its_judges`.
+  4. ✅ `::test_the_finale_ranking_uses_only_the_judges`.
+  5. ✅ `::test_results_rank_finalists_by_the_judges`.
+  6. ✅ `::test_criteria_that_dont_add_up_to_100_are_flagged`; also `::test_before_the_shortlist_assigned_judging_is_unchanged`.
+
+#### UPG-310 — Participation certificates: who gets one, and the portal only or email too, chosen per event
+- **Status:** DONE
+- **Last verified:** 2026-11-17, uncommitted on `25640b5` [T]
+- **Problem:** A participation certificate went only to people marked Present (`services_certificates.py:105-117`, `:259` at `25640b5`), so teams in an online first round got none. Whether it was emailed followed the event's email mode, with no per-event choice.
+- **What to build (owner, 2026-11-17):** participation certificates for everyone, in their portal to download and share on LinkedIn, announced on WhatsApp by the organisers; winners' certificates given by hand; flexible per event.
+- **What was built:**
+  - **Who:** `cert_who` on the event: present (checked in, the default), submitted (every member of a team that submitted; offered on hackathons), registered (everyone not cancelled) (`WHO`, `gets_participation`, `services_certificates.py:125-157`), used by `recipients`.
+  - **How:** `cert_delivery`: portal (no email) or email; unset follows the event's email mode as before (`emails_certificates` `:705`, used by `deliver`). "By email too" on a portal-mode hackathon is the SPOC's choice.
+  - **The certificates page** (`templates/certificates/manage.html:45`, `POST /certificates/events/<id>/participation`, `routes_certificates.py:418`, `issue_certificates` permission, audit-logged). People find theirs under My certificates and on the hackathon page, with the LinkedIn share (UPG-125); winners' certificates by hand still go through "Award to" or results.
+- **Acceptance criteria:** all in `tests/test_certificate_participation.py` (4 tests, real database layer):
+  1. ✅ `::test_the_spoc_chooses_who_gets_the_participation_certificate` (also nonsense refused, another SPOC 403).
+  2. ✅ `::test_in_the_portal_only_no_email_is_queued`, `::test_email_too_on_a_portal_only_hackathon_is_the_spocs_choice`.
+  3. ✅ `::test_an_event_that_never_chose_behaves_as_before`.
+
+#### UPG-312 — Rooms: a seat can be a whole team, not each person
+- **Status:** DONE
+- **Last verified:** 2026-11-17, uncommitted on `25640b5` [T]
+- **Problem:** Owner's request, 2026-11-17: room capacity counted people (`services_rooms.size`, UPG-306), so a team of 4 took 4 seats; at the owner's event one team takes one seat.
+- **What was built:** "One seat is: a person / a whole team" in the room setup (`templates/spoc/room_allocation.html:78`, `routes_spoc.py:1860`), saved as the plan's `per` (`services_rooms.per` `:55`, `seats` `:63`). Auto-fill (`:115`), the room cards, the final check, its "has 3 teams for 2 seats" problem and the counts after a move use seats taken (`used`); people are still shown. An event that never chose counts people.
+- **Acceptance criteria:** all in `tests/test_room_seat_per_team.py` (4 tests): 1. ✅ the choice is saved and shown (`::test_the_spoc_chooses_a_seat_per_team`); 2. ✅ Auto-fill counts one seat per team (`::test_auto_fill_counts_one_seat_per_team`); 3. ✅ the cards and the final check count teams (`::test_the_final_check_counts_teams`); 4. ✅ no choice: people (`::test_without_a_choice_seats_are_people`). The 14 UPG-306 tests pass unchanged.
+
+#### UPG-313 — Rooms: the SPOC types a room number for a team
+- **Status:** DONE
+- **Last verified:** 2026-11-17, uncommitted on `25640b5` [T]
+- **Problem:** Owner's request, 2026-11-17: in the draft a team's room could only be picked from the rooms listed or "No room".
+- **What was built:** "+ Type a room no.…" in each team's room list (`templates/spoc/room_allocation.html:153`, `static/js/pages/spoc__room_allocation.js`). A typed room that's in the list, whatever its capitals, is that room; a new one joins the list with seats for that team (`services_rooms.move` `:148`, `routes_spoc.py:1902`), so the final check and Allocate final accept it; the SPOC can raise its capacity in step 1. Picking from the list is as before (a room not in the list is still a problem to fix).
+- **Acceptance criteria:** all in `tests/test_room_typed.py` (5 tests): ✅ the option shows; a new room joins the list and is allocated; a listed room matches whatever its capitals; with a seat per team a typed room has 1 seat; not typed is as before, another SPOC 403.
+
+#### UPG-315 — Certificate design: the QR code in a box the organiser places, and the number in its own box
+- **Status:** DONE
+- **Last verified:** 2026-11-17, uncommitted on `e7b3d46` [T]
+- **Problem:** The owner's request (2026-11-17), with their Sapthahacks'26 participation certificate as the reference: their design has a white box marked "scan to verify" on the right, and the portal's QR must go in it. UPG-206's design upload writes the name where the organiser places it, but the QR goes only in one of four corners (`certificate_pdf.qr_box`, `certificate_pdf.py:316-322`; the corner select in `templates/certificates/manage.html:178-183`), at a fixed 62 pt, on a white patch with "No. …" under it (`certificate_pdf.py:358-366`).
+- **Who benefits:** SPOCs with a finished certificate design; participants (a QR that scans where the design says).
+- **What to build:** a fifth choice for the QR, "Where I place it": from left %, from top % and size % of the page width, dragged and resized on the design like the name box; drawn there at that size with no white patch and no number under it. The certificate number becomes an optional box (off by default) the organiser can place anywhere. The corners and older designs work as before.
+- **Depends on:** UPG-206 (DONE).
+- **Acceptance criteria:**
+  1. ✅ Test: with "Where I place it", the issued PDF's QR is at the box's position and size (inside a design's "scan to verify" box), links to the verification page, and has no white patch or number under it; a corner still prints as before.
+  2. ✅ Test: the number box, when on, prints the certificate number where placed; off by default.
+  3. ✅ Test: settings are clamped (the QR stays on the page, the size within 5-30%), and an older design without them keeps its corner.
+  4. ✅ Test (headless): on the placement page, dragging the QR box moves it and dragging its handle resizes it; the form follows and saves.
+- **Evidence:** `services_certificate_design.py:35-36` (`PLACE`, `QR_CHOICES`), `:49` (the number box, off), `:52-53` (`DEFAULT_QR` with x, y, size; `QR_MIN`, `QR_MAX`), `:139-154` (`page_ratio`, `parse_qr`: clamped to the page), `save_settings` and its audit text (`_qr_text`, `:233`); `certificate_pdf.py:325-332` (`placed_qr`), `:350` (the number into its box), `:369-374` (the placed QR drawn alone); `routes_certificates.py:111` (the preview's sample number); `templates/certificates/manage.html:181-197` (the QR fieldset, "Where I place it", from top / from left / size); `static/js/pages/certificates__design.js` (the QR square drags and resizes, square and on the page). Tests: `tests/test_certificate_design_qr.py` (criteria 1-4). Rendered on the owner's own image (the QR painted out): the QR sits in the "scan to verify" box; a 44-character name fits on one line at those settings.
+- **Note on D-12:** the number and a QR are still always printed in a corner; with "Where I place it" the QR alone is printed and the number only if its box is on (the design itself says "scan to verify").
+
+#### UPG-316 — Rooms: teams of 3 and teams of 4 in separate rooms, or mixed, as the SPOC chooses
+- **Status:** DONE
+- **Last verified:** 2026-11-18, uncommitted on `88afa47` [T] (full run: 1,793 passed, 8 skipped, 2 failed: the UPG-289 pagination tests)
+- **Problem:** The owner's request (2026-11-18): some teams have 3 members and some 4; the 3-member teams should sit in rooms of their own, apart from the 4-member teams, as the SPOC arranges; "the allocation is important". Then: keep it flexible, so mixing 3s and 4s still works when the SPOC wants it, chosen before allotment. `services_rooms.auto_fill` put each team in the first room with seats in registration order, so sizes mixed; a room had only a name and capacity.
+- **Who benefits:** SPOCs and teams at hackathons.
+- **What was built:** in step 1, "Teams of different sizes": **Mixed** (they can share a room; the default, as before) or **Separate** (teams of 3 in some rooms, teams of 4 in others, never together). Each room has "Which teams": "As chosen below", "Mixed (any size)" or "Only teams of N" (1-50). Auto-fill: an "Only teams of N" room takes only that size; with Separate, the biggest teams go first (registration order within a size), a "Mixed" room is used before a free one, and a free room takes only the size of its first team; with Mixed, as before. Each team stays together in one room. Moving by hand still puts any team anywhere; the room cards ("Teams of 3 and 4", amber when it breaks the rule) and the final check show each room's sizes, and the final check notes (without blocking) a room holding a team of another size, or mixing sizes under Separate when the room isn't "Mixed". The team list's room choices say "(teams of N)" or "(mixed)".
+- **Depends on:** UPG-306, UPG-312 (DONE).
+- **Acceptance criteria:**
+  1. ✅ Test: rooms set to "Only teams of 4" and "Only teams of 3" receive only teams of that size from Auto-fill; a team with no room of its size and no open room gets none; with an open room too, the sized rooms are used first.
+  2. ✅ Test: with Separate and no sizes set, no room mixes sizes, the 4s fill the first rooms and the 3s the next, in registration order within a size; it works with a seat per team too.
+  3. ✅ Test: with Mixed (the default), Auto-fill is as before (registration order, sizes mixed).
+  4. ✅ Test: the sizes and the choice are saved and shown on the page; moving a team of 3 into an "Only teams of 4" room by hand is allowed, its card shows both sizes, and the final check notes it while Allocate final still works; going back to Mixed is saved.
+  5. ✅ Test: with Separate, a room set to "Mixed (any size)" takes a team of 4 and a team of 3 together, so every team gets a seat, with no note; the same rooms with Mixed fill in registration order.
+- **Evidence:** `services_rooms.py:41-42` (`MAX_TEAM_SIZE`, `MIXED`), `:82-111` (`_team_size`, `parse_rooms` with each room's choice), `:139-168` (`auto_fill` with `by_size`: biggest first, sized rooms, then "Mixed" rooms, then free rooms that lock to their first size), `:170-175` (`size_choices`), `:177-193` (`save_rooms` and `fill` keep the choice), `:255-268` (each room's sizes and the final check's notes), `:282-290`; `routes_spoc.py:1855,1862` (the form's sizes and choice), `:1882`, `:1899`; `templates/spoc/room_allocation.html:76-101` (per-room "Which teams" and the Mixed/Separate choice), `:119`, `:128`, `:169`; `templates/spoc/room_review.html:50-51`; `static/js/pages/spoc__room_allocation.js:13-18` (a card's sizes follow a hand move); `tests/test_room_team_sizes.py` (5 tests).
+
+
+#### UPG-317 — The SPOC deletes one person or the whole waitlist
+- **Status:** DONE
+- **Last verified:** 2026-11-18, uncommitted on `f718743` [T] (full run: 1,799 passed, 8 skipped, 3 failed: the two UPG-289 pagination tests, and `test_type_check_config`, which needs the project's `.venv` and passes there)
+- **Problem:** The owner's request (2026-11-18): "keep the button in waiting list to delete the waiting list, that make it proper". The waitlist card on the SPOC's registrations page could only Accept; a person left the waitlist only by leaving it themselves (`routes_waitlist.leave_waitlist`) or by being accepted, so once the seats were settled the SPOC had no way to clear the line or remove one entry. (The same message first reported that rooms allocated final weren't reaching participants or showing on the SPOC's page; the owner then confirmed everyone had received them, so nothing was changed there. UPG-306's 28 room tests pass unchanged.)
+- **Who benefits:** SPOCs.
+- **What was built:** on the waitlist card, for the hosting SPOC: a red **Delete** under Accept on each waiting row, and **Delete the whole waitlist (N)** above the search. Each opens a dialog that names who goes, says they aren't told and that their account stays, and needs a tick to confirm; under a search, the whole-list dialog says it takes everyone, not only those shown. Delete erases the waitlist entries still waiting for this event (`services_waitlist.delete_waiting`); accepted ("promoted") entries and their registrations, other events' waitlists and accounts stay. The person's portal no longer shows the entry, and they can sign up again. Logged as `WAITLIST_DELETED` with who went. A search stays on after a delete.
+- **Depends on:** UPG-230, UPG-302 (DONE).
+- **Acceptance criteria:**
+  1. ✅ Test: each waiting row has Delete, the card has "Delete the whole waitlist (N)", and each dialog requires the tick and names who goes; under a search the whole-list dialog says it is everyone; nobody waiting shows no button.
+  2. ✅ Test: deleting one removes only that entry, the rest close up in line, the lead's and the member's portal no longer list it, and the audit log names it and the SPOC.
+  3. ✅ Test: a deleted person can sign up again and joins the waitlist anew.
+  4. ✅ Test: deleting the whole waitlist removes every waiting entry of this event only; an accepted team's entry and registration and another event's waitlist stay; the card says nobody is waiting; doing it again deletes nothing and says so.
+  5. ✅ Test: without the tick, with neither one nor all chosen, or with another event's entry, nothing is deleted; coordinators see no Delete, and they and another SPOC get 403.
+- **Evidence:** `services_waitlist.py:44-53` (`delete_waiting`); `routes_coordinator.py:745-780` (`delete_waitlist`: the hosting SPOC, the tick, one or all, the log); `templates/coordinator/registrations.html:208-213` (Delete the whole waitlist), `:262` (Delete on each row), `:553-576` (one entry's dialog), `:578-600` (the whole list's dialog); `tests/test_waitlist_delete.py` (7 tests).
+
+#### UPG-318 — The scanner lists everyone on a team, lead first, and saves each person ticked
+- **Status:** DONE
+- **Last verified:** 2026-11-19, uncommitted on `5d9aa8f` [T] (full run: 1,807 passed, 8 skipped, 3 failed: the two known UPG-289 pagination tests (`tests/test_pagination_lists.py`, coordinator registrations) and `test_type_check_config`, which fails only in the scratch copies and passes in the repo)
+- **Problem:** The owner, 2026-11-19: "a team of 4 is showing only 3 members" on the scanner, asking whether the lead is left out on purpose. It wasn't: the coordinator's scanner (`templates/coordinator/scan.html:317` at `5d9aa8f`) dropped every member without a USN (`.filter(m => m.usn)`). `members` holds the lead first, but on SAPTHAHACKS'26 the lead's USN is asked by a custom question, so the lead's entry has none (UPG-223) and the lead vanished. "Save member attendance" matched people by USN (`routes_coordinator.py:1819-1821` at `5d9aa8f`), so anyone without one was saved Absent even when present, and two members without a USN couldn't be told apart.
+- **Who benefits:** coordinators at the door; teams, whose attendance feeds certificates.
+- **What was built:** the check-in answer lists every person on the team (`routes_ticket.scan_people`): the lead first, marked as lead (by role or by the lead's email), each with a key, their place in `members`; a registration whose `members` lacks the lead (older paths) gets the lead from `lead_name`/`lead_usn` with key `lead`; an individual with no members lists nobody, as before. The scanner shows each name with a "Lead" badge for the lead and the USN or "No USN", and sends the ticked people's keys (`present`). The save marks each member Present or Absent by key; a ticked `lead` counts towards the team being present; keys not on the team count for nothing; the entry-list refusal (UPG-214) is checked before anything is marked; the older `present_usns` request still works. "1 member marked present" in the singular.
+- **Depends on:** UPG-02 (DONE).
+- **Acceptance criteria:**
+  1. ✅ Test: a team of 4 whose lead has no USN lists 4, the lead first and marked lead, with each place as key; a team of 3 lists 3, the lead found by email and moved first, keys kept; a registration without the lead in `members` still lists the lead first; an individual lists nobody.
+  2. ✅ Test: saving keys marks those people Present (with or without a USN) and the rest Absent, the team Present, the next scan shows it; the lead key alone marks the team Present; none ticked marks it Absent; keys not on the team count for nothing; the older USN list still saves.
+  3. ✅ Test: the scanner page no longer filters by USN, shows "Lead" and "No USN", and sends the ticked keys.
+  4. ✅ Existing tests (entry list, assignment, volunteers, teams, coordinator access) pass unchanged.
+- **Evidence:** `routes_ticket.py:172-188` (`LEAD_KEY`, `scan_people`), `:239` (the check-in answer); `routes_coordinator.py:1816-1842` (`mark_attendance_granular` by key, the entry check before marking); `templates/coordinator/scan.html:317-347` (every person, Lead badge, No USN), `:356-363` (sends `present`); `tests/test_scanner_team_members.py` (8 tests).
+
+#### UPG-319 — Enough database connections for heavy traffic and for a deploy
+- **Status:** DONE
+- **Last verified:** 2026-11-19, uncommitted on `17b518f` [T] (full run: 1,818 passed, 8 skipped, 4 failed: the two known UPG-289 pagination tests, `test_type_check_config` (fails only in the scratch copies, passes in the repo) and `test_production_boot`'s `.env.example` check, because the edit had dropped `WORKERS`, which gunicorn still reads; put back, and that test passes (re-run with the new tests: 20 passed))
+- **Problem:** The owner deployed `17b518f` on 2026-11-19 (revision `saptha-00029-wj6`) and every request answered "Internal Server Error", `/login`, `/`, the participant dashboard, and pictures, fonts and scripts too; they rolled back. Cloud Run's log: `psycopg2.OperationalError: ... FATAL: remaining connection slots are reserved for roles with the SUPERUSER attribute`, raised in `session_store.open_session` (`session_store.py:75` at `17b518f`). The database is Cloud SQL **db-f1-micro**: 25 connection slots, 3 kept for Google's administrator. Each server process could hold 30 connections (`db_pg.py:41-42` at `17b518f`: pool 20 + overflow 10), the live service ran 2 processes per copy (`WEB_CONCURRENCY=2`) and up to 3 copies, Cloud Run sent each copy up to 80 requests at once, and during a deploy the old copies keep their connections. Every request, a picture included, read the session from the database (measured: one connection per picture, font or script). The owner also asked for the portal to "handle the high traffic at once".
+- **Who benefits:** everyone using the site at busy moments (registration opening, the hackathon day, a deploy).
+- **What was built:**
+  1. Pictures, scripts, fonts (`/static/…`), the service worker, `favicon.ico`, `robots.txt` and the health checks never read the session: no database connection for them; the visitor's session is neither renewed nor dropped by them (`session_store.needs_no_session`).
+  2. Each server process keeps at most 2 connections open (`PGBOUNCER_POOL_SIZE`) and opens at most 3 more under load (`PGBOUNCER_MAX_OVERFLOW`); a request that finds them all busy waits up to 15 seconds (`PGBOUNCER_POOL_TIMEOUT`) instead of opening one the database refuses. All three can be set for a bigger database.
+  3. One process with 8 threads per copy by default (`WEB_CONCURRENCY`, `GUNICORN_THREADS`), so the copy shares one small pool.
+  4. `docs/DEPLOY.md` "Traffic and database connections": why, the table of settings, the rule (max-instances × (pool + overflow) + max-instances × pool for old copies + 1 for the migration job ≤ slots − 3; db-f1-micro: 3 × 5 + 3 × 2 + 1 = 22), what bigger databases allow (db-g1-small 6 copies, db-custom-1-3840 12), and one command to apply it to the running service; the first-deploy command uses the same sizes, `--concurrency=8` and `--min-instances=1` (one copy always running: no 10–20 s first visit; billed while idle, said so).
+- **Measured** (the new code in production mode on PostgreSQL 17 built by the migrations to 0014, under gunicorn): every GET page of the app as visitor, student, SPOC, coordinator and Super Admin (about 1,570 loads): no request holds two connections at once, so 8 threads on 5 connections can't deadlock; 100 then 120 simultaneous users, 2,400 requests: all 200, at most **5** database connections. The same load with the old sizes held **16** connections in one copy (3 copies: about 48, twice what the database has).
+- **Depends on:** BLK-08 (DONE), UPG-20 (DONE).
+- **Acceptance criteria:**
+  1. ✅ Test: with a signed-in session, a stylesheet, a picture, the service worker and `robots.txt` take no database connection, set no cookie, and the person stays signed in; `/health` takes only its own check; a page still reads the session; only files and the health checks skip it.
+  2. ✅ Test: a process's pool keeps 2, opens at most 3 more, waits 15 s; the three can be set by environment.
+  3. ✅ Test: gunicorn runs 1 process × 8 threads by default; both can be set.
+  4. ✅ Test: the guide's deploy and update commands use `--concurrency` = processes × threads, `--min-instances=1`, and sizes that fit db-f1-micro by the rule.
+  5. ✅ Existing tests (server-side sessions, gunicorn's access log redaction, the Docker image) pass unchanged.
+- **Evidence:** `session_store.py:57-63` (`NO_SESSION_PATHS`, `needs_no_session`), `:82` (`open_session`); `db_pg.py:41-53`, `:98`; `gunicorn.conf.py:15-22`; `docs/DEPLOY.md:52-54` (first deploy), `:68-115` (the section); `.env.example`; `tests/test_db_connections_traffic.py` (11 tests).
+- **Owner action:** deploy with the sizes in the deploy steps (`--concurrency=8 --min-instances=1 --max-instances=3`, `WEB_CONCURRENCY=1,GUNICORN_THREADS=8,PGBOUNCER_POOL_SIZE=2,PGBOUNCER_MAX_OVERFLOW=3`). For more than about 24 requests at once, a bigger database first (an owner cost decision), then more copies by the rule.
+
+#### UPG-320 — The Super Admin's "Public pages" switch opens
+- **Status:** DONE
+- **Last verified:** 2026-11-19, uncommitted on `17b518f` [T] (full run: 1,818 passed, 8 skipped, 4 failed: the two known UPG-289 pagination tests, `test_type_check_config` (fails only in the scratch copies, passes in the repo) and `test_production_boot`'s `.env.example` check, because the edit had dropped `WORKERS`, which gunicorn still reads; put back, and that test passes (re-run with the new tests: 20 passed))
+- **Problem:** Found while checking UPG-319 (every page loaded as each role on PostgreSQL): `/reach/settings`, the Super Admin's switch for the "Powered by SapthaEvent" line (UPG-146), answered 500: `TypeError: 'bool' object is not callable` in `templates/includes/site_footer.html:8`. The route passed its on/off value as `powered_by` (`routes_reach.py:73` at `17b518f`), the same name as the footer's global `powered_by()` function, which the shared footer (UPG-268) now calls on every page. The existing tests only posted to the switch, never opened the page.
+- **What was built:** the page's value is named `line_shown`; the page opens, says whether the line is shown, offers Hide it / Show it, and its own footer shows the line or not.
+- **Depends on:** UPG-146 (DONE).
+- **Acceptance criteria:**
+  1. ✅ Test: the Super Admin opens the page (200): "shown", Hide it, the footer line; after turning it off: "hidden", Show it, no footer line; a SPOC gets 403.
+  2. ✅ Existing tests (`tests/test_reach.py`) pass unchanged.
+- **Evidence:** `routes_reach.py:73-74`; `templates/reach/settings.html:7-9`; `tests/test_reach_settings_page.py` (1 test).
+
+#### UPG-321 — Teams choose a problem statement in a set time, then it is locked
+- **Status:** DONE
+- **Last verified:** 2026-11-19, uncommitted on `fb34d9c` [T] (full run: 1,828 passed, 8 skipped, 4 failed: the two known UPG-289 pagination tests, `test_type_check_config` (fails only in the scratch copies, passes in the repo) and `test_hackathon_browser` (times out when other test runs share the machine, on `fb34d9c` too; passes alone; new UPG-322))
+- **Problem:** The owner asked (2026-11-19) for the SPOC to set a time for choosing problem statements, lock them and extend the time if wanted, with participants choosing only in that time, on their hackathon page, and only the chosen one used afterwards (submission and everything after). Until now a team picked a problem statement on the submission form itself (`templates/hackathon/portal.html:157-161` at `fb34d9c`), any time the form was open, and could pick a different one with each edit; nothing limited how many teams took one.
+- **Who benefits:** the SPOC (teams spread over the problem statements, a fixed choice before work starts); teams (they know their problem statement early).
+- **Agreed with the owner** (2026-11-19, "ok done" to the proposal): an optional cap of teams per problem statement, first come, first served, full ones greyed out; the lead may change freely until the time closes; a team without a choice can't submit until the SPOC assigns one; only the team lead chooses.
+- **What was built:**
+  1. **The SPOC's "Problem selection" section** on `/spoc/hackathon/<id>`: from and until (the event's time zone), the most teams per problem statement (0 = no limit); Lock now / Reopen; Extend by (the deadline's choices, or hours and minutes, with a reason), which also lifts a lock; a table of each released problem statement with its teams, the teams that haven't chosen, and Assign (any team, any released problem statement, past the cap too). Each action is audited (`HACKATHON_SELECTION_SAVED`, `_EXTENDED`, `_LOCKED`, `_REOPENED`, `HACKATHON_PROBLEM_ASSIGNED`) and posted on the teams' updates feed; an assigned team gets a portal notice.
+  2. **The team's page:** the Problem statements card says when choosing opens, the countdown while it is open, the team's choice (marked "Your team's"), and a Choose this one / Change to this one button on each released problem statement; a full one shows "Full (N teams)", with "n of N taken"; after the close or a lock it says Locked. A stage "Choose a problem statement" in the tracker; the 60-second poll reloads the page when the time, the lock or the team's choice changes.
+  3. **The server decides:** choosing is refused before the open, after the close and while locked, by the server's clock; only the team's lead (the page is the lead's; a member gets 403, and the service checks too); only a released problem statement. The cap is counted in `ticket_type_sales` under `<event_id>:problem:<pid>` with one conditional UPDATE (the seat counter of UPG-155), so teams choosing at the same moment never pass it; changing gives the old place back.
+  4. **A cancelled team's place:** when a problem statement looks full, places of teams that chose it and were cancelled or moved to the waitlist since are given back, each once (a `problem-freed` row is created first; only the request that creates it gives the place back), and their choice is cleared. A first version recounted the active teams instead, and the same-moment test caught it letting a third team past a cap of 2 while another team's choice was half saved.
+  5. **The submission is for the choice:** with a selection time set, `submit` uses the team's choice whatever the form sends (the form's problem field shows the choice, not a menu), and refuses a team without one ("Ask the organisers to assign one"). A change while open, or by the SPOC, moves an earlier submission with it (`problem_id`, `problem_title`, the field's answer), so AI scoring, the evaluators' file and results read the one problem statement.
+  6. A hackathon with no selection time works exactly as before (the menu on the form).
+- **Depends on:** UPG-190, UPG-191, UPG-196 (DONE).
+- **Acceptance criteria:**
+  1. ✅ Test: the SPOC saves the time and cap; an update is posted, audited; both pages show it; bad times or caps are refused; another SPOC gets 403 on all five actions.
+  2. ✅ Test: the lead can't choose before the open, chooses and changes while open (the counter follows), and can't after the close; the page shows Locked.
+  3. ✅ Test: only a released problem statement, and only the lead (a member's post is 403; the service refuses a non-lead).
+  4. ✅ Test: with a cap of 1 a second team can't take a full one (the page shows Full), moving frees the place, and a cancelled team's place is given back; six teams choosing at the same moment with a cap of 2: exactly 2 get it.
+  5. ✅ Test: lock (audited, posted) stops choosing; reopen allows it; after the close reopening needs an extension; an extension still in the past is refused; an extension lifts the lock and is listed.
+  6. ✅ Test: the submission is for the locked choice even when the form sends another; a team without one can't submit and appears under "Not chosen".
+  7. ✅ Test: the SPOC assigns past the cap (audited, the team notified), the team then submits for it, a later assignment moves the submission; a team of another event can't be assigned.
+  8. ✅ Test: a change while open moves an earlier submission and changes the page's version.
+  9. ✅ Test: without a selection time, the page and the submission work as before.
+  10. ✅ Existing hackathon tests pass unchanged.
+- **Evidence:** `services_hackathon.py:322-623` (selection, window, save, extend, lock, reopen, the counter, `_free_cancelled`, `choose`, `assign`, `selection_board`), `:812-817`, `:840-842`, `:870-871`, `:879` (`submit`), `:954-967` (stage), `:1021-1023` (version); `routes_hackathon.py:264-280` (`_selection_context`), `:312-320` (`portal_choose`), `:425-427`, `:540-602` (the SPOC's actions); `templates/hackathon/portal.html:121-153`, `:188-192`; `templates/hackathon/manage.html:26`, `:90-165`; `tests/test_hackathon_problem_selection.py` (10 tests).
+- **Owner action:** deploy (no migration, no new setting). In a hackathon: Run the hackathon → Problem selection, set the time and the cap, Save.
+
+#### UPG-323 — The SPOC deletes an update from "Updates for teams"
+- **Status:** DONE
+- **Last verified:** 2026-11-19, uncommitted on `ca8bdc5` [T] (full run: 1,843 passed, 8 skipped, 3 failed: the two known UPG-289 pagination tests and `test_type_check_config`, which fails only in the scratch copies and passes in the repo)
+- **Problem:** The owner asked (2026-11-19) for a delete button on each update: a reminder had gone out three times ("⚠️ Important Submission Reminder" at 04:31, 04:38 and 04:39 PM) and there was no way to take one back.
+- **Who benefits:** the SPOC (mistakes and doubles come off); teams (a clean feed).
+- **What was built:** a Delete button on each update in "Updates for teams" on `/spoc/hackathon/<id>`, which asks "Delete this update? Teams will no longer see it." first; `POST /spoc/hackathon/<id>/update/delete` with the update's id (an older update without one: its time) takes that one update off the feed; teams' open pages refresh at the next poll (the page version changes); the event's staff only (others 403); audited `HACKATHON_UPDATE_DELETED` with the title and time; deleting one already gone says so and changes nothing.
+- **Acceptance criteria:**
+  1. ✅ Test: each update has a Delete button that asks first, naming that update.
+  2. ✅ Test: deleting one of two identical updates leaves the other; teams no longer see it; the page's version changes; a second delete changes nothing.
+  3. ✅ Test: another SPOC, a team lead and a student get 403; the delete is audited.
+  4. ✅ Test: an older update without an id is deleted by its time.
+- **Evidence:** `services_hackathon.py:210-227` (`update_key`, `remove_update`), `routes_hackathon.py:621-633`, `templates/hackathon/manage.html:232`; `tests/test_hackathon_update_delete.py`.
+- **Owner action:** deploy (no migration, no new setting).
+
+#### UPG-324 — The evaluators' marks upload is always on the page, with when it opens
+- **Status:** DONE
+- **Last verified:** 2026-11-19, uncommitted on `ca8bdc5` [T] (full run as UPG-323)
+- **Problem:** The owner couldn't find where to upload the outside evaluators' Excel or CSV of scores (2026-11-19): with "Outside evaluators" chosen, step 3 (the upload) was replaced by one grey line, "Upload the marks after the submission deadline", until submissions closed.
+- **Who benefits:** the SPOC (knows where and when, so the marks go in on time).
+- **What was built:** step 3 "Upload the evaluators' file here (CSV or Excel)" is always shown in "Who scores the submissions" while the round is being marked from a file, and an "Upload marks" button at the top of the page goes to it. Before the deadline the file box, the number of teams and "Upload and check" are greyed out, with "Opens when submissions close: <the time, in the event's time zone>. Teams can still submit until then." and a link to Deadline to change it; after the deadline it works as before. The server still refuses an upload before the deadline (`_refusal` unchanged). Judges or AI scoring: no step 3 and no button.
+- **Acceptance criteria:**
+  1. ✅ Test: before the deadline step 3 and the top button are shown, disabled, with the closing time and the link to Deadline; an upload is still refused.
+  2. ✅ Test: after the deadline the same step works and keeps the file for the preview.
+  3. ✅ Test: without outside evaluators there is no upload step or button.
+  4. ✅ Existing marks tests pass unchanged.
+- **Evidence:** `services_hackathon_marks.py:229-234` (`upload_wait`), `routes_hackathon.py:426`, `templates/hackathon/manage.html:32`, `:287-305`; `tests/test_hackathon_marks_step.py`.
+- **Owner action:** deploy. Then: Run the hackathon → Upload marks (or Who scores → step 3); it opens when submissions close.
+
+#### UPG-325 — Every Excel/CSV download lets the person choose the columns
+- **Status:** DONE
+- **Last verified:** 2026-11-19, uncommitted on `ca8bdc5` [T] (full run as UPG-323)
+- **Problem:** The owner asked (2026-11-19) that wherever there is an Excel or CSV download, they can tick only the columns they need, with an "all" option too.
+- **Who benefits:** SPOCs, coordinators and admins (smaller files with just what they need, for evaluators, the finance office, WhatsApp lists).
+- **What was built:**
+  1. A download button marked `data-pick-columns` (28 buttons on 16 pages: registrations CSV/Excel for the SPOC, coordinator and admin, the filtered registrations, the evaluators' file, certificates, certificate counts, feedback, form answers, placement rounds, rooms, website feedback answers, the event summary, the admin's registrations, events, revenue and payments) opens "Choose the columns to download" with every column ticked, Select all, Select none, Cancel and Download (`static/js/global.js`).
+  2. The box asks the same link with `?list_columns=1`; `services_export.to_csv` / `to_xlsx` (the first sheet) raise `ColumnList`, which `app.py` answers as JSON `{columns, required}`, with the same login and permission checks as the file. Download adds one `col=` per ticked column; the file has only those columns, in its own order; all ticked, or no `col`, gives the whole file as before; an unknown name alone gives the whole file. The page's other filters (search, status) stay in the link.
+  3. Columns that must stay are ticked and can't be unticked: the evaluators' file always keeps Team code and Score (out of 100), so the marks can come back.
+  4. Asking for the list is not a download: the evaluators' file, the event summary and the admin's exports write their audit line only for the file.
+  5. The admin's events, revenue and payments files and the form answers file, which wrote their own CSV, go through the same choice (`pick_columns`), with their output otherwise unchanged. Left as they are: the multi-sheet NAAC report, the roster sample and the rows-to-fix files.
+- **Acceptance criteria:**
+  1. ✅ Test: the choice keeps the file's order and the required columns; nothing known ticked, or outside a request, gives everything.
+  2. ✅ Test: the list of columns for the SPOC's, coordinator's and filtered registrations downloads, with the file's own rights.
+  3. ✅ Test: only the ticked columns come down in CSV and Excel; without `col` the whole file; the filtered download keeps its filters.
+  4. ✅ Test: the evaluators' file always keeps Team code and Score; asking for the list isn't audited.
+  5. ✅ Test: the admin's events, revenue and payments files and the form answers take the columns; the list isn't audited.
+  6. ✅ Test: the download buttons carry the marker and the page script has the box.
+  7. ✅ Test (Chromium): the box opens all ticked, Select none leaves the two required, the file has only the ticked columns, Select all gives the whole file, Cancel downloads nothing, no script errors.
+- **Evidence:** `services_export.py:331-390` (`ColumnList`, `probing`, `pick_columns`, `to_csv`, `to_xlsx`), `app.py:1499-1502`, `static/js/global.js:281-382`, `routes_hackathon.py:809-816`, `routes_admin.py:158-163`, `:234`, `routes_forms.py:1345-1348`, `routes_analytics.py:68`, `services_hackathon_marks.py:298`; `tests/test_download_columns.py`, `tests/test_download_columns_browser.py`.
+- **Owner action:** deploy (no migration, no new setting).
+
+#### UPG-326 — Claude scores the submissions, 25 teams per step
+- **Status:** DONE
+- **Last verified:** 2026-11-19, uncommitted on `92d0eea` [T]
+- **Problem:** The owner (2026-11-19) has Claude API credits and wants AI scoring as the fallback if the outside evaluators don't send marks: set the criteria, press once, and have the AI go through every team, 25 at a time. AI scoring only knew Gemini, two submissions per step.
+- **Who benefits:** the SPOC (one press scores every team, against their own criteria, on the AI they pay for).
+- **What was built:**
+  1. `provider()`: Claude when `ANTHROPIC_API_KEY` is set, else Gemini when `GEMINI_API_KEY` is set, else off. The page says which AI scores and how many teams per step.
+  2. Claude's call: `claude-opus-5-5`, effort low, the same instructions, the reply held to a JSON schema of the SPOC's criterion ids (structured output) and still checked by `parse_reply`; server-side refusal fallback (`fallbacks: "default"`); a refusal or a cut-off reply is "not scored"; 40 s timeout, one retry.
+  3. With Claude, each step scores 25 pending submissions with their calls made at the same time on worker threads; the PDFs are read and the results saved on the request's own thread. The calls are counted before they are made, and the 500-call cap still holds. Gemini works as before (2 per step, one after another).
+  4. A failed call is stored as "Not scored" with a fixed reason: busy (rate limit), no credits left, key refused, too slow, or "didn't answer"; never the error's own text. "Score the rest again" retries only those.
+  5. Settings and deploy: `anthropic==2.10.0`, `ANTHROPIC_API_KEY` in `config.py` and `.env.example`, blanked for tests in `tests/conftest.py`; `docs/DEPLOY.md` "Claude as the AI scorer" (make the key, store it in Secret Manager from the browser, let the service read it, deploy with `--update-secrets`, check, and how to go back to Gemini).
+- **Acceptance criteria:**
+  1. ✅ Test: with a Claude key Claude scores, the stored result names `claude-opus-5-5`, and the page shows the criteria, the Start button and "Scored by Claude (claude-opus-5-5), 25 team(s) at a time"; without it, Gemini as before.
+  2. ✅ Test: 27 teams: the first step scores 25 with calls running at the same time, the second the other 2; each team called once.
+  3. ✅ Test: the SPOC's criteria, descriptions and marks reach the AI and weight the total; the cap stops the calls.
+  4. ✅ Test: busy, no credits and a refused key each give their own reason, the key never appears, and the next run retries only those.
+  5. ✅ Test: the request: model, system, the criteria schema, effort low, fallbacks, no temperature or thinking setting; a refusal or a cut-off isn't scored.
+- **Evidence:** `services_hackathon_eval.py:36-39`, `:72-110` (`_setting`, `provider`, `api_key`, `model_name`, `batch_size`, `engine`), `:344-366` (`run_batch`), `:408-528` (`_store`, `_service_error`, `_evaluate_together`, `_call_model`, `reply_schema`, `_call_claude`), `routes_hackathon.py:421`, `templates/hackathon/manage.html:319`, `config.py:242`, `requirements.txt:46`, `docs/DEPLOY.md:764`; `tests/test_hackathon_ai_claude.py`.
+- **Owner action:** make the key at platform.claude.com, store it as the `ANTHROPIC_API_KEY` secret, grant the service access and deploy with `--update-secrets=ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest` (no migration). To use it, the round's "Who scores" must be "AI evaluation", which can change only until scoring starts in the current mode.
+
+#### UPG-328 — Gemini scores with gemini-3.8-flash; busy is tried again
+- **Status:** DONE
+- **Last verified:** 2026-11-19, uncommitted on `cf7305a` [T]
+- **Problem:** The owner's old Gemini project ran out of prepaid credits (402), so they made a key in a new project (2026-11-19). That key gets 404 for `gemini-2.5-flash` ("no longer available to new users … use models/gemini-3.8-flash"), and `gemini-3.8-flash` sometimes answers 503 "high demand". Hackathon AI scoring asked only for `gemini-2.5-flash`, with thinking turned off (`thinking_budget=0`), and a busy answer read as "The AI service didn't answer."
+- **Who benefits:** the SPOC (free Gemini scoring works with the new key; a busy moment is retried, then says "busy").
+- **What was built:**
+  1. `MODEL` is `gemini-3.8-flash`, or the model `GEMINI_MODEL` names (blank means the default).
+  2. `gemini_config()`: Gemini 2.5 keeps its old request (thinking off, temperature 0.2, 1,024 tokens); later models think at level low with the default temperature and a 4,096-token limit, since thinking counts toward it.
+  3. A busy answer (429 or 503) is tried again after 1 s, then 2 s (3 tries at most), only while the call is under 6 s old: busy answers come at once, and a slow call isn't repeated, so a step of 2 stays within gunicorn's 60 s. The SDK's own retry isn't used, because it retries timeouts too.
+  4. `_service_error()`: Gemini's 429 or 503 reads "The AI service was busy. Wait a minute, then score the rest again."; 403 or 404 reads "This AI model isn't available to the key set for the portal."; anything else as before. "Score the rest again" retries only those.
+  5. `.env.example` lists `GEMINI_MODEL`; `docs/DEPLOY.md` "Gemini's model" (the default, how to set another, and that a new key version needs a new revision).
+- **Acceptance criteria:**
+  1. ✅ Test: the default is `gemini-3.8-flash` (unset, empty or blank `GEMINI_MODEL`), `GEMINI_MODEL` sets another, and the page and the stored result name the model in use.
+  2. ✅ Test: the request: the model, thinking level low with no budget or temperature and 4,096 tokens; with 2.5, the old settings.
+  3. ✅ Test: 503 then 429 then an answer: three tries, 1 s and 2 s apart; three busy answers raise after three tries; a 404 isn't retried; a busy answer that came late isn't retried; no SDK retry.
+  4. ✅ Test: 503 and 429 read busy, 404 says the model isn't available, 500 "didn't answer".
+  5. ✅ Test: a team Gemini was busy for is "Not scored" with the busy reason and no key in what's stored, and the next press scores only it.
+- **Evidence:** `services_hackathon_eval.py:33-38` (`MODEL`, `GEMINI_RETRIES`, `GEMINI_RETRY_WITHIN_S`), `:432-445` (`_service_error`), `:533-570` (`_call_gemini`, `_pause`, `gemini_config`); `.env.example:201-202`; `docs/DEPLOY.md:803`; tests `tests/test_hackathon_ai_gemini_model.py` (8), `tests/test_hackathon_ai_claude.py:43` now names `ev.MODEL` instead of the old model's literal.
+- **Owner action:** the new key is already stored as a new version of `GEMINI_API_KEY`; deploy (which picks it up), then check the SPOC's page says "Scored by Gemini (gemini-3.8-flash)".
+
+#### UPG-330 — A font for each box of the own certificate design, ready or uploaded
+- **Status:** DONE
+- **Last verified:** 2026-11-20, on `e108d68` [T]
+- **Problem:** The owner (2026-11-20): "which text need to use to print the name … we need to match the text on the design", and "this font must need TT Ramillas". The own design (UPG-206) printed every box in Noto Sans, so the name never matched the lettering of the organiser's artwork. The size was fine.
+- **Who benefits:** the SPOC (the printed name matches their design), participants (a certificate that looks finished).
+- **What was built:**
+  1. `certificate_pdf.FACES`: Noto Sans (the default, so saved designs print as before), Poppins, Montserrat, Playfair Display, Cinzel, Tinos, Great Vibes (no bold) and Dancing Script, bundled under `static/fonts/certificate/` with their OFL licences (`licenses/`, `README.md`); variable fonts made static with `--update-name-table`.
+  2. Each box stores `font`; `render_design` prints it with that face. A letter the face lacks prints in Noto Sans; Kannada and Devanagari runs keep their own fonts; Bold uses the face's bold file, or regular when it has none.
+  3. "Your own fonts": the organiser uploads a TrueType file (5 MB, 10 per event); it must load in ReportLab and have English letters; a PostScript .otf is refused with "upload the .ttf version"; the same file twice is refused; it is stored privately and named from the file ("Family Style"). Remove takes it off the list, sets its boxes back to Noto Sans and keeps the file. Uploads and removals are audit-logged (`CERT_FONT_UPLOADED`, `CERT_FONT_REMOVED`).
+  4. The placement page: a Font list in each box (ready fonts, then "Your fonts"), each option naming its files, which the page's script declares (`FontFace`) so the preview box shows the same font (uploaded ones served to the event's organisers only, private, no-store), regular shown when the font has no bold.
+  5. Each certificate's design snapshot includes the fonts, so issued certificates keep their font after a change or a removal.
+- **Acceptance criteria:**
+  1. ✅ Test: the ready fonts are listed and their files exist; a chosen font is stored and printed in the issued PDF; an unknown key keeps the box's font; Bold prints the bold file.
+  2. ✅ Test: a design saved without fonts prints in Noto Sans as before.
+  3. ✅ Test: an uploaded .ttf is named, used and printed; only editors upload (403 otherwise); the file is served to organisers only, private and no-store; 404 for an unknown font.
+  4. ✅ Test: PostScript, not-a-font, over 5 MB and repeated files are refused, as is a font with no design yet; at most `MAX_FONTS`.
+  5. ✅ Test: a letter Great Vibes lacks prints in Noto Sans, Kannada in its own font, Great Vibes with Bold ticked prints regular.
+  6. ✅ Test: issued certificates keep their uploaded font after it is removed (read again from storage) and after the box changes font; removing resets the box to Noto Sans.
+  7. ✅ Test: the page lists the fonts (selected one marked, own fonts grouped, no-bold marked) with their files and no `@font-face` in the page; in headless Chromium choosing a font changes the preview box's family and weight, the uploaded font loads, and saving stores it.
+- **Evidence:** `certificate_pdf.py:46-120` (`FACES`, `Face`, `builtin_face`, `load_font`, `uploaded_face`, `face_for`), `:142` (`runs`), `:448`; `services_certificate_design.py:60-86` (limits, `FontError`, `font_choices`), `:166-167`, `:214`, `:283-347` (`check_font`, `upload_font`, `remove_font`, `font_file`), `:367`; `routes_certificates.py:101`, `:313-355`; `templates/certificates/manage.html:186-196`, `:220-250`; `static/js/pages/certificates__design.js:41-46`, `:170-185` (the preview declares the fonts with `FontFace`, on this page only, so the site's own fonts stay UPG-24's three families); tests `tests/test_certificate_fonts.py` (9).
+- **Owner action:** TT Ramillas is a paid TypeType font: with its licence, upload its **.ttf** (regular, and the bold file too if wanted) under "Your own fonts" on the certificate page, pick it in the name box's Font list, then Save placement and check "How it prints".
+
+#### UPG-331 — Issue only the participation certificates
+- **Status:** DONE
+- **Last verified:** 2026-11-20, on `e108d68` [T]
+- **Problem:** The owner (2026-11-20): "we only sending participant certificate and not others". "Issue certificates" issued every type the event owes: participation, and, where a signatory allows, winners, coordinators and other staff, the organiser and speakers.
+- **Who benefits:** the SPOC (issues exactly the certificates they mean to).
+- **What was built:** the Issue form asks "Which certificates": "Participation certificates only (N)" first and selected (completion or extension for those event types), or "Every certificate the event owes (N): also winners, staff and speakers". The route passes the event's attendance type to the background run (`runs.start(kinds=…)`); the message says "Issuing N participation certificates". A post without the field still issues every type (the API and older pages).
+- **Acceptance criteria:**
+  1. ✅ Test: participation only issues just the participants who qualify; "every" then adds the organiser and staff and gives nobody a second participation certificate; another SPOC gets 403.
+  2. ✅ Test: the list starts on participation only, with both counts.
+  3. ✅ Test: a workshop issues completion certificates only.
+- **Evidence:** `routes_certificates.py:378-394`, `:86-87`; `templates/certificates/manage.html:45-54`; tests `tests/test_certificate_issue_which.py` (3); `tests/test_certificate_phone.py:119` picks "Every certificate" before Issue and still checks all 31.
+
+#### UPG-334 — The phone's "Results" tab opened a page that doesn't exist (404)
+- **Status:** DONE
+- **Last verified:** 2026-11-20, on `745c447` [T]
+- **Problem:** The owner reported a 404 (2026-11-20). The live request log for the last 12 hours has about 30 404s, all `GET /live/streams` (one was a deploy check), none for a submission. On phones the bottom bar's "Results" tab (trophy) links to `/live/streams` (`templates/components/mobile_nav.html:43`), the simulated live-streams page that answers 404 unless `DEMO_PAGES_ENABLED` (`routes_live.py:294-298`, UPG-65, D-8), which is off in production, so the tab always fails.
+- **Who benefits:** every phone user (participants mostly) who taps Results.
+- **What was built:** the owner chose "My certificates": the tab is now "Certificates" (award icon) linking to `/certificates/mine`, marked current there; `/live/streams` stays off. Visitors who tap it sign in first.
+- **Depends on:** none.
+- **Acceptance criteria:**
+  1. ✅ Test: no link in the phone bar answers 404 with demo pages off.
+  2. ✅ Test: the tab opens the chosen page and is marked current there.
+- **Evidence:** `templates/components/mobile_nav.html:43-47`; tests `tests/test_mobile_nav_links.py` (2); `tests/test_mobile_and_offline.py:39` now checks the tab's new name.
+
+#### UPG-335 — A running two-day event showed under "Past events" on the student dashboard
+- **Status:** DONE
+- **Last verified:** 2026-11-20, on `a7552c9` [T]
+- **Problem:** The owner reported (2026-11-20, screenshot) that SAPTHAHACKS'26 (19 → 20 Nov, a 24-hour hackathon) was under "Past events" with "My active tickets 0" while it was still running, and that students saw different things. The dashboard (`routes_participant.py` `dashboard`) counted an event active only while its start `date` was today or later, and used `datetime.date.today()`, the server's UTC date (a day behind India until 05:30 IST): on its second day the event was past, and before 05:30 IST it was still active.
+- **Who benefits:** every participant of a multi-day event (hackathons especially).
+- **What was built:** `_ist_today()` (India's date) is used for the dashboard's day counts; `_days_left()` takes the event's last day (`date`, `end_date`, `end_datetime`, the latest); an event stays active until that day has passed or while its status is `in_progress`, marked "Happening now" once it has started; a past hackathon card shows the lead the Hackathon page button (members don't open that page, UPG-196).
+- **Depends on:** none.
+- **Acceptance criteria:**
+  1. ✅ Test: a two-day event on its second day is in My active tickets, "Happening now".
+  2. ✅ Test: an event in progress stays active after its dates.
+  3. ✅ Test: an event whose last day has passed is under Past events.
+  4. ✅ Test: a one-day event today reads "Today!", not "Happening now".
+  5. ✅ Test: the day is India's, not the server's UTC date (02:00 IST on 21 Nov).
+  6. ✅ Test: the lead's past hackathon card has the Hackathon page button; a member's doesn't.
+- **Evidence:** `routes_participant.py:57-77`, `:214-218`; `templates/participant/dashboard.html:216-218`, `:362-364`; tests `tests/test_participant_dashboard_running.py` (6).
+
+#### UPG-336 — Teams never see scores, only their place; the SPOC changes a judge's mark
+- **Status:** DONE
+- **Last verified:** 2026-11-20, on `fd64791` [T]
+- **Problem:** The owner (2026-11-20): judges have scored every team in the finale (round 2); the SPOC must be able to change the scores, nobody should see them until round 2 is complete, and teams should get only their place, never a score. The student dashboard (`routes_participant.py` `dashboard`) showed "Your score /100" and a breakdown of every judge's marks as soon as a judge scored; the result email (`utils_email.send_hackathon_result_email`) and the winners' WhatsApp (`utils_whatsapp.send_result_whatsapp`) gave the score; in the finale the SPOC had no way to change a mark (their own score is switched off after the shortlist, UPG-309).
+- **Who benefits:** the SPOC (corrects a judge's mark before results), every team (no scores leak).
+- **What was built:** the dashboard keeps no score or judges' marks (the score box, its breakdown window, the script and its handler are gone) and shows the place once results are published; `results_for` and the result email carry the place only; the coordinators' publish sends a hackathon's winners WhatsApp without the score (other events unchanged). `services_hackathon_eval.judge_marks` lists each judge's mark; `set_judge_mark` changes one (0 to the criteria total, only a judge who scored, refused once results are out), keeping the judge's criteria marks and recording `spoc_edit` {from, to, by, at}; route `POST /spoc/hackathon/<id>/judge_mark/<reg_id>` (edit permission, audit line); the ranking's judges' column has a box per judge, read-only after results.
+- **Depends on:** none.
+- **Acceptance criteria:**
+  1. ✅ Test: while judges score, a team's dashboard shows no score, marks or place.
+  2. ✅ Test: the SPOC changes a judge's mark; the team's score and rank follow; "edited (was N)" keeps the judge's own mark; the other judges' marks are untouched.
+  3. ✅ Test: a mark outside 0 to the criteria total, or for a judge who didn't score, is refused; a stranger, a judge and the team lead get 403.
+  4. ✅ Test: after the results, the dashboard, the hackathon page and the result email show the place and no score; the marks can't change.
+  5. ✅ Test: the WhatsApp result has no score line when none is given; other events keep it.
+- **Evidence:** `routes_participant.py:169-171`; `templates/participant/dashboard.html:259-270`; `services_hackathon_eval.py:721`, `:754-805`, `:1056`, `:1075`; `routes_hackathon.py:749-761`; `templates/hackathon/manage.html:403`, `:425-437`; `routes_coordinator.py:1382`; `utils_whatsapp.py:270-281`; tests `tests/test_hackathon_score_privacy.py` (5); `tests/test_ux_first_pages.py:169-173` now ends its order check on the Event attendance box and checks the score window is gone.
+
+#### UPG-337 — The SPOC changes a judge's mark on the Round panel too
+- **Status:** DONE
+- **Last verified:** 2026-11-20, on `451fef8` [T]
+- **Problem:** The owner runs round 2 from the Round panel (`/spoc/round_panel/<id>`, "Round 2 of 2 · Final", standings by average judge score) and looked there for UPG-336's edit, which is only on the hackathon page's ranking.
+- **What was built:** each standings row lists the judges' marks (`services_hackathon_eval.judge_marks`) under the Avg Score with a number box and Save, posting to UPG-336's `/spoc/hackathon/<id>/judge_mark/<reg_id>` with `back=round`, which returns to the Round panel; read-only after results; "edited (was N)".
+- **Depends on:** UPG-336 (DONE).
+- **Acceptance criteria:**
+  1. ✅ Test: the Round panel shows each judge's mark with a form; saving changes the mark, returns to the panel, and the panel shows the new score and "edited (was 70)".
+  2. ✅ Only the SPOC: the panel is the event SPOC's only (existing check, `routes_spoc.py` `round_panel`); the save route needs edit permission (UPG-336's test 3).
+- **Evidence:** `routes_spoc.py:2020`; `templates/spoc/round_panel.html:153-166`; `routes_hackathon.py:760-761`; test `tests/test_hackathon_score_privacy.py::test_the_spoc_changes_a_judges_mark_on_the_round_panel`.
+
+#### UPG-338 — A two-day hackathon owed no participation certificates to people checked in once
+- **Status:** DONE
+- **Last verified:** 2026-11-20, on `f36219a` [T]
+- **Problem:** The owner's certificates page for SAPTHAHACKS'26 (19–20 Nov) read "37 certificates owed, 0 issued" and "Participation certificates only (0)" with "goes to: Checked in". `attended_enough` asks a multi-day event for 80% of its days (`DEFAULT_MIN_ATTENDANCE`), so both days on a two-day event; a hackathon runs straight through and teams are scanned once, so no one qualified.
+- **What was built:** on a hackathon (`services_hackathon.is_hackathon`), someone checked in is owed the participation certificate whatever days they were scanned on. A team member marked absent at the scanner still gets none; "Every member of a team that submitted" and "Everyone registered" are unchanged; other multi-day events keep the 80% rule.
+- **Depends on:** none.
+- **Acceptance criteria:**
+  1. ✅ Test: on a two-day hackathon, the people scanned on one day, on both days, and a ticked member are owed it; someone never checked in and a member marked absent are not; the page reads "Participation certificates only (4)".
+  2. ✅ Test: a two-day seminar still owes it only to the person there on both days.
+  3. ✅ Test: issuing participation certificates on the hackathon gives each of the four theirs.
+- **Evidence:** `services_certificates.py:116-120`; tests `tests/test_certificate_hackathon_attendance.py` (3).
+
+#### UPG-339 — The student's Certificate button showed the built-in certificate, not the SPOC's own design
+- **Status:** DONE
+- **Last verified:** 2026-11-20, on `f36219a` [T]
+- **Problem:** The owner's phone screenshot (2026-11-20, SAPTHAHACKS'26, Keerthana GP): the Certificate button opened `/participant/certificate/<reg_id>`, a fixed HTML page ("Certificate of Participation … This is proudly presented to … Event Coordinator / Division SPOC") drawn from the registration, not the SPOC's uploaded design; it shows even before anything is issued. Owner: "the participation template added by the SPOC needs to go to all, not this".
+- **What was built:** when the event has its own design (`services_certificate_design.get`), the page shows the person's issued certificate as an image (`/certificates/c/<number>/png`) with PDF and image downloads and the verification link; if nothing is issued to them yet, they go back to the dashboard with "Your certificate hasn't been issued yet. It will be under My certificates once the organiser issues it." Events without their own design keep the built-in page as before (the existing tests on it are unchanged).
+- **Depends on:** UPG-206 (DONE).
+- **Acceptance criteria:**
+  1. ✅ Test: before issuing, the page sends the student to the dashboard with that message and no built-in certificate.
+  2. ✅ Test: after issuing, the page shows their issued certificate's image and PDF links, no built-in wording, and the image is a PNG.
+  3. ✅ Test: an event without its own design still shows the built-in page.
+- **Evidence:** `routes_participant.py:398-409`; `templates/participant/certificate.html:167-215`; tests `tests/test_certificate_own_design_view.py` (2). Found and logged: UPG-340.
+
+#### UPG-341 — The SPOC gives one person the participation certificate by hand (a winner who wasn't checked in)
+- **Status:** DONE
+- **Last verified:** 2026-11-20, on `51ea502` [T]
+- **Problem:** The owner's screenshot (2026-11-20, SAPTHAHACKS'26: "597 owed, 560 issued", participation 560 of 560 done, position certificates off): the winning teams also need the participation certificate, without sending it again to everyone; "add a drop down to send the participation to them separately". Teams judged without a check-in (UPG-298) aren't owed it under "Checked in", and the Award row offered only merit and special mention, whose button was disabled for want of a signatory.
+- **What was built:** `award` accepts the event's own attendance type (participation, completion or extension, `attendance_type`) besides merit and special mention; it is issued once on the SPOC's design with the event's hours and points, audit-logged as `CERT_AWARDED`; anyone who has it already gets "already has this certificate". The Award row lists it as "Participation (your design)"; the button is enabled when any of its types can be issued (the design needs no signatory); merit still needs one.
+- **Depends on:** UPG-142 (DONE), UPG-206 (DONE).
+- **Acceptance criteria:**
+  1. ✅ Test: with an own design and no signatory, the page lists "Participation (your design)" and the Award button is enabled; awarding it to a registered person never checked in issues one on the design, audit-logged.
+  2. ✅ Test: a second award to them, or to someone already issued, says "already has this certificate"; no one has two.
+  3. ✅ Test: merit without a signatory and a winner type are refused; the existing award test still passes unchanged.
+- **Evidence:** `services_certificates.py:242-272`; `routes_certificates.py:90-91`; `templates/certificates/manage.html:96`; tests `tests/test_certificate_award_participation.py` (2).
+
+### Sports and cultural events up to the hackathon's level (owner, 2026-11-20; Kabaddi first)
+
+The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, starting with a Kabaddi tournament run like a professional kabaddi league. The rest of the series (UPG-343 to UPG-349) is open in `docs/FEATURE_REVIEW.md`.
+
+#### UPG-342 — A tournament's result becomes the event's result
+- **Status:** DONE
+- **Last verified:** 2026-11-20, on `98b036b` plus this change [T]
+- **Problem:** `services_sports.champion` knows the knockout's winner, but nothing reads it. `final_rank` is written only from judges' scores (`routes_coordinator.py:1376-1380`), position certificates rank by scores (`services_certificates._ranks`), so a tournament publishes no places, sends no result, and owes no winner certificate.
+- **Who benefits:** every sports team and organiser.
+- **What was built:** `services_sports.placings(t)`: 1 and 2 from the final; 3 from a third-place match, else both losing semi-finalists; a league's top three once every match is played. A "Publish results" card on the tournament page once the places are known: writes `final_rank` (others cleared), `winners`, `results_published`, completes the event, pushes, emails the placed leads (place only; none when portal-only), and starts position certificates (`on_results_published`); `_ranks` uses the placings on a tournament. The SPOC's generic Publish does the same on a tournament.
+- **Depends on:** UPG-13 (DONE), UPG-124 (DONE), UPG-336 (DONE).
+- **Acceptance criteria:**
+  1. ✅ Test: placings for an 8-team knockout (with and without a third-place match) and a finished league; none while undecided.
+  2. ✅ Test: publishing from the tournament page sets each team's place, the winners' dashboards show their place (under Past events), and the position certificates owed are winner, runner-up and third.
+  3. ✅ Test: publishing is refused until the final is played, and only someone who may publish results can.
+- **Evidence:** `services_sports.py:351-375` (`placings`), `:381-433` (`publish`), `:435-437`; `routes_sports.py:146-160`; `services_certificates.py:219-220`; `routes_spoc.py:1165-1171`; `routes_coordinator.py:1352`; `utils_email.py:1059` (no score line when there is none); `templates/spoc/tournament.html:121`; tests `tests/test_tournament_results.py` (3). Built as written; the email to the placed leads gives the place only.
+
+#### UPG-350 — Kabaddi points and the "League then knockout" format
+- **Status:** DONE
+- **Last verified:** 2026-11-20, on `98b036b` plus this change [T]
+- **Problem:** The wizard offers "League then knockout" (`services_event_types.py:42`), the format of most kabaddi leagues, but `services_sports.FORMATS` makes only knockout or league. League points are win/draw/loss; kabaddi leagues give 5 for a win, 3 for a tie, 1 for a loss by 7 points or fewer, and rank on score difference.
+- **What was built:** points with a close-loss point and margin; a Kabaddi preset (5/3/1 within 7/0), chosen by default when the event's sport is Kabaddi, with "Tie" and "SD" in the tables. The format "league_knockout": the league stage, then "Make the playoffs" once the league is played: top 4 (semi-finals 1 v 4 and 2 v 3, final, optional third-place match) or top 2 (final). Match labels (League round N, Semi-final 1, Final, Third place). The generate form defaults to the event's own format and sport.
+- **Depends on:** UPG-342.
+- **Acceptance criteria:**
+  1. ✅ Test: the kabaddi table: 5/3/1/0 with the close-loss margin, ordered by points, score difference, points scored.
+  2. ✅ Test: a 6-team league then knockout: the playoffs are refused until the league is done, then seed 1 v 4 and 2 v 3, the winners meet in the final, and the placings come from the final and the third-place match.
+  3. ✅ Test: the existing knockout and league behave as before (existing tests unchanged).
+- **Evidence:** `services_sports.py:40-41`, `:69-112` (third-place match), `:132-186`, `:187-231` (`make_playoffs`), `:232-237`, `:260-292` (a result after its next match is played is refused), `:303-333`; `routes_sports.py:57-83`, `:125-144`; `templates/spoc/tournament.html:86-120`; `templates/includes/tournament.html`; tests `tests/test_tournament_kabaddi.py` (3); the existing `tests/test_sports_tournament.py` passes unchanged.
+
+#### UPG-351 — Live kabaddi match scoring and a live scoreboard
+- **Status:** DONE
+- **Last verified:** 2026-11-20, on `98b036b` plus this change [T]
+- **Problem:** A result is two numbers typed after the match. Nobody can follow a match live.
+- **What was built:** a scorer's page per match for the SPOC or an assigned coordinator (works on a phone): raid points (1–4), bonus, tackle, super tackle, all out, technical point, each for a team and optionally a player from its squad; undo; first half, half time, second half, full time, with a match clock that can be paused. Each match keeps its own log (its own document, so two courts can be scored at once); taps are idempotent (a retried tap counts once). Full time saves the result to the fixtures (a knockout tie asks who went through). A public live scoreboard per match that refreshes by itself, and a LIVE mark on the fixtures page; the public read is cached for a few seconds so a crowd doesn't load the database.
+- **Depends on:** UPG-350.
+- **Acceptance criteria:**
+  1. ✅ Test: a match scored point by point gives the right score per team and half; undo removes the last point; a repeated tap id counts once.
+  2. ✅ Test: full time writes the result to the fixtures and moves the knockout winner on; a tie in a knockout needs the winner chosen.
+  3. ✅ Test: only the SPOC or an assigned coordinator can score; the public scoreboard and its JSON need no login and show the score and the last actions.
+  4. ✅ Checked by hand in a browser at phone width: scoring a match and watching the live page update.
+- **Evidence:** `services_live_match.py:40-334`; `routes_sports.py:163-248`, `:282-287`; `templates/spoc/live_scorer.html`; `templates/public/live_match.html`; `static/js/live_match.js`; `static/css/live_match.css`; `templates/spoc/tournament.html:227`; `templates/includes/tournament.html:60`; tests `tests/test_live_match.py` (3). Criterion 4: checked by hand in Chromium at 390 px on a throwaway database: a 6-team kabaddi league then knockout made, scored point by point on the scorer's page (undo, half time, full time saving 8–10), the fan's scoreboard in a second page updating by itself, LIVE on the fixtures, results published; no page wider than the screen. The raid button allows up to 7 points (a raid can take out a whole side).
+
+#### UPG-352 — Kabaddi player stats: top raiders and top defenders
+- **Status:** DONE
+- **Last verified:** 2026-11-20, on `98b036b` plus this change [T]
+- **Problem:** No per-player points are kept.
+- **What was built:** from the live logs: each player's raid points (raids and bonuses), tackle points (tackles and super tackles), total, matches; "Super 10" (10+ raid points in a match) and "High 5" (5+ tackle points); top raiders and top defenders on the public tournament page and in each match's summary.
+- **Depends on:** UPG-351.
+- **Acceptance criteria:**
+  1. ✅ Test: the stats add up across two matches, with Super 10 and High 5 counted.
+  2. ✅ Test: the public page lists the top raiders and defenders.
+- **Evidence:** `services_live_match.py:336-385`; `routes_sports.py:220-236`, `:269-280`; `templates/public/tournament_fixtures.html:38`; `templates/public/live_match.html:57-67`; tests `tests/test_live_match_stats.py` (2). A point not given to a player counts for the team only.
+
+#### UPG-353 — Match scores can't be read on the staff tournament page
+- **Status:** DONE
+- **Last verified:** 2026-11-21, on `57778db` plus this change [T]
+- **Problem:** On the SPOC's tournament page each match's score was a `<span class="badge fs-6">` with no background class (there since UPG-13), so the numbers printed white on the light card. Seen in the browser while checking UPG-351.
+- **Who benefits:** the SPOC and coordinators entering results.
+- **What was built:** the score badges are `badge bg-dark fs-6`; a walkover shows W/O for the winner and – for the other side.
+- **Depends on:** none.
+- **Acceptance criteria:**
+  1. ✅ Test: the staff page's score badges carry a background class; checked by hand that the numbers can be read (Chromium, phone width).
+- **Evidence:** `templates/spoc/tournament.html:321`, `:325`; test `tests/test_tournament_fixes.py::test_the_staff_page_scores_can_be_read`.
+
+#### UPG-354 — Two results saved at the same moment can undo each other
+- **Status:** DONE
+- **Last verified:** 2026-11-21, on `57778db` plus this change [T]
+- **Problem:** A result (typed, or at a live match's full time), a schedule change and the playoffs each read `event['tournament']`, changed one match and wrote the whole of it back. Two courts finishing within the same moment could write over each other and lose one result. The per-process lock in `services_live_match` didn't cover several Cloud Run copies.
+- **Who benefits:** any tournament playing matches side by side.
+- **What was built:** `services_sports.change(db, event_id, fn)`: under a per-process lock and a lease shared by every copy of the app (a row `<event_id>:tournament-lock` in the existing `ticket_type_sales` counter table, taken with one conditional UPDATE `WHERE sold < now - 10`, released after the write; a lease older than 10 s is taken over, so a copy that died holding it blocks nothing), it reads the tournament afresh from the primary, applies the change and saves it. After 8 s of waiting it refuses with "Someone else is saving a change to this tournament. Try again in a moment." Every route that changes a tournament and the live scorer's full time use it.
+- **Depends on:** none.
+- **Acceptance criteria:**
+  1. ✅ Test: two results for different matches saved at the same moment (threads, each slow to write) both end up in the fixtures; a held lease refuses with the message, and a dead holder's lease is taken over and let go after.
+  2. ✅ Test: the existing tournament tests pass unchanged (`tests/test_sports_tournament.py`, `tests/test_tournament_results.py`, `tests/test_tournament_kabaddi.py`, `tests/test_live_match.py`, `tests/test_live_match_stats.py`).
+- **Evidence:** `services_sports.py:63-120`; `routes_sports.py:42-55`; `services_live_match.py:243-247`; tests `tests/test_tournament_fixes.py::test_two_results_saved_at_the_same_moment_both_stay`, `::test_the_lock_is_shared_and_a_dead_holders_lock_is_taken_over`.
+
+### Nothing in a tournament needs code to fix (owner, 2026-11-21)
+
+The owner asked that any problem in a tournament can be fixed by the SPOC or the Super Admin from the page, without code. Every fix below is on the tournament page (or the scorer), is written to the audit log, goes through UPG-354's lock, and is open to the Super Admin (`services_permission.can`). A "Something went wrong? How to fix it here" card on the page lists them (`templates/spoc/tournament.html:86`).
+
+#### UPG-355 — A wrong result, or a match ended live too early, is undone from the page
+- **Status:** DONE
+- **Last verified:** 2026-11-21, on `57778db` plus this change [T]
+- **Problem:** A wrong knockout result could be corrected only while the next match was unplayed, with no way to say which match blocked it; a result couldn't be taken off; a live match ended by mistake couldn't be reopened; only the last live point could be undone.
+- **Who benefits:** the SPOC and coordinators scoring matches.
+- **What was built:** `clear_result` (a match back to scheduled; a knockout's winner and loser come back out of the next matches; refused for a bye, a league match once the playoffs exist, or while the next match is played, naming it); a correction that would change who went through past a played match says "…is already played with the team that went through. Clear that result first"; route `POST /tournament/<event>/match/<match>/clear` (SPOC or coordinator), which also puts a finished live record back into the 2nd half; on the scorer, "Reopen the match" after full time (the fixtures' result is cleared, the 2nd half goes on with the clock stopped) and "All points: remove a wrong one" (any point, refused at full time).
+- **Depends on:** UPG-351, UPG-354.
+- **Acceptance criteria:**
+  1. ✅ Test: clearing a semi-final empties the final and third-place slots; a correction past a played final and clearing then are refused with the message; the same team going through is still allowed.
+  2. ✅ Test: a live match ended too early is reopened (result off the fixtures, 2nd half), a point in the middle removed, full time saves the new score; removing at full time is refused; clearing on the page reopens the live record; a stranger gets 403.
+- **Evidence:** `services_sports.py:332-406`; `services_live_match.py:259-302`, `:335-339`; `routes_sports.py:168-181`, `:332-366`; `templates/spoc/live_scorer.html:58`, `:97-102`; `static/js/live_match.js:90-91`, `:104-124`, `:176-186`; tests `tests/test_tournament_fixes.py::test_a_result_is_cleared_and_the_winner_comes_back_out_of_the_next_match`, `::test_clearing_on_the_page_and_reopening_a_match_ended_live_by_mistake`.
+
+#### UPG-356 — Walkovers and withdrawn teams
+- **Status:** DONE
+- **Last verified:** 2026-11-21, on `57778db` plus this change [T]
+- **Problem:** A team that doesn't turn up, or pulls out, could only be given a made-up score.
+- **Who benefits:** the SPOC, and the teams' tables.
+- **What was built:** `walkover` (a match won without a score); "Give walkover" on a match (SPOC or coordinator); `withdraw` / `reinstate` and the Withdraw / Bring back buttons (SPOC): a withdrawn team's matches still to play become walkovers to its opponents, also knockout rounds it reaches later; played results stay; the table counts a walkover as played, won/lost, win points and loss points (no close-loss point), no score; W/O on the staff and public pages.
+- **Depends on:** UPG-354.
+- **Acceptance criteria:**
+  1. ✅ Test: a league walkover gives 5 points and 0; withdrawing turns unplayed matches into walkovers and keeps played ones; bringing back works; a real result over a walkover takes it off.
+  2. ✅ Test: a semi-final winner withdrawn before the final: the final goes by walkover and the places follow; W/O on both pages; a coordinator can give a walkover but not withdraw.
+- **Evidence:** `services_sports.py:408-477`, `:609-638`; `routes_sports.py:183-194`, `:215-243`; `templates/spoc/tournament.html:321`, `:325`, `:400-435`; `templates/includes/tournament.html:70`, `:74`; tests `tests/test_tournament_fixes.py::test_a_walkover_and_a_withdrawn_team_in_a_league`, `::test_a_team_withdrawn_from_a_knockout_and_walkovers_on_the_pages`, `::test_a_coordinator_gives_a_walkover_and_the_super_admin_fixes_everything`.
+
+#### UPG-357 — A team renamed, replaced or added late; a match's teams changed
+- **Status:** DONE
+- **Last verified:** 2026-11-21, on `57778db` plus this change [T]
+- **Problem:** A misspelt team name, a team replaced by another registration, a late team, or a playoff seeding decided by a toss all meant making the fixtures again, losing the results.
+- **Who benefits:** the SPOC.
+- **What was built:** a Teams card (one block per team, fits a phone): Rename; Replace with another confirmed team not in the fixtures (results, seeds and live records move to it); "Add a late team to the league" (a league before its playoffs: one match against every team, in new rounds); "Fix this match" sets home and away of a match not yet played (refused while it has live points, or if the team already plays in that round: go through TBD), and the playoff seeds follow.
+- **Depends on:** UPG-354.
+- **Acceptance criteria:**
+  1. ✅ Test: a rename shows on the public page; a replacement takes over a played result; a late team gets a match against each team; adding to a knockout is refused; a played match's teams can't change; a team can't play itself; a coordinator can't rename.
+  2. ✅ Test: a playoff seeding changed by toss through TBD, the seeds follow; a match with live points keeps its teams.
+- **Evidence:** `services_sports.py:479-563`; `services_live_match.py:304-333`; `routes_sports.py:196-257`; `templates/spoc/tournament.html:247-296`, `:400-435`; tests `tests/test_tournament_fixes.py::test_teams_renamed_replaced_added_and_a_matchs_teams_changed`, `::test_a_playoff_seeding_by_toss_and_a_match_with_live_points_keeps_its_teams`.
+
+#### UPG-358 — The points rule changed, the playoffs undone
+- **Status:** DONE
+- **Last verified:** 2026-11-21, on `57778db` plus this change [T]
+- **Problem:** A wrong points rule, or playoffs made from a wrong table, could only be fixed by making the fixtures again; old live records stayed behind when the fixtures were made again.
+- **Who benefits:** the SPOC.
+- **What was built:** "Change the points rule" under the table (league, before the playoffs; the table is worked out again from the results); "Undo the playoffs" while none is played (the playoff matches and their live records go); making the fixtures again forgets all the old live records.
+- **Depends on:** UPG-350, UPG-354.
+- **Acceptance criteria:**
+  1. ✅ Test: a close-loss point added re-ranks the table; refused after the playoffs; Undo refused while a playoff is played, then works after clearing it, its live record goes, a coordinator gets 403, a league result is corrected and the playoffs are made again.
+  2. ✅ Test: making the fixtures again forgets the old live records.
+- **Evidence:** `services_sports.py:565-592`; `services_live_match.py:304-317`; `routes_sports.py:93-118`, `:259-287`; `templates/spoc/tournament.html:137-147`, `:227-245`; tests `tests/test_tournament_fixes.py::test_the_points_rule_changes_and_the_playoffs_are_undone`, `::test_making_the_fixtures_again_forgets_the_old_live_records`.
+
+#### UPG-359 — Corrected results published again
+- **Status:** DONE
+- **Last verified:** 2026-11-21, on `57778db` plus this change [T]
+- **Problem:** After the results were published, a corrected result changed nothing: the places, emails and certificates stayed as first published.
+- **Who benefits:** the SPOC and the teams.
+- **What was built:** the result card compares the fixtures with the published places; when they differ it says so and offers "Publish the corrected results": the changed teams' `final_rank` and the event's winners are rewritten, only those teams are emailed and messaged their new place, their position certificates for the old places are revoked ("The tournament's result was corrected.", issued again by place as before), a push "Results corrected", audit `RESULTS_REPUBLISHED`. Pressed again with nothing changed it says nothing was changed.
+- **Depends on:** UPG-342, UPG-355.
+- **Acceptance criteria:**
+  1. ✅ Test: published, then the final corrected: the page shows the changed-places alert; republishing swaps the places, emails both changed teams their new place, revokes the old winner's certificate; pressed again: nobody is told anything.
+- **Evidence:** `services_sports.py:686-783`; `routes_sports.py:289-304`; `templates/spoc/tournament.html:150-183`; test `tests/test_tournament_fixes.py::test_corrected_results_are_published_again`.
+
+### The portal's versions (owner, 2026-11-21)
+
+#### UPG-373 — A What's new page with every version
+- **Status:** DONE
+- **Last verified:** 2026-11-21, on `47abcc9` plus this change [T]
+- **Problem:** Nothing in the portal said which version was live or what each update changed; the owner wanted every update numbered, the earlier ones worked out too, and future updates added as they come ("i also need version calculate previous also and in future it need to go").
+- **Who benefits:** the owner and everyone using the portal.
+- **What was built:** `config/releases.json`, one entry per deploy, newest first: v1.0 (`dfce764`, 20 Oct 2026, the first live deploy) to v1.15 (`51ea502`, `saptha-51ea`), worked out from the deploy history, and v1.16 (this code: UPG-341, 342, 350–359, 373), each with its date, commit, Cloud Run revision, a title, what changed in plain words and its items. `services_releases` reads it; `/whats-new` shows every version, the top one marked "You're using this version"; the footer on every page shows "What's new · v1.16". `docs/DEPLOY.md` "Release check" step 10: after a deploy, write its revision into the top entry; the next finished item starts a new version.
+- **Depends on:** none.
+- **Acceptance criteria:**
+  1. ✅ Test: the versions are newest first with rising numbers and dates, each has a title and notes, holds only finished items, no item twice, and only the newest may lack a revision.
+  2. ✅ Test: every item the changelog (last 20) finished is in some version, so a future change can't be left off.
+  3. ✅ Test: `/whats-new` shows every version, the newest first and marked, dates as "20 Oct 2026"; the footer links it with the version, signed in or not; an unreadable list shows no version.
+- **Evidence:** `config/releases.json`; `services_releases.py`; `routes_marketing.py:45-49`; `templates/public/whats_new.html`; `templates/includes/site_footer.html:8-9`; `app.py:402`; `docs/DEPLOY.md` "Release check" step 10; tests `tests/test_releases.py` (4). Checked in Chromium at 390 px and 1280 px: no sideways scroll.
+
+### Easy to use everywhere (owner, 2026-11-21)
+
+#### UPG-362 — The coordinator's dashboard calls upcoming events "Closed" and "Event concluded"
+- **Status:** DONE
+- **Last verified:** 2026-11-21, on `7146f32` plus this change [T]
+- **Problem:** Every event whose status wasn't `active` got a grey "Closed" badge and a disabled "Event concluded" button, so an event five days away, with registration about to open, looked finished; the SPOC's console called the same events "Opens soon". Every card also ended in a red "Delete event" link that deleted the event, its registrations and form answers for good after one confirm.
+- **Who benefits:** coordinators (and the SPOC, who is asked why the event says closed).
+- **What was built:** the card's badge is `organiser_status(event)`, the SPOC console's words (Opens soon, Registration open, Full: waitlist open, Registration closed, Event over, Draft, Waiting for approval…), with its explanation as the tooltip. (The item first named "Live" and "Ended"; the console's own words are "Registration open" and "Event over", and those are used.) "Export final data" and the disabled "Event concluded" show only once the event is over; an upcoming event's card keeps View students, Excel and form responses. "Delete event" is gone from the coordinator's card; the SPOC deletes from the event's own page, and the route stays for the admin dashboard.
+- **Depends on:** none.
+- **Acceptance criteria:**
+  1. ✅ Test: a published event with registration not yet open shows "Opens soon" and no "Closed", "Event concluded" or "Export final data"; an active one shows "Registration open"; an ended one shows "Event over" and "Event concluded" (`test_an_event_that_has_not_started_opens_soon_and_only_an_ended_one_is_concluded`).
+  2. ✅ Test: the coordinator's dashboard has no delete form (`test_the_coordinator_dashboard_has_no_delete_form`).
+- **Evidence:** `templates/coordinator/dashboard.html:79-80` (card and status), `:95` (badge), `:257-262` and `:277-279` (only once over), `:281` (no delete); tests `tests/test_coordinator_card_status.py` (2).
+
+#### UPG-363 — The welcome pop-up covers the page title on a phone
+- **Status:** DONE
+- **Last verified:** 2026-11-21, on `7146f32` plus this change [T, R in Chromium at 390 px and 1280 px]
+- **Problem:** After signing in, "Welcome back, …" was drawn over the top of the page on every dashboard (student, SPOC, coordinator, judge, admin), hiding the title ("Dashb…", "Welc…") until it was closed. Every flash message becomes a toast pinned top right under the header, and on a phone that is across the heading.
+- **Who benefits:** everyone who signs in on a phone.
+- **What was built:** under 768 px the toast container sits at the bottom, full width, 12 px above the 64 px bottom menu (and the phone's safe area), sliding up instead of down. It still goes after 6 seconds or on a tap. On a computer it stays top right, where it never reached the title.
+- **Depends on:** none.
+- **Acceptance criteria:**
+  1. ✅ Test: on a 390 px screen the "Welcome back" toast is in the bottom half, above the bottom menu, clear of any heading, and goes by itself; at 1280 px it doesn't overlap the heading. Student and SPOC (`test_the_welcome_message_never_covers_the_heading[phone]`, `[desktop]`).
+- **Evidence:** `static/css/global.css:1235-1245`; tests `tests/test_welcome_toast.py` (2).
+
+#### UPG-364 — Buttons and labels too small to tap or read on a phone
+- **Status:** DONE
+- **Last verified:** 2026-11-21, on `7146f32` plus this change [T, R in Chromium at 390 px]
+- **Problem:** Measured at 390 px: the header's icon buttons (search, notifications, theme, log out) were 28×38 px and the profile button 45×32; the bottom menu's labels and the category chips were under 12 px; on the sign-in page "Remember me" was 18×18 px, the show-password eye 23×35 px and "Forgot password?" / "Create an account" 16 px tall. A finger needs about 44×44 px.
+- **Who benefits:** everyone on a phone.
+- **What was built:** in the phone layout (under 768 px), `global.css` section 33: header links at least 44×44, the logo and profile button 44 px tall; bottom-menu words 12 px; category chips 44 px tall with 13 px words; on the sign-in card the eye 44×44, the checkbox 1.4 em with its label 44 px tall (the box and its words are one target), and the text links 44 px tall. Under 480 px, with the bottom menu, the header's search button is left out and the logo and profile button take less room, so six 44 px controls fit a 375 px screen (`tests/test_shared_layout.py` and `tests/test_spoc_event_panel.py` check nothing is cut off). The computer layout is unchanged.
+- **Depends on:** none.
+- **Acceptance criteria:**
+  1. ✅ Test: on a 390 px screen every header and bottom-menu button (student and SPOC), the sign-in page's eye, checkbox and links, and the home page's category chips are at least 44×44 px with words of 12 px or more, and no page scrolls sideways (`test_every_control_is_big_enough_to_tap_on_a_phone`).
+- **Evidence:** `static/css/global.css:2403-2420`; tests `tests/test_tap_targets.py` (1).
+
+#### UPG-365 — Dates are shown as 2026-11-26 in many places
+- **Status:** DONE
+- **Last verified:** 2026-11-21, on `7146f32` plus this change [T]
+- **Problem:** The public event page's header and "Key dates", the admin dashboard ("Platform overview for 2026-11-21"), the admin's events list and the coordinator's "Deadline:" printed the stored date as it is, while the student's dashboard said "26 Nov 2026".
+- **Who benefits:** everyone.
+- **What was built:** the existing `day` filter (`services_registration_state.day_text`, UPG-294: "26 Nov 2026", with the time "26 Nov 2026, 10:00") on each of those dates, and on the event page's share text. The item first asked for a new filter with the weekday ("Thu, 26 Nov 2026"); keeping the one filter means every page words dates alike. The admin dashboard's activity feed (raw times and codes) is UPG-297 (a).
+- **Depends on:** none.
+- **Acceptance criteria:**
+  1. ✅ Test: the event page (header "20 Mar 2031 – 21 Mar 2031", deadline "18 Mar 2031", share text), the admin dashboard's "Platform overview for …", the admin's events list and the coordinator's "Deadline:" say the date in words, with no `2031-03-20` in the words on the page (`test_each_page_says_the_date_in_words`).
+- **Evidence:** `templates/public/_event_content.html:27,222,230,287`, `templates/admin/dashboard.html:6`, `templates/admin/events.html:35,75`, `templates/coordinator/dashboard.html:128`; tests `tests/test_dates_in_words.py` (1).
+
+#### UPG-366 — The student's ticket card has five buttons in a row, Cancel among them
+- **Status:** DONE
+- **Last verified:** 2026-11-21, on `7146f32` plus this change [T, R in Chromium at 390 px]
+- **Problem:** Each ticket on the student's dashboard showed View ticket, Edit details, Badge, Event info and a red Cancel side by side, two rows deep on a phone; Cancel was one tap from View ticket.
+- **Who benefits:** students.
+- **What was built:** View ticket is the one main button, with the Hackathon page and the Certificate beside it when there is one (each is the thing a student came for). A "More" button (`<details>`, works without script) holds Edit details, Team page, Badge, Event info and Leaderboard, then "Cancel registration" alone below a dashed line, still asking to confirm.
+- **Depends on:** none.
+- **Acceptance criteria:**
+  1. ✅ Test: the card shows one main button and the others inside "More", with Cancel last and asking first (`test_one_main_button_and_the_rest_under_more_with_cancel_last`); Cancel still cancels (`test_cancel_from_more_still_cancels`).
+- **Evidence:** `templates/participant/dashboard.html:60-66` (style), `:299-331` (the actions); tests `tests/test_ticket_card_more.py` (2).
+
+#### UPG-367 — Prize amounts are shown without ₹
+- **Status:** DONE
+- **Last verified:** 2026-11-21, on `7146f32` plus this change [T]
+- **Problem:** The event page's prizes printed the SPOC's text as typed, so "3000" appeared with no currency.
+- **Who benefits:** visitors and students.
+- **What was built:** a `prize` filter (`services_registration_state.prize_text`): a plain amount, with or without ₹, "Rs.", "INR", commas or "/-", is "₹3,000", grouped the Indian way ("₹1,00,000"), paise kept; any other text as typed. The event page's Winner, Runner-up and Third place cards use it.
+- **Depends on:** none.
+- **Acceptance criteria:**
+  1. ✅ Test: a prize of 3000 shows "₹3,000"; "Trophy and goodies" shows unchanged, on the event page and for 13 typed forms (`test_the_event_page_shows_prizes_in_rupees`, `test_a_plain_amount_is_in_rupees_and_other_text_as_typed`).
+- **Evidence:** `services_registration_state.py:185-204`, `app.py:313`, `templates/public/_event_content.html:171,176,181`; tests `tests/test_prize_rupees.py` (14).
+
+#### UPG-368 — The round help button covers the bottom menu on a phone
+- **Status:** DONE
+- **Last verified:** 2026-11-21, on `7146f32` plus this change [T, R in Chromium at 390 px]
+- **Problem:** The floating round button at the bottom corner sat on top of the bottom menu's last item on a phone. Measured: it was the SPOC console's quick-actions "speed dial" (`bottom: 24px`), its 56 px button reaching 820 px on an 844 px screen, over the menu from 782 px.
+- **Who benefits:** everyone on a phone.
+- **What was built:** under 768 px, when the bottom menu shows, the speed dial sits 16 px above it (62 px menu plus the phone's safe area). Back to top and the chat button were already lifted above the menu (UPG-63).
+- **Depends on:** none.
+- **Acceptance criteria:**
+  1. ✅ Test: on a 390 px screen the round buttons (quick actions, back to top, chat) and the bottom menu don't overlap, on the SPOC console, create event and the student's dashboard (`test_the_round_buttons_sit_above_the_bottom_menu`; fails without the fix).
+- **Evidence:** `templates/spoc/dashboard.html:824-827`; tests `tests/test_round_buttons.py` (1).
+
+#### UPG-297 — Usability findings from the first-pages review
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `bd9397b` [T, R in a browser at 390 px and 1280 px]
+- **Problem:** Seen while reviewing the home page and each role's first page for UPG-294. (a) The admin dashboard's "Recent activity" showed the log's codes (`LOGIN_SUCCESS`) and raw UTC times, was mostly sign-ins, and every entry's detail read "—" (the template read `detail`; the log writes `details`). (b) At 1280 px the SPOC's title was cut when the user's name was long. (c) The student's empty "My registrations" card repeated "My active tickets"; the title was "Dashboard". (d) The campus photo on the student's profile card was 480 px tall on a computer. (e) The SPOC's event header showed the stored status ("Registration Open") beside "Visitors see: Event over". (f) The coordinator's figures showed 0 with no word that finished events are left out. (g) The home page was about 7,800 px long on a phone.
+- **What was built:** (a) `services_activity.py`: plain words for the codes, times in India, the dashboard's 15 newest without signing in and out; the audit log page keeps everything. (b) The title doesn't shrink; a long user name ends in "…". (c) "Hello, <first name>"; the card only with tickets. (d) A 140 px banner (96 px on a phone), the owner's choice. (e) The organiser's words only when they add to "Visitors see". (f) A one-line note for coordinators and SPOCs. (g) The next 6 events and "See all events", the owner's choice.
+- **Evidence:** `services_activity.py:1-92`, `routes_admin.py:94-101`, `app.py:314-316`, `templates/admin/dashboard.html:529-539` (a); `static/css/global.css:492-498,564-565` (b); `templates/participant/dashboard.html:111-113,441-451` (c); `templates/includes/ui.html:203-205`, `static/css/global.css:2607-2609` (d); `templates/spoc/dashboard.html:1432-1439` (e); `routes_coordinator.py:84,124`, `templates/coordinator/dashboard.html:68-70` (f); `templates/index.html:653-661`, `static/js/pages/index.js:229-231,480-481` (g); tests `tests/test_first_pages_review.py` (18, two in Chromium).
+- **Acceptance criteria:**
+  1. One test for each part that is built. ✅ (a) `test_an_action_code_reads_as_words`, `test_a_stored_time_is_the_time_in_india`, `test_the_dashboard_feed_leaves_out_signing_in_and_out_and_keeps_15`, `test_the_admin_dashboard_shows_activity_in_words_at_the_time_in_india`; (b), (d) `test_the_page_name_is_whole_at_1280_and_the_banner_is_short`; (c) `test_the_student_dashboard_greets_by_name_and_has_no_second_empty_card`, `test_with_a_ticket_the_my_registrations_card_is_there`; (e) `test_the_spoc_event_header_shows_no_stored_status_beside_visitors_see`; (f) `test_the_coordinator_figures_say_finished_events_are_left_out`; (g) `test_the_home_page_shows_the_next_6_events_and_see_all`.
+
+#### UPG-377 — The result email says "Team Team Phoenix"
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `2a065c3` [T, R the email drawn with sample teams]
+- **Problem:** Found showing the owner the hackathon result email (they asked what the 89 waiting team leads will get). `utils_email.py:1089` wrote `Team {team_name}`; many teams name themselves "Team …", so the box read "Team Team Phoenix". The badge and the student's cards did the same.
+- **What was built:** `services_registration_state.team_label`: "Team" only when the name doesn't already start with the word (any case); the `team` filter; the result email, the badge, the ticket and waitlist cards use it.
+- **Evidence:** `services_registration_state.py:243-249`, `app.py:314`, `utils_email.py:1075-1077,1094`, `services_badges.py:53-54`, `templates/participant/dashboard.html:159`, `templates/participant/_waitlist.html:12`; tests `tests/test_team_label.py` (11).
+- **Acceptance criteria:**
+  1. "Team Phoenix" reads "Team Phoenix" and "Phoenix" reads "Team Phoenix" in the result email. ✅ `test_the_result_email_writes_team_once`, `test_team_is_written_once`, `test_the_templates_use_the_filter`.
+
+#### UPG-378 — Check-in after the event and on day two
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `2a065c3` [T]
+- **Problem:** Reported by the owner on 21 Nov 2026 with a screenshot: on the SPOC's scanner (Manual List, Absent, 148 of 156 in), pressing Check In for a team that was there but wasn't scanned said "Invalid Ticket — Scanning only opens on 2026-11-19". `routes_spoc.api_checkin` allowed check-in only when the event's first `date` equalled the server's date (UTC on Cloud Run): never after the event, never on day two of a multi-day event, and not between 00:00 and 05:30 in India. The coordinator's scanner page had the same rule. The owner wants SPOCs to mark such teams present and give them certificates without asking for a change.
+- **What was built:** `services_registration_state.checkin_window(event)`: 'before', 'open' or 'over', from the first day to the last, in India, and the two days in words. Both scanners use it; before the event "Check-in opens on <day>". After the event the SPOC's Manual List button reads "Mark present"; after a confirm it sends `late: true`, and `_late_checkin` refuses a cancelled registration or one off the entry list, then marks the lead and every member present for every day of the event, with `checkin_late`, `checked_in_by` and a `LATE_CHECKIN` audit entry. A note on the page links to the certificates page: issuing again gives certificates only to the newly present. The coordinator's locked page says to ask the event's SPOC.
+- **Evidence:** `services_registration_state.py:252-264` (the window); `routes_spoc.py:780-791` (the scan page), `:811-830` (the check-in), `:880-911` (`_late_checkin`); `templates/spoc/scan.html:194-200,233-241,286,385,405-406,420`; `routes_coordinator.py:1647-1650`, `templates/coordinator/scan.html:50-54`; tests `tests/test_late_checkin.py` (13).
+- **Acceptance criteria:**
+  1. Day two of a two-day event checks in. ✅ `test_day_two_of_a_two_day_event_checks_in`, `test_the_checkin_window_runs_from_the_first_day_to_the_last_in_india`, `test_the_coordinator_scanner_is_open_on_day_two`.
+  2. Before the event the message says the day in words. ✅ `test_before_the_event_says_when_check_in_opens`.
+  3. After the event the SPOC marks present, it is recorded with who did it, and the certificate counts them. ✅ `test_after_the_event_the_spoc_marks_present_and_the_certificate_counts_them`, `test_the_scan_page_after_the_event_offers_mark_present`.
+  4. A cancelled registration can't be marked. ✅ `test_a_cancelled_registration_cannot_be_marked_present`.
+
+#### UPG-380 — "Mark present" refuses a team the entry list left out
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `ec62dc8` [T]
+- **Problem:** Reported by the owner on 21 Nov 2026 with a screenshot of the live v1.16 (`saptha-ec62`): on the hackathon's scanner, Manual List, Absent, pressing **Mark present** (UPG-378) said "Invalid Ticket — Not on the entry list – no entry." The hackathon uses the entry list (UPG-214), and the teams that came but weren't scanned weren't ticked on it, or were out after a round. UPG-378 refused them as the gate does, so the SPOC couldn't mark them or give them certificates.
+- **What was built:** after the event a team the entry list leaves out gets a question instead of a refusal: "<Team> isn't on the entry list" (or "was out of the competition in a round") ". Mark present anyway? Only if you're sure they came." On yes the page sends `override_entry_list` and the team is marked present as in UPG-378, with `checkin_off_list` and "(not on the entry list)" in the `LATE_CHECKIN` audit line. A team on the list gets no second question; a cancelled team is still never marked. During the event the gate's entry list is unchanged.
+- **Evidence:** `routes_spoc.py:829-831` (the override passed on), `:881-896` (the question), `:910-911` (`checkin_off_list`), `:917-918` (the audit line); `templates/spoc/scan.html:414-428`; tests `tests/test_late_checkin.py` (3 new, 16 in all).
+- **Acceptance criteria:**
+  1. A team off the entry list (not ticked, or out in a round) is asked about, unchanged until the SPOC confirms, then marked with the override recorded. ✅ `test_a_team_off_the_entry_list_is_marked_present_once_the_spoc_confirms`, `test_the_scan_page_asks_again_for_a_team_off_the_list`.
+  2. A cancelled team is never marked, even with the override. ✅ `test_a_cancelled_team_is_never_marked_even_with_the_override`.
+
+#### UPG-369 — The admin's lists are wider than a phone
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `ec62dc8` [T, R in Chromium at 390 px and 1280 px]
+- **Problem:** "All events" is 815 px wide on a 390 px screen: the event name, kind, date and "Visitors see" are squeezed into one narrow column, one word a line, and status and registrations are off the screen.
+- **What was built:** Both tables use the shared phone layout `.table-stack` with `data-label` cells; the event's name cell and the user's name cell are the card's title, the action buttons wrap below. The users list's email cell stays a plain `<td>` (the admin users tests read it); its "Email" label comes from CSS. Nothing changes on a computer.
+- **Evidence:** `templates/admin/events.html:26-34,77`, `templates/admin/users.html:9-16,80,93,108` (the shared `.table-stack`, `static/css/global.css:2313-2318`); test `tests/test_phone_cards_and_labels.py:29` (both pages no wider than 390 px).
+- **Acceptance criteria:**
+  1. On a 390 px screen the admin's events and users pages are no wider than the screen. ✅ `test_the_admin_lists_and_numbers_fit_a_phone`.
+
+#### UPG-370 — The admin dashboard's numbers fill a whole phone screen
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `ec62dc8` [T, R in Chromium at 390 px and 1280 px]
+- **Problem:** The six number cards (events, registrations, revenue, staff, SPOCs, students) are one per row on a phone, about 1,100 px before anything else.
+- **What was built:** Under 768 px `.stat-grid` has two columns and each `.stat-card` is a small grid, the icon spanning the number's rows. Nothing changes on a computer.
+- **Evidence:** `templates/admin/dashboard.html:73-77`; test `tests/test_phone_cards_and_labels.py:29` (six cards in at most three rows).
+- **Acceptance criteria:**
+  1. On a 390 px screen the six cards take at most three rows. ✅ `test_the_admin_lists_and_numbers_fit_a_phone`.
+
+#### UPG-371 — The coordinator's event cards start with a large empty banner
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `ec62dc8` [T, R in Chromium at 390 px and 1280 px]
+- **Problem:** With no event image, each card on the coordinator's dashboard begins with a 130 px dark block holding only an icon.
+- **What was built:** Without `banner_url` the card opens with `.ev-band` (navy, a 3 px gold line below) holding the category chip and the status badge; with an image the banner is as before.
+- **Evidence:** `templates/coordinator/dashboard.html:19-22,91-92`; test `tests/test_phone_cards_and_labels.py:66`.
+- **Acceptance criteria:**
+  1. An event without an image has no banner block on the coordinator's dashboard. ✅ `test_an_event_without_an_image_has_a_thin_band_on_the_coordinators_page`.
+
+#### UPG-372 — The tournament page's fields have no labels
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `ec62dc8` [T, R in Chromium at 390 px and 1280 px]
+- **Problem:** The score, winner, date, time, venue and home/away fields on the SPOC's tournament page have no label a screen reader can read (`templates/spoc/tournament.html`, the match forms).
+- **What was built:** Each match form's score, tie-winner, date, time and venue fields and the set-teams selects have a `<label for>` with a unique id per match (`hs-`, `as-`, `tw-`, `md-`, `mt-`, `mv-`, `mteam-<side>-`).
+- **Evidence:** `templates/spoc/tournament.html:350,354,359,381,385,389,424`; test `tests/test_phone_cards_and_labels.py:108`.
+- **Acceptance criteria:**
+  1. Every input and select on the tournament page has a label. ✅ `test_every_field_on_the_tournament_page_has_a_label`.
+
+#### UPG-374 — The SPOC's console on a phone opens with no heading
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `ec62dc8` [T, R in Chromium at 390 px and 1280 px]
+- **Problem:** On a phone `/spoc/dashboard` opens on the search box, the filter pills and the event list. The page's only heading ("…'s console", `templates/spoc/dashboard.html:1257`) is in the overview column, which is hidden on a phone until an event or Global Overview is picked (`:770-776`). The SPOC sees no title saying where they are, and a screen reader finds no heading. Found building UPG-363.
+- **What was built:** A heading block at the top of the list column, shown only up to 992 px (where the overview is hidden), with the Create event button 44 px tall; on a computer the overview's heading is the only one.
+- **Evidence:** `templates/spoc/dashboard.html:765-769,1203-1204`; test `tests/test_spoc_phone_heading.py:24`.
+- **Acceptance criteria:**
+  1. On a 390 px screen the first thing under the header is a visible heading. ✅ `test_the_spoc_console_opens_with_a_heading_on_a_phone`.
+
+#### UPG-381 — A league can't be split into two pools
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `6b26c1b` [T]
+- **Problem:** Reported by the owner on 21 Nov 2026 with the "Sapthagiri Kabaddi Premier League Season-1" fixture sheet: 8 teams in pools A and B, a double league in each pool (12 + 12 matches), an inter-pool round A1 v B1 … A4 v B4 whose points count in each team's own pool, semi-finals 1st A v 2nd B and 1st B v 2nd A, a final; 31 matches, M-01 to M-31. League then knockout made one table of every team; there was no way to put teams in pools with seeds.
+- **What was built:** `generate()` takes `pools` `{team: (pool, seed)}` (League then knockout only) and builds pool A's league, then pool B's. Refused in words: a team in no pool, a pool with fewer than 2 teams, two teams with the same seed. The generate form has "Pools" (none or two), and for two a box with every team's pool and seed; `standings(t, pool)` and `pool_tables(t)` give a table per pool, shown with `data-pool-table` on the three pages. A late team can't be added to pooled fixtures (the numbers would change); Replace keeps the pool and seed.
+- **Evidence:** `services_sports.py:67,236-253,255` (`_pooled`, `generate(pools=…)`), `:813-852` (`standings(pool)`, `pool_tables`); `routes_sports.py:116-123,410` (`_start_pools`); `app.py:1057`; `templates/spoc/tournament.html:57-72,121,269`; `templates/includes/tournament.html:20`; test `tests/test_kabaddi_premier_league.py:64,86,119`.
+- **Acceptance criteria:**
+  1. The owner's 8 teams in the sheet's pools and seeds give the sheet's 28 league matches in its order. ✅ `test_the_owners_sheet_comes_out_match_for_match`.
+  2. Wrong pools are refused in words. ✅ `test_pools_set_up_wrongly_are_refused_in_words` (3 cases).
+  3. A late team is refused with pools. ✅ `test_a_late_team_cant_be_squeezed_into_pools`.
+
+#### UPG-382 — Each pair plays only once in a league
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `6b26c1b` [T]
+- **Problem:** Reported by the owner on 21 Nov 2026 with the "Sapthagiri Kabaddi Premier League Season-1" fixture sheet: 8 teams in pools A and B, a double league in each pool (12 + 12 matches), an inter-pool round A1 v B1 … A4 v B4 whose points count in each team's own pool, semi-finals 1st A v 2nd B and 1st B v 2nd A, a final; 31 matches, M-01 to M-31. The league was single round robin; the sheet has every pair play twice, home and away.
+- **What was built:** `_legs()` repeats the league with home and away swapped, its rounds after leg 1's, each match marked `leg` 1 or 2; `t['legs'] = 2`. The stage reads "Pool A · Leg 2 · Round 4".
+- **Evidence:** `services_sports.py:218-228` (`_legs`), `:386` ("Pool A · Leg 2 · Round 4"); `templates/spoc/tournament.html:57-66`; test `tests/test_kabaddi_premier_league.py:64,103`.
+- **Acceptance criteria:**
+  1. Twice without pools plays every pair twice, once at each end. ✅ `test_home_and_away_without_pools_plays_every_pair_twice`.
+  2. With pools the legs match the sheet. ✅ `test_the_owners_sheet_comes_out_match_for_match`.
+
+#### UPG-383 — Teams in different pools can't meet in the league
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `6b26c1b` [T]
+- **Problem:** Reported by the owner on 21 Nov 2026 with the "Sapthagiri Kabaddi Premier League Season-1" fixture sheet: 8 teams in pools A and B, a double league in each pool (12 + 12 matches), an inter-pool round A1 v B1 … A4 v B4 whose points count in each team's own pool, semi-finals 1st A v 2nd B and 1st B v 2nd A, a final; 31 matches, M-01 to M-31. There was no round between the pools whose points count in each team's own pool table.
+- **What was built:** With `cross`, `_pooled()` pairs the same seed from each pool (`stage='league'`, `cross=True`) after both pools' matches; a pool's table filters the rows to its teams and so counts the inter-pool result.
+- **Evidence:** `services_sports.py:236-253` (the cross round), `:813-848` (`standings` counts it); `templates/includes/tournament.html:69` ("Inter-pool"); test `tests/test_kabaddi_premier_league.py:86`.
+- **Acceptance criteria:**
+  1. An inter-pool win counts in the winner's pool table and the loss in the loser's, on the SPOC, fixtures and event pages. ✅ `test_the_inter_pool_round_counts_in_each_teams_own_pool_table`.
+
+#### UPG-384 — The semi-finals don't cross the pools
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `6b26c1b` [T]
+- **Problem:** Reported by the owner on 21 Nov 2026 with the "Sapthagiri Kabaddi Premier League Season-1" fixture sheet: 8 teams in pools A and B, a double league in each pool (12 + 12 matches), an inter-pool round A1 v B1 … A4 v B4 whose points count in each team's own pool, semi-finals 1st A v 2nd B and 1st B v 2nd A, a final; 31 matches, M-01 to M-31. The playoffs took the one table's 1 v 4 and 2 v 3.
+- **What was built:** `make_playoffs()` with pools seeds from each pool's table: `[A1, B2, B1, A2]` for semi-finals, `[A1, B1]` for a final. The playoff choices and the message say so in words. Without pools it is unchanged.
+- **Evidence:** `services_sports.py:330-384` (`:342` the pooled seeds); `routes_sports.py:180`; `templates/spoc/tournament.html:185-187`; test `tests/test_kabaddi_premier_league.py:135`.
+- **Acceptance criteria:**
+  1. The semis are 1st A v 2nd B and 1st B v 2nd A, and the final's winner is champion. ✅ `test_the_semi_finals_cross_the_pools_and_the_final_decides_the_places`.
+
+#### UPG-385 — 31 matches' dates, times and venues are typed one by one
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `6b26c1b` [T]
+- **Problem:** Reported by the owner on 21 Nov 2026 with the "Sapthagiri Kabaddi Premier League Season-1" fixture sheet: 8 teams in pools A and B, a double league in each pool (12 + 12 matches), an inter-pool round A1 v B1 … A4 v B4 whose points count in each team's own pool, semi-finals 1st A v 2nd B and 1st B v 2nd A, a final; 31 matches, M-01 to M-31. The portal's draw already matched the sheet; what was missing was its match numbers and a way to set every match's date, time and venue at once.
+- **What was built:** `GET /tournament/<id>/schedule.csv` and `POST /tournament/<id>/schedule/upload` (SPOC only, 512 KB, UTF-8 or Latin-1). Dates as 2026-12-05, 05-12-2026, 05/12/2026 or 05.12.2026; times as 15:30 or 3:30 PM. All or nothing: "Nothing was changed. Row 7 (M-06): …". Audit line TOURNAMENT_SCHEDULE.
+- **Evidence:** `services_sports.py:693-761` (`schedule_rows`, `_clean_date`, `_clean_time`, `apply_schedule`), `:854` (`match_no`); `routes_sports.py:324-378`; `templates/spoc/tournament.html:138-150,407`; `templates/includes/tournament.html:69`; test `tests/test_kabaddi_premier_league.py:174,206`.
+- **Acceptance criteria:**
+  1. The file goes out with every match and comes back with dates, times and venues; a bad row changes nothing. ✅ `test_the_schedule_file_goes_out_and_comes_back_with_dates_times_and_venues`.
+  2. Only the SPOC uploads; the coordinator still scores. ✅ `test_the_schedule_and_logos_are_the_spocs_the_coordinator_scores`.
+
+#### UPG-386 — Teams have no logos
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `6b26c1b` [T]
+- **Problem:** Reported by the owner on 21 Nov 2026 with the "Sapthagiri Kabaddi Premier League Season-1" fixture sheet: 8 teams in pools A and B, a double league in each pool (12 + 12 matches), an inter-pool round A1 v B1 … A4 v B4 whose points count in each team's own pool, semi-finals 1st A v 2nd B and 1st B v 2nd A, a final; 31 matches, M-01 to M-31. A premier league shows each team's logo; the portal showed names only.
+- **What was built:** `POST /tournament/<id>/team/<team>/logo` (SPOC only) stores `team-logos/<event>-<token>.webp` through `upload_file`; Remove logo clears it. Audit line TEAM_LOGO.
+- **Evidence:** `services_sports.py:763-811` (`set_logo`, `logo_webp`), `:860` (`logos`); `routes_sports.py:126,380-408`; `templates/spoc/tournament.html:336,353-364`; `templates/includes/tournament.html:40,75,79`; `templates/public/live_match.html:29,40`; `static/css/global.css` (`.team-logo`), `static/css/live_match.css` (`.live-board__logo`); test `tests/test_kabaddi_premier_league.py:206,238`.
+- **Acceptance criteria:**
+  1. A logo shows in the fixtures, the tables and the scoreboard. ✅ `test_a_team_logo_shows_in_the_fixtures_tables_and_scoreboard`.
+  2. A coordinator can't change logos. ✅ `test_the_schedule_and_logos_are_the_spocs_the_coordinator_scores`.
+
+#### UPG-387 — A coordinator's dashboard has no way to the matches
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `6b26c1b` [T]
+- **Problem:** Found while writing the kabaddi demo guide: an assigned coordinator may enter results and score live, but their dashboard's event card had no link to the tournament page; they needed the address.
+- **What was built:** The link shows when the event has a tournament or its category is Sports.
+- **Evidence:** `templates/coordinator/dashboard.html:157-162`; test `tests/test_coordinator_tournament_link.py:9`.
+- **Acceptance criteria:**
+  1. A sports event's card links the tournament page, which opens for the coordinator; a technical event's doesn't. ✅ `test_a_sports_event_card_links_the_matches_for_its_coordinator`.
+
+#### UPG-388 — Not every kabaddi score has its own button
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `c95089a` [T, R in Chromium at 390 px]
+- **Problem:** Asked by the owner on 21 Nov 2026 after reading the kabaddi guide: "every possible score must need to have the button like +1 for what and +2 and till maximum … fit it into the mobile like above 2 buttons and below two". The scorer's page showed Raid +1 to +4 only (the server already took up to 7), and had no button for a player stepping out of the court or a failed do-or-die raid; on a phone under 420 px each team's buttons fell to one a row.
+- **What was built:** `button_groups(tournament)` gives the scorer's buttons for kabaddi in three groups: **Raid points** Raid +1 to +7 and Bonus +1; **Tackle points** Tackle +1 and Super tackle +2; **Other points** All out +2, Technical point +1, Out of bounds +1 and Do-or-die failed +1 (both new kinds count as the team's extra points, never a player's raid or tackle points). Each button says what it is for in its title. Other sports keep Score +1 to +3. On a phone both teams stay side by side, each with two buttons a row, at least 44 px tall, names wrapping inside.
+- **Evidence:** `services_live_match.py:53-67` (Out of bounds, Do-or-die failed, the groups, what each is for), `:90-106` (`button_groups`: a raid +1 to +7); `routes_sports.py:444`; `templates/spoc/live_scorer.html:73-83`; `static/css/live_match.css:80-90`; `docs/guides/KABADDI_PREMIER_LEAGUE_GUIDE.md` part 6; tests `tests/test_every_kabaddi_score.py` (3 new).
+- **Acceptance criteria:**
+  1. Each team has a button for every score, in order, in three groups. ✅ `test_every_score_has_its_own_button_for_each_team`.
+  2. Raid +7, Out of bounds and Do-or-die failed count for the right team and kind; more than 7 is refused. ✅ `test_the_new_scores_count_for_the_right_team_and_player`.
+  3. On a 390 px phone the teams are side by side, two buttons a row, none under 44 px or cut off, the page no wider than the screen. ✅ `test_on_a_phone_the_teams_sit_side_by_side_with_two_buttons_a_row`.
+
+#### UPG-389 — A sports team waits for every member to confirm
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `4ab4587` [T]
+- **Problem:** Asked by the owner on 21 Nov 2026, for the kabaddi league: "for sports the all member confirmation no need, only if lead enter details then confirm, that's it". Member confirmation (UPG-207) was on for every team event unless the organiser turned it off, so each kabaddi player the captain listed got an email to confirm and an unverified account, and the registrations page counted them as waiting.
+- **What was built:** `enabled(event)` returns off for a sports event whose organiser hasn't chosen (`member_confirm` unset); `is_sports(event)` uses the SPOC panel's own test (a sports type, category Sports, or a tournament). The lead's registration confirms the team and sends the lead's ticket only; the members are kept on the team with their details but get no email and no account. The registrations page shows "off for a sports event: the team is confirmed when the lead registers. Members get no email and no login." **Turn on** stores `member_confirm: True` and the members are asked, as in any team event; **Turn off** stores False. Team events that aren't sports are unchanged.
+- **Evidence:** `services_team_confirm.py:67-84` (`enabled`: unset on a sports event means off; `is_sports` as the SPOC's panel); `templates/coordinator/registrations.html:60` ("off for a sports event: the team is confirmed when the lead registers"); `docs/guides/KABADDI_PREMIER_LEAGUE_GUIDE.md` part 2; tests `tests/test_sports_lead_confirms.py` (3 new).
+- **Acceptance criteria:**
+  1. A kabaddi team of 4 registers: only the lead gets an email, the team is Confirmed, no member is sent a link or given an account, and the page says why with no confirmation filters. ✅ `test_a_sports_team_is_confirmed_by_the_lead_alone`.
+  2. The organiser can turn it on for a sports event and the members are asked. ✅ `test_the_organiser_can_still_ask_a_sports_teams_members`.
+  3. A team event that isn't sports still asks each member. ✅ `test_a_team_event_that_isnt_sports_still_asks_each_member` (and UPG-207's tests unchanged).
+
+#### UPG-391 — Which teams play each match can't be set from a sheet
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `642ed1e` [T]
+- **Problem:** Asked by the owner on 21 Nov 2026 for the Kabaddi Premier League's live day on Monday 23 Nov: no judging, the SPOC appoints coordinators who score each match (M1 …), a leaderboard on a screen, the teams of each match set from an Excel sheet, no fixed date or time (a match can be postponed), a map of who is winning and going through, and every player's progress "like PKL". The schedule file (UPG-385) set only date, time and venue, and only as CSV; the SPOC wanted to upload Team 1 and Team 2 for M-01 … from Excel.
+- **What was built:** `GET /tournament/<id>/schedule.xlsx` (openpyxl, sheet "Fixtures"). The upload takes .xlsx or .csv up to 2 MB; `read_sheet` finds the header in the top 10 rows and keeps each row's own sheet number for the messages; Excel dates and times come back as 2026-11-24 and 15:30. `apply_schedule` maps Team 1/Team 2 to team ids; unknown names on a semi-final or final row ("Winner SF1") are passed over; rows past the last match are listed as "will be made by Make the playoffs". All or nothing as before; the flash still starts "Schedule saved:".
+- **Evidence:** `services_sports.py:846-988` (`COLUMN_NAMES`, `_match_key`, `apply_schedule`, `read_sheet`, `_cell`); `routes_sports.py:361-425` (`schedule_excel`, `schedule_upload`); `templates/spoc/tournament.html:150-175`; test `tests/test_fixture_sheet_upload.py` (5).
+- **Acceptance criteria:**
+  1. Excel out, teams changed, back in: the matches have the new teams, dates and times. ✅ `test_the_excel_sheet_goes_out_and_sets_the_teams_of_each_match`.
+  2. A hand-made sheet (title row, "Match No", "Team A", "M1"; or CSV with "#", "Home") works. ✅ `test_a_hand_typed_sheet_with_a_title_m1_and_team_a_b_works`.
+  3. A typo, a played match, a team against itself: nothing changes and each row is named; a sheet without a Match column or a broken file says so. ✅ `test_a_wrong_name_a_played_match_or_a_team_against_itself_changes_nothing`.
+  4. Playoff rows wait. ✅ `test_playoff_rows_wait_for_make_the_playoffs`.
+  5. Only the SPOC. ✅ `test_only_the_spoc_uploads_the_fixture_sheet`; UPG-385's test unchanged.
+
+#### UPG-392 — No big screen for the hall
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `642ed1e` [T]
+- **Problem:** Asked by the owner on 21 Nov 2026 for the Kabaddi Premier League's live day on Monday 23 Nov: no judging, the SPOC appoints coordinators who score each match (M1 …), a leaderboard on a screen, the teams of each match set from an Excel sheet, no fixed date or time (a match can be postponed), a map of who is winning and going through, and every player's progress "like PKL". The live scoreboard (UPG-351) shows one match by its own link; nothing followed the day on a monitor.
+- **What was built:** The page renders `_screen_body.html` and `tournament_screen.js` fetches `/screen/<id>/body` every 4 s, swapping it in only when it changed; clocks carry `data-screen-clock` and `data-running` and tick locally; a red line says when the connection is lost and the last score stays. Wake Lock where the browser allows. Uses the cached `live_matches`, `public_state` and `event_stats`.
+- **Evidence:** `routes_sports.py:591-640` (`screen`, `screen_body`, `_screen`, `_leaders`); `services_sports.py:686-720` (`up_next`, `last_result`, `played_at`); `templates/public/tournament_screen.html`, `templates/public/_screen_body.html`; `static/js/tournament_screen.js`; `static/css/tournament_screen.css`; test `tests/test_kabaddi_match_day.py` (2, one in Chromium at 1920×1080 and 390 px).
+- **Acceptance criteria:**
+  1. The screen opens with no login and shows the pool tables, the bracket and Up next; with a match being scored it shows that match's score, clock and split and the top raiders; after full time, the last result. ✅ `test_the_big_screen_follows_the_live_match_with_tables_and_leaders`.
+  2. On a 1920×1080 screen and a 390 px phone nothing scrolls sideways, the score is at least 120 px on the TV, the clock ticks and a new score comes in by itself. ✅ `test_the_big_screen_fits_a_tv_and_a_phone_ticks_the_clock_and_refreshes`.
+
+#### UPG-393 — No map of who is going through
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `642ed1e` [T]
+- **Problem:** Asked by the owner on 21 Nov 2026 for the Kabaddi Premier League's live day on Monday 23 Nov: no judging, the SPOC appoints coordinators who score each match (M1 …), a leaderboard on a screen, the teams of each match set from an Excel sheet, no fixed date or time (a match can be postponed), a map of who is winning and going through, and every player's progress "like PKL". The pages showed tables and a list of matches; nothing drew the semi-finals, final and champion.
+- **What was built:** `bracket(t)` returns columns of slots (team ids, labels such as "1st Pool A" or "Winner SF1", scores, winner, status, postponed, projected) and the champion; no names are guessed before a league match is played; "settled" once the league is over. On a phone the columns stack.
+- **Evidence:** `services_sports.py:722-797` (`_slot`, `bracket`); `templates/includes/bracket.html`; `templates/includes/tournament.html:39,57`; `templates/spoc/tournament.html:136-149`; `static/css/live_match.css` (`.bracket-map`, `.pool-row--through`); test `tests/test_kabaddi_match_day.py`.
+- **Acceptance criteria:**
+  1. Projected semis before the playoffs, filled as results come; the real semis, final and champion after. ✅ `test_the_road_to_the_final_before_and_after_the_playoffs`.
+
+#### UPG-394 — A match can't be postponed
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `642ed1e` [T]
+- **Problem:** Asked by the owner on 21 Nov 2026 for the Kabaddi Premier League's live day on Monday 23 Nov: no judging, the SPOC appoints coordinators who score each match (M1 …), a leaderboard on a screen, the teams of each match set from an Excel sheet, no fixed date or time (a match can be postponed), a map of who is winning and going through, and every player's progress "like PKL". With no fixed times, a match that can't be played yet had no way to say so; "next" would point at it.
+- **What was built:** `POST /tournament/<id>/match/<m>/postpone` (`action=resume` to undo); audit lines MATCH_POSTPONED / MATCH_RESUMED. The match keeps its number and teams.
+- **Evidence:** `services_sports.py:691-703` (`postpone`), `record_result` and `walkover` (`postponed` cleared, `played_at`); `routes_sports.py:187-199,487-488`; `templates/spoc/tournament.html:426-433,536-547`; `templates/includes/tournament.html:69-70`; test `tests/test_kabaddi_match_day.py`.
+- **Acceptance criteria:**
+  1. A coordinator postpones M-02: badge, Back on, Up next is M-03; Back on clears it; a played match is refused; a result or opening live scoring clears it; signed-out visitors can't. ✅ `test_a_match_is_postponed_and_comes_back`.
+
+#### UPG-395 — Players see only the top five
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `642ed1e` [T]
+- **Problem:** Asked by the owner on 21 Nov 2026 for the Kabaddi Premier League's live day on Monday 23 Nov: no judging, the SPOC appoints coordinators who score each match (M1 …), a leaderboard on a screen, the teams of each match set from an Excel sheet, no fixed date or time (a match can be postponed), a map of who is winning and going through, and every player's progress "like PKL". The fixtures page listed the top raiders and defenders (UPG-352); a player outside the top five couldn't see their points.
+- **What was built:** `_leaders` adds `team_players` from the same cached `event_stats`; one `<details>` per team, the first open.
+- **Evidence:** `services_live_match.py:494-502` (`by_team`); `routes_sports.py:629-640` (`team_players`); `templates/public/tournament_fixtures.html:59-78`; test `tests/test_kabaddi_match_day.py`.
+- **Acceptance criteria:**
+  1. After a live match every scorer is listed under their team with the right raid and tackle points. ✅ `test_every_players_points_team_by_team`.
+
+#### UPG-396 — A tied league match can't be decided by a shootout
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `b4b30a1` [T]
+- **Problem:** From the owner's "PKL-style kabaddi league" spec (21 Nov 2026), picked the same day when the owner asked for the league "to match all PKL rules" before Monday's match day, "with no lag", results hosted publicly and the college logo wherever they show; the owner chose PKL Season 12 points and "PKL mode as a switch", with today's buttons as the fallback. Re-checked on `b4b30a1` before building: UPG-391 to UPG-395 (`6a46234`) landed since `642ed1e`; the item still applied. A league tie gave both teams the draw points (kabaddi preset 5/3/1/0). PKL Season 12 (checked against the Season 12 article's points and tie-breaker section): a win 2, a loss 0, no ties; a level match goes to a five-raid tie-breaker, then a golden raid.
+- **What was built:** `generate` takes `rules=pkl12` (PKL12_POINTS, `t['tiebreak']=True`); a form without `rules` keeps the posted points, so the older tests' 5/3/0/1/7 still holds. `record_result` refuses a level score without the winner when ties go to the tie-breaker and keeps `m['tiebreak']` ({decided, home, away}); `standings` counts it as a win and a loss. Live: phase `tiebreak` between the second half and full time, `doc['shootout']` with its raids and the golden raid's or toss's winner; the scorer's page gets the shootout panel. The golden raid is recorded as its result (who won), not raid by raid.
+- **Evidence:** `services_sports.py:69-72` (`PKL12_POINTS`, `RULES`, `TIEBREAK_WAYS`), `:262` (`generate(tiebreak)`), `:305-322` (`tiebreak_on`, `needs_winner`, `tiebreak_text`), `:448-491` (`record_result`), `:702` (`set_points`), `:1091` (`standings`); `services_live_match.py:412-499` (`shootout_state`, `shootout_raid`, `shootout_decide`), `:607` (`change_phase`: `tiebreak`, `back`), `:849` (`shootout_text`); `routes_sports.py:111,157,317`; `templates/spoc/tournament.html:37-55,146-157,528-556`; `templates/spoc/_pkl_panel.html`; `templates/includes/tiebreak.html`; test `tests/test_pkl_mode.py` (5).
+- **Acceptance criteria:**
+  1. Season 12 from the generate form; a typed 30–30 without a winner is refused; with the winner and a 3–4 shootout the table gives 2 and 0 and no draw; the fixtures and SPOC pages say who won the shootout. ✅ `test_season_12_points_and_a_tie_settled_on_the_tournament_page`.
+  2. The older rule allows a tie; Change the points rule switches to Season 12 and back without new fixtures. ✅ `test_the_older_rule_switches_to_season_12_without_new_fixtures`.
+  3. Live: full time at a level score starts the tie-breaker (not saved yet); Back undoes it; raids in turn, 5 each; level after 5 each needs the golden raid; Undo takes back a raid and a decision; full time saves the result with its winner; the scoreboard shows the tie-breaker. ✅ `test_a_level_match_goes_to_the_shootout_and_the_golden_raid`.
+  4. A shootout won on points (touches, bonus, a tackle). ✅ `test_the_shootout_is_won_on_points`.
+
+#### UPG-397 — Live scoring has no player outs, revivals, empty raids, timeouts or reviews
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `b4b30a1` [T]
+- **Problem:** From the owner's "PKL-style kabaddi league" spec (21 Nov 2026), picked the same day when the owner asked for the league "to match all PKL rules" before Monday's match day, "with no lag", results hosted publicly and the college logo wherever they show; the owner chose PKL Season 12 points and "PKL mode as a switch", with today's buttons as the fallback. Re-checked on `b4b30a1` before building: UPG-391 to UPG-395 (`6a46234`) landed since `642ed1e`; the item still applied. The scorer recorded points (UPG-351, UPG-388): which players were on the mat, empty raids, do-or-die, time-outs and reviews weren't kept, and an all out or a super tackle was the scorer's own sum.
+- **What was built:** A PKL-mode match keeps its raw `events`; `replay(doc)` plays them from the start into the points log the scoreboard, stats and result already read (`log`) and the mat (`doc['mat']`). Each tap is checked against the mat as it stands (the raiding team, touches, the bonus line, time-outs left, 1 to 7 on the mat). The tap's answer carries the panel rendered again. Per-player outs and revivals, substitutions, review limits and the extra stats are UPG-404.
+- **Evidence:** `services_live_match.py:81-89` (rules as constants), `:159-176` (`_new`, `pkl_mode`, `is_pkl`), `:203-308` (`replay`, `_replay_into`), `:311-368` (`add_event`), `:375-408` (`event_text`), `:572-595` (`undo`), `:677-696` (`remove_point`), `:812-846` (`state`, `mat_text`); `routes_sports.py:334` (`scoring_mode`), `:553-628` (`score_tap`: raid, call, shootout, decide, state; `_scorer_panel`); `templates/spoc/_pkl_panel.html`; `templates/spoc/live_scorer.html`; `static/js/live_match.js`; test `tests/test_pkl_mode.py` (6, one in Chromium).
+- **Acceptance criteria:**
+  1. Do-or-die, an empty do-or-die raid, revivals. ✅ `test_do_or_die_raids_the_mat_and_revivals`.
+  2. Super tackle, all out with a bonus, the bonus line. ✅ `test_all_outs_super_tackles_and_the_bonus_line`.
+  3. The 2nd half: the other team first, fresh empty-raid and time-out counts. ✅ `test_the_second_half_starts_with_the_other_team_and_fresh_counts`.
+  4. Through the scorer: the toss, the wrong team refused, touches and bonus limits, two time-outs then refused (the clock stops), undo, remove any raid, mat count, the scoreboard's raid line, the other team first after half time, full time saves the result. ✅ `test_pkl_mode_scored_raid_by_raid_on_the_scorers_phone`.
+  5. The switch: SPOC only; matches opened in PKL mode stay so, others are point by point. ✅ `test_pkl_mode_is_turned_on_and_off_for_matches_opened_after`.
+  6. In Chromium on a phone: toss, start, a 2-touch raid, an empty raid; the panel follows the turn and the defenders left; no script errors. ✅ `test_the_scorer_taps_raids_in_the_browser`.
+
+#### UPG-402 — The big screen has no college logo, and the audience can't open the scores
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `b4b30a1` [T]
+- **Problem:** Asked by the owner on 21 Nov 2026 for Monday's kabaddi match day: "no lag and no updates" (no waiting for the score), "host the result publicly" (the owner chose a QR code on the big screen for the audience) and "make sure wherever I host, the college logo is displaying". The fixtures page and the scoreboard show the logo in the app bar (`templates/includes/ui.html:77`), but the big screen showed a trophy and the title only, a shared link had no preview, and the audience had to be told the address.
+- **What was built:** `GET /tournament/screen/<id>/qr.svg`: an SVG made with `qrcode` (already a dependency), kept in memory per address and cached an hour by browsers; 404 for an unknown event. The QR's target and the previews' address are `services_institution.profile(db)['public_url']`, else the trusted base address (`utils_email._base_url`), never the request's Host header.
+- **Evidence:** `templates/public/tournament_screen.html:4-27`; `routes_sports.py:714-746` (`public_base`, `screen_qr`), `:675`; `templates/includes/og_sports.html`; `templates/public/tournament_fixtures.html:26-38`; `static/css/tournament_screen.css` (`.tv-head__logo`, `.tv-qr`); test `tests/test_pkl_mode.py`.
+- **Acceptance criteria:**
+  1. The screen has the college logo, the QR code and its link; the QR is an SVG; an unknown event is 404; the screen, fixtures and scoreboard pages carry og:image with an absolute address and show the logo; a match being played is first on the fixtures page. ✅ `test_the_big_screen_shows_the_college_logo_and_a_qr_code_for_phones`.
+
+#### UPG-403 — The live score lags
+- **Status:** DONE
+- **Last verified:** 2026-11-21, uncommitted on `b4b30a1` [T]
+- **Problem:** Asked by the owner on 21 Nov 2026 for Monday's kabaddi match day: "no lag and no updates" (no waiting for the score), "host the result publicly" (the owner chose a QR code on the big screen for the audience) and "make sure wherever I host, the college logo is displaying". A tap read the event a second time for the team names and the squads every time; the public score was kept 3 s and asked for every 3 s; the big screen asked every 4 s and each ask read the event and rendered the page, so every extra screen or phone was another read on the small database (db-f1-micro).
+- **What was built:** The screen's render and ETag live in the live-match cache under ('screen', event), so the tests' cache clear covers it. The scorer's queue keeps the shown score while taps wait and renders the last answer. The big-screen browser test of UPG-392 waits 1.3 s and 1.5 s (was 2.3 s and 2.7 s for a 4 s refresh) and checks the same things: the clock ticks between refreshes and the new score comes in.
+- **Evidence:** `services_live_match.py:73-74` (`CACHE_SECONDS`, `SQUAD_SECONDS`), `:776-797` (`squads`); `routes_sports.py:63-67` (`_fresh`), `:600-607`, `:688-711` (`screen_body`); `static/js/live_match.js:12,168-205`; `static/js/tournament_screen.js:7,40-55`; test `tests/test_pkl_mode.py` (3, one in Chromium); `tests/test_kabaddi_match_day.py` (its waits follow the 2 s refresh).
+- **Acceptance criteria:**
+  1. Six asks for the big screen within the cache time read the event once; If-None-Match gets 304; after a tap the content changes. ✅ `test_the_big_screen_is_rendered_once_for_everyone_and_says_when_unchanged`.
+  2. A tap reads the event once; the squads are kept and read again after the cache is cleared. ✅ `test_a_tap_reads_the_event_once_and_the_squads_are_kept`.
+  3. In Chromium with the server's answer held back, Raid +3 shows 3 at once and stays 3 when the answer comes. ✅ `test_the_score_goes_up_at_the_tap_before_the_server_answers`.
+
+#### UPG-405 — A sports team registers without its players' jersey numbers or its logo
+- **Status:** DONE
+- **Last verified:** 2026-11-22, uncommitted on `85302c2` [T]
+- **Problem:** Asked by the owner on 22 Nov 2026, before Monday's kabaddi match day: when a team registers, take every member's name and jersey number, and the lead uploads a clear logo of the team, used everywhere the team shows (the score and so on). No item covered it, so it was added as a new item. The registration form asked the team name and the members' names and emails; a logo could only be added by the SPOC on the tournament page (UPG-386), and players had no jersey number anywhere.
+- **What was built:** The fields are added by `team_fields` for a sports team event (`services_team_confirm.is_sports`), after the team name; the form is multipart. The logo is checked (an image, 2 MB, 200 px a side) and stored as the same 256 × 256 WebP the tournament page makes (`store_logo`, shared with the SPOC's Add logo) only after every other check passed; a refused logo sends the form back with the answers kept. The registration keeps `team_logo` (its URL) and each member's `jersey`, the lead's as `lead_jersey` and member 1's `jersey`. `confirmed_teams` carries the logo into the teams, so Generate fixtures puts it in the tournament. Live scoring keys stay players' names; the numbers are read with the squads (kept a minute) and added for display. The edit page has a Jersey number box per player and for the lead, with the same rules and the same-number check. test_sports_lead_confirms and the shared `register` helper of test_team_member_confirm now send the new required details (an optional `extra`); their checks are unchanged.
+- **Evidence:** `routes_forms.py:201-204` (`JERSEY_FIELD`, `LOGO_MIN_SIDE`), `:207-219` (`sports_team_details`, `jersey_number`), `:238-245` (`team_fields`), `:264-271` (`logo_optional`, `jersey_problem`), `:996`, `:1040-1050`, `:1088-1091`, `:1120` (`submit_form`); `services_sports.py:154`, `:1062-1094` (`logo_webp(min_side)`, `store_logo`); `services_live_match.py:776-812` (`_squad`, `jerseys`, `with_jerseys`); `routes_sports.py:538,611-614,637,781`; `services_registration_edit.py:38-43,122-128`; `templates/public/registration_form.html:187-195,291,398`; `templates/spoc/live_scorer.html:26,36,79`; `templates/spoc/_pkl_panel.html`; `templates/public/_screen_body.html:99`; `templates/public/tournament_fixtures.html:62,84`; `templates/public/live_match.html:71`; `static/css/live_match.css:154-157`; test `tests/test_sports_team_details.py` (7).
+- **Acceptance criteria:**
+  1. A sports team registers with its logo and every player's jersey number: the logo is stored as WebP, the registration keeps it and the numbers ('07' kept as 7), and the generated tournament has the logo. ✅ `test_a_sports_team_gives_its_logo_and_every_players_jersey_number`.
+  2. Refused, with the answers kept: no logo, not an image, a logo under 200 px, a missing jersey number (the lead's or a player's), a number outside 0–99, two players with the same number; nothing is saved. ✅ `test_a_sports_team_is_refused_without_its_logo_or_a_jersey_number`.
+  3. Esports asks only the logo; a hackathon team or a solo event asks neither. ✅ `test_esports_asks_only_the_logo_and_other_team_events_neither`.
+  4. The SPOC adding a team by hand may leave the logo for later. ✅ `test_the_spoc_adding_a_team_by_hand_may_leave_the_logo_for_later`.
+  5. The logo and the jersey numbers show on the scorer's page (both modes), the scoreboard, the big screen and the tournament page. ✅ `test_the_logo_and_jersey_numbers_show_wherever_the_team_does`.
+  6. A team registered before gets its jersey numbers on the edit page; the same number twice is refused; the logo and the lead's number aren't extra questions there. ✅ `test_a_team_registered_before_adds_its_jersey_numbers_on_the_edit_page`.
+  7. The jersey rules (0–99, one or two digits) are one definition shared by the form and the edit page. ✅ `test_jersey_rules_in_one_place`.
+
+#### UPG-407 — The audience can't tell which team is in which pool, or follow one pool
+- **Status:** DONE
+- **Last verified:** 2026-11-22, uncommitted on `44d62c9` [T]
+- **Problem:** Asked by the owner on 22 Nov 2026: the two pools are scored separately, so the screen shows two points tables, and when the audience scan the big screen's QR code they pick Pool A or Pool B and see which team is in which pool; and the scoring must be understandable to the scorers, and only the coordinator and the SPOC can score. No item covered it, so it was added as new items. The big screen already showed both pool tables (UPG-381), but the fixtures page the QR code opens listed every match and both tables together, with no list of each pool's teams and no way to follow one pool.
+- **What was built:** `fixtures()` reads `?pool=` (upper-cased, kept only if it is one of the tournament's pools) and passes `pool_view` and `pool_teams` (each pool's teams in seed order) to the page; the players' points rows are kept for that pool's teams only. The shared tournament include shows only that pool's table and the matches of the pool, the inter-pool round (`cross`) and the knockout stages; each match card has `data-match-card`. The chooser is plain links, so it works without JavaScript (the CSP allows none inline), and the tab is a big button for a phone. The big screen is unchanged: it already shows both pool tables.
+- **Evidence:** `routes_sports.py:655-672` (`fixtures`: `?pool=`, the players' points filtered); `services_sports.py:1156` (`pool_teams`); `templates/public/tournament_fixtures.html:41-61`; `templates/includes/tournament.html:10-11,66`; `static/css/live_match.css:160-165`; test `tests/test_pool_view_and_scorer_steps.py` (3).
+- **Acceptance criteria:**
+  1. The page lists each pool's teams in seed order with their seeds, both pools' tables and all 28 matches; Pool A shows only Pool A's teams, table, its 12 matches and the 4 inter-pool ones; Pool B (typed `b`) the same; a pool that doesn't exist shows everything; after Make the playoffs the semi-finals and the final show under both pools. ✅ `test_the_audience_sees_each_pools_teams_and_picks_a_pool`.
+  2. A pool's page lists only that pool's players' points. ✅ `test_a_pools_page_lists_only_its_players_points`.
+  3. A tournament without pools shows no chooser and every match, whatever `?pool=` says. ✅ `test_a_tournament_without_pools_has_no_pool_picker`.
+
+#### UPG-408 — The scorer's page doesn't say how to score, or who may
+- **Status:** DONE
+- **Last verified:** 2026-11-22, uncommitted on `44d62c9` [T]
+- **Problem:** Asked by the owner on 22 Nov 2026: the two pools are scored separately, so the screen shows two points tables, and when the audience scan the big screen's QR code they pick Pool A or Pool B and see which team is in which pool; and the scoring must be understandable to the scorers, and only the coordinator and the SPOC can score. No item covered it, so it was added as new items. The scoring page had the buttons but no steps; the steps were only in the guide.
+- **What was built:** A `<details>` box on the page, open while the match's phase is not_started, its steps chosen by `state.mode`. Who may score was already limited to the SPOC, admins and the event's assigned coordinators (UPG-351); nothing about it changed, a test now holds it for every other role.
+- **Evidence:** `templates/spoc/live_scorer.html:45-68`; `static/css/live_match.css:168-171`; the check is `routes_sports.py` `_allowed(event, 'edit_event', 'manage_registrations')`, unchanged; test `tests/test_pool_view_and_scorer_steps.py` (2).
+- **Acceptance criteria:**
+  1. PKL mode shows the raid-by-raid steps, open before the start; point by point shows its own steps; once the match has started the box is folded. ✅ `test_the_scorers_page_shows_the_steps_for_its_mode`.
+  2. A volunteer, a judge, a student and a coordinator not on the event get 403 on the page and on a tap, and nothing is scored; the event's coordinator and SPOC open it and score. ✅ `test_only_the_events_spoc_and_coordinators_score`.
+
+### The players first: tap them, follow them, look them up (owner, 2026-11-22)
+
+Asked by the owner on 22 Nov 2026: the scorer taps each team's players (jersey number and name, no lists), the public page leads with the score and each team's players in and out by jersey number, a raid says who scored, a score sheet after each match, substitutions as "#22 for #5", a key for the points table, and a public player search with a profile (age, matches, raid points, achievements, player of the match). Built in one change, in the order UPG-417, UPG-404, UPG-420, UPG-421, UPG-422, UPG-419, UPG-423, UPG-424, UPG-425. The player's photo is UPG-426, for later.
+
+#### UPG-417 — A match has no line-up: the seven who start and the substitutes
+- **Status:** DONE
+- **Last verified:** 2026-11-22, uncommitted on `ef41c78` [T]
+- **Problem:** From the owner's review on 22 Nov 2026 of PKL mode against the PKL rulebook. Before a PKL match each team names its seven starters and its substitutes. The portal knew a team's whole squad from the registration (`services_live_match.py:776`, `_squad`) and counted 7 on the mat but recorded no line-up; UPG-404 needed it.
+- **What was built:** Before the start the raid panel shows each team's squad as buttons (jersey number and name); the scorer taps seven a side and presses Save line-ups (`op: 'lineup'`). Everyone not in the seven is a substitute (no number limit, as the owner asked). Line-ups are needed only when both teams have 7 or more registered players (`needs_lineup`); a team with fewer is scored by count, as before. A line-up is the team's registered players only, seven different ones, and changes until the start, not after.
+- **Evidence:** `services_live_match.py:82` (`MAT`), `:89-91`, `:514` (`set_lineup`), `:539` (`needs_lineup`), `:1151` (`lineups`); `routes_sports.py:579-583`; `templates/spoc/_pkl_panel.html:71`; `templates/public/live_match.html:91-109`; `services_score_sheet.py:44` (`sheet_data`); tests `tests/test_lineups_and_players.py`.
+- **Acceptance criteria:**
+  1. Before the start the scorer's page shows each team's squad as buttons (jersey number and name); seven a side are saved as the line-up, the rest are substitutes. ✅ `test_the_scorer_taps_each_teams_seven_before_the_start`.
+  2. With seven or more registered players in both teams the match can't start until both line-ups have seven; a team with fewer is scored by count, as now. ✅ `test_a_match_with_two_full_squads_starts_only_with_both_line_ups`, `test_a_team_short_of_seven_is_scored_by_count`.
+  3. A line-up has only the team's registered players, seven different ones; it changes until the start, not after. ✅ `test_a_line_up_is_seven_different_registered_players_until_the_start`.
+  4. The line-ups show on the public match page and the score sheet. ✅ `test_below_the_score_the_split_the_players_the_line_ups_and_the_tables`, `test_the_score_sheet_has_the_match_the_line_ups_and_the_points`.
+
+#### UPG-404 — PKL mode doesn't name who is out, revived or substituted
+- **Status:** DONE
+- **Last verified:** 2026-11-22, uncommitted on `ef41c78` [T]
+- **Problem:** Found while building UPG-397. PKL mode counted each team's players on the mat, but not which players were out or revived (in the order they went out), or substitutions. (The review limit moved to UPG-415, the extra stats to UPG-424.)
+- **What was built:** With both line-ups, `replay` keeps each team's mat and out queue by name. A player out goes to the end of the queue; revivals bring back the first out first. Touches put out the defenders tapped; a tackle, an empty do-or-die raid or the raider out of court puts the raider out; out of bounds puts out the player tapped; an all out brings all seven back. A substitution (`kind: 'sub'`, `off`, `on`) puts a substitute in the place of one of the seven, on the mat or in the out queue, logged as "#22 Hemanth for #5 Darshan". Undo and Remove replay the log from the start, so the names are worked out again.
+- **Evidence:** `services_live_match.py:88` (`PKL_EVENTS` with `sub`), `:233` (`replay`), `:366` (the substitution), `:404-413` (`add_event`), `:495`, `:641`; tests `tests/test_lineups_and_players.py`.
+- **Acceptance criteria:**
+  1. With line-ups each team's players on the mat and out are kept by name; a player out goes to the end of the queue and revivals bring back the first out first. ✅ `test_players_out_queue_up_and_come_back_first_out_first`.
+  2. Touches put out the defenders tapped; a tackle, an empty do-or-die raid or the raider out of court puts the raider out; out of bounds puts out the player tapped; an all out brings all seven back. ✅ `test_every_way_out_puts_out_the_right_player`, `test_an_all_out_brings_all_seven_back`.
+  3. A substitution puts a substitute in the place of one of the seven (on the mat or out), logged as "#22 Hemanth for #5 Darshan". ✅ `test_a_substitute_takes_a_place_on_the_mat_or_in_the_out_queue`.
+  4. Undo and Remove work the names out again from the start. ✅ `test_undo_and_remove_work_the_names_out_again`.
+
+#### UPG-420 — The scorer picks players from lists, not by tapping them
+- **Status:** DONE
+- **Last verified:** 2026-11-22, uncommitted on `ef41c78` [T]
+- **Problem:** From the owner's requirements on 22 Nov 2026. PKL mode's raider and tackler were drop-down lists (`templates/spoc/_pkl_panel.html:74`, `:91` at `ef41c78`), optional, and nothing said who was raiding until the raid was over.
+- **What was built:** With line-ups the raid panel shows the two teams side by side: each player on the mat a button (jersey number and name), those out greyed below, the substitutes below that. Tapping the raider sends `op: 'raider'` at once, so the boards show "Raiding now" until the raid is recorded. Then the scorer taps the defenders he touched and presses Touch points (the touch count is the defenders tapped), or taps the tackler and presses Tackled. A raid without a raider is refused with line-ups. Substitution: press Substitution, tap the player going off, then the substitute. The taps are kept across a redraw of the panel. "Who raids first" stays a list (the toss), as before. The scorer's how-to box (UPG-408) has the steps for line-ups.
+- **Evidence:** `services_live_match.py:544` (`raiding_now`), `:1141` (`_raiding_now`), `:411-413`; `routes_sports.py:584-585`; `templates/spoc/_pkl_panel.html:98-110`, `:123`; `static/js/live_match.js:259`; `templates/spoc/live_scorer.html:50-57`; tests `tests/test_lineups_and_players.py`.
+- **Acceptance criteria:**
+  1. With line-ups the raid panel has a column per team of buttons (jersey number and name) and no drop-down list for the raider or the tackler. ✅ `test_the_raid_panel_has_a_column_of_player_buttons_a_team`.
+  2. Tapping a raider sends it at once: the match's state says who is raiding (jersey and name) until the raid is recorded. ✅ `test_the_raider_tapped_shows_at_once_until_the_raid_is_recorded`.
+  3. The touch points are the defenders tapped (1 to those on the mat); a raid without a raider is refused with line-ups; a tackle credits the defender tapped. ✅ `test_touch_points_are_the_defenders_tapped`.
+  4. A player then a substitute of the same team, confirmed, is a substitution. ✅ `test_the_scorer_taps_players_in_a_phone_browser` (the Substitution taps), `test_a_substitute_takes_a_place_on_the_mat_or_in_the_out_queue`.
+  5. In a phone-sized browser the taps record a raid with the raider's and the defenders' names. ✅ `test_the_scorer_taps_players_in_a_phone_browser`.
+  6. The scorer's steps say how to score with line-ups. ✅ `test_the_scorers_steps_say_how_to_score_with_line_ups`.
+
+#### UPG-421 — The public match page doesn't lead with the score and the players in and out
+- **Status:** DONE
+- **Last verified:** 2026-11-22, uncommitted on `ef41c78` [T]
+- **Problem:** From the owner's requirements on 22 Nov 2026. The public match page showed the score, then one line of text for the mat (`templates/public/live_match.html:49` at `ef41c78`); nobody could see which players were out. The fixtures page only linked the live match.
+- **What was built:** One include, `templates/includes/live_mat_boxes.html`, draws "Raiding now" and each team's box: the jersey numbers on the mat, and those out in their own box (a revived player leaves it). The match page, the fixtures page (while a match is on) and the big screen use it, and `live_match.js` redraws it from the state every 1.5 s. Raid by raid reads "Garuda Sena · #7 Arjun · 2 touches +2 · out #5, #9" (`feed_text`, the latest 12). Below the score: the points split, each player's points, the line-ups, and the tables link.
+- **Evidence:** `templates/includes/live_mat_boxes.html:6`, `:10`; `templates/public/live_match.html:56-65`; `templates/public/tournament_fixtures.html:51`; `templates/public/_screen_body.html:33`; `services_live_match.py:75` (`FEED`), `:596` (`feed_text`); `static/js/live_match.js:103`; tests `tests/test_lineups_and_players.py`.
+- **Acceptance criteria:**
+  1. The match page's first section is the score board; under it each team's on-the-mat and out boxes by jersey number, and a revived player is no longer in the out box. ✅ `test_the_match_page_shows_the_score_then_the_players_in_and_out`.
+  2. Who is raiding now, and the raids as "#7 Arjun · 2 touches +2 · out #5, #9". ✅ `test_the_match_page_says_who_is_raiding_and_each_raid_by_jersey`.
+  3. Below: the points split, the players' points, the line-ups (starters and substitutes) and a link to the tables. ✅ `test_below_the_score_the_split_the_players_the_line_ups_and_the_tables`.
+  4. The fixtures page shows the live boards first while a match is on; the big screen's boards show the boxes. ✅ `test_the_fixtures_page_and_the_big_screen_show_the_live_boards`.
+  5. The boxes and the raids update by themselves (the page asks every 1.5 s). ✅ `test_the_boxes_and_the_raids_update_by_themselves`.
+
+#### UPG-422 — A match has no player of the match
+- **Status:** DONE
+- **Last verified:** 2026-11-22, uncommitted on `ef41c78` [T]
+- **Problem:** From the owner's requirements on 22 Nov 2026. Nothing named a match's best player.
+- **What was built:** At full time `player_of_the_match` names the player with the most points (raid and tackle) in the match; when level, the winning team's player, then more raid points. It is saved in `doc['potm']`. After full time the scorer taps another player of either team to change it (`op: 'potm'`); that choice stays if full time is pressed again. It shows on the public match page, the score sheet and the player's profile (UPG-424).
+- **Evidence:** `services_live_match.py:915`, `:942` (`player_of_the_match`), `:957` (`set_potm`), `:968` (`_potm`); `routes_sports.py:586-587`; `templates/public/live_match.html:53-55`; `static/js/live_match.js:341`; tests `tests/test_lineups_and_players.py`.
+- **Acceptance criteria:**
+  1. Full time names the player of the match by the rule above. ✅ `test_full_time_names_the_player_with_the_most_points`.
+  2. After full time the scorer taps another player of either team to change it. ✅ `test_the_scorer_names_another_player_of_the_match_after_full_time`.
+  3. It shows on the public match page and the score sheet (and the profile, UPG-424). ✅ `test_the_player_of_the_match_shows_on_the_match_page`, `test_the_score_sheet_has_the_match_the_line_ups_and_the_points`, `test_the_profile_shows_the_player_match_by_match_and_never_the_private_details`.
+
+#### UPG-419 — There is no score sheet for a match
+- **Status:** DONE
+- **Last verified:** 2026-11-22, uncommitted on `ef41c78` [T]
+- **Problem:** From the owner's review on 22 Nov 2026. Officials sign a score sheet after each match. The portal kept every raid and call in the live log but made no sheet from it.
+- **What was built:** `/tournament/live/<event>/<match>/sheet.pdf`, open to anyone once the match has started (404 before). It is marked "Provisional" until full time. `services_score_sheet.sheet_data` builds it from the replayed log and `render` draws it. It has the event, match number, stage, pool, date, venue, the teams with logos, who raided first, the line-ups with jersey numbers, and each half's raid, tackle and extra points. Also the all outs, time-outs, reviews, the totals, the tie-breaker, the result, the player of the match, each player's raid and tackle points, and lines for the scorer's, the umpires' and the referee's signatures. The team logo is fetched with a 4-second limit; the sheet is drawn without it if the fetch fails. The match page and the scorer's page link it. Cards come with UPG-418.
+- **Evidence:** `routes_sports.py:656-676` (`score_sheet`); `services_score_sheet.py:21` (`_logo`), `:44` (`sheet_data`), `:102` (`render`); `templates/public/live_match.html:113`; `templates/spoc/live_scorer.html:101`; tests `tests/test_lineups_and_players.py`.
+- **Acceptance criteria:**
+  1. Anyone downloads a match's score sheet (PDF) from its match page once it has started; it says "Provisional" until full time. ✅ `test_anyone_downloads_the_score_sheet_once_the_match_has_started`.
+  2. It has the event, match number, stage, pool, date, venue, the teams, who raided first, the line-ups with jersey numbers, each half's points, all outs, time-outs, reviews, the totals, the tie-breaker, the result, the player of the match, each player's points, and the signature lines. ✅ `test_the_score_sheet_has_the_match_the_line_ups_and_the_points`, `test_the_score_sheet_has_the_tie_breaker`.
+  3. The scorer's page links it. ✅ `test_anyone_downloads_the_score_sheet_once_the_match_has_started`.
+
+#### UPG-423 — A sports team's players give no date of birth or position
+- **Status:** DONE
+- **Last verified:** 2026-11-22, uncommitted on `ef41c78` [T]
+- **Problem:** From the owner's requirements on 22 Nov 2026. A player was a name, an email, a USN and a jersey number (`routes_forms.py:225` at `ef41c78`, `team_fields`); a player's profile (UPG-424) needs the age and what they play.
+- **What was built:** A sports team event's form (not e-sports) asks every player's date of birth, optional. Kabaddi events also ask the position (Raider, Defender, All-rounder), optional; other sports don't, because the three positions are kabaddi's. Both are saved on each player. A date in the future, a player under 10 or a date not in YYYY-MM-DD form is refused, and so is a position not offered. The organiser corrects them on the registration's Edit page. A player confirming their place through the emailed link (new account) sees and corrects their own. A signed-in member's confirmation has no page of its own, so it doesn't ask them. `sports_team_details` is unchanged (an existing test checks its exact answer); the new `player_details` sits beside it. The profile shows the age, never the date.
+- **Evidence:** `routes_forms.py:204` (`DOB_FIELD`), `:210-211` (`PLAYER_POSITIONS`, `MIN_PLAYER_AGE`), `:231` (`player_details`), `:240` (`age_on`), `:250` (`birth_date_problem`), `:295-321` (`team_fields`), `:374`; `services_registration_edit.py:39-44`, `:131-135`; `services_team_members.py:323-339` (`own_details`); `routes_teams.py:320-333`; `templates/reset_password_token.html` (`data-member-dob`, `data-member-position`); tests `tests/test_player_details.py` (5).
+- **Acceptance criteria:**
+  1. The form of a sports team event (not e-sports) asks every player's date of birth and position, optional; they are saved on each player. ✅ `test_a_sports_team_form_asks_each_players_date_of_birth_and_position`, `test_only_kabaddi_asks_the_position_and_esports_asks_neither`.
+  2. A date in the future or a player younger than 10 is refused; a position is one of the three. ✅ `test_a_date_in_the_future_a_player_under_ten_or_another_position_is_refused`.
+  3. The Edit page shows and corrects them. ✅ `test_the_edit_page_shows_and_corrects_the_date_of_birth_and_position`.
+  4. The member confirmation page shows the player's own and saves a correction. ✅ `test_a_player_confirming_their_place_checks_their_date_of_birth_and_position`.
+
+#### UPG-424 — Nobody can look a player up
+- **Status:** DONE
+- **Last verified:** 2026-11-22, uncommitted on `ef41c78` [T]
+- **Problem:** From the owner's requirements on 22 Nov 2026. Players' points showed only in the tables of one event; there was no page for a player.
+- **What was built:** `/players` searches the players of public sports events by name: every word typed, any case, part of a name, at least 2 letters, up to 50 results, names starting with the first word first. A player's profile is at `/players/<code>`. The code is an HMAC of the email with the app's secret key, so one email is one person across events and the email can't be read back from the link. The profile shows the name, team and logo, jersey number, position, age and the events played, latest first. Each event has the matches and the raid and tackle points. It also counts successful raids, super raids, tackles, super tackles, do-or-die points, Super 10s, High 5s and player of the match awards, match by match. The achievements are champion, runner-up, top raider or defender of a finished tournament, player of the match, Super 10s and High 5s. The career totals add up the events. It never shows the date of birth, email, phone or USN. An event that is a draft, cancelled, pending, private or for one department only is left out. The index is kept for 60 seconds. Players' names on the fixtures page and the match page link to the profiles, and both pages have the search box. Do-or-die points come from a new `dod` mark on the replayed log's raid points.
+- **Evidence:** `services_players.py:40` (`code`), `:49` (`public_event`), `:71` (`_index`), `:105` (`search`), `:130` (`_in_match`), `:179` (`_event_part`), `:241` (`profile`), `:260` (`links`); `routes_players.py:16-25`; `app.py:410-411`; `routes_sports.py:653`, `:723`, `:728` (`_player_links`); `templates/includes/players.html`; `templates/public/players.html`; `templates/public/player_profile.html`; `templates/public/tournament_fixtures.html:107`, `:129`, `:140`; `templates/public/live_match.html:85`, `:100-103`, `:116`; tests `tests/test_lineups_and_players.py`.
+- **Acceptance criteria:**
+  1. /players finds a player by name (part of it, any case) among the players of public sports events. ✅ `test_anyone_finds_a_player_by_part_of_the_name_in_any_case`.
+  2. The profile shows the above; the age, never the date of birth, email, phone or USN. ✅ `test_the_profile_shows_the_player_match_by_match_and_never_the_private_details`.
+  3. A player is the same person across events by their email (never shown; the link has a code). ✅ `test_a_player_is_one_person_across_events_with_the_achievements`.
+  4. Match by match: opponent, result, their raid and tackle points, player of the match. ✅ `test_the_profile_shows_the_player_match_by_match_and_never_the_private_details`.
+  5. Achievements: champion and runner-up, top raider and defender of a finished tournament, player of the match, Super 10s and High 5s. ✅ `test_a_player_is_one_person_across_events_with_the_achievements`.
+  6. The players' names on the fixtures page and the match page link to the profiles; both pages have the search box. ✅ `test_the_profile_shows_the_player_match_by_match_and_never_the_private_details`.
+
+#### UPG-425 — The points table doesn't say what its letters mean
+- **Status:** DONE
+- **Last verified:** 2026-11-22, uncommitted on `ef41c78` [T]
+- **Problem:** From the owner's requirements on 22 Nov 2026. The table showed P, W, T, L, SD and Pts with a tooltip on two of them; the owner asked what they mean and whether kabaddi has a rate like cricket's net run rate.
+- **What was built:** `services_sports.table_key(tournament)` gives the letters (P played, W won, T tied, L lost, SD score difference, Pts), the extras (PF/PA or GF/GA), the points rule and order for the tournament's rule, and why there is no rate. Every kabaddi match lasts the same 40 minutes, so the score difference does the job that net run rate does for cricket's overs. The public tables and the SPOC's show the key (the SPOC's with the extras); the big screen shows it in one line.
+- **Evidence:** `services_sports.py:1151` (`table_key`); `app.py:408`; `templates/includes/table_key.html`; `templates/includes/tournament.html:58`; `templates/spoc/tournament.html:367`; `templates/public/_screen_body.html:94`; `static/css/global.css` (`.table-key__*`); `static/css/tournament_screen.css` (`.tv-table-key`); tests `tests/test_lineups_and_players.py`.
+- **Acceptance criteria:**
+  1. The public tables (fixtures page) and the SPOC's have the key and the order. ✅ `test_the_table_key_says_what_the_letters_mean_and_why_no_rate`, `test_the_public_spoc_and_big_screen_tables_have_the_key`.
+  2. The big screen's tables have the key in one line. ✅ `test_the_public_spoc_and_big_screen_tables_have_the_key`.
+
+#### UPG-481 — Teams level after the league: no way to play every pair again without losing the results
+- **Status:** DONE
+- **Last verified:** 2026-11-26, uncommitted on `0101d5d` [T]
+- **Problem:** The owner: the women's 3 teams finished level, so the same 3 matches are played again (M-04 onwards), then the final as before, with no 2nd v 3rd Eliminator. Making the fixtures again with home and away would have wiped the 3 results and their raid records.
+- **Built:** services_sports.py:767 `play_league_again()`: one more match for every league pair, home and away swapped, ids after the last match (M-04, M-05, M-06), rounds after the last, `leg` 2; the tournament gets `legs` 2. Nothing already there changes. Refused with playoffs (undo them first), with pools, when every pair already plays twice, and for a knockout. routes_sports.py:235 `POST /tournament/<eid>/league_again` (edit_event), the message names the new matches. templates/spoc/tournament.html:272 the button with a confirm, in the Playoffs card. templates/spoc/tournament.html:309 Top 3 (UPG-480) no longer pre-selected: Top 2 is the triangular series' default again.
+- **Evidence:** tests/test_league_again.py:13 (3 played, M-04 to M-06 added with sides swapped, a coordinator gets 403, the 3 played unchanged before and after the final, the table counts 4 each, the final M-07 1st v 2nd, places 1, 2 and the table's 3rd); tests/test_league_again.py:56 (refused after the playoffs, twice, with pools, for a knockout).
+- **Acceptance criteria:**
+  1. 3 more matches for the 3 teams, the results already in unchanged. ✅ `test_three_more_matches_then_the_final_with_no_result_lost`.
+  2. Then the final as before (1st v 2nd), no Eliminator by default. ✅ same test.
+- **Depends on:** UPG-473.
+
+#### UPG-480 — Three teams level on points: no way for 1st to wait in the final while 2nd and 3rd play off
+- **Status:** DONE
+- **Last verified:** 2026-11-26, uncommitted on `1f79dd8` [T]
+- **Problem:** The owner, on the women's triangular series: the 3 teams finished level on points, so the score difference decides; the table's top team goes straight to the final, 2nd and 3rd play an Eliminator, and its winner plays the final. The 3 league matches are already played and must not be lost. The playoffs offered only a top-2 final (the 3rd in the table third).
+- **Built:** services_sports.py:500 `make_playoffs(t, 3)`: for one table (no pools) of 3 or more, an Eliminator 2nd v 3rd and a final with 1st already in it as the home side; the Eliminator's winner goes in as the away side. Its loser is third through the existing rule (a match leading to the final, its loser third). services_sports.py:917 the road to the final: Eliminator (2nd v 3rd) → Final (1st v Winner Eliminator). services_sports.py:791 a match's teams set by hand keep the seeds. routes_sports.py:221 the message. templates/spoc/tournament.html:300 the Top 3 option, pre-selected for a triangular series and last in the list otherwise (Top 4 stays the default for bigger tables).
+- **Evidence:** tests/test_top3_eliminator.py:36 (3 teams level on 2 points, ordered by score difference; Top 3 pre-selected; the Eliminator 2nd v 3rd and 1st in the final; the 3 league matches unchanged; a tied Eliminator decided by the tie-breaker; places 1, 2, 3 published); tests/test_top3_eliminator.py:73 (a top-2 final made first is undone and made again as Top 3, the league results the same); tests/test_top3_eliminator.py:87 (any table of 3 or more; a cleared Eliminator takes its winner back out of the final; seeds kept when teams are set by hand; refused with pools).
+- **Acceptance criteria:**
+  1. With 3 teams level on points, the score difference orders them and 1st goes straight to the final. ✅ `test_level_on_points_1st_waits_in_the_final_and_2nd_v_3rd_play_the_eliminator`.
+  2. 2nd v 3rd play the Eliminator; its winner plays 1st in the final; places 1, 2, 3. ✅ same test.
+  3. No league result is lost, even after a top-2 final was made first. ✅ `test_a_top_2_final_already_made_is_undone_and_made_again_as_top_3_with_no_result_lost`.
+- **Depends on:** UPG-350, UPG-473.
+
+#### UPG-479 — The pool playoffs could only be semi-finals, not IPL style
+- **Status:** DONE
+- **Last verified:** 2026-11-25, uncommitted on `ea2b1dd` [T]
+- **Problem:** The owner, with a screenshot of the road to the final (Semi-final 1: 1st Pool A v 2nd Pool B; Semi-final 2: 1st Pool B v 2nd Pool A): "change the format like table top 1 vs 1 and 2 vs 2 and the 2 won vs 1 loss like that's IPL format, so total 4 match … without affecting any data". The playoffs could only be two semi-finals and a final.
+- **Built:** services_sports.py:92: stages `qualifier1`, `eliminator`, `qualifier2` (names Qualifier 1, Eliminator, Qualifier 2). services_sports.py:418 `set_playoff_style()` saves `playoff_style: 'ipl'` on the tournament (or takes it away), refused once the playoffs are made and for a triangular series; no match, result or table changes. services_sports.py:475 `make_playoffs()` in IPL style: Qualifier 1 1st A v 1st B (1st v 2nd without pools) and the Eliminator 2nd A v 2nd B (3rd v 4th) in one round, Qualifier 2 next (Q1's loser at home, the Eliminator's winner away), then the final (Q1's winner v Q2's winner); no third-place match. services_sports.py:958 the road to the final: Qualifier 1 & Eliminator → Qualifier 2 → Final, before the playoffs too. services_sports.py:1410 Q2's loser is third. services_sports.py:782 a playoff seeding set by hand keeps the seeds. routes_sports.py:233 `POST /tournament/<eid>/playoff_style` (edit_event). templates/spoc/tournament.html:272 the Playoff format choice; the Who plays off option and the third-place box follow it. templates/includes/tournament.html and templates/includes/bracket.html name the new stages.
+- **Evidence:** tests/test_ipl_playoffs.py:30 (choosing and un-choosing changes no match, team or table; a coordinator gets 403; the map's columns and labels on the SPOC's page and the big screen); tests/test_ipl_playoffs.py:65 (the owner's 8 pool teams: M-29 Qualifier 1 Garuda Sena v Gaja Pade, M-30 Eliminator Malnad Fighters v Code Blue, M-31 Qualifier 2, M-32 Final, the winners and Q1's loser moved on, places 1, 2, 3, the style locked once made); tests/test_ipl_playoffs.py:113 (no pools: 1 v 2, 3 v 4; a cleared result takes both teams back; seeds kept when set by hand; undo and back to semi-finals); tests/test_ipl_playoffs.py:139 (no IPL style for a triangular series).
+- **Acceptance criteria:**
+  1. The SPOC chooses IPL style with no match, result or table changed. ✅ `test_choosing_ipl_style_changes_no_match_and_the_map_shows_it`.
+  2. IPL style makes 4 playoff matches, 1st v 1st and 2nd v 2nd, and Q1's loser plays the Eliminator's winner. ✅ `test_ipl_playoffs_with_pools_play_four_matches_and_place_the_teams`, `test_ipl_playoffs_without_pools_are_1_v_2_and_3_v_4_and_can_be_cleared_and_undone`.
+  3. The final decides 1st and 2nd; Q2's loser is third. ✅ `test_ipl_playoffs_with_pools_play_four_matches_and_place_the_teams`.
+- **Depends on:** UPG-350, UPG-384.
+
+#### UPG-473 — Only 3 women's teams: no triangular series, and no third place after a top-2 final
+- **Status:** DONE
+- **Last verified:** 2026-11-24, uncommitted on `9e537ac` [T]
+- **Problem:** The owner: "for girls there is only 3 teams so that will be conducted as a triangle match, so think how and where you can add that … fix that also". A league then knockout with a top-2 final already played the matches, but nothing offered it as a triangular series, and the team that missed the final got no place, so no third-place certificate.
+- **Built:** services_sports.py:283: `generate(teams, 'triangular', …)` needs exactly 3 teams and no pools, and makes a league then knockout marked `triangular` (each pair once, or twice with home and away). services_sports.py:79 `format_name()` says "Triangular series" on the SPOC's page and the public fixtures. services_sports.py:1356: in a triangular series the team that missed the final is third. templates/spoc/tournament.html:34: with exactly 3 confirmed teams the Format list offers the triangular series first, already chosen; the playoffs card's Top 2 option says the 3rd team in the table is third. docs/guides/KABADDI_PREMIER_LEAGUE_GUIDE.md:111 has the steps. A plain league then knockout's top-2 final is unchanged (no third).
+- **Evidence:** tests/test_triangular_series.py:25 (every pair once, the road to the final empty until the league is over, 1st v 2nd in the final, places 1, 2 and the table's 3rd); tests/test_triangular_series.py:46 (3 teams only, no pools, twice gives 6 matches, a plain league then knockout still gives no third); tests/test_triangular_series.py:61 (the SPOC's page offers it chosen, generates it, the headers say Triangular series, the playoffs card, publish gives places 1, 2 and 3); tests/test_triangular_series.py:91 (4 teams: no such choice, refused).
+- **Depends on:** UPG-350.
+
+#### UPG-472 — The score sheet PDF had no logo, its big score overlapped the result, and a team logo broke it
+- **Status:** DONE
+- **Last verified:** 2026-11-24, uncommitted on `c5bc561` [T]
+- **Problem:** The owner, with a screenshot of M-02's sheet: "this pdf need to have the logo and proper structure so that will be easy to understand". The sheet had no logo, the big score ran into the Result line, the points-by-half columns repeated each team's name, and the players were one long list. A team with a logo made the sheet fail: the logo was handed to the PDF library as an ImageReader, which its Image doesn't take.
+- **Built:** services_score_sheet.py `render()`: the college's logo (static/snpsu-logo.jpg, its white margin cut off) on the left of the top line, the event, "Score sheet" and the match details on the right, a rule under it; the provisional note in a red box; the score in a box, each team's logo (or its initials in a circle) over its name and score, the winner's side shaded; the result, raided first and player of the match in a box; points by half with a team's name over its own 1st half, 2nd half and Total columns, the Total row bold; line-ups and players' points as one table per team, side by side; separate signature lines; a footer on every page with the match, the time printed (IST) and the page number; a match fits on one page, and the pool is said once (the stage already has it). `_logo()` returns PNG bytes (WebP logos converted).
+- **Evidence:** services_score_sheet.py:21 (`_logo`); services_score_sheet.py:117 (`render`); services_score_sheet.py:350 (`_college_logo`); tests/test_score_sheet_look.py:49 (the college logo, one page, "Pool A" once, the order a reader meets the parts, the footer, each team's players under its name); tests/test_score_sheet_look.py:76 (a team's logo on the sheet; an unreadable logo falls back to initials); the UPG-419 tests in tests/test_lineups_and_players.py still pass unchanged.
+- **Depends on:** UPG-419.
+
+#### UPG-471 — The time-out boxes took a row of their own and the full-screen score bar was big
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `c5bc561` [T]
+- **Problem:** The owner, with a screenshot of the time-out rows: "keep the time-outs beside the team, and more space can be used for others; in full screen the score and time need to be there permanently but a bit smaller, and the team scoring below that".
+- **Built:** templates/spoc/_pkl_panel.html: the team's name and its time-outs share one header (`pkl-col__head`), the boxes on the right; on a phone the label and "N left" go and the boxes are smaller so they fit on one line. static/css/live_match.css: in full screen the bar keeps both scores, the half, the clock and the time left, smaller (no halves line or logos), and the match buttons smaller, so the teams start right under it.
+- **Evidence:** tests/test_scorer_full_screen.py:21 (the time-outs inside each team's header); tests/test_scorer_full_screen.py:60 (in full screen the bar is under 160 px on a laptop and 260 px on a phone; the team's header under 60 px and 120 px).
+- **Depends on:** UPG-469, UPG-470.
+
+#### UPG-470 — The score, the clock and Pause/Resume/Half time scrolled away while scoring
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `c5bc561` [T]
+- **Problem:** The owner: "the main thing to score, I need the details to display for my reference: pause and resume the time, half time and all, and the score … make it one side or above me … only in that full screen option, so I can't move here and there and focus on only one full screen". The scoreboard was at the top of the page and the phase buttons below the how-to, so while tapping raids the scorer lost sight of both.
+- **Built:** templates/spoc/live_scorer.html:27: one top block, the score board, who won, the message line and the phase buttons (with an Undo last shown in full screen); the how-to moved below it. A **Full screen scoring** button (templates/spoc/live_scorer.html:29) makes the scorer's page cover the screen (and asks the browser for real full screen where it can), keeps the top block stuck at the top with bigger numbers, and hides the views line, the how-to, Type the final score, the score sheet link, All points and the site's menus. static/js/live_match.js:416 keeps it on for that device until **Exit full screen**. On a phone the team rows' buttons take the full width.
+- **Evidence:** tests/test_scorer_full_screen.py:21 (the block holds both scores, the clock, the message, Pause, Resume, Half time, Full time and Undo, above the how-to and the raids); tests/test_scorer_full_screen.py:60 (on a laptop and a phone: turned on, scrolled to the bottom, the score, the clock and Pause clock are still in the top half; nothing of the site over it; on after a reload; off again).
+- **Depends on:** UPG-351, UPG-466.
+
+#### UPG-469 — A team's time-outs were a line inside Calls
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `c5bc561` [T]
+- **Problem:** The owner, on the scorer's page: "that side display like first half 2 time and second 2 time, only need to click the box … like the time is taken, so 3 remaining, like that for both teams". A time-out was a button inside the folded Calls list, and how many were left wasn't in sight.
+- **Built:** templates/spoc/_pkl_timeouts.html, included beside each team's name (templates/spoc/_pkl_panel.html:104): Time-outs · 1st [ ][ ] · 2nd [ ][ ] · N left. A taken one is a ticked box; a free box of the half being played is a button (the same time-out call as in Calls: the clock stops, Resume clock starts it); the other half's boxes are dashed. `replay()` gives each half's count, `mat['timeouts_used']` (services_live_match.py:519), and `timeouts_per_half`.
+- **Evidence:** tests/test_quick_scoring.py:74 (two boxes to tap and 4 left; after one, a ticked box, one to tap and 3 left; the other team still 4).
+- **Depends on:** UPG-397.
+
+#### UPG-468 — The Step 3 list below the teams repeated the quick rows and confused the scorer
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `c5bc561` [T]
+- **Problem:** The owner, with a screenshot of the Step 3 list under the teams (the bonus buttons, Touch points, Bonus only, Empty raid, Tackled, Raider out of court, Raid time over): "not working, so remove that for now", and of the team rows: "use this".
+- **Built:** the Step 3 list is gone from templates/spoc/_pkl_panel.html (line 157 says where its buttons went). Raid time over +1 is in the defending team's row and Bonus tried, not given in the raiding team's; every row button keeps a short hint of what it scores (UPG-432). The step box says "Nobody? Tap Empty raid under" the raiding team.
+- **Evidence:** tests/test_quick_scoring.py:47 (no Step 3 list; each end button once, in its team's row); tests/test_lineups_and_players.py:348 (the hints, unchanged, now read from the rows).
+- **Depends on:** UPG-466.
+
+#### UPG-467 — The road to the final named teams before the league was over
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `c5bc561` [T]
+- **Problem:** The owner, with the tournament page's Road to the final on screen (Gandaberunda warriors and GAJA PADE shown in the semi-finals with half the league to play): "need not display until all matches are over like M16 … displaying it before can cause some issue". A team shown in a semi-final it may not reach confuses the teams and the audience on the big screen.
+- **Built:** `services_sports.bracket()` (services_sports.py:808) names a projected semi-final's teams only when `league_done()` (services_sports.py:862); until then each slot shows its label ("1st Pool A", "2nd Pool B", "Winner SF1"). templates/includes/bracket.html says "The teams go in when every league match is over." The SPOC's page, the fixtures page and the big screen all use it.
+- **Evidence:** tests/test_kabaddi_match_day.py:47 (after one result no team is named and the page's map doesn't show the winner's name; after the last league match the semi-finals are named). This test asserted the old rule (the leader named after one match) and was changed to the owner's new one.
+- **Depends on:** UPG-393.
+
+#### UPG-466 — Tackle and the other common scores were far below the players
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `c5bc561` [T]
+- **Problem:** The owner: "tackle point and all that stuff are not that quick … keep it side by each team, most required, and rest all keep there only". In PKL mode with line-ups the raid's end buttons came after both teams' columns (players out, substitutes, tools, cards), so every raid meant scrolling.
+- **Built:** a quick row under each team's players in templates/spoc/_pkl_panel.html:110: the raiding team's Touch points (counts the tapped defenders), + Bonus, Bonus only +1 (when live) and Empty raid; the defending team's Tackled +1 (Super tackle +2) and Raider out of court +1; Technical +1 for each. They use the same `data-raid` and `data-call` handling; static/js/live_match.js updates every Touch points button. The list below the teams went in UPG-468.
+- **Evidence:** tests/test_quick_scoring.py:47 (each row holds its team's buttons); tests/test_quick_scoring.py:66 (in the browser: a touch with the bonus from the raiding team's row, then a tackle from the defending team's row, the tackler named).
+- **Depends on:** UPG-420, UPG-432.
+
+#### UPG-465 — The bonus was a tick box, lost when the panel redrew
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `c5bc561` [T]
+- **Problem:** The owner: "need not check box, that need to be like button for bonus, so it will be easy to score". The bonus was a small tick box; ticked before the raider was tapped, the panel redrew and the tick was lost.
+- **Built:** templates/spoc/_pkl_bonus.html: + Bonus and Bonus tried, not given as two buttons (aria-pressed), disabled when the bonus line isn't live (under 6 defenders). static/js/live_match.js:414 keeps the choice across a redraw until the raid is saved, and one turns the other off. The tie-breaker's bonus tick stays.
+- **Evidence:** tests/test_quick_scoring.py:47 (no tick boxes; both buttons); tests/test_quick_scoring.py:66 (+ Bonus tapped before the raider stays pressed after the redraw, the raid saves touch +1 and bonus +1, then the bonus is cleared). tests/test_more_kabaddi_calls.py:359 taps the button instead of ticking the box.
+- **Depends on:** UPG-397, UPG-451.
+
+#### UPG-464 — The 30-second raid clock couldn't be turned off
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `c5bc561` [T]
+- **Problem:** The owner: "keep a toggle button for the timer, on or not, for that 30 sec raider timer". A scorer who doesn't time raids had the clock start on every raider tap and Space taken by it.
+- **Built:** `live.raid_clock()` takes off and on (services_live_match.py:765): off stores `raid_clock_off` and drops the running clock; the raider tap doesn't start it, start is refused, `_raid_state()` gives the boards no clock, and `state()` says `raid_clock_on` (services_live_match.py:1600). templates/spoc/_raid_clock.html shows "Raid clock off · Turn the 30 s clock on", or the clock with "Clock on · turn off"; with the box gone, Space does nothing. Saved per match, so every scorer's device and the boards follow it.
+- **Evidence:** tests/test_quick_scoring.py:23 (off: no clock in the state, none started by the raider, start refused; on again, start works); tests/test_quick_scoring.py:66 (the switch in the browser; Space sends nothing after).
+- **Depends on:** UPG-413.
+
+#### UPG-463 — A scorer who couldn't keep up had no way to give the real score
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `26f7db6` [T]
+- **Problem:** The owner, on match day: the raids came too fast to score one by one, so the public pages and the big screen showed a wrong score, and there was no way to give the real final score and finish the match from the scorer's page.
+- **Built:** `services_live_match.final_score()` (services_live_match.py:1336) and the route `POST /tournament/<id>/match/<match>/final` (routes_sports.py:550); a Type the final score box on templates/spoc/live_scorer.html (two numbers, an optional winner for a level score, Enter). The result goes on the fixtures through `services_sports.record_result()`; the live document gets `final` (which `score()` shows as each side's total), full time and the result. A finished match is corrected the same way; `_reopen()` drops `final`.
+- **Evidence:** tests/test_final_score.py:11 (31–28 ends the match, the home team wins, the big screen says "won by 3 points (31–28)", the public state shows 31 and 28; corrected to 30–32; a wrong number and a visitor change nothing).
+- **Depends on:** UPG-351, UPG-456.
+
+#### UPG-462 — One event with odd fields hid the home page's Watch live box
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `11b3d30` [T]
+- **Problem:** Found in the full test run after UPG-459: the 4 tests in tests/test_watch_live.py passed alone and failed in the full run, the home page logging "Watch live list failed: 'bool' object has no attribute 'get'". `services_live_match.watchable()` read every listed event's `tournament`, its `matches` and `details` as records; one event holding a true/false there raised, and the guard in `app.home()` then showed no box at all. On the live site one such event would hide Watch live for everyone.
+- **Built:** `watchable()` (services_live_match.py:1702) skips an event that isn't a record or has no id, reads `tournament` only when it is a record and `matches` only when it is a list (non-record matches dropped), and `details` only when it is a record.
+- **Evidence:** tests/test_watch_live.py:134 (five odd events beside a real tournament: the real one listed, the one with odd details labelled by its title, the rest skipped).
+- **Depends on:** UPG-457.
+
+#### UPG-461 — The SPOC fixed jersey numbers one team at a time
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `49cc3ae` [T]
+- **Problem:** The owner, on match day: the teams had entered their jersey numbers (different ones, as the form required), and the SPOC needed to set the real ones. The only way was Coordinator → Registrations → each team → Edit, one team at a time, and a line-up already saved for a match kept the old numbers.
+- **Built:** `services_jerseys.sheet()` / `save()` (services_jerseys.py:34, :66) and the route `/tournament/<id>/jerseys` (routes_sports.py:519, `edit_event` or `manage_registrations`), template `templates/spoc/jerseys.html`, linked from the tournament page's header and its Teams card. Every team in the fixtures' order (else the confirmed registrations), each player's number in a box sized for a phone, a shared number marked; one Save. All or nothing when a number isn't 0 to 999. Each team's changes go through `services_registration_edit.apply()` with the new `only` option (services_registration_edit.py:199, :218, :255), so the registration, its members, form answers and responses change as on the Edit page and the lead gets the same portal notice. `services_live_match.refresh_jerseys()` (services_live_match.py:1469) drops the squads' cache and gives the saved line-ups of matches not yet at full time the new numbers.
+- **Evidence:** tests/test_jersey_numbers.py:45 (8 teams on the page; three numbers changed; the registration, `live.jerseys` and the saved line-up show them; the shared number noted and marked), :79 (1000 saves nothing and is shown; nothing changed is said; a finished match keeps its numbers), :101 (a student gets 403).
+- **Depends on:** UPG-405, UPG-417, UPG-225.
+
+#### UPG-460 — Two players of a team couldn't share a jersey number
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `49cc3ae` [T]
+- **Problem:** `routes_forms.jersey_problem()` refused a registration where two players gave the same number, and the Edit page's `_jersey_twice()` refused the change (UPG-405). The owner: the same number can be used.
+- **Built:** `jersey_problem()` (routes_forms.py:353) checks only that every player has a number. `_jersey_twice()` (services_registration_edit.py:351) returns notes instead of errors; `message()` adds "Note: The lead and Mate 1 both wear 9." The guide no longer says "no two the same" (and says 0 to 999, not 0 to 99).
+- **Evidence:** tests/test_jersey_numbers.py:19 (three players register as 7); tests/test_sports_team_details.py (the old refusal cases replaced by the new rule: the edit saves 9 twice with the note; `jersey_problem` returns '' for a shared number and still asks for a missing one).
+- **Depends on:** UPG-405.
+
+#### UPG-459 — Match numbers can't follow a printed sheet that alternates the pools
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `00a64c4` [T]
+- **Problem:** The owner's printed Sapthagiri Pro Kabaddi Premier League sheet (Season 1) has 16 matches: the pools' matches alternate (Match 01 a Pool B match, Match 02 Pool A, …), then the inter-pool round A1 v B1 … A4 v B4 as 13 to 16. `services_sports._pooled()` numbers Pool A's six first, then Pool B's six, then the inter-pool four. Uploading the sheet (UPG-391) sets each match number's two teams, but not its pool, so putting a Pool B pair on a Pool A match number would put it in the wrong table. The pairs are the same; only the numbers and order differ from the paper.
+- **What to build:** Either the upload also moves a match to the pool its teams are in (and refuses a pair from two pools outside the inter-pool round), or a "Pools alternate" choice when generating.
+- **Acceptance criteria:**
+  1. The owner's sheet uploaded on 8 teams in the sheet's pools gives Match 01 to 16 as printed, each in the right pool table.
+- **Depends on:** UPG-381, UPG-391.
+- **Built:** `services_sports.apply_schedule()` (services_sports.py:1046-1060) sets a league match's pool from its two teams' pools (even when the teams are unchanged, so the same sheet uploaded again fixes the labels), refuses a pair from two pools on a pool match and two same-pool teams on an inter-pool match (all or nothing, as before); with a single leg, `_pool_rounds()` (services_sports.py:1073) renumbers each pool's rounds in match-number order. Standings were never affected: they group by the team's pool. The owner's sheet types "POLE A" on Match 01 and "POLE B" on Match 02 but those teams are in B and A: the teams decide, so Match 01 shows Pool B.
+- **Evidence:** tests/test_sheet_pools.py:41 (the owner's 16-row sheet: B1, A1, A1, B1, A2, B2 … and the inter-pool four; "M-01 · Pool B" on the fixtures page; the `?pool=A` filter), :61 (the same sheet again with the teams already set), :75 (both refusals, nothing changed).
+
+#### UPG-457 — No way to watch live scoring from the home page; the big screen overflows a phone
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `50b2f63` [R] (tests run)
+- **Problem:** The owner asked on 23 Nov 2026 for a live scoring button near the top of the home page, a Men / Women choice, and a public live view that works on a phone. On a 390 px phone the big screen's header ran off the right edge (the QR, "Scan for live scores", Full screen) and the Up next logos wrapped badly.
+- **What was built:** `services_live_match.watchable()` lists the listed tournaments with fixtures and a match still to play, live ones first (only this fixture sheet's matches count as live); each is named by its gender category when that is unique, else by its title. The home page's hero starts with a Watch live box: "Live now" with a red dot (or "Live scoring"), the drop-down (one tournament: its name only) and a Watch live scoring button (44 px high, full width on a phone). `/tournament/watch?event=…` sends it to that tournament's big screen; anything but an id goes home. On a phone (≤ 640 px) the big screen's header wraps, the QR and Full screen are hidden, the Up next logos are hidden, and the boards are sized down.
+- **Evidence:** `services_live_match.py:1668,1683`; `routes_sports.py:793`; `app.py:800`; `templates/index.html:166,396`; `static/css/tournament_screen.css:120`.
+- **Acceptance criteria:**
+  1. The box offers both tournaments, named Men and Women (the titles when two share a gender), and leads to the big screen; nothing but an id gets through. ✅ `tests/test_watch_live.py::test_the_home_page_offers_men_and_women_to_watch_and_leads_to_the_big_screen`.
+  2. A live match comes first and says live. ✅ `tests/test_watch_live.py::test_a_live_match_comes_first_and_says_live`.
+  3. No fixtures, or a finished season: not in the box; one tournament is a single button. ✅ `tests/test_watch_live.py::test_one_tournament_is_a_single_button_and_none_or_a_finished_season_shows_no_box`.
+  4. On a 390 px phone the box is in the first screen, and the big screen has nothing past the right edge, the QR hidden, the live score shown. ✅ `tests/test_watch_live.py::test_the_box_is_at_the_top_of_a_phone_and_the_big_screen_fits_a_phone`.
+- **Depends on:** UPG-392, UPG-434.
+
+#### UPG-456 — Who won isn't said after full time
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `1ce01e6` [R] (tests run)
+- **Problem:** The owner asked on 23 Nov 2026: "after second half over … it need to display then won this team … in public page, and wherever required". The pages showed only the score and "Full time".
+- **What was built:** `services_sports.result_text()` words a played match: "X won by N points (a–b)", "Match tied a–b", the tie-breaker's words with the full-time score, "X won by walkover" (goals and "drawn" for other sports). The live state carries `result_text`; the public match page and the scorer's page show it under the score (the open page fills it in from the state, no reload). The finished match's board stays on the big screen for `RESULT_SHOW_SECONDS` (10 minutes) with FULL TIME and who won, unless another match is live; after that the Last result card says it. Each played match on the fixtures page says it (the `match_result` filter). The existing big-screen test (`tests/test_kabaddi_match_day.py::test_the_big_screen_follows_the_live_match_with_tables_and_leaders`) checked the board went at once; it now checks the board stays with FULL TIME, then makes its same checks (no board, the Last result, Up next) after the 10 minutes. Nothing taken out of it.
+- **Evidence:** `services_sports.py:329`; `services_live_match.py:97,1518,1538,1655`; `routes_sports.py:856,889`; `templates/public/live_match.html:55`; `templates/spoc/live_scorer.html:45`; `static/js/live_match.js:122`; `templates/public/_screen_body.html:20,44,85`; `templates/includes/tournament.html:94`.
+- **Acceptance criteria:**
+  1. The words for a win, a tie, a draw, a walkover and a tie-breaker. ✅ `tests/test_match_result.py::test_the_words_for_each_kind_of_result`.
+  2. The public match page, the scorer's page and the fixtures say who won at full time, not before. ✅ `tests/test_match_result.py::test_at_full_time_the_public_page_and_the_scorer_say_who_won`.
+  3. The open public page shows it when full time is tapped. ✅ `tests/test_match_result.py::test_the_open_public_page_shows_who_won_when_full_time_is_tapped`.
+  4. The big screen keeps the board with FULL TIME and who won for 10 minutes, then the Last result card says it. ✅ `tests/test_match_result.py::test_the_big_screen_keeps_the_finished_match_up_with_who_won_then_the_last_result`.
+  5. A live match takes the screen from one just finished. ✅ `tests/test_match_result.py::test_a_live_match_takes_the_screen_from_one_just_finished`.
+- **Depends on:** UPG-392, UPG-397.
+
+#### UPG-453 — The public feed says "tackle by"
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `1ce01e6` [R] (tests run)
+- **Problem:** The owner asked for "caught by this person" on the public page on 23 Nov 2026.
+- **What was built:** The public feed says "caught by"; the scorer's step box asks for "the ones who caught him (the first one tapped made the catch)". The existing assertion at `tests/test_lineups_and_players.py:487` was changed to the owner's wording, nothing else in it.
+- **Evidence:** `services_live_match.py:926`.
+- **Acceptance criteria:**
+  1. "caught by #1 Bharat +1". ✅ `tests/test_lineups_and_players.py::test_the_match_page_says_who_is_raiding_and_each_raid_by_jersey`; with assists ✅ `tests/test_more_kabaddi_calls.py::test_every_defender_in_a_tackle_is_saved_and_the_feed_says_caught_by`.
+- **Depends on:** UPG-397, UPG-417.
+
+#### UPG-452 — A bonus tried and not given isn't recorded
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `1ce01e6` [R] (tests run)
+- **Problem:** From the owner's list on 23 Nov 2026.
+- **What was built:** A "He tried the bonus, not given" tick on the raid (`bonus_missed`), live only with the bonus line; refused with the bonus ticked too. The texts add ", bonus not given"; no point.
+- **Evidence:** `services_live_match.py:604`; `routes_sports.py:599`; `templates/spoc/_pkl_panel.html:143,195`; `static/js/live_match.js:680`.
+- **Acceptance criteria:**
+  1. Said in the texts, no point; refused with the bonus and under six defenders. ✅ `tests/test_more_kabaddi_calls.py::test_a_bonus_tried_and_not_given_is_said_and_scores_nothing`.
+- **Depends on:** UPG-397, UPG-417.
+
+#### UPG-451 — No lobby call
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `1ce01e6` [R] (tests run)
+- **Problem:** From the owner's list on 23 Nov 2026: a player in the lobby before a struggle could only be entered as out of bounds.
+- **What was built:** Out of bounds with `where='lobby'`: the same out and +1 to the other team, said as "Lobby · #3 Ganesh (Vajra) went into the lobby before a struggle: out". A Lobby tool in each team's column; without line-ups a button under Calls.
+- **Evidence:** `services_live_match.py:679`; `templates/spoc/_pkl_panel.html:131`.
+- **Acceptance criteria:**
+  1. Out, +1 to the other team, the lobby text; plain out of bounds unchanged. ✅ `tests/test_more_kabaddi_calls.py::test_a_player_in_the_lobby_is_out_and_the_other_team_gets_a_point`.
+  2. Without line-ups. ✅ `test_without_line_ups_the_lobby_is_a_call_for_the_team`.
+- **Depends on:** UPG-397, UPG-417.
+
+#### UPG-450 — A technical point doesn't say why
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `1ce01e6` [R] (tests run)
+- **Problem:** From the owner's list on 23 Nov 2026.
+- **What was built:** An optional `reason` from `TECH_REASONS`; under Calls each team has one button per reason (no drop-down: the scorer's panel has none, UPG-420). The text adds it: "Technical point +1 · Vajra · coach or official on the court".
+- **Evidence:** `services_live_match.py:107`; `templates/spoc/_pkl_panel.html:234`.
+- **Acceptance criteria:**
+  1. The reason in the text; without one as before; a wrong one refused. ✅ `tests/test_more_kabaddi_calls.py::test_a_technical_point_can_say_why`.
+  2. By tap in the browser. ✅ `test_the_scorer_taps_cards_the_lobby_an_injury_and_a_reason_in_the_browser`.
+- **Depends on:** UPG-397, UPG-417.
+
+#### UPG-449 — No injury break or official time-out
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `1ce01e6` [R] (tests run)
+- **Problem:** From the owner's list on 23 Nov 2026: only a team's time-out stopped the clock, and it used one of the team's two.
+- **What was built:** A `stoppage` call with reason `injury` (a team and, by tap, the player) or `official` (no team). It stops the clock and the raid clock and uses no time-out. While the clock is stopped after it, `state['stopped_for']` says why ("Injury break · #7 Arjun (Garuda Sena)", "Official time-out", or "Time-out · Vajra" for a team's); the public page and the big screen show it; Resume clears it.
+- **Evidence:** `services_live_match.py:105` (`STOPPAGES`); `services_live_match.py:650`; `services_live_match.py:947` (`stop_text`); `services_live_match.py:1535` (`_stopped_for`); `templates/spoc/_pkl_panel.html:251`; `templates/public/live_match.html:61`; `templates/public/_screen_body.html:42`; `static/js/live_match.js:118`.
+- **Acceptance criteria:**
+  1. The clock stops, no time-out used, the reason on the public page and the big screen, gone on Resume; official and team time-outs say theirs; a wrong reason refused. ✅ `tests/test_more_kabaddi_calls.py::test_an_injury_break_stops_the_clock_without_a_time_out_and_the_boards_say_why`.
+  2. By tap in the browser. ✅ `test_the_scorer_taps_cards_the_lobby_an_injury_and_a_reason_in_the_browser`.
+- **Depends on:** UPG-397, UPG-417.
+
+#### UPG-448 — Only one defender is saved for a tackle
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `1ce01e6` [R] (tests run)
+- **Problem:** From the owner on 23 Nov 2026: when two or more defenders catch the raider, only one was saved, and only when one was tapped.
+- **What was built:** A tackled raid keeps every defender tapped who is on the mat: the first tapped (or the named tackler) is `tackler` and gets the point; the others are `assists`, kept on the event and its log line. The texts read "caught by #1 Bharat with #3 Chetan". The player profile counts "Tackle assists" (career and each event).
+- **Evidence:** `services_live_match.py:614`; `services_live_match.py:939` (`_caught_by`); `services_players.py:127,134`; `templates/public/player_profile.html:19`.
+- **Acceptance criteria:**
+  1. Every defender saved, the point to the first, the feed and recent text name all. ✅ `tests/test_more_kabaddi_calls.py::test_every_defender_in_a_tackle_is_saved_and_the_feed_says_caught_by`.
+  2. The profile counts tackle assists. ✅ `test_the_profile_counts_tackle_assists`; the per-event stats test now expects `assists` too (`tests/test_lineups_and_players.py`).
+- **Depends on:** UPG-397, UPG-417.
+
+#### UPG-447 — Kabaddi cards: green, yellow, red
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `1ce01e6` [R] (tests run)
+- **Problem:** From the owner's Kabaddi scoring list on 23 Nov 2026: cards were not recorded at all.
+- **What was built:** A `card` call (`services_live_match.CARDS`). Green is a warning only. Yellow takes the player off the mat (or off the out list) for `YELLOW_SECONDS` = 120 of match time, counted across half time and stopped while the clock is stopped; then he comes back where he was (on the mat if there is room, else at the end of the out list). Red takes him off for the rest of the match; a red after a yellow upgrades it. A carded player can't be revived, substituted or brought back by an all out. A card gives no point by itself. With line-ups the scorer taps Green/Yellow/Red card in the team's column, then the player (out players too); without line-ups a card button per team under Calls with an optional player, recorded as text. The scorer's column and the public mat boxes (page and big screen) list "Off · card" with the time left or "Red card". Fixed along the way: at the start of the 2nd half the clock is reset before the mat is worked out.
+- **Evidence:** `services_live_match.py:101` (`CARDS`, `YELLOW_SECONDS`); `services_live_match.py:327` (`release`); `services_live_match.py:473` (the card in `replay`); `services_live_match.py:656` (checks in `add_event`); `services_live_match.py:526` (`_cards_running`); `services_live_match.py:1217`; `templates/spoc/_pkl_panel.html:117,239`; `static/js/live_match.js:608` (tap a player in card mode), `static/js/live_match.js:219` (`matBoxes`); `templates/includes/live_mat_boxes.html:20`; `static/css/live_match.css`, `static/css/tournament_screen.css`.
+- **Acceptance criteria:**
+  1. Yellow: off for 2 minutes of play, the public page shows the time left, a stopped clock stops it, then back on. ✅ `tests/test_more_kabaddi_calls.py::test_a_yellow_card_takes_the_player_off_for_two_minutes_of_play`.
+  2. A yellow late in the 1st half ends in the 2nd. ✅ `test_a_yellow_card_late_in_the_first_half_ends_in_the_second`.
+  3. Red: off for the match, not substituted or revived; a red after a yellow. ✅ `test_a_red_card_is_off_for_the_match_and_a_red_after_a_yellow_too`.
+  4. Green: text only; a wrong card or a player not of the seven is refused; an out player can be carded. ✅ `test_a_green_card_is_a_warning_and_a_card_names_a_player_of_the_seven`.
+  5. Without line-ups a card is text. ✅ `test_without_line_ups_a_card_is_recorded_as_text`.
+  6. By tap in the browser. ✅ `test_the_scorer_taps_cards_the_lobby_an_injury_and_a_reason_in_the_browser`.
+- **Depends on:** UPG-397, UPG-417.
+
+#### UPG-444 — On a laptop or hall screen the match page jumps to the player search
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `f6cea5a` [R] (tests run)
+- **Problem:** Found checking the public match page in the local demo on 23 Nov 2026, for the owner's "the public page will be displayed on the screen, so it needs to be the best". On a computer with a mouse, `static/js/global.js:261-268` focuses the first empty input on the page; on the match page (and the fixtures page and a player's profile) that is the compact "Find a player" box at the bottom, so the page opened scrolled to the bottom, away from the score.
+- **What was built:** The compact player search (`templates/includes/players.html:9`) is marked `data-no-autofocus`; the page opens at the score. The /players page keeps its focus. The SPOC's new match-dates form is marked too.
+- **Evidence:** `templates/includes/players.html:9`; `templates/spoc/tournament.html` (`schedule/all` form).
+- **Acceptance criteria:**
+  1. On a 1366 × 768 screen with a mouse the match page opens at the top, the search box not focused. `tests/test_match_day_scoring.py::test_the_match_page_opens_at_the_score_not_the_player_search` (fails without the change).
+- **Depends on:** UPG-424.
+
+#### UPG-443 — After the fixture sheet, a match's date is set one match at a time
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `f6cea5a` [R] (tests run)
+- **Problem:** From the owner on 23 Nov 2026: "after uploading the excel sheet no date is mentioned, so allow the SPOC to add the match date in front of M1 and so on, so the public know when which match is". The sheet can carry dates, but once uploaded the SPOC could only change them one match at a time ("Edit Match Schedule & Venue" under each match), and the public fixtures showed the raw `2026-11-28`.
+- **What was built:** On the SPOC's tournament page, **Match dates, times and venues**: one table, a row per match (M-01, its stage, its teams) with a date, time and venue box, and one **Save all dates**. It opens by itself while any match has no date and says how many. A date typed as 28/11/2026 is kept as 2026-11-28; a wrong date changes nothing and names the match; a match not sent stays as it was. The public fixtures and the match page show "Sat 28 Nov · 4:30 PM · Court 1".
+- **Evidence:** `services_sports.py:866` (`when`), `:883` (`update_schedules`); `routes_sports.py:191` (`schedule_all`, `POST /tournament/<id>/schedule/all`), `:846-851` (`match_when` filter); `templates/spoc/tournament.html` (`data-match-dates`); `templates/includes/tournament.html:79-80` (the readable date in a `<time datetime="2026-11-28 15:30">`, so the exact date stays in the page); `templates/public/live_match.html:14`.
+- **Acceptance criteria:**
+  1. The table lists every match and how many have no date; one Save sets several matches' dates, times and venues; other matches stay; a wrong date changes nothing; only the SPOC can. `tests/test_match_day_scoring.py::test_the_spoc_sets_every_matchs_date_in_one_table`.
+  2. The public fixtures show the date as people read it. Same test, and `test_a_matchs_date_reads_like_a_person_wrote_it` (7 cases).
+- **Depends on:** UPG-385, UPG-391.
+
+#### UPG-442 — A team without a logo shows nothing in its place, and long names break mid-word
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `f6cea5a` [R] (tests run)
+- **Problem:** From the owner on 23 Nov 2026: "the team name and logo need to be proper". A team without a logo left a gap on the match page and the big screen, and `overflow-wrap: anywhere` broke a long team name in the middle of a word.
+- **What was built:** No logo: the team's initials in a round badge (the match page, the big screen, the team drop-downs and the toss). Names wrap between words (`overflow-wrap: break-word`), with the whole name on hover on the match page.
+- **Evidence:** `templates/public/live_match.html` (`initials` macro, `data-team-initials`); `templates/public/_screen_body.html` (`tv-board__initials`); `static/css/live_match.css` (`.live-board__initials`, `.live-board__name`); `static/css/tournament_screen.css` (`.tv-board__initials`, `.tv-board__name`).
+- **Acceptance criteria:**
+  1. A team without a logo shows its initials and its whole name; names wrap between words. `tests/test_match_day_scoring.py::test_a_team_without_a_logo_shows_its_initials_and_its_whole_name`.
+- **Depends on:** UPG-386.
+
+#### UPG-441 — The public can't see a team's players
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `f6cea5a` [R] (tests run)
+- **Problem:** From the owner on 23 Nov 2026: "keep a team details drop down button to each team, like role and all the possible stuff, age and so on". The match page showed only the line-ups' names.
+- **What was built:** On the public match page, **The teams**: a drop-down per team (logo or initials, name, how many players, "Team details"). Open, it lists each player: jersey number, name (linked to the profile), jersey name, Captain for the lead, position and age; and a count per position (Raider · 3, Defender (corner) · 2 …). Never the date of birth, email, phone or USN.
+- **Evidence:** `services_live_match.py:1289` (`roster`, kept a minute); `routes_sports.py:683-692` (`live_board`, `teams`); `templates/public/live_match.html` (`data-team-details`); `static/css/live_match.css` (`.team-details`).
+- **Acceptance criteria:**
+  1. Each team has a drop-down with every player's jersey, jersey name, Captain, position and age, and the positions counted; no contact details or date of birth on the page. `tests/test_match_day_scoring.py::test_each_team_has_a_drop_down_of_its_players_without_their_contacts`.
+- **Depends on:** UPG-423, UPG-424, UPG-427.
+
+#### UPG-440 — The public match page counts every visit, not each person
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `f6cea5a` [R] (tests run)
+- **Problem:** From the owner on 23 Nov 2026: "the live watch count never goes down … I have entered 1 time, the count should be 1, then if closed and opened again also the count is 1 only". The public page and the big screen showed views (UPG-433, UPG-435), which go up each time the same phone opens the page.
+- **What was built:** The public match page shows "LIVE 👁 2 watching": each phone or computer once (the devices of UPG-433), short like a streaming app, never going down; it updates with each refresh of the score. The big screen's count is the devices too. The scorer's page still shows views and devices.
+- **Evidence:** `services_live_match.py:1454` (`public_state`, `watching`); `routes_sports.py:701` (`live_board`), `:891` (`_screen`); `templates/public/live_match.html` (`data-watch-count`); `templates/public/_screen_watch.html`; `static/js/live_match.js` (`render`, `[data-watch-count]`).
+- **Acceptance criteria:**
+  1. One phone opening the page three times is "1 watching"; a second phone makes it 2; the state the page polls says the same. `tests/test_match_day_scoring.py::test_the_public_page_counts_each_phone_once_and_never_less`; `tests/test_match_views.py::test_every_visit_adds_a_view_and_each_browser_one_device` (updated to the public's one number; the scorer's views and devices still checked).
+  2. The big screen counts two phones as 2, however often they open the match, and goes up by itself. `tests/test_match_views.py::test_the_big_screen_shows_how_many_watch_the_live_match_instead_of_the_qr`, `test_the_big_screen_count_goes_up_by_itself`.
+- **Depends on:** UPG-433, UPG-435.
+
+#### UPG-439 — The scorer can't set the half's or the break's minutes
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `f6cea5a` [R] (tests run)
+- **Problem:** From the owner on 23 Nov 2026: "the half match is sometimes 15 and the break time also varies, so let them enter it manually and start the match". The half's length came from the tournament and the break wasn't kept at all.
+- **What was built:** Before the start (and again at half time) the scorer's page has **Match timings**: each half 1 to 60 minutes, the break 0 to 30, saved with one button. Under the match clock, the scorer's page, the public page and the big screen show "14:00 left" (ticking), "Time up" when the half's time is over, and at half time "Break · 01:50 left".
+- **Evidence:** `services_live_match.py:44-45` (`DEFAULT_BREAK_MINUTES`, `HALF_MINUTES_RANGE`), `:703` (`set_timings`), `:743` (`_break_left`), `:1369-1371` (`left`, `time_up`, `break_left`); `routes_sports.py:610` (`op == 'timings'`); `templates/spoc/_before_start.html`; `templates/includes/live_clock_left.html`; `templates/public/_screen_body.html` (`data-screen-left`); `static/js/live_match.js` (`Clock`); `static/js/tournament_screen.js` (`tick`).
+- **Acceptance criteria:**
+  1. Timings out of range or not a number are refused; saved before the start and at half time, not during a half. `tests/test_match_day_scoring.py::test_the_scorer_sets_the_halves_and_the_break_and_the_boards_show_the_time_left`.
+  2. The boards show the time left, Time up, and the break's countdown. Same test, and `test_the_big_screen_shows_the_time_left_and_the_raid_clock`.
+- **Depends on:** UPG-351.
+
+#### UPG-438 — There's no toss before the start
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `f6cea5a` [R] (tests run)
+- **Problem:** From the owner on 23 Nov 2026: "before the match start the scorer will select the toss and the choice … the toss need to be displayed like an animation … this team won the toss for a couple of seconds, then what they chose". Who raids first was a plain select.
+- **What was built:** On the scorer's page, **Before the start → 1. The toss**: tap the team that won and what it chose (To raid first, or The court), then Save. In PKL mode it sets who raids first (the winner if it chose to raid, else the other team); the "Who raids first" select stays, marked "set by the toss". Only before the start. The public page shows "🪙 X won the toss and chose …" until the start. Phones opening the match page and the big screen in the 10 minutes after the toss play it once each: a coin flips with both teams' logos (initials without one), the winner's logo with "won the toss", then "and chose to raid first"; a tap closes it.
+- **Evidence:** `services_live_match.py:48` (`TOSS_CHOICES`), `:96` (`TOSS_FRESH_SECONDS`), `:686` (`set_toss`), `:724` (`_toss_state`), `:1482` (`toss_show`), `live_matches` (the newest toss); `routes_sports.py:607` (`op == 'toss'`), `:894-897` (`_screen`); `templates/spoc/_before_start.html`; `templates/spoc/_pkl_panel.html`; `templates/public/live_match.html` (`data-toss-line`, `data-logo-home`); `templates/public/_screen_body.html` (`template[data-screen-toss]`); `static/js/live_match.js` (`playToss`, `tossOnce`); `static/js/tournament_screen.js` (`tossShow`); `static/css/live_match.css` (`.toss-show`).
+- **Acceptance criteria:**
+  1. The toss sets who raids first (raid: the winner; court: the other team); wrong taps say what to do; refused after the start; the public page shows it until the start. `tests/test_match_day_scoring.py::test_the_toss_sets_who_raids_first_and_is_only_before_the_start`.
+  2. In a browser the toss plays: coin, "won the toss", what they chose; a tap closes it; not again on the same phone. `test_the_toss_plays_once_on_the_public_page`.
+  3. The big screen gets a toss made in the last 10 minutes, not an older one. `test_the_big_screen_plays_a_toss_just_made`.
+- **Depends on:** UPG-397.
+
+#### UPG-437 — The SPOC's registration details hide the players' jersey, DOB and position
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `f6cea5a` [R] (tests run)
+- **Problem:** From the owner on 23 Nov 2026, with a screenshot of a team's details: "the name on jersey … date of birth and all … in the details it was not visible". The lead's jersey answers showed as "lead_jersey (no longer on the form)", the team logo as its address, and the members' jersey, date of birth and position not at all (`services_export.py`, `FormDetails.of`).
+- **What was built:** The details panel and the export show, for the lead and each member, the jersey number, jersey name, date of birth with the age ("2004-05-06 (age 22)") and position, from the player's row or the form's lead answers. The team logo shows as a picture (only a site or web address becomes one; anything else stays as typed).
+- **Evidence:** `services_export.py:185-187` (`SPORTS_PARTS`, `SPORTS_ANSWERS`), `:192` (`_age`), `:202` (`_sports_rows`), `:217` (`_lead_row`), `:292`, `:308`; `templates/coordinator/_details.html` (`data-detail-logo`).
+- **Acceptance criteria:**
+  1. The lead's and members' jersey, jersey name, DOB with the age and position show; nothing is "no longer on the form"; the logo is a picture, and a non-address logo isn't. `tests/test_match_day_scoring.py::test_the_spoc_sees_each_players_jersey_dob_and_age_and_the_logo`.
+  2. The panel draws the logo as a picture. `test_the_details_panel_shows_the_logo_as_a_picture`.
+- **Depends on:** UPG-405, UPG-423, UPG-427.
+
+#### UPG-436 — The big screen and the match page say who raids twice
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `f6cea5a` [R] (tests run)
+- **Problem:** Found in the owner's photo of the big screen on 22 Nov 2026: "Garuda Sena to raid · On the mat 5–6" and, under it, "Garuda Sena to raid" again. The mat line starts with who raids, and the boxes' raiding line said it too while no raider was tapped.
+- **What was built:** The boxes' line shows only once a raider is tapped ("Raiding now #7 Arjun", with Do-or-die); until then the mat line alone says who raids. The page's script draws it the same way.
+- **Evidence:** `templates/includes/live_mat_boxes.html:6-7`; `static/js/live_match.js` (`matBoxes`).
+- **Acceptance criteria:**
+  1. No raider tapped: "to raid" once on the match page and the big screen, no raiding line; tapped: "Raiding now #7 Arjun". `tests/test_match_day_scoring.py::test_who_raids_is_said_once_until_the_raider_is_tapped`.
+- **Depends on:** UPG-421.
+
+#### UPG-413 — PKL mode has no 30-second raid clock
+- **Status:** DONE
+- **Last verified:** 2026-11-23, uncommitted on `f6cea5a` [R] (tests run)
+- **Problem:** From the owner's review on 22 Nov 2026 of PKL mode against the PKL rulebook, and on 23 Nov: "the watch need to work like the stop watch … by a key it will directly push and push … the raid time whenever the raider goes, 30 sec, and that also need to be added: in 12 sec he's back … do or die and all the stuff need to work properly; scoring is the important part". PKL mode kept the half's clock only.
+- **What was built:** A raid clock on the scorer's page: **Space** (or its button) when the raider goes, Space again when the raider is back; tapping the raider starts it too. It counts down from 30 s, turns red and vibrates at 0 with "If the raider isn't back, tap Raid time over". The raid saves its seconds: raid by raid shows "· back in 12 s" (touch, bonus, empty) or "· 8 s" (tackled, out), kept beside the raid's text, not in it. **Raid time over** is a new ending: the raider out, +1 to the defence (an extra), the turn passes and do-or-die counts start again, as for a line out. The public page and the big screen show "Raid · 23 s" while it runs. Cleared at the next raid, a time-out, pause, half time and full time. Space never types into a box or presses the focused button. The rule (30 seconds; over time is the raider out, +1 to the defence) could not be checked online that day (the web search failed): confirm it against the official PKL rulebook.
+- **Evidence:** `services_live_match.py:93-95` (`RAID_OUTCOMES`, `RAID_SECONDS`), `:407-408` (`replay`, `time_over`), `:539` (`ev['secs']`), `:627` (`raiding_now` starts it), `:637-682` (`_start_raid`, `raid_running`, `raid_seconds`, `raid_clock`, `_raid_state`), `:759` (`secs_text`); `routes_sports.py:605` (`op == 'raid_clock'`); `templates/spoc/_raid_clock.html`; `templates/spoc/_pkl_panel.html` (Raid time over); `templates/includes/live_clock_left.html`; `templates/public/_screen_body.html` (`data-screen-raid`); `static/js/live_match.js` (`raidTick`, `raidToggle`, Space); `static/js/tournament_screen.js` (`tick`).
+- **Acceptance criteria:**
+  1. Start, 12 s, stop: the raid saves 12 and shows "back in 12 s"; tapping the raider starts it; a raid without the clock has no seconds; half time clears it; refused outside a half. `tests/test_match_day_scoring.py::test_the_raid_clock_saves_how_long_each_raid_took`.
+  2. Raid time over: the raider out, +1 to the defence, the turn passes; on a do-or-die raid the count starts again. `test_raid_time_over_puts_the_raider_out_and_gives_the_defence_a_point`, `test_raid_time_over_on_a_do_or_die_raid_starts_the_count_again`.
+  3. In a browser Space starts and stops it and sends start and stop. `test_space_starts_and_stops_the_raid_clock_in_the_browser`.
+  4. The big screen and the public page show the raid clock. `test_the_big_screen_shows_the_time_left_and_the_raid_clock`.
+- **Depends on:** UPG-397.
+
+#### UPG-435 — The big screen doesn't show how many watch the live match
+- **Status:** DONE
+- **Last verified:** 2026-11-22, uncommitted on `d86377c` [C]
+- **Problem:** From the owner on 22 Nov 2026, with a photo of the big screen: "in the scanner place don't display the scanner … how many watching live count … on the right above need to display"; then "no device, how Hotstar displays, like that count display". The views of UPG-433 showed only on the public match page and the scorer's page.
+- **What was built:** While a match is live, the top right of the big screen shows "LIVE 👁 1.2K watching" in the QR code's place: one number, the views of the live matches added together (UPG-433), short as a streaming app shows it (999, 1.2K, 3.4L, 1.1Cr, rounded down; the exact number on hover), going up by itself with each refresh. No devices on the big screen (the scorer's page and the public page keep them). With no match live the QR code is back, for the audience to scan between matches. The big screen itself isn't counted. The title is the event's own name (`event.title`), as before; on a narrow screen it wraps evenly.
+- **Evidence:** `services_live_match.py:175-183` (`short_count`); `routes_sports.py:842-849` (`_screen`); `templates/public/_screen_watch.html`; `templates/public/_screen_body.html:6-7`; `templates/public/tournament_screen.html:21-24`; `static/js/tournament_screen.js:33-43`, `:60`; `static/css/tournament_screen.css:77-87`.
+- **Acceptance criteria:**
+  1. Nothing live: the QR code, no count. `tests/test_match_views.py::test_the_big_screen_shows_how_many_watch_the_live_match_instead_of_the_qr`.
+  2. A live match watched 3 times shows "3 watching" at the top right, no devices, the QR hidden; the big screen adds nothing. Same test.
+  3. In a browser the count goes up by itself as more phones open the match, and stays on the screen at the top right. `test_the_big_screen_count_goes_up_by_itself`.
+  4. The count is short and never more than there were: 1,299 is 1.2K, 345,678 is 3.4L, 23,456,789 is 2.3Cr. `test_the_count_is_short_like_a_streaming_app`.
+- **Depends on:** UPG-433, UPG-402.
+
+#### UPG-434 — On the big screen a live match shares the width with the tables
+- **Status:** DONE
+- **Last verified:** 2026-11-22, uncommitted on `d86377c` [C]
+- **Problem:** From the owner on 22 Nov 2026, with a full-screen photo of the KPL big screen: the points tables and top raiders sat in a column on the right, so the live score had two thirds of the screen. "in this side table need to go down only score in full display"; then, seeing the tables under it: "Keep it in. full screen proper name visible no overlap" and "side by side not one by one, keep both point table side". Team cells could break inside a word ("Malnad Fighter s", "Gandab erunda Warrior s").
+- **What was built:** With a match live the big screen's grid has one column: the score across the whole width, then the tables and the top players side by side (each panel at least 440 px and never narrower than its names, wrapping to the next row instead), the table key, then the road to the final. Each team name and player line stays on one line. Without a live match (up next, last result, champion) the two columns stay. Team cells break only between words everywhere.
+- **Evidence:** `templates/public/_screen_body.html:8-9`; `static/css/tournament_screen.css:21-29`, `:59`.
+- **Acceptance criteria:**
+  1. A live match takes the whole width; the tables and top raiders are under it, the two pools side by side, the bracket after them. `tests/test_screen_layout.py::test_a_live_match_fills_the_screen_and_the_tables_go_under_it` (fails without the change).
+  2. At 1920 and 1366 px each team name (Gandaberunda Warriors, Malnad Fighters) is whole on one line, no panel overlaps another or runs past the screen, and the panels fill the width. `test_on_the_screen_each_name_shows_whole_and_nothing_overlaps`.
+  3. With no match live the tables stay on the right. `test_with_no_match_live_the_screen_keeps_two_columns`.
+- **Depends on:** UPG-392.
+
+#### UPG-433 — Nobody can see how many watched a match
+- **Status:** DONE
+- **Last verified:** 2026-11-22, uncommitted on `d86377c` [C]
+- **Problem:** Asked by the owner on 22 Nov 2026: the public match page should count how many watched; every visit adds one (opening it again adds again), never taken off, and how many devices.
+- **What was built:** Each opening of the public match page (`/tournament/live/<event>/<match>`) adds a view; a browser opening that match for the first time adds a device (a cookie, `sv_seen`, keeps short keys of the last 80 matches it opened; no device id is kept on the server). Nothing is ever taken off. Link previews (WhatsApp, Facebook, Telegram), crawlers and requests without a browser aren't counted, but see the numbers. The page shows "N views · N devices" under the score; the scorer's page shows the public page's counts without adding to them. A failed count never stops the page. Counts are kept per match in `match_views`. Two visits in the same instant may count as one (the store adds by read-then-write), so the numbers can run slightly low, never high.
+- **Evidence:** `services_live_match.py:156-195` (`is_person`, `views`, `count_view`); `routes_sports.py:648-666` (the public page), `:534` (the scorer's page); `templates/public/live_match.html:50`; `templates/spoc/live_scorer.html:44`.
+- **Acceptance criteria:**
+  1. Every visit adds a view; the same browser again adds no device; another browser adds one. `tests/test_match_views.py::test_every_visit_adds_a_view_and_each_browser_one_device`.
+  2. Link previews and crawlers aren't counted. Same test.
+  3. The scorer's page shows the counts and doesn't add to them; each match counts on its own. Same test.
+  4. The counts only go up; the cookie stays small and a tampered one does no harm. `test_the_count_only_goes_up_and_the_cookie_stays_small`.
+- **Depends on:** UPG-351.
+
+#### UPG-432 — The scorer's raid panel is hard to follow
+- **Status:** DONE
+- **Last verified:** 2026-11-22, uncommitted on `d86377c` [C]
+- **Problem:** From the owner on 22 Nov 2026, scoring the local KPL demo with a screenshot: "Cant select in the scoring … this was a bit complicated so make it easy to understand … I only am not understanding it properly, how can others". Tried in a browser: the taps work, but a picked raider is a faint blue, tapping him again unpicks him without a word, "Touch points" stays grey until a defender is tapped, a tap on a player who is out does nothing, Tackled saves without naming the tackler, and nothing says a raid was saved. The one line of steps is easy to miss above two long columns.
+- **Fix:** The same three taps, made plain. A step box over the players says the step (1 of 3, 2 of 3, 3 of 3) and exactly what to tap, and a line "This raid: …" sums up what has been tapped. The raider is filled blue and marked RAIDER, each defender tapped filled amber and marked TOUCHED; tapping the raider again keeps him. Each ending button says what it scores. Tackled with nobody tapped asks first. A tap on a player who is out says why. After each raid the page says "Saved:" and the raid. The players sit in a compact grid so the ending buttons are in view. The How to score box says it in plain steps. The server and the data are unchanged.
+- **Evidence:** `templates/spoc/_pkl_panel.html:88-96` (the step box and summary), `:127-135` (step 3, the bonus line, the hints on each ending); `static/js/live_match.js:298` (`guide`), `:442` (the raider kept), `:450` (a player who is out), `:240` (Saved:), the Tackled question in the raid tap; `static/css/live_match.css:286` (RAIDER, TOUCHED, the compact grid); `templates/spoc/live_scorer.html` (How to score, in three steps).
+- **Acceptance criteria:**
+  1. The step box shows step 1 before a raider is tapped, step 2 after, and the summary names the raider and the defenders tapped. `tests/test_lineups_and_players.py::test_the_raid_panel_says_each_step`.
+  2. The picked raider stays picked when tapped again; a picked raider and picked defenders are marked RAIDER and TOUCHED. `test_the_raid_panel_says_each_step`.
+  3. Each ending button says what it scores. `test_the_raid_panel_says_each_step`.
+  4. Tackled with no defender tapped asks before saving; a tap on a player who is out explains it. `test_the_raid_panel_says_each_step`, `test_a_tap_on_a_player_who_is_out_says_why`.
+  5. A saved raid shows "Saved:" and the raid. `test_the_raid_panel_says_each_step`. The existing scoring tests pass unchanged (51).
+- **Depends on:** UPG-420.
+
+#### UPG-431 — A jersey number can't have three digits
+- **Status:** DONE
+- **Last verified:** 2026-11-22, on `2724751` [C]
+- **Problem:** Asked by the owner on 22 Nov 2026 with a screenshot: the registration form refused jersey number 997 ("not taking 3 digit"). `JERSEY_FIELD` allowed 0 to 99 only.
+- **What was built:** A jersey number is a whole number from 0 to 999 on the registration form and the registration's Edit page (one rule, `JERSEY_FIELD`). '007' is still 7, and two players still can't share a number.
+- **Evidence:** `routes_forms.py:213-215` (`JERSEY_MAX = 999`, pattern `^\d{1,3}$`); `tests/test_sports_team_details.py` (`test_a_jersey_number_may_have_three_digits`; the refused cases now use 1000).
+- **Acceptance criteria:**
+  1. The form takes a 3-digit jersey number (100, 997) and saves it. `test_a_jersey_number_may_have_three_digits`.
+  2. The Edit page takes 999 and 998. `test_a_jersey_number_may_have_three_digits`.
+  3. 1000 and 7.5 are refused with "A jersey number is a whole number from 0 to 999." `test_a_sports_team_is_refused_without_its_logo_or_a_jersey_number`, `test_a_team_registered_before_adds_its_jersey_numbers_on_the_edit_page`.
+  - Tests: `tests/test_sports_team_details.py` 9 passed; the three certificate files 9 passed. The full suite was stopped part way at the owner's request ("no test direct deploye").
+- **Depends on:** UPG-405.
+
+#### UPG-427 — A player has no jersey name
+- **Status:** DONE
+- **Last verified:** 2026-11-22, uncommitted on `6c85b4f` [C] (no new tests, by the owner's choice)
+- **Problem:** Asked by the owner on 22 Nov 2026 ("jersey name also required for each member": the name printed on the jersey is not the full name). Each player gave a jersey number, not a jersey name; a custom question can't do it, since the form builder's questions are asked once for the team, never per member.
+- **What was built:** The owner chose "just add the field": a third member setting beside Member USN and Member phone, **Member jersey name** (Don't ask, Optional, Required), in step 6 of the event wizard and in the form builder; off by default and stored only when asked, so forms saved before keep their settings as they were. When it is asked, the lead gets "Your jersey name" and each member "Member N Jersey name" after the jersey number, up to 20 characters, required for the members the team must have when set to Required. It is saved on each player (`jersey_name`) and the SPOC sees and corrects it on the registration's Edit page; step 6's outline lists it. Showing it on the boards is UPG-429.
+- **Evidence:** `routes_forms.py:119-122` (`MEMBER_DETAILS`, `JERSEY_NAME_MAX`), `:134` (`stored_member_fields`), `:308` (the lead's), `:339`, `:476-477` (`submitted_members`), `:1185` (the lead's row); `routes_spoc.py:222-223` (`_step6_form`); `services_registration_edit.py:40-46`, `:133-137`, `:163`; `templates/spoc/create_event.html:433`; `templates/coordinator/form_builder.html:305`, `:423`; `templates/public/registration_form.html` (`maxlength`).
+- **Acceptance criteria:** (the owner asked for no new tests on 22 Nov 2026; the existing form, wizard, edit, sports team and player details tests pass, 51)
+  1. The SPOC chooses Don't ask, Optional or Required for the member jersey name in step 6 and the form builder. Not tested (owner's choice).
+  2. The form asks the lead's and each member's jersey name and saves it on each player. Checked by hand, not a test (owner's choice).
+  3. The Edit page shows and corrects it. Not tested (owner's choice).
+
 ### Sports for volleyball first, and more kinds of event (owner, 2026-12-13)
 
 #### UPG-589 — Volleyball and other sets sports: set-by-set results, live scoring from the court, FIVB tables
@@ -5899,7 +7722,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   2. ✅ API logout ends the refresh token (`::test_api_logout_also_ends_the_refresh_token`).
   3. ✅ The public API hides drafts (`::test_api_hides_draft_events_from_the_public`).
 - **Tests changed:** the five tests above lose their xfail marks (bodies unchanged). `tests/test_api_event_drafts.py::test_from_template_is_a_draft_too_and_unknown_templates_are_refused` now makes its SuperAdmin token for a real SuperAdmin account; it used the SPOC's email with the SuperAdmin role, which UPG-509 refuses on purpose. What it checks is unchanged.
-- **Not done:** asking a SuperAdmin for a master key at API login was built and then taken out, because `tests/test_role_migration_keeps_access.py::test_api_login_works_for_migrated_accounts` logs in without one. See UPG-512 and D-15.
+- **Not done:** asking a SuperAdmin for a master key at API login was built and then taken out, because `tests/test_role_migration_keeps_access.py::test_api_login_works_for_migrated_accounts` logs in without one. See UPG-512 and D-22.
 
 #### UPG-510 — Event-day fixes: signing up again after cancelling, real judges, broadcasts
 - **Status:** DONE
@@ -5989,7 +7812,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 #### UPG-522 — Self sign-up accounts have no email check (Q-47)
 - **Status:** DONE
 - **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
-- **Problem:** Kinnu (owner), 2026-12-17: "Can you please fix that all problems?" A self sign-up could use any address, someone else's included, and see the certificates and notices issued to it (QA Q-47). D-16 decided: check it.
+- **Problem:** Kinnu (owner), 2026-12-17: "Can you please fix that all problems?" A self sign-up could use any address, someone else's included, and see the certificates and notices issued to it (QA Q-47). D-23 decided: check it.
 - **What was built:** `services_email_check.py`: `/register` and `/api/v1/auth/register` mark the account `email_check_pending` and email a one-time link (48 hours; only the newest link works; one resend a minute). Until it's opened, `app.wait_for_email_check` lets the account read the public pages, its profile and the check page (`templates/auth/check_email.html`) and log out; every other page shows the check page, form posts go back to it, and the API answers 403 `email_check_pending`. API login refuses the account until then, and the API sign-up no longer hands out tokens. A password reset by email, or a registration's set-password link, also confirms the address. Accounts made any other way never carry the flag. `log_redact` hides the link's token in the logs.
 - **Acceptance criteria:**
   1. ✅ An unchecked account signs in but can't register or see certificates, transcripts or registrations; the link checks it; a replaced or made-up link is refused; tokens stay out of the logs; other accounts are untouched (`tests/test_email_check.py`, 5 tests; `tests/test_api_admin_code.py::test_api_sign_up_waits_for_the_email_link`).
@@ -6016,11 +7839,11 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 #### UPG-512 — A second factor for API logins with admin rights
 - **Status:** DONE
 - **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
-- **Problem:** Kinnu (owner), 2026-12-17: "Can you please fix that all problems?" A SuperAdmin got API tokens with only an email and password. D-15 decided: an emailed code.
+- **Problem:** Kinnu (owner), 2026-12-17: "Can you please fix that all problems?" A SuperAdmin got API tokens with only an email and password. D-22 decided: an emailed code.
 - **What was built:** `services_api_code.py`: a correct password for a SuperAdmin or Admin on `POST /api/v1/auth/login` returns `needs_code` and a challenge and emails a 6-digit code; `POST /api/v1/auth/login/code` with both returns the tokens. The code is stored hashed, works once, for 10 minutes and 5 tries, and only the newest one works. Other roles log in as before.
 - **Acceptance criteria:**
   1. ✅ `tests/test_api_admin_code.py` (4 tests).
-- **Tests changed (owner's decision D-15):** `tests/test_role_migration_keeps_access.py::test_api_login_works_for_migrated_accounts` reads the code from the email and finishes the second step.
+- **Tests changed (owner's decision D-22):** `tests/test_role_migration_keeps_access.py::test_api_login_works_for_migrated_accounts` reads the code from the email and finishes the second step.
 
 #### UPG-523 — Event-day load: registering, check-in and submissions at the same moment
 - **Status:** DONE
@@ -6394,6 +8217,38 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 - **Acceptance criteria:**
   1. ✅ Test: that test passes on any day, with none of its checks removed. The test passes on 2026-12-22.
 
+### Built before the branches joined, and recorded on joining (2026-12-14 and 2026-12-15)
+
+These four had a commit and tests on `claude/portal-refresh` but no entry in the review. Found by UPG-567.
+
+#### UPG-604 — The home page: live scores strip, category tiles and three steps
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on the joined code [T]
+- **Built:** 2026-12-14, `8a5528e`. Live and next matches, tiles for each kind of event, and How it works in three steps. `static/js/pages/home.js`, `templates/index.html`.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_home_page_refresh.py`
+
+#### UPG-605 — The home page links each event's own public pages
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on the joined code [T]
+- **Built:** 2026-12-14, `203bec5`. An event's card links its fixtures, line-up, scoreboard or standings when it has them. `templates/index.html`, `app.py`.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_home_event_pages.py`
+
+#### UPG-606 — The cultural and sports events pages
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on the joined code [T]
+- **Built:** 2026-12-14, `8d13be1`. `/cultural` and `/sports` list their events, beside the tech events page. `routes_categories.py`.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_category_pages.py`
+
+#### UPG-617 — Volunteer is back on the login menu
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on the joined code [T]
+- **Built:** 2026-12-15, `fcc7aa0`. Volunteers had no role to pick, so every sign-in failed the role check. `templates/login.html`, `routes_auth.py:34`.
+- **Acceptance criteria:**
+  1. ✅ `tests/test_volunteer_login.py`
+
 ## 10. Item numbers changed when the two branches joined (UPG-567)
 
 `production-ready` and `claude/portal-refresh` split on 2026-11-14 and both used UPG-266 to UPG-300 for
@@ -6432,3 +8287,14 @@ the tests. Commit messages before that date on `claude/portal-refresh` still say
 | UPG-298 | UPG-615 | Athletics meets: events, heats with lanes, Q and q to the final, marks, medals and a medal table |
 | UPG-299 | UPG-616 | Chess: a Swiss tournament with pairings, byes, results and Buchholz tie-breaks |
 | UPG-300 | UPG-617 | Volunteer is back on the login menu |
+
+#### UPG-376 — `ruff check .` fails on the problem-selection tests
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on the merge of `be308b9` into `77a82cf` [T, `ruff check .`]
+- **Problem:** Found building UPG-297, running the full-repo lint the owner's gap-closure plan (`docs/GAP_CLOSURE_PLAN.md`) asks for before finishing an item. `tests/test_hackathon_problem_selection.py` (UPG-321) has an unused `datetime` import (line 12) and 10 F811 errors: the `hack` fixture is imported at line 16 and also taken as each test's argument. The checks so far ran ruff only on the changed files, so this passed.
+- **Who benefits:** whoever builds the next item: `ruff check .` passes, so a new lint error shows.
+- **What to build:** import the fixture the way the other tests do (`from … import hack  # noqa: F401`, or a `conftest`), drop the unused import. No test's behaviour changes.
+- **What was built:** the import fix came with the merge (UPG-567): `tests/test_hackathon_problem_selection.py` has no unused import and marks the shared fixture.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ `ruff check .` reports nothing for the repository's committed files, and the 11 problem-selection tests still pass. `ruff check .` reports nothing; the 11 tests pass on SQLite and PostgreSQL.

@@ -1,4 +1,4 @@
-"""UPG-522 (QA Q-47, D-16): a self sign-up proves its email before it sees
+"""UPG-522 (QA Q-47, D-23): a self sign-up proves its email before it sees
 anything tied to that address, such as certificates issued to it."""
 import re
 

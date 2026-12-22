@@ -127,6 +127,13 @@ def event_over(e) -> bool:
         return False
 
 
+def past_but_open(events) -> list:
+    """The events whose last day has passed while their status still says they
+    are running: nobody has moved them on yet."""
+    return [e for e in events
+            if str(e.get('status') or '').lower() not in ENDED_STATUSES + ('evaluation',) and event_over(e)]
+
+
 def filter_events(events, q: str = '', status: str = ''):
     """Dashboard event lists: search title, venue and category; `status` is
     'active' (not ended or cancelled), 'completed' (ended, by status or because its
@@ -149,8 +156,9 @@ def filter_events(events, q: str = '', status: str = ''):
 
 def paginate_events(events, default_status: str = '') -> Page:
     """Search (?q=), status filter (?status=) and page a dashboard's events.
-    `default_status` applies when the URL names none (the SPOC console opens
-    on the events still to run, UPG-558)."""
-    status = (request.args.get('status') or '').strip().lower() or default_status
+    `default_status` applies when the URL names none and nothing is searched
+    for (the SPOC console opens on the events still to run, UPG-558; a search
+    looks through every event, so a finished one is found too)."""
     q = page_args()[2]
+    status = (request.args.get('status') or '').strip().lower() or ('' if q else default_status)
     return paginate_items(filter_events(events, q, status))

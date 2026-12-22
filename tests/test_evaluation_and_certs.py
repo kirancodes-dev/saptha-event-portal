@@ -309,6 +309,7 @@ class TestEvaluationAndCertificateEndpoints:
             "id": event_id,
             "title": "Hackathon API Test",
             "judges": ["judge@saptha.org"],  # only the event's own judges score (QA Q-03)
+            "leaderboard_public": True,   # UPG-300: the API answers once the organiser makes it public
             "evaluation_config": {
                 "type": "rubric",
                 "criteria": [{"key": "innovation", "max_score": 10, "weight": 100}]

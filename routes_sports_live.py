@@ -6,8 +6,7 @@ isn't scored in sets (UPG-613), and cricket's results and ball-by-ball scorer
 /tournament/<event>/match/<match>/live is the scorer for the SPOC and the
 event's assigned coordinators (whoever may manage its registrations): big
 buttons that work on a phone with no script. Goals and points sports get +1
-(and +2, +3 where the sport scores so: basketball, kabaddi), Undo and End
-match; cricket gets the toss, 0 1 2 3 4 6, wicket, wide, no-ball, Undo and
+(and +2, +3 where the sport scores so: basketball), Undo and End match; cricket gets the toss, 0 1 2 3 4 6, wicket, wide, no-ball, Undo and
 End innings, and works out overs, the target and the result by itself.
 Every tap is saved at once and shows on the public fixtures page.
 """
@@ -34,24 +33,20 @@ def _staff_event(event_id):
     return event
 
 
-def _save(event_id, t):
-    db.collection('events').document(event_id).update({'tournament': t})
-
-
 def _live_url(event_id, match_id):
     return f'/tournament/{event_id}/match/{match_id}/live'
 
 
 def _apply(event_id, match_id, change, back=None):
-    """Run `change(tournament)`, save it, and go back to the scorer; a refused tap is explained."""
+    """Run `change(tournament)` on the tournament as saved now, under its lock (UPG-354:
+    two taps at once both count), and go back to the scorer; a refused tap is explained."""
     import services_sports
-    event = _staff_event(event_id)
+    _staff_event(event_id)
     try:
-        t = change(event.get('tournament') or {})
+        t = services_sports.change(db, event_id, lambda cur, _event: change(cur))
     except services_sports.TournamentError as exc:
         flash(str(exc), "warning")
         return redirect(back or _live_url(event_id, match_id))
-    _save(event_id, t)
     m = services_sports._find(t['matches'], match_id)
     if m.get('status') == 'played':
         names = services_sports.names(t)
@@ -76,10 +71,10 @@ def live(event_id, match_id):
     except services_sports.TournamentError:
         abort(404)
     rules = services_sports.rules_of(t)
-    if rules['kind'] == 'sets':
+    if rules['kind'] == 'sets' or not t.get('rules'):      # sets sports, and kabaddi, have their own scorers
         return redirect(f'/tournament/{event_id}/match/{match_id}/score')
     names = services_sports.names(t)
-    knockout = services_sports._is_knockout(t, m)
+    knockout = services_sports.knockout_match(t, m)
     if services_sport_rules.is_cricket(rules):
         c = m.get('cricket') or {}
         state = services_sport_cricket.replay(rules, c['first'], c.get('log') or []) if c.get('first') else None

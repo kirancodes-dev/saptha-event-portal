@@ -137,7 +137,7 @@ def test_api_login_works_for_migrated_accounts(admin_app, monkeypatch):
     flask_app, db = admin_app
     migrated_admin = f"{_unique('ua-api')}@test.edu"
     _make(db, migrated_admin, 'UniversityAdmin')
-    # D-15 (owner, 2026-12-17): a Super Admin's API login takes an emailed code
+    # D-22 (owner, 2026-12-17): a Super Admin's API login takes an emailed code
     # as its second step (UPG-512), so the test reads the code from the email.
     import utils_email
     mails = []

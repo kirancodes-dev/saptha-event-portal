@@ -15,6 +15,8 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
     <meta name="format-detection" content="telephone=no">
     {% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_meta_token() }}">{% endblock %}
+    {#- Whose offline check-in scans this device may send: empty when signed out (UPG-269) -#}
+    <meta name="checkin-staff" content="{{ checkin_staff_key() }}">
     {% include 'includes/csrf_fetch.html' %}
     <link rel="stylesheet" href="/static/css/fonts.css">
     <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
@@ -41,6 +43,11 @@
                               padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
                               pointer-events: none; z-index: 1; }
         .site-footer--fixed a { pointer-events: auto; }
+        /* A demo copy of the portal says so (UPG-275) */
+        .env-banner { background: #fff4d6; color: #3d2c00; border-bottom: 1px solid #e0b84a; padding: 0.4rem 1rem;
+                      font-size: 0.85rem; text-align: center; position: relative; z-index: 1100; }
+        .env-banner a { color: inherit; text-decoration: underline; margin-left: 0.35rem; }
+        @media print { .env-banner { display: none; } }
         /* forms.js: the spinner on a submit button while its form is sent */
         .se-spinner { display: inline-block; width: 0.9em; height: 0.9em; border: 2px solid currentColor;
                       border-right-color: transparent; border-radius: 50%; vertical-align: -0.1em;
@@ -51,6 +58,13 @@
     {% block head %}{% endblock %}
 </head>
 <body{% block body_attrs %}{% endblock %}>
+{#- A demo copy says so on every page that has a footer (UPG-275) -#}
+{% block environment_banner %}{% if portal_environment().key == 'demo' %}
+<div class="env-banner" role="note" data-demo-banner>
+    <strong>Demo.</strong> The people, events and figures here are sample data, not real records.
+    <a href="/about#demo">What the demo can and cannot do</a>
+</div>
+{% endif %}{% endblock %}
 {% block body %}{% endblock %}
 {% block site_footer %}{% include 'includes/site_footer.html' %}{% endblock %}
 {# Each page's handler file, static/js/handlers/<page>.js (UPG-25) #}

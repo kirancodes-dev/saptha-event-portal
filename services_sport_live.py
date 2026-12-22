@@ -1,12 +1,11 @@
 """
 services_sport_live.py — live scoring from the ground for goals and points
 sports (UPG-613): football, futsal, hockey, handball, netball, basketball,
-kabaddi, kho-kho, tug of war and the rest. (Volleyball and the other sets
-sports are scored rally by rally in services_sports.score_point; cricket ball
-by ball in services_sport_cricket.)
+kho-kho, tug of war and the rest. (Volleyball and the other sets sports are
+scored rally by rally in services_sports.score_point; cricket ball by ball in
+services_sport_cricket; kabaddi raid by raid in services_live_match.)
 
-Each tap adds to one side's score (+1 a goal; +1, +2 or +3 in basketball and
-kabaddi) and is kept in the match's `log`, so Undo takes back exactly the last
+Each tap adds to one side's score (+1 a goal; +1, +2 or +3 in basketball) and is kept in the match's `log`, so Undo takes back exactly the last
 tap. The match shows as live on the public pages until the scorer ends it;
 ending it saves the result through services_sports.record_result, so a
 knockout moves the winner on and a level knockout match needs the side that
@@ -22,6 +21,8 @@ MAX_LOG = 2000
 
 
 def _check(tournament: dict, match_id: str) -> tuple:
+    if sp.is_kabaddi(tournament):
+        raise TournamentError("Score kabaddi raid by raid on its own scorer.")
     rules = sp.rules_of(tournament)
     if rules['kind'] == 'sets':
         raise TournamentError("Score a sets sport rally by rally on its own scorer.")

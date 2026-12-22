@@ -42,7 +42,7 @@ SPORTS = ('Cricket', 'Football', 'Basketball', 'Volleyball', 'Kabaddi', 'Kho-Kho
           # UPG-594: more college sports, each with its own scoring rules (services_sport_rules)
           'Beach volleyball', 'Futsal', 'Ball badminton', 'Squash', 'Pickleball', 'Netball', 'Tug of war',
           'Other')
-SPORT_FORMATS = ('Knockout', 'League', 'League then knockout')
+SPORT_FORMATS = ('Knockout', 'League', 'League then knockout', 'Groups then knockout')
 GENDERS = ('Open', 'Men', 'Women', 'Mixed')
 CULTURAL_DISCIPLINES = ('Dance', 'Music', 'Drama / theatre', 'Fashion show', 'Art & painting',
                         'Photography', 'Literary', 'Comedy / stand-up', 'Film',

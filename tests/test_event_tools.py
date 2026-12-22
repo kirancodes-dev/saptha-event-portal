@@ -139,9 +139,15 @@ def test_a_room_email_goes_out_once_submissions_are_unticked(portal):
     p = portal
     for features, emails in ((['hackathon'], 0), ([], 1)):
         event_id = p['event']('hackathon', features)
-        p['student'](event_id, assigned_room='Lab 4')
+        p['student'](event_id)
+        # Rooms go out with "Allocate final" (UPG-306): sent here with the ticks the page opens with
+        p['client'].post(f'/spoc/setup_rooms/{event_id}', data={
+            'room_name[]': ['Lab 4'], 'capacity[]': ['30'], 'action': 'allocate'})
+        review = p['client'].get(f'/spoc/room_allocation/{event_id}/review').get_data(as_text=True)
+        ticks = {name: '1' for name in ('email', 'website')
+                 if re.search(rf'name="{name}" value="1"\s+checked', review)}
         p['sent'].clear()
-        p['client'].post(f'/spoc/send_room_emails/{event_id}')
+        p['client'].post(f'/spoc/room_allocation/{event_id}/final', data=ticks)
         assert len(p['sent']) == emails, features
 
 

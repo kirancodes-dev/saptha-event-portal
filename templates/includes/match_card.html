@@ -1,0 +1,37 @@
+{#- One match on the public pages (UPG-456, UPG-592): needs `m`, `names`, `logos`,
+    `event`, `t` and `stage_names`; `live` (kabaddi matches being scored) optional. -#}
+<div class="match-card{% if m.status == 'live' %} match-card--live{% elif m.winner %} match-card--done{% endif %}">
+    {#- A match being played links its live scoreboard (UPG-351) #}
+    {% if live is defined and live.get(m.id) %}
+    <a href="/tournament/live/{{ event.id }}/{{ m.id }}" class="d-inline-block mb-1 text-decoration-none" data-live-link><span class="live-dot">LIVE</span> Watch the score</a>
+    {% elif m.status == 'live' %}
+    <span class="match-live mb-1">Live</span>
+    {% elif m.postponed and m.status != 'played' %}
+    <span class="match-postponed mb-1" data-postponed>Postponed</span>
+    {% endif %}
+    <div class="d-flex justify-content-between text-muted mb-1" style="font-size:11px;">
+        {% set digits = m.id[1:] if m.id and m.id[0] == 'm' else '' %}
+        <span>{{ ('M-%02d'|format(digits|int)) if digits.isdigit() else 'Match ' ~ m.id|upper }} · {{ stage_names.get(m.stage) or m.label or ('Inter-pool' if m.cross else ('Pool ' ~ m.pool ~ ' · ' if m.pool else '') ~ ('League round ' if m.stage == 'league' else 'Round ') ~ m.round) }}</span>
+        {% if m.venue or m.date or m.time %}
+        <span data-match-when>{% if m.date or m.time %}<i class="far fa-calendar" aria-hidden="true"></i> {% if m.date %}<time datetime="{{ m.date }}{% if m.time %} {{ m.time }}{% endif %}">{{ m|match_when }}</time>{% else %}{{ m|match_when }}{% endif %}{% endif %}{% if m.venue %}{% if m.date or m.time %} · {% endif %}{{ m.venue }}{% endif %}</span>
+        {% endif %}
+    </div>
+    <div class="d-flex justify-content-between align-items-center {% if m.winner and m.winner == m.home %}fw-bold text-success match-winner{% endif %}">
+        <span>{% if logos.get(m.home) %}<img src="{{ logos[m.home] }}" alt="" class="team-logo me-1" width="24" height="24">{% endif %}{{ (names.get(m.home, m.home) if names else m.home) if m.home else 'TBD' }}</span>
+        <span class="match-score">{{ ('W/O' if m.winner == m.home else '–') if m.walkover else (m.home_score if m.home_score is not none else '–') }}</span>
+    </div>
+    <div class="d-flex justify-content-between align-items-center mt-1 {% if m.winner and m.winner == m.away %}fw-bold text-success match-winner{% endif %}">
+        <span>{% if logos.get(m.away) %}<img src="{{ logos[m.away] }}" alt="" class="team-logo me-1" width="24" height="24">{% endif %}{{ (names.get(m.away, m.away) if names else m.away) if m.away else 'TBD' }}</span>
+        <span class="match-score">{{ ('W/O' if m.winner == m.away else '–') if m.walkover else (m.away_score if m.away_score is not none else '–') }}</span>
+    </div>
+    {% include "includes/tiebreak.html" %}
+    {#- Cricket's innings and a sets sport's sets (UPG-592, UPG-614) #}
+    {% if m.cricket and m.cricket.first %}
+    <div class="match-sets mt-1">{% for side in ('home', 'away') %}{{ m.cricket[side].runs }}/{{ m.cricket[side].wickets }} ({{ (m.cricket[side].balls // 6) ~ ('.' ~ (m.cricket[side].balls % 6) if m.cricket[side].balls % 6 else '') }} ov){% if loop.first %} v {% endif %}{% endfor %}</div>
+    {% elif m.sets and m.status != 'played' %}
+    <div class="match-sets mt-1">Sets: {% for s in m.sets %}{{ s.home }}–{{ s.away }}{% if not loop.last %}, {% endif %}{% endfor %}</div>
+    {% endif %}
+    {#- Who won, in words (UPG-456); a tie-breaker says it above #}
+    {% set said = m|match_result(names, t) if m.status == 'played' and not m.tiebreak else '' %}
+    {% if said %}<div class="match-result" data-match-result><i class="fas fa-trophy" aria-hidden="true"></i> {{ said }}</div>{% endif %}
+</div>

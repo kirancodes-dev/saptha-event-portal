@@ -1,6 +1,6 @@
 """
 services_email_check.py — a self sign-up proves its email before it sees
-anything tied to that address (UPG-522, QA Q-47, decision D-16).
+anything tied to that address (UPG-522, QA Q-47, decision D-23).
 
 Anyone could sign up with an address that was never theirs, for example a
 team member's whose certificates were issued to that address. A self sign-up

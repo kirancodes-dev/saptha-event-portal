@@ -126,10 +126,10 @@
 
 {#- Profile photo (UPG-71): `value` is '' (initials), 'preset:<key>' (a brand
     avatar in static/img/avatars/) or a photo URL. Decorative next to a name. -#}
-{% macro avatar(value, name='', cls='') -%}
+{% macro avatar(value, name='', cls='', lazy=False) -%}
 {%- set initials = (((name or '').split('(')[0].split() | map('first') | list)[:2] | join('') | upper) or 'U' -%}
 {%- if value and value.startswith('preset:') -%}
-<span class="se-avatar {{ cls }}" aria-hidden="true"><img src="/static/img/avatars/{{ value[7:] }}.svg" alt="" width="128" height="128"></span>
+<span class="se-avatar {{ cls }}" aria-hidden="true"><img src="/static/img/avatars/{{ value[7:] }}.svg" alt=""{% if lazy %} loading="lazy"{% endif %} width="128" height="128"></span>
 {%- elif value -%}
 <span class="se-avatar {{ cls }}" aria-hidden="true"><img src="{{ value }}" alt="" referrerpolicy="no-referrer" loading="lazy" width="128" height="128"></span>
 {%- else -%}
@@ -139,15 +139,17 @@
 
 {#- Profile header (UPG-63/UPG-71): the whole campus photo, the person's photo and
     name; page-specific details go in the caller block. -#}
-{% macro profile_hero(name, email=None, avatar_value='', change_link=True) -%}
-<section class="profile-hero" aria-label="Profile">
+{#- `lazy`: for a page that shows the card below its first screen (the student dashboard, UPG-294) -#}
+{#- `short`: the photo as a low banner, not the whole photo (the student dashboard, UPG-297 (d)) -#}
+{% macro profile_hero(name, email=None, avatar_value='', change_link=True, lazy=False, short=False) -%}
+<section class="profile-hero"{% if short %} data-banner="short"{% endif %} aria-label="Profile">
   <picture class="profile-hero__banner">
     <source type="image/webp" srcset="/static/img/campus-800.webp 800w, /static/img/campus.webp 1347w" sizes="(max-width: 860px) 100vw, 1347px">
-    <img src="/static/campus.jpg" alt="Sapthagiri NPS University campus" width="1347" height="533">
+    <img src="/static/campus.jpg" alt="Sapthagiri NPS University campus"{% if lazy %} loading="lazy" decoding="async"{% endif %} width="1347" height="533">
   </picture>
   <div class="profile-hero__body">
     <div class="profile-hero__avatar-wrap">
-      {{ avatar(avatar_value, name, 'profile-hero__avatar') }}
+      {{ avatar(avatar_value, name, 'profile-hero__avatar', lazy) }}
       {%- if change_link %}
       <a href="/profile/#photo" class="profile-hero__photo-btn" title="Change profile photo"><i class="fas fa-camera" aria-hidden="true"></i><span class="visually-hidden">Change profile photo</span></a>
       {%- endif %}

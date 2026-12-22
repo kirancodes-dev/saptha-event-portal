@@ -762,6 +762,13 @@ h1, h2, h3, h4, h5, h6 {
     justify-content: flex-start !important;
   }
 }
+/* Create event beside the heading on a phone, where the ⋮ menu is a tap further (UPG-374) */
+.spoc-phone-head { display: none; }
+@media (max-width: 992px) {
+  .home-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .spoc-phone-head { display: block; }
+  .spoc-phone-head .btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+}
 /* ── PREMIUM GLASSMORPHISM & TRANSITIONS ── */
   .sidebar-column, .detail-column, .stat-card, .chart-card, .ev-table-card {
     backdrop-filter: blur(16px);
@@ -802,6 +809,10 @@ h1, h2, h3, h4, h5, h6 {
     align-items: flex-end;
     gap: 12px;
   }
+/* On a phone the round button sits above the bottom menu, not on its last item (UPG-368) */
+@media (max-width: 767.98px) {
+  body:has(.mobile-nav-bar) .speed-dial { bottom: calc(62px + env(safe-area-inset-bottom, 0px) + 16px); right: 16px; }
+}
 .speed-dial-trigger {
     width: 56px;
     height: 56px;
@@ -1259,8 +1270,11 @@ h1, h2, h3, h4, h5, h6 {
            charts, announcements and activity fold away under it. Create event is in the ⋮ menu. -->
       <div id="global-panel" class="event-detail-panel-container" data-home>
         <div class="home-head mb-3">
-          <h1 class="h4 mb-1" id="page-title">{{ greeting }}, {{ session.get('name', 'SPOC') }}</h1>
-          <p class="text-muted mb-0" data-home-summary>{{ category }} · {{ now_count }} coming up{% if ended_count %} · {{ ended_count }} ended{% endif %}</p>
+          <div>
+            <h1 class="h4 mb-1" id="page-title">{{ greeting }}, welcome to {{ session.get('name', 'SPOC') }}'s console</h1>
+            <p class="text-muted mb-0" data-home-summary>{{ category }} · {{ now_count }} coming up{% if ended_count %} · {{ ended_count }} ended{% endif %}</p>
+          </div>
+          <div class="spoc-phone-head" data-phone-heading><a href="/spoc/create_event" class="btn btn-primary btn-sm"><i class="fas fa-plus" aria-hidden="true"></i> New event</a></div>
         </div>
 
         {#- UPG-566: a first-time SPOC sees how an event runs, start to finish, until one is past draft -#}
@@ -1274,6 +1288,23 @@ h1, h2, h3, h4, h5, h6 {
             <li><strong>Check people in</strong> on the day with the QR scanner.</li>
             <li><strong>Results and certificates</strong>: enter winners, then send certificates to everyone who came.</li>
           </ol>
+        </section>
+        {% endif %}
+        {#- UPG-567: the date has passed but nobody moved the event on, so it is in neither "Coming up" nor finished -#}
+        {% if still_open %}
+        <section class="home-card mb-3" data-home-close aria-labelledby="home-close-title">
+          <h2 id="home-close-title" class="home-h">Finished, but still marked open</h2>
+          <p class="text-muted small mb-2">The date has passed. Open the event and move it on, then send results and certificates.</p>
+          <ul class="home-list">
+            {% for event in still_open %}
+            <li class="home-row">
+              <button type="button" class="home-row-main" data-h-click="spoc/dashboard:7" data-h-a0="{{ event.id }}">
+                <span class="home-row-title">{{ event.title }}</span>
+                <span class="home-row-meta"><span>{{ event.date | nice_date }} · {{ event.registration_count | default(0) }} registered</span></span>
+              </button>
+            </li>
+            {% endfor %}
+          </ul>
         </section>
         {% endif %}
         <section class="home-card mb-3" data-home-next aria-labelledby="home-next-title">
@@ -1388,6 +1419,24 @@ h1, h2, h3, h4, h5, h6 {
                 </div>
               </div>
             </div>
+            {#- The same figures in words, for anyone who can't read the charts: the events of this page of the list -#}
+            {% if page.items %}<div class="table-responsive mt-3">
+              <table class="table table-sm align-middle mb-0" data-event-table>
+                <caption class="visually-hidden">The events in the list above, each with its date, status and registrations</caption>
+                <thead><tr><th scope="col">Event</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col" class="text-end">Registered</th></tr></thead>
+                <tbody>
+                  {% for event in page.items %}
+                  {% set os = organiser_status(event) %}
+                  <tr>
+                    <th scope="row" class="fw-semibold">{{ event.title }}</th>
+                    <td><span class="text-nowrap"><i class="me-1 fas fa-calendar" aria-hidden="true"></i>{{ event.date | default('Date not set', true) | day }}</span></td>
+                    <td><span class="se-badge se-badge--{{ os.tone }}" title="{{ os.explanation }}" data-organiser-status="{{ os.key }}">{{ os.label }}</span></td>
+                    <td class="text-end">{{ event.registration_count | default(0) }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>{% endif %}
             {% endif %}
           </div>
         </details>
@@ -1441,8 +1490,9 @@ h1, h2, h3, h4, h5, h6 {
       </div>
 
       <!-- Panel 2: Single Event Detailed Panel Command Center Loop -->
-      {% if page.items %}
-        {% for event in page.items %}
+      {% set panel_events = (page.items | list) + still_open %}
+      {% if panel_events %}
+        {% for event in panel_events %}
         {% set max_p = (event.limits or {}).get('max_participants', 0) %}
         {% set rc = event.registration_count | default(0) %}
         {% set fill_pct = [(rc / max_p * 100)|int, 100]|min if max_p > 0 else 0 %}
@@ -1467,11 +1517,16 @@ h1, h2, h3, h4, h5, h6 {
             </div>
             
             <div class="event-head-actions d-flex flex-column align-items-end gap-2">
-              {#- UPG-559: the status in plain words; past its last day but still open reads "Event over" -#}
+              {#- UPG-559: the status in plain words; past its last day but still open reads "Event over".
+                  `data-organiser-status` only when it says something "Visitors see" doesn't (UPG-297 (e)) -#}
               {% set pn_head = event.panel or {} %}
-              <span class="badge bg-{{ pn_head.tone or 'secondary' }}{{ ' text-dark' if pn_head.tone == 'warning' else '' }} px-3 py-2 fs-7" style="border-radius:100px;" data-status-badge>
-                {{ pn_head.badge or ((event.status or '') | replace('_', ' ') | capitalize) }}
+              {% set rs = reg_state_of(event) %}
+              {% set os = organiser_status(event) %}
+              <span class="badge bg-{{ pn_head.tone or 'secondary' }}{{ ' text-dark' if pn_head.tone == 'warning' else '' }} px-3 py-2 fs-7" style="border-radius:100px;"{% if os.label != rs.label %} data-organiser-status="{{ os.key }}" title="{{ os.explanation }}"{% endif %} data-status-badge>
+                {{- pn_head.badge or ((event.status or '') | replace('_', ' ') | capitalize) -}}
               </span>
+              <span class="small text-muted text-end" data-visitor-state="{{ rs.key }}" data-live-event="{{ event.id }}" data-live-scope="ops">Visitors see: <strong data-live-label>{{ rs.label }}</strong><br><span data-live-explanation>{{ rs.explanation }}</span>
+                <span data-live-when-known hidden><br>Registered <strong data-live-count="registered"></strong> · checked in <strong data-live-count="checked_in"></strong> · waiting <strong data-live-count="waiting"></strong> · <span data-live-status role="status"></span></span></span>
               {% set forward = (event.allowed_transitions or []) | reject('in', stage_quiet) | list %}
               {% set quiet = (event.allowed_transitions or []) | select('in', stage_quiet) | list %}
               <div class="d-flex gap-2 flex-wrap justify-content-end align-items-start">
@@ -1693,14 +1748,14 @@ h1, h2, h3, h4, h5, h6 {
                     <a href="/payment/upi/review/{{ event.id }}" class="action-btn btn-outline justify-content-start">
                       <i class="fas fa-indian-rupee-sign"></i> UPI payments and UTR numbers
                     </a>
-                    <a href="/spoc/export_excel/{{ event.id }}" class="action-btn btn-outline justify-content-start">
+                    <a data-pick-columns href="/spoc/export_excel/{{ event.id }}" class="action-btn btn-outline justify-content-start">
                       <i class="fas fa-table"></i> Download the list (Excel)
                     </a>
                     <a href="/ticket/badges/{{ event.id }}.pdf" target="_blank" rel="noopener" class="action-btn btn-outline justify-content-start">
                       <i class="fas fa-id-badge"></i> Print name badges (PDF)
                     </a>
 <details class="more-tools" data-more-tools><summary>More tools</summary><div class="d-flex flex-column gap-2 mt-2">
-                    <a href="/spoc/export_csv/{{ event.id }}" class="action-btn btn-outline justify-content-start">
+                    <a data-pick-columns href="/spoc/export_csv/{{ event.id }}" class="action-btn btn-outline justify-content-start">
                       <i class="fas fa-file-csv"></i> Download the list (CSV)
                     </a>
 </div></details>
@@ -1764,7 +1819,7 @@ h1, h2, h3, h4, h5, h6 {
                       <i class="fas fa-door-open"></i> Set up rooms
                     </button>
                     <a href="/spoc/room_allocation/{{ event.id }}" class="action-btn btn-outline justify-content-start">
-                      <i class="fas fa-table"></i> See who is in which room
+                      <i class="fas fa-table"></i> Rooms: draft, check, make final
                     </a>
                     <a href="/spoc/schedule/optimize/{{ event.id }}" class="action-btn btn-blue-outline justify-content-start">
                       <i class="fas fa-shuffle"></i> Plan a timetable without clashes
@@ -1813,6 +1868,9 @@ h1, h2, h3, h4, h5, h6 {
                     </button>
                     <a href="/spoc/agenda/{{ event.id }}" class="action-btn btn-outline justify-content-start">
                       <i class="fas fa-calendar-check"></i> Edit the schedule
+                    </a>
+                    <a href="/coordinator/runsheet/{{ event.id }}" class="action-btn btn-outline justify-content-start" data-runsheet-link>
+                      <i class="fas fa-clipboard-list"></i> Run sheet: who does what, and when
                     </a>
                   </div>
                 </div>
@@ -2087,14 +2145,14 @@ h1, h2, h3, h4, h5, h6 {
               <button data-h-click="spoc/dashboard:39" data-h-a17="{{ event.id }}" class="spoc-modal-close">×</button>
             </div>
             <div style="padding:24px;">
-              <p style="font-size:13px;color:var(--ink-600);margin-bottom:4px;">Define rooms and their capacity. The system auto-allocates registered participants evenly.</p>
+              <p style="font-size:13px;color:var(--ink-600);margin-bottom:4px;">Room no. or name and its capacity in people (a team of 4 takes 4 seats). Auto-fill makes a draft only you see; teams see their room after you check it and press Allocate final.</p>
               <p style="font-size:12px;color:var(--ink-400);margin-bottom:16px;">Registered: <strong style="color:var(--success);">{{ event.registration_count }}</strong></p>
               <form method="POST" action="/spoc/setup_rooms/{{ event.id }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div id="roomRows-{{ event.id }}">
                   <div class="room-row" style="display:grid;grid-template-columns:1fr 90px 32px;gap:8px;margin-bottom:8px;">
-                    <input aria-label="Room / Hall name" type="text" name="room_name[]" placeholder="Room / Hall name" required class="form-control">
-                    <input aria-label="Capacity" type="number" name="capacity[]" placeholder="Capacity" required min="1" class="form-control">
+                    <input aria-label="Room / Hall name" type="text" name="room_name[]" placeholder="Room no. or name" required class="form-control">
+                    <input aria-label="Capacity (people)" type="number" name="capacity[]" placeholder="Seats" required min="1" class="form-control">
                     <button type="button" data-h-click="spoc/dashboard:40" data-h-a18="{{ event.id }}"
                             style="background:var(--success);color:#fff;border:none;border-radius:7px;font-size:16px;cursor:pointer;">+</button>
                   </div>
@@ -2104,7 +2162,7 @@ h1, h2, h3, h4, h5, h6 {
                     <i class="fas fa-save me-1"></i> Save Rooms
                   </button>
                   <button type="submit" name="action" value="allocate" class="modal-btn-primary flex-1" style="background:var(--ink-900) !important;">
-                    <i class="fas fa-magic me-1"></i> Save and fill rooms
+                    <i class="fas fa-magic me-1"></i> Save &amp; make a draft
                   </button>
                 </div>
               </form>
@@ -2442,5 +2500,5 @@ h1, h2, h3, h4, h5, h6 {
 
 
 {% endblock %}
-{% block handler_scripts %}{{ super() }}<script src="/static/js/handlers/spoc__dashboard.js"></script>
+{% block handler_scripts %}{{ super() }}<script src="/static/js/live-refresh.js"></script><script src="/static/js/handlers/spoc__dashboard.js"></script>
 {% endblock %}

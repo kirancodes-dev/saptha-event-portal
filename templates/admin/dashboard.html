@@ -3,7 +3,7 @@
 {% set app_active = 'dashboard' %}
 {% block title %}Admin dashboard | SapthaEvent{% endblock %}
 {% block page_title %}Admin dashboard{% endblock %}
-{% block page_sub %}Hello, {{ user_name }}. Platform overview for {{ today }}.{% endblock %}
+{% block page_sub %}Hello, {{ user_name }}. Platform overview for {{ today | day }}.{% endblock %}
 {% block page_actions %}
 <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#appointSpocModal"><i class="fas fa-user-shield" aria-hidden="true"></i> New SPOC</button>
 <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#aiCopilotModal"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> AI copilot</button>
@@ -70,6 +70,15 @@
       color: var(--ink-400);
       margin-top: 4px;
     }
+/* On a phone: two a row, the icon beside the number, so the six take three short rows (UPG-370) */
+@media (max-width: 767.98px) {
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .stat-card { padding: 12px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; }
+  .stat-card .stat-icon { width: 34px; height: 34px; font-size: 14px; margin: 0; grid-row: span 3; align-self: start; }
+  .stat-card .stat-val { font-size: 19px; overflow-wrap: anywhere; }
+  .stat-card .stat-label { font-size: 10.5px; }
+  .stat-card .stat-sub { font-size: 10.5px; margin-top: 2px; }
+}
 /* ── QUICK ACCESS ── */
     .quick-grid {
       display: grid;
@@ -479,12 +488,11 @@
                 <div class="ev-title">{{ event.title }}</div>
                 <div class="ev-cat"><i class="fas fa-map-marker-alt me-1"></i>{{ event.venue|default('TBA') }}</div>
               </td>
-              <td style="white-space:nowrap;font-size:12.5px;">{{ event.date|default('TBA') }}</td>
+              <td style="white-space:nowrap;font-size:12.5px;">{{ event.date|default('TBA', true)|day }}</td>
               <td><span class="status-pill" style="background:rgba(124,58,237,.08);color:var(--purple);">{{ event.category|default('General') }}</span></td>
               <td>
-                <span class="status-pill {{ 'pill-active' if event.status == 'active' else 'pill-done' }}">
-                  <i class="fas fa-circle fa-xs me-1"></i>{{ event.status|capitalize }}
-                </span>
+                {% set os = organiser_status(event) %}{#- UPG-294: the status in plain words -#}
+                <span class="se-badge se-badge--{{ os.tone }}" title="{{ os.explanation }}" data-organiser-status="{{ os.key }}">{{ os.label }}</span>
               </td>
               <td><strong style="color: var(--brand-ink);">{{ event.registration_count|default(0) }}</strong></td>
               <td style="font-size:12.5px;">
@@ -501,7 +509,7 @@
                   <button class="action-btn" title="Next Round" style="color:#f59e0b;border-color:#fde68a;" data-bs-toggle="modal" data-bs-target="#eliminateModal{{ event.id }}"><i class="fas fa-filter"></i></button>
                   <button class="action-btn" title="Publish Results" style="color:#dc2626;border-color:#fecaca;" data-bs-toggle="modal" data-bs-target="#publishModal{{ event.id }}"><i class="fas fa-trophy"></i></button>
                   {% endif %}
-                  <a href="/coordinator/export_registrations/{{ event.id }}" class="action-btn green" title="Export Excel"><i class="fas fa-file-excel"></i></a>
+                  <a data-pick-columns href="/coordinator/export_registrations/{{ event.id }}" class="action-btn green" title="Export Excel"><i class="fas fa-file-excel"></i></a>
                   <form method="POST" action="/coordinator/delete_event/{{ event.id }}" class="d-inline m-0"
                         data-h-submit="admin/dashboard:3" data-h-a0="{{ event.title }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -527,14 +535,15 @@
         <a href="/admin/audit_log" class="btn btn-sm btn-outline-primary fw-bold" style="font-size:12px;">View All</a>
       </div>
       <div>
+        {#- Plain words and the time in India; signing in and out are on the audit log page (UPG-297 (a)) -#}
         {% for log in audit_log[:15] %}
-        <div class="log-row">
+        <div class="log-row" data-activity="{{ log.action }}">
           <div class="log-dot"></div>
           <div>
-            <div class="log-action">{{ log.action|default('ACTION') }}</div>
-            <div class="log-detail">{{ log.detail|default(log.message|default('—')) }}</div>
+            <div class="log-action">{{ log.action | action_words }}</div>
+            <div class="log-detail">{{ log.details or log.detail or log.message or '—' }}</div>
           </div>
-          <div class="log-time">{{ log.timestamp|default('')|string|truncate(16,True,'') }}</div>
+          <div class="log-time">{{ log.timestamp | ist }}</div>
         </div>
         {% endfor %}
       </div>

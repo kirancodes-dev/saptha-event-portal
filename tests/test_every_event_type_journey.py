@@ -28,6 +28,13 @@ from tests.test_integration_flow import _login, _unique, _user
 PDF = b'%PDF-1.4\n%%EOF\n'
 
 
+def _logo():
+    from PIL import Image
+    out = io.BytesIO()
+    Image.new('RGB', (256, 256), (0, 24, 94)).save(out, 'PNG')
+    return out.getvalue()
+
+
 @pytest.fixture
 def world(real_app, spoc, tmp_path, monkeypatch):  # noqa: F811
     flask_app, db = real_app
@@ -56,9 +63,13 @@ def _filled(page, email):
     for tag in re.findall(r'<input\b[^>]*>', page):
         name = re.search(r'name="([^"]+)"', tag)
         kind = (re.search(r'type="([^"]+)"', tag) or [None, 'text'])[1]
-        if not name or kind in ('hidden', 'submit', 'file') or name[1] in data:
+        if not name or kind in ('hidden', 'submit') or name[1] in data:
             continue
         name = name[1]
+        if kind == 'file':                      # a sports team uploads its logo (UPG-405)
+            if re.search(r'\brequired\b', tag):
+                data[name] = (io.BytesIO(_logo()), 'logo.png')
+            continue
         if kind == 'checkbox':
             if re.search(r'\brequired\b', tag):
                 data[name] = (re.search(r'value="([^"]*)"', tag) or [None, 'yes'])[1]
@@ -76,8 +87,8 @@ def _filled(page, email):
             data[name] = '2'
         elif kind == 'url':
             data[name] = 'https://example.com/asha'
-        elif kind == 'date':
-            data[name] = '2030-01-01'
+        elif kind == 'date':                    # a player's date of birth, never in the future
+            data[name] = '2005-06-15' if 'dob' in name else '2030-01-01'
         elif name.endswith('usn'):
             data[name] = f"1SN22CS{len(data):03d}"
         else:

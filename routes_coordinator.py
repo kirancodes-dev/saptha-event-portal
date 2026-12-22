@@ -81,8 +81,8 @@ def dashboard():
     user_role = session.get('role', '')
     user_email = session.get('user_id')
     club_category = session.get('category', 'General')
+    is_super = user_role in ('SuperAdmin', 'Super Admin') or club_category == 'All'
     try:
-        is_super = user_role in ('SuperAdmin', 'Super Admin') or club_category == 'All'
         all_events_ref = (db.collection('events')
                             .order_by('created_at', direction=firestore.Query.DESCENDING)
                             .stream())
@@ -121,6 +121,7 @@ def dashboard():
         status_filter=(request.args.get('status') or '').strip().lower(),
         club_category=club_category,
         total_regs=total_regs, total_staff=total_staff,
+        hides_finished=not is_super,   # the figures leave out events that are over (UPG-297 (f))
         user_name=session.get('name'))
 
 
@@ -160,6 +161,7 @@ def view_registrations(event_id):
         # Filters that combine, and a sort (UPG-264); the quick links' entry, pay
         # and members (UPG-214, UPG-257, UPG-252) are the same arguments
         import services_registration_filters as reg_filters
+        import services_reach
         picked = reg_filters.chosen(request.args)
         entry_filter, pay_filter = picked.get('entry', ''), picked.get('pay', '')
         members_filter = picked.get('members', '')
@@ -226,6 +228,9 @@ def view_registrations(event_id):
             reg['delete_block'] = delete_refusal(reg['id'], reg, *kept) if may_edit else ''
         # The people waiting for a seat, in line, with what they filled in (UPG-230)
         waitlist = waitlist_rows(db, event, form_details)
+        # ...and a search of its own, so the SPOC finds one team in a long line (UPG-302)
+        wq = (request.args.get('wq') or '').strip()
+        waitlist_shown = [w for w in waitlist if waitlist_match(w, wq)]
         from services_waitlist import auto_moves_up as services_waitlist_auto   # UPG-243
         import services_event_documents
         # The window for teams to change after registration closes (UPG-250)
@@ -243,9 +248,17 @@ def view_registrations(event_id):
             entry=entry_counts, entry_filter=entry_filter, pay_filter=pay_filter, members_filter=members_filter,
             any_late=any_late,
             # The combined filters and sort (UPG-264)
-            filter_choices=reg_filters.choices(member_confirm, team_event, any_late), picked=picked,
+            filter_choices=reg_filters.choices(
+                member_confirm, team_event, any_late,
+                # inside / outside (UPG-270): where outsiders may register, or already have
+                takes_outside=services_reach.access_mode(event) != 'campus'
+                or any(services_reach.is_outside(r) for r in registrations)), picked=picked,
+            outside_count=sum(1 for r in registrations if services_reach.is_outside(r)
+                              and str(r.get('status') or '').lower() not in reg_filters.CANCELLED),
             share_text=share_text, filtered_export=reg_filters.export_args(picked, page.q),
             waitlist=waitlist, seats=seats_left(event),
+            waitlist_shown=waitlist_shown, wq=wq,
+            waitlist_keep={k: v for k, v in request.args.items() if k != 'wq'},
             waitlist_auto=services_waitlist_auto(event),
             # Documents for registered teams (UPG-239)
             documents=services_event_documents.documents(event), may_edit_documents=may_edit,
@@ -547,6 +560,21 @@ def waitlist_rows(db, event: dict, form_details=None) -> list:
     return rows
 
 
+WAITLIST_SEARCH_FIELDS = ('team_name', 'lead_name', 'name', 'lead_email', 'email', 'student_email',
+                          'lead_usn', 'usn', 'lead_phone', 'phone')
+
+
+def waitlist_match(row: dict, q: str) -> bool:
+    """One waitlist row (from waitlist_rows) against the waitlist's search
+    (UPG-302): any part of the team name, the lead's name, email, USN or
+    phone, or a member's name, USN, email or phone, in any case."""
+    from utils_pagination import matches
+    reg = row.get('reg') or {}
+    text = ' '.join([str(reg.get(f) or '') for f in WAITLIST_SEARCH_FIELDS]
+                    + [str(m.get(k) or '') for m in row.get('members') or [] for k in ('name', 'usn', 'email', 'phone')])
+    return matches({'text': text}, q, ('text',))
+
+
 def _accept_entry(event: dict, wl_id: str, wl: dict, who: str, actor: str):
     """Register one waiting entry as accepted by the SPOC (UPG-230/235/240):
     a portal notice to each person on the team and ONE email to the lead.
@@ -602,7 +630,10 @@ def accept_waitlist(event_id):
     event = dict(event_doc.to_dict() or {}, id=event_id)
     if not can(session, 'edit_event', event, db=db):
         abort(403)
-    back = f'/coordinator/registrations/{event_id}#waitlist'
+    # Back to the waitlist, still searched as it was (UPG-302)
+    from urllib.parse import urlencode
+    wq = (request.form.get('wq') or '').strip()[:200]
+    back = f'/coordinator/registrations/{event_id}' + (f"?{urlencode({'wq': wq})}" if wq else '') + '#waitlist'
     wl_id = (request.form.get('wl_id') or '').strip()
     wl_doc = db.collection('waitlists').document(wl_id).get() if wl_id else None
     wl = (wl_doc.to_dict() or {}) if wl_doc is not None and wl_doc.exists else {}
@@ -631,7 +662,8 @@ def accept_waitlist(event_id):
             else "They were told in the portal, but the email could not be sent; please contact them.")
     flash(f"{who} is accepted and registered"
           + (" and must pay the fee to confirm their seat. " if paying else ". ") + told + count, "success")
-    return redirect(f'/coordinator/registrations/{event_id}')
+    # The top of the page, where the message is; a search stays on (UPG-302)
+    return redirect(back.split('#')[0])
 
 
 def _hosted_event(event_id):
@@ -709,6 +741,44 @@ def waitlist_auto(event_id):
           "Teams now stay on the waitlist until you accept them; a freed seat waits for you. "
           "New sign-ups join the waitlist while anyone is waiting.", 'success')
     return redirect(f'/coordinator/registrations/{event_id}#waitlist')
+
+
+@coord_bp.route('/registrations/<event_id>/delete_waitlist', methods=['POST'])
+@login_required
+@role_required(COORD_ROLES)
+def delete_waitlist(event_id):
+    """The hosting SPOC deletes one person or team from the waitlist, or the
+    whole waitlist (`all`), after ticking to confirm (UPG-317). Only those
+    still waiting go; nobody is told."""
+    import services_waitlist
+    from urllib.parse import urlencode
+    _hosted_event(event_id)
+    wq = (request.form.get('wq') or '').strip()[:200]
+    back = f'/coordinator/registrations/{event_id}' + (f"?{urlencode({'wq': wq})}" if wq else '')
+    everyone = request.form.get('all') == '1'
+    wl_id = '' if everyone else (request.form.get('wl_id') or '').strip()
+    if not everyone and not wl_id:
+        flash("Choose who to delete from the waitlist; nothing was deleted.", "warning")
+        return redirect(back + '#waitlist')
+    if request.form.get('confirm') != 'yes':
+        flash("Tick the box to confirm; nothing was deleted from the waitlist.", "warning")
+        return redirect(back + '#waitlist')
+    gone = services_waitlist.delete_waiting(db, event_id, wl_id)
+    if not gone:
+        flash("Nobody was deleted: they're no longer waiting." if wl_id else "Nobody is waiting, so nothing "
+              "was deleted.", "info")
+        return redirect(back + '#waitlist')
+    actor = session.get('user_id', '')
+    who = ', '.join(str(e.get('user_email') or e.get('email') or i) for i, e in gone)
+    log_action(db, "WAITLIST_DELETED", f"{actor} deleted {len(gone)} from the waitlist of event {event_id}: {who}"[:1000])
+    if everyone:
+        flash(f"The waitlist is deleted: {len(gone)} waiting removed.", "success")
+    else:
+        e = gone[0][1]
+        reg = e.get('reg_data') if isinstance(e.get('reg_data'), dict) else {}
+        label = reg.get('team_name') or reg.get('lead_name') or e.get('name') or e.get('user_email') or 'They'
+        flash(f"{label} deleted from the waitlist.", "success")
+    return redirect(back + '#waitlist')
 
 
 @coord_bp.route('/registrations/<event_id>/add_members_window', methods=['POST'])
@@ -1280,6 +1350,14 @@ def broadcast_message(event_id):
 @role_required(COORD_ROLES)
 def publish_results(event_id):
     _event_or_abort(event_id, 'publish_results')
+    import services_sports
+    if services_sports.has_tournament(db.collection('events').document(event_id).get().to_dict() or {}):
+        try:                                     # a tournament publishes its places (UPG-342)
+            for note in services_sports.publish(db, event_id, session.get('user_id', '')):
+                flash(note, 'success')
+        except services_sports.TournamentError as exc:
+            flash(str(exc), 'warning')
+        return redirect('/coordinator/dashboard')
     try:
         event_ref   = db.collection('events').document(event_id)
         event_data  = event_ref.get().to_dict() or {}
@@ -1312,7 +1390,7 @@ def publish_results(event_id):
                 send_result_email(str(winner['email']), str(winner['lead_name']), event_title, winner['rank'], winner['score'])
             if winner.get('phone'):
                 _wa(send_result_whatsapp, winner['phone'], winner['lead_name'],
-                    event_title, winner['rank'], winner['score'])
+                    event_title, winner['rank'], None if portal else winner['score'])   # a hackathon team gets its place only (UPG-336)
 
         event_ref.update({'status': 'completed', 'winners': winners, 'results_published': True,   # as the SPOC's (UPG-139)
                           'completed_at': datetime.datetime.now(datetime.timezone.utc)})
@@ -1573,14 +1651,83 @@ def scan_page(event_id):
         return redirect('/coordinator/scanner')
     today_str      = datetime.datetime.now().strftime('%Y-%m-%d')
     event_date_str = str(d.get('date', ''))[:10]
-    scanning_open  = event_date_str == today_str
-    return render_template('coordinator/scan.html',
+    import services_registration_state
+    window = services_registration_state.checkin_window(d)   # first day to last, in India (UPG-378)
+    scanning_open  = window['key'] == 'open'
+    return render_template('coordinator/scan.html', checkin=window,
                             event_id=event_id,
                             event_title=d.get('title'),
                             event_date=event_date_str,
                             today=today_str,
                             scanning_open=scanning_open,
                             sessions=services_sessions.sessions_for(d))   # session mode (UPG-159)
+
+
+# ── The run sheet (UPG-272) ────────────────────────────────────────────────
+
+RUNSHEET_ROLES = COORD_ROLES + ['Volunteer']
+
+
+@coord_bp.route('/runsheet/<event_id>')
+@login_required
+@role_required(RUNSHEET_ROLES)
+def runsheet_page(event_id):
+    """The day's schedule for the event's staff: what, when, where, who is
+    responsible and how far along it is."""
+    import services_runsheet as runsheet
+    from services_permission import can
+    event = _event_or_abort(event_id, 'check_in')
+    sheet = runsheet.rows(event, runsheet.staff_fields(db, event_id))
+    # "you": the owner typed is this person's name, email, or their name on the event's staff list
+    email = str(session.get('user_id') or '').strip().casefold()
+    me = {str(session.get('name') or '').strip().casefold(), email} | {
+        str(m.get('name') or '').strip().casefold() for m in event.get('staff') or []
+        if isinstance(m, dict) and str(m.get('email') or '').strip().casefold() == email}
+    me.discard('')
+    may_edit = can(session, 'edit_event', event, db=db)
+    return render_template('coordinator/runsheet.html', event=event, sheet=sheet,
+                           groups=runsheet.by_owner(sheet), me=me, may_edit=may_edit,
+                           staff_statuses=[(k, runsheet.STATUS_LABELS[k]) for k in runsheet.STAFF_STATUSES],
+                           public_statuses=[(k, runsheet.STATUS_LABELS[k]) for k in runsheet.PUBLIC_STATUSES],
+                           multi_day=runsheet.multi_day(event))
+
+
+@coord_bp.route('/runsheet/<event_id>/status', methods=['POST'])
+@login_required
+@role_required(RUNSHEET_ROLES)
+def runsheet_status(event_id):
+    """Move one item along. The event's staff mark it ready, running or done;
+    delaying or cancelling it, which participants see, is the organiser's."""
+    import services_runsheet as runsheet
+    from flask import abort
+    from services_permission import can
+    event = _event_or_abort(event_id, 'check_in')
+    status = request.form.get('status', '')
+    item_id = request.form.get('item', '')
+    back = f'/coordinator/runsheet/{event_id}'
+    if status not in runsheet.STATUS_LABELS:
+        flash("Choose a status from the list.", "danger")
+        return redirect(back)
+    current = next((i for i in event.get('agenda') or []
+                    if isinstance(i, dict) and str(i.get('id') or '') == item_id), None)
+    if current is None:
+        flash("That item is no longer on the schedule. The run sheet below is the current one.", "warning")
+        return redirect(back)
+    seen_by_participants = status in runsheet.PUBLIC_STATUSES or runsheet.status_of(current) in runsheet.PUBLIC_STATUSES
+    if seen_by_participants and not can(session, 'edit_event', event, db=db):
+        abort(403)
+    actor = session.get('user_id', '')
+    after = [dict(i, status=status) if i is current else i for i in event.get('agenda') or []]
+    sentences = runsheet.changes(event.get('agenda') or [], after)
+    runsheet.set_status(db, event_id, event, item_id, status, actor)
+    flash(f"\u201c{current.get('title', '')}\u201d is now: {runsheet.STATUS_LABELS[status]}.", "success")
+    if sentences and request.form.get('announce') == '1':
+        told = runsheet.announce(db, event_id, event, sentences, actor)
+        flash(f"Posted to the event's announcements and sent to {told} registered "
+              f"{'person' if told == 1 else 'people'} as a notification: " + ' '.join(sentences), "info")
+    elif sentences:
+        flash("Participants were not told (the box was not ticked). The public schedule shows the mark.", "info")
+    return redirect(back)
 
 
 @coord_bp.route('/scan-hud/<event_id>')
@@ -1684,20 +1831,33 @@ def mark_attendance_granular():
         reg_ref  = db.collection('registrations').document(reg_id)
         if reg_data.get('payment_status') == 'Pending':
             return jsonify({'status': 'error', 'message': 'PAYMENT PENDING!'})
+        members = [dict(m) if isinstance(m, dict) else m for m in reg_data.get('members') or []]
+        present = data.get('present')
+        if isinstance(present, list):
+            # The scanner sends each person's place in the team (UPG-318), so
+            # someone with no USN, the lead often, is saved as ticked
+            from routes_ticket import LEAD_KEY
+            keys = {str(k) for k in present}
+            places = {str(i) for i, m in enumerate(members) if isinstance(m, dict)}
+            here = {i for i in places if i in keys}
+            count = len(keys & (places | {LEAD_KEY}))
+        else:
+            here = {str(i) for i, m in enumerate(members) if isinstance(m, dict) and m.get('usn') in present_usns}
+            count = len(present_usns)
         import services_entry   # the SPOC's entry list (UPG-214)
-        if present_usns and not services_entry.may_enter(event, reg_data):
+        if count and not services_entry.may_enter(event, reg_data):
             return jsonify({'status': 'not_selected', 'message': services_entry.REFUSED}), 409
-        members = reg_data.get('members', [])
-        for m in members:
-            m['attendance'] = 'Present' if m.get('usn') in present_usns else 'Absent'
+        for i, m in enumerate(members):
+            if isinstance(m, dict):
+                m['attendance'] = 'Present' if str(i) in here else 'Absent'
         # Keep the first check-in time: the scan already recorded it (UPG-02)
         reg_ref.update({'members': members,
-                        'attendance': 'Present' if present_usns else 'Absent',
+                        'attendance': 'Present' if count else 'Absent',
                         'checkin_time': reg_data.get('checkin_time') or datetime.datetime.now().strftime("%H:%M:%S")})
         log_action(db, "ATTENDANCE_MARKED",
-                   f"Reg {reg_id}: {len(present_usns)} members marked present")
+                   f"Reg {reg_id}: {count} members marked present")
         return jsonify({'status': 'success',
-                        'message': f"{len(present_usns)} members marked present."})
+                        'message': f"{count} {'member' if count == 1 else 'members'} marked present."})
     except Exception as exc:
         return jsonify({'status': 'error', 'message': str(exc)})
 

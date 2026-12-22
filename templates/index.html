@@ -102,7 +102,9 @@
 }
 .ev-deadline--closed { background: var(--danger) !important; }
 .ev-deadline--past { background: rgba(71, 85, 105, 0.9) !important; }
-.btn-reg.btn-reg-closed { background: var(--surface-muted) !important; color: var(--text-muted) !important; cursor: not-allowed; }
+.btn-reg.btn-reg-closed { background: var(--surface-muted) !important; color: var(--text-muted) !important; }
+.btn-reg[hidden], .ev-state-note[hidden], .live-status[hidden] { display: none !important; }
+    .ev-state-note { margin: 10px 0 0; font-size: 12.5px; color: var(--text-muted); line-height: 1.4; }
 .skeleton-card { background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 0 0 1rem; height: auto; overflow: hidden; }
 .skeleton-card .skeleton-image { height: 172px; border-radius: 0; margin-bottom: 1rem; }
 .skeleton-card .skeleton-title, .skeleton-card .skeleton-text, .skeleton-card .skeleton-btn { margin-left: 1rem; }
@@ -129,6 +131,19 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 .hsc-cat:focus-visible { outline: 2px solid var(--brand-gold-300); outline-offset: 2px; }
 
 /* "Coming up": the next events open for registration */
+/* Watch live (UPG-457): the first thing in the hero, on a phone too */
+.watch-live { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 auto 1.75rem; max-width: 760px;
+  padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.08); border: 1.5px solid rgba(198, 157, 103, 0.7); color: #fff; }
+.watch-live__title { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1rem; white-space: nowrap; }
+.watch-live__title .fa-tv { color: var(--brand-gold-300); }
+.watch-live__dot { width: 10px; height: 10px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 0 rgba(239, 68, 68, .7); animation: watch-pulse 1.6s infinite; }
+@keyframes watch-pulse { 70% { box-shadow: 0 0 0 9px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+@media (prefers-reduced-motion: reduce) { .watch-live__dot { animation: none; } }
+.watch-live__pick { flex: 1 1 140px; min-width: 0; min-height: 44px; border-radius: 10px; border: 0; padding: 0 12px; font-weight: 700; font-size: 1rem; color: #0d2d62; background: #fff; }
+.watch-live__one { flex: 1 1 auto; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.watch-live__go { min-height: 44px; border: 0; border-radius: 10px; padding: 0 16px; font-weight: 800; font-size: 1rem; color: #0d2d62; background: var(--brand-gold-300, #e0c48f); white-space: nowrap; }
+.watch-live__go:hover, .watch-live__go:focus-visible { background: #fff; }
+@media (max-width: 480px) { .watch-live__title { flex: 1 1 100%; } .watch-live__go { flex: 1 1 100%; } }
 .hero-next {
     width: 100%; max-width: 440px; min-width: 0; overflow: hidden;
     background: rgba(0, 10, 46, 0.62);
@@ -335,6 +350,22 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 <!-- ═══ HERO SECTION — Redesigned pure-CSS hero ═══ -->
 <section class="hero-section" id="hero" role="region" aria-label="Sapthagiri NPS University Event Portal Hero">
   <div class="container-xl hero-container">
+    {#- Live scoring to watch, first thing on the page, a phone included (UPG-457) #}
+    {% if watch_live %}
+    <form class="watch-live" action="/tournament/watch" method="get" data-watch-live>
+      <span class="watch-live__title">{% if watch_live[0].live %}<span class="watch-live__dot" aria-hidden="true"></span> Live now{% else %}<i class="fas fa-tv" aria-hidden="true"></i> Live scoring{% endif %}</span>
+      {% if watch_live|length > 1 %}
+      <label class="visually-hidden" for="watch-live-pick">Choose what to watch</label>
+      <select class="watch-live__pick" id="watch-live-pick" name="event" data-watch-pick>
+        {% for w in watch_live %}<option value="{{ w.id }}" title="{{ w.title }}">{{ w.label }}{% if w.live %} · live{% endif %}</option>{% endfor %}
+      </select>
+      {% else %}
+      <input type="hidden" name="event" value="{{ watch_live[0].id }}">
+      <span class="watch-live__one">{{ watch_live[0].label }}</span>
+      {% endif %}
+      <button type="submit" class="watch-live__go"><i class="fas fa-play" aria-hidden="true"></i> Watch live scoring</button>
+    </form>
+    {% endif %}
     <div class="row align-items-center g-5">
       <!-- Left: what the portal is, for whom (UPG-86: no invented figures) -->
       <div class="col-lg-7 text-center text-lg-start">
@@ -376,7 +407,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
         <section class="hero-next" aria-labelledby="hero-next-h">
           <div class="hero-next__head">
             <h2 class="hero-next__title" id="hero-next-h"><i class="fas fa-bolt" aria-hidden="true"></i> Coming up</h2>
-            {% if open_count %}<span class="hero-next__count">{{ open_count }} open for registration</span>{% endif %}
+            {% if open_count %}<span class="hero-next__count">{{ open_count }} open for registration</span>{% elif coming_up %}<span class="hero-next__count">Registration not open yet</span>{% endif %}
           </div>
           {% if coming_up %}
           <ul class="hero-next__list list-unstyled m-0">
@@ -399,7 +430,8 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
             {% endfor %}
           </ul>
           {% else %}
-          <p class="hero-next__empty">New events are published through the semester. Check back soon.</p>
+          {#- "Check back soon" only when nothing is listed at all (UPG-266) -#}
+          <p class="hero-next__empty">{% if events %}Nothing new is coming up right now. The events below are closed or already over.{% else %}New events are published through the semester. Check back soon.{% endif %}</p>
           {% endif %}
           <div class="hsc-cats mt-3 mb-0" role="group" aria-label="Browse by category">
             <button type="button" class="hsc-cat" data-h-click="index:2"><i class="fas fa-code" aria-hidden="true"></i> Technical</button>
@@ -507,6 +539,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 
 <!-- ═══ EVENTS ═══ -->
 <section id="events" class="py-5" role="region" aria-label="Upcoming events for registration">
+  <p class="live-status text-center small text-muted" data-live-status="stale-only" role="status" hidden></p>
   <div class="container-xl px-3">
 
     <!-- Heading Row -->
@@ -607,9 +640,10 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
         <div class="ev-card border-0 bg-transparent w-100 p-0 text-start d-flex flex-column h-100 ev-card-clickable" 
              style="cursor: pointer;"
              data-ev-id="{{ event.id }}"
+             {% if not (registered_event_ids and event.id in registered_event_ids) %}data-live-event="{{ event.id }}" data-reg-state="{{ event.reg_state.key }}"{% endif %}
              role="button"
              tabindex="0"
-             aria-label="Event: {{ event.title }}, {% if event.get('date') %}{{ event.date }}{% endif %}, Category: {{ event.get('category','General') }}">
+             aria-label="Event: {{ event.title }}, {% if event.get('date') %}{{ event.date|day }}{% endif %}, Category: {{ event.get('category','General') }}">
           <div class="ev-banner" aria-hidden="true">
             {% if event.get('banner_url') %}
               <img src="{{ event.banner_url }}" alt="" loading="lazy"
@@ -626,12 +660,20 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
             {% set cat = event.get('category','General') %}
             <i class="ev-banner-icon fas {{ {'Technical': 'fa-laptop-code', 'Cultural': 'fa-masks-theater', 'Sports': 'fa-futbol', 'Management': 'fa-chart-pie'}.get(cat, 'fa-star') }}"></i>
             <span class="ev-cat cat-{{ cat|lower }}">{{ cat }}</span>
-            {% if event.is_closed %}
-            <span class="ev-deadline ev-deadline--closed"><i class="fas fa-lock" aria-hidden="true"></i> Registration closed</span>
-            {% elif event.get('date','') < current_date %}
-            <span class="ev-deadline ev-deadline--past"><i class="fas fa-history" aria-hidden="true"></i>Recently past</span>
-            {% elif event.get('deadline') %}
-            <span class="ev-deadline"><i class="fas fa-clock"></i>Deadline: {{ event.deadline }}</span>
+            {#- One registration state for every page (UPG-266) -#}
+            {% set rs = event.reg_state %}
+            {% if rs.key == 'ended' %}
+            <span class="ev-deadline ev-deadline--past" data-reg-state="{{ rs.key }}"><i class="fas fa-history" aria-hidden="true"></i> <span data-live-label-on-change>{{ rs.label }}</span></span>
+            {% elif rs.key in ('closed', 'cancelled', 'full') %}
+            <span class="ev-deadline ev-deadline--closed" data-reg-state="{{ rs.key }}"><i class="fas fa-lock" aria-hidden="true"></i> <span data-live-label-on-change>{{ rs.label }}</span></span>
+            {% elif rs.key == 'not_open' %}
+            <span class="ev-deadline" data-reg-state="{{ rs.key }}"><i class="fas fa-hourglass-start" aria-hidden="true"></i> <span data-live-label-on-change>{% if rs.opens %}Opens {{ rs.opens }}{% else %}{{ rs.label }}{% endif %}</span></span>
+            {% elif rs.key == 'waitlist' %}
+            <span class="ev-deadline" data-reg-state="{{ rs.key }}"><i class="fas fa-user-clock" aria-hidden="true"></i> <span data-live-label-on-change>{{ rs.label }}</span></span>
+            {% elif rs.key == 'programme' %}
+            <span class="ev-deadline" data-reg-state="{{ rs.key }}"><i class="fas fa-list" aria-hidden="true"></i> <span data-live-label-on-change>{{ rs.label }}</span></span>
+            {% elif rs.deadline %}
+            <span class="ev-deadline" data-reg-state="{{ rs.key }}"><i class="fas fa-clock" aria-hidden="true"></i> <span data-live-label-on-change>Register by {{ rs.deadline }}</span></span>
             {% endif %}
           </div>
           <div class="ev-body">
@@ -639,7 +681,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
             <p class="ev-desc">{{ event.get('description', 'An exciting event hosted by Sapthagiri NPS University. Click to register.') }}</p>
             <div class="ev-meta">
               {% if event.get('date') %}
-              <span data-info="date"><i class="fas fa-calendar-alt" aria-hidden="true"></i>{{ event.date }}</span>
+              <span data-info="date"><i class="fas fa-calendar-alt" aria-hidden="true"></i>{{ event.date|day }}</span>
               {% endif %}
               {% if event.get('venue') %}
               <span data-info="venue"><i class="fas fa-map-marker-alt"></i>{{ event.venue }}</span>
@@ -675,16 +717,19 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
               <a href="/ticket/{{ registered_events_map.get(event.id, '') }}" class="btn-reg text-decoration-none" data-h-click="index:19">
                 <i class="fas fa-ticket-alt" aria-hidden="true"></i>Ticket
               </a>
-              {% elif event.is_closed %}
-              <a href="#" class="btn-reg text-decoration-none btn-reg-closed" data-h-click="index:20" aria-disabled="true">
-                <i class="fas fa-lock" aria-hidden="true"></i>Closed
-              </a>
               {% else %}
-              <a href="/forms/register/{{ event.id }}" class="btn-reg text-decoration-none" data-h-click="index:21">
-                <i class="fas fa-arrow-right" aria-hidden="true"></i>Register
+              {#- Both are in the page; the live refresh shows the one that fits the state (UPG-267) -#}
+              <a {% if rs.action %}href="{{ rs.action_url }}"{% else %}hidden{% endif %} class="btn-reg text-decoration-none" data-h-click="index:21" data-live-action data-reg-action="{{ rs.action }}">
+                <i class="fas fa-arrow-right" aria-hidden="true"></i><span data-live-action-label>{{ rs.action_label }}</span>
+              </a>
+              <a href="/event/{{ event.id }}" class="btn-reg text-decoration-none btn-reg-closed" data-h-click="index:21" data-live-locked {% if rs.action %}hidden{% endif %}>
+                <i class="fas fa-circle-info" aria-hidden="true"></i>Details
               </a>
               {% endif %}
             </div>
+            {% if not (registered_event_ids and event.id in registered_event_ids) %}
+            <p class="ev-state-note" data-reg-explanation data-live-explanation data-live-only-refused {% if rs.registerable %}hidden{% endif %}>{{ '' if rs.registerable else rs.explanation }}</p>
+            {% endif %}
           </div>
         </div>
       </div>
@@ -712,13 +757,15 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
       </div>
     </div>
 
-    <!-- Load More Button -->
-    <div class="load-more-container d-none" id="loadMoreContainer">
-      <button class="btn btn-outline-primary btn-load-more" id="loadMoreBtn" data-h-click="index:22">
-        <span>Load More Events</span>
-        <i class="fas fa-chevron-down"></i>
-      </button>
+    {#- The next 6 events, then every event on its own page: the home page stays short on a phone (UPG-297 (g)) -#}
+    {% if events %}
+    <div class="load-more-container" id="seeAllEvents">
+      <a href="/events" class="btn btn-outline-primary btn-load-more" data-see-all-events>
+        <span>See all events</span>
+        <i class="fas fa-arrow-right" aria-hidden="true"></i>
+      </a>
     </div>
+    {% endif %}
 
   </div>
 </section>
@@ -806,6 +853,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
         <div class="ft-heading">Portal</div>
         <a href="#events" class="ft-lnk">Browse events</a>
         <a href="/verify" class="ft-lnk">Verify a certificate</a>
+        <a href="/about" class="ft-lnk">About this portal</a>
         {% if session.get('user_id') %}
         <a href="/dashboard" class="ft-lnk">My dashboard</a>
         <a href="/logout" class="ft-lnk">Log out</a>
@@ -848,6 +896,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 
 <!-- Bootstrap JS -->
 {% include "layouts/_bootstrap_js.html" %}
+<script src="/static/js/live-refresh.js"></script>
 <script src="/static/js/pages/index.js"></script>
 <script src="/static/js/pages/index__2.js"></script>
 <script src="/static/js/pages/home.js"></script>

@@ -1,6 +1,6 @@
 """
 services_api_code.py — an emailed one-time code for API logins with admin
-rights (UPG-512, decision D-15, owner's choice on 2026-12-17).
+rights (UPG-512, decision D-22, owner's choice on 2026-12-17).
 
 The web login asks a Super Admin for the master key; the API used to hand out
 tokens on a password alone. Now a correct password for an admin account gets

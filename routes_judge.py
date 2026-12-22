@@ -94,6 +94,87 @@ def normalize_criteria(raw_criteria):
     }]
 
 
+def submission_round(event: dict) -> dict | None:
+    """When judges score the hackathon's submission round (UPG-298):
+    {'open': True while teams can still submit}. Otherwise None."""
+    import services_hackathon
+    import services_hackathon_eval
+    if not services_hackathon_eval.judges_score_submissions(event):
+        return None
+    return {'open': services_hackathon.window(event) != 'closed'}
+
+
+def finale_round(event: dict) -> bool:
+    """A hackathon's round after its shortlist, set to "every judge sees every
+    finalist" (UPG-309): any judge scores any finalist, none assigned and none
+    checked in. Without that setting the finale is judged as any round."""
+    import services_hackathon
+    import services_hackathon_eval
+    from services_rounds import round_info
+    if not services_hackathon.has_form(event) or not services_hackathon_eval.finale_open(event):
+        return False
+    sl = services_hackathon_eval.shortlist(event)
+    return bool(sl) and round_info(event)['current'] == int(sl.get('to_round') or 0)
+
+
+def judge_teams(event_id: str, event: dict, judge_email: str) -> list:
+    """The registrations this judge scores now, as (id, data) pairs.
+    Usually: checked in, still in, the current round and (unless open hall)
+    assigned to this judge. In a submission round scored by judges: after
+    the deadline, every team still in that submitted; a team assigned to a
+    judge is that judge's only."""
+    cur_round = event.get('active_round', 1)
+    if finale_round(event):
+        from services_rounds import round_teams
+        return [(t['id'], t['reg']) for t in round_teams(db, event_id, event)]
+    sub_round = submission_round(event)
+    if sub_round is not None:
+        if sub_round['open']:
+            return []
+        import services_hackathon
+        submitted = {str(s.get('registration_id')) for s in services_hackathon.submissions(db, event_id)}
+        regs = db.collection('registrations').where(filter=_ff('event_id', '==', event_id)).stream()
+        out = []
+        for r in regs:
+            d = r.to_dict() or {}
+            if d.get('is_eliminated') or d.get('current_round', 1) != cur_round or r.id not in submitted:
+                continue
+            mine = d.get('assigned_judge_email')
+            if not event.get('open_hall_mode') and mine and mine != judge_email:
+                continue
+            out.append((r.id, d))
+        return out
+    regs = (db.collection('registrations')
+              .where(filter=_ff('event_id',    '==', event_id))
+              .where(filter=_ff('attendance',  '==', 'Present'))
+              .stream())
+    out = []
+    for r in regs:
+        d = r.to_dict() or {}
+        if d.get('is_eliminated') or d.get('current_round', 1) != cur_round:
+            continue
+        # In normal mode, only show teams assigned to this judge
+        if not event.get('open_hall_mode', False) and d.get('assigned_judge_email') != judge_email:
+            continue
+        out.append((r.id, d))
+    return out
+
+
+def _submission_round_refusal(event: dict, reg_id: str):
+    """Why this team can't be scored yet in a judges-scored submission
+    round, or None."""
+    sub_round = submission_round(event)
+    if sub_round is None:
+        return None
+    if sub_round['open']:
+        return "Submissions are still open. Score the teams after the submission deadline."
+    import services_hackathon
+    if not any(str(s.get('registration_id')) == str(reg_id)
+               for s in services_hackathon.submissions(db, event['id'])):
+        return "This team didn't submit, so there is nothing to score."
+    return None
+
+
 # =========================================================
 # 1. JUDGE DASHBOARD
 # =========================================================
@@ -115,13 +196,16 @@ def dashboard():
         data['id'] = e.id
         status = str(data.get('status') or '').lower()
         if status in JUDGING_STATUSES and can(session, 'score', data, db=db):
-            # Count scored / total teams for progress bar
-            regs       = list(db.collection('registrations')
-                               .where(filter=_ff('event_id', '==', e.id))
-                               .stream())
-            present    = [r for r in regs if r.to_dict().get('attendance') == 'Present'
-                          and not r.to_dict().get('is_eliminated')]
-            scored_by_me = sum(1 for r in present if email in r.to_dict().get('scores', {}))
+            # Count scored / total teams for progress bar: the teams this
+            # judge scores now (UPG-298: a judged submission round counts
+            # the teams that submitted)
+            if submission_round(data) is not None or finale_round(data):
+                present = [d for _, d in judge_teams(e.id, data, email)]
+            else:
+                regs    = [r.to_dict() or {} for r in db.collection('registrations')
+                           .where(filter=_ff('event_id', '==', e.id)).stream()]
+                present = [d for d in regs if d.get('attendance') == 'Present' and not d.get('is_eliminated')]
+            scored_by_me = sum(1 for d in present if email in (d.get('scores') or {}))
             data['teams_total']    = len(present)
             data['teams_scored']   = scored_by_me
             data['open_hall_mode'] = data.get('open_hall_mode', False)
@@ -152,27 +236,11 @@ def event_teams(event_id):
     event['judging_criteria_normalized'] = normalize_criteria(event.get('judging_criteria'))
     judge_email = session.get('user_id')
     open_hall   = event.get('open_hall_mode', False)
-    cur_round   = event.get('active_round', 1)
-
-    # Base query — present, not eliminated, current round
-    all_regs = (db.collection('registrations')
-                  .where(filter=_ff('event_id',    '==', event_id))
-                  .where(filter=_ff('attendance',  '==', 'Present'))
-                  .stream())
 
     teams = []
-    for r in all_regs:
-        d = r.to_dict()
-        if d.get('is_eliminated'):
-            continue
-        if d.get('current_round', 1) != cur_round:
-            continue
-        # In normal mode, only show teams assigned to this judge
-        if not open_hall and d.get('assigned_judge_email') != judge_email:
-            continue
-
-        d['id']       = r.id
-        d['my_score'] = d.get('scores', {}).get(judge_email)
+    for reg_id, d in judge_teams(event_id, event, judge_email):
+        d['id']       = reg_id
+        d['my_score'] = (d.get('scores') or {}).get(judge_email)
         teams.append(d)
 
     teams.sort(key=lambda x: x.get('team_name', ''))
@@ -181,7 +249,8 @@ def event_teams(event_id):
                             event=event, teams=teams,
                             judge_email=judge_email,
                             open_hall=open_hall,
-                            is_hackathon=services_hackathon.has_form(event))
+                            is_hackathon=services_hackathon.has_form(event),
+                            submission_round=submission_round(event))
 
 
 # =========================================================
@@ -216,6 +285,12 @@ def submit_score(reg_id):
                 return jsonify({'status': 'error', 'message': message}), 409
             flash(message, "warning")
             return redirect(f'/judge/event/{event_id}'), 409
+        not_yet = _submission_round_refusal(event_doc, reg_id)   # UPG-298
+        if not_yet:
+            if request.is_json or 'json' in request.headers.get('Accept', ''):
+                return jsonify({'status': 'error', 'message': not_yet}), 409
+            flash(not_yet, "warning")
+            return redirect(f'/judge/event/{event_id}'), 409
 
         norm_criteria = normalize_criteria(event_doc.get('judging_criteria'))
 
@@ -248,8 +323,12 @@ def submit_score(reg_id):
             score_details[c_name] = val
             total_score += val
 
+        # A judge's score is the criteria marks added up (UPG-309): 35 + 25 + 20 is 80, not 26.7.
+        # It's stored as raw_total, which every reader takes first; `total` keeps the
+        # average per criterion it always held.
         avg_score = round(total_score / len(norm_criteria), 1) if norm_criteria else total_score
         avg_score = int(avg_score) if avg_score == int(avg_score) else avg_score
+        out_of = sum(c['max_score'] for c in norm_criteria) or 100
         judge_email = session.get('user_id')
         # A JSON score may leave out its remarks (UPG-04: None.strip() refused every such score)
         remarks     = str((json_data.get('remarks') if json_data else request.form.get('remarks', '')) or '').strip()
@@ -271,9 +350,10 @@ def submit_score(reg_id):
                    f"Judge {judge_email} scored {reg_id} — avg {avg_score}")
 
         if request.is_json or 'json' in request.headers.get('Accept', ''):
-            return jsonify({'status': 'ok', 'avg': avg_score, 'total': avg_score, 'scores': score_details, 'message': f"Score saved! Average: {avg_score}"}), 200
+            return jsonify({'status': 'ok', 'avg': avg_score, 'total': total_score, 'out_of': out_of,
+                            'scores': score_details, 'message': f"Score saved: {total_score} / {out_of}"}), 200
 
-        flash(f"Score saved! Average: {avg_score}", "success")
+        flash(f"Score saved: {total_score} / {out_of}", "success")
         return redirect(f'/judge/event/{event_id}')
 
     except Exception as exc:
@@ -315,6 +395,9 @@ def score_inline(reg_id):
         if not can_score(event_doc, reg_data):
             return jsonify({'status': 'error',
                             'message': "This team isn't in the current round, so it can't be scored."}), 409
+        not_yet = _submission_round_refusal(event_doc, reg_id)   # UPG-298
+        if not_yet:
+            return jsonify({'status': 'error', 'message': not_yet}), 409
 
         norm_criteria = normalize_criteria(event_doc.get('judging_criteria'))
 
@@ -338,8 +421,11 @@ def score_inline(reg_id):
             score_details[c_name] = val
             total += val
 
+        # The judge's score is the marks added up, stored as raw_total (UPG-309);
+        # `total` keeps the average per criterion it always held
         avg = round(total / len(norm_criteria), 1) if norm_criteria else total
         avg = int(avg) if avg == int(avg) else avg
+        out_of = sum(c['max_score'] for c in norm_criteria) or 100
 
         judge_email = session.get('user_id')
         reg_ref.set({
@@ -357,7 +443,8 @@ def score_inline(reg_id):
 
         log_action(db, "SCORE_INLINE",
                    f"Judge {judge_email} scored {reg_id} (AJAX) — avg {avg}")
-        return jsonify({'status': 'ok', 'avg': avg, 'message': f'Score saved — avg {avg}'})
+        return jsonify({'status': 'ok', 'avg': avg, 'total': total, 'out_of': out_of,
+                        'message': f'Score saved: {total} / {out_of}'})
 
     except Exception as exc:
         if getattr(exc, 'code', None) == 403:

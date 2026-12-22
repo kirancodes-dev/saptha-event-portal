@@ -1,5 +1,5 @@
 """
-tests/test_api_admin_code.py — UPG-512 (decision D-15) on the real database
+tests/test_api_admin_code.py — UPG-512 (decision D-22) on the real database
 layer: an admin's API login takes a password and then a code emailed to the
 account; other roles log in as before. Also UPG-522 for the API: a self
 sign-up gets no token until it confirms its email.

@@ -314,7 +314,7 @@ def add_nrr(tournament: dict, rows: list, group: str = None) -> list:
         c = m.get('cricket')
         if m.get('status') != 'played' or not c or m.get('home') not in acc or m.get('away') not in acc:
             continue
-        if sp._is_knockout(tournament, m) and tournament.get('format') != 'league':
+        if sp.knockout_match(tournament, m):
             continue
         if group and m.get('group') != group:
             continue

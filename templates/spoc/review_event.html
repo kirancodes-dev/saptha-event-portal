@@ -10,7 +10,7 @@
 {%- set mode_labels = {'offline': 'In person', 'online': 'Online', 'hybrid': 'In person and online'} -%}
 {% block title %}Review: {{ ev.title }}{% endblock %}
 {% block page_title %}{{ ev.title }}{% endblock %}
-{% block page_sub %}<span class="se-badge se-badge--{{ status_labels.get(status, (status, 'neutral'))[1] }}">{{ status_labels.get(status, (status|replace('_', ' ')|capitalize, 'neutral'))[0] }}</span> <span class="ms-1">{{ spec.name }}{% if parent %} · part of <a href="/spoc/event/{{ parent.id }}/review">{{ parent.title }}</a>{% endif %}</span>{% endblock %}
+{% block page_sub %}<span class="se-badge se-badge--{{ status_labels.get(status, (status, 'neutral'))[1] }}">{{ status_labels.get(status, (status|replace('_', ' ')|capitalize, 'neutral'))[0] }}</span> <span class="ms-1" data-event-kind>{{ type_label(ev) }}{% if parent %} · part of <a href="/spoc/event/{{ parent.id }}/review">{{ parent.title }}</a>{% endif %}</span>{% endblock %}
 {% block page_actions %}
 <a href="/spoc/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Console</a>
 <a href="/spoc/event/{{ ev.id }}/setup" class="btn btn-outline-primary"><i class="fas fa-pen" aria-hidden="true"></i> Edit</a>
@@ -83,6 +83,8 @@
         {% if (ev.event_mode or 'offline') != 'online' %}<dt>Where</dt><dd>{{ ev.venue or ev.room_name or '—' }}{% if ev.map_link %} · <a href="{{ ev.map_link }}" target="_blank" rel="noopener">Map</a>{% endif %}</dd>{% endif %}
         {% if ev.online_link %}<dt>Meeting link</dt><dd><a href="{{ ev.online_link }}" target="_blank" rel="noopener">{{ ev.online_link }}</a> <span class="text-muted">(registered participants only)</span></dd>{% endif %}
         <dt>Category</dt><dd>{{ ev.category }}</dd>
+        {% set own_stages = stages_of(ev) %}{#- UPG-584 -#}
+        {% if own_stages %}{% from 'includes/event_stages.html' import event_stages %}<dt>Stages</dt><dd>{{ event_stages(own_stages) }}</dd>{% endif %}
         {% if not ev.is_fest %}
         <dt>Registration</dt><dd>{% if ev.reg_opens %}From {{ ev.reg_opens }} {% endif %}until {{ ev.reg_deadline or '—' }}</dd>
         <dt>Who can register</dt><dd>{{ eligibility(ev).line }}{% if (ev.limits or {}).allowed_years %} · years {{ ev.limits.allowed_years|join(', ') }}{% endif %}</dd>

@@ -652,7 +652,7 @@ h1, h2, h3, h4, h5, h6 {
 .panel-top-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .next-steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px; }
 .next-step { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--ink-200);
-  border-radius: var(--radius-sm); background: var(--bg-soft); color: var(--ink-900); text-decoration: none; min-width: 0; }
+  border-radius: var(--radius-sm); background: var(--bg-soft); color: var(--ink-900); text-decoration: none; min-width: 0; text-align: left; font: inherit; }
 .next-step:hover, .next-step:focus-visible { border-color: var(--brand-navy); background: var(--bg-card); }
 .tool-group-title { font-size: 13px; font-weight: 700; color: var(--ink-900); margin-bottom: 8px; }
 .tool-group .action-btn { white-space: normal; text-align: left; }
@@ -1329,7 +1329,7 @@ h1, h2, h3, h4, h5, h6 {
           <ul class="home-list sidebar-events-list">
             {% for event in page.items %}
             {% set pn = event.panel or {} %}
-            {% set step = pn.steps[0] if pn.steps else none %}
+            {% set step = pn.steps | rejectattr(1, 'equalto', '#add-judges') | first if pn.steps else none %}
             {% set max_p = (event.limits or {}).get('max_participants', 0) %}
             <li class="home-row sidebar-event-card" id="card-{{ event.id }}" data-home-row data-title="{{ event.title | e }}" data-category="{{ event.category | e }}" data-venue="{{ event.venue | e }}" data-status="{{ event.status }}">
               <button type="button" class="home-row-main" data-h-click="spoc/dashboard:7" data-h-a0="{{ event.id }}">
@@ -1508,7 +1508,7 @@ h1, h2, h3, h4, h5, h6 {
             <div style="flex:1; min-width:0;">
               {#- UPG-565: kind and venue on one quiet line -#}
               <div class="event-meta" data-event-meta>
-                <span>{{ event.category or 'Event' }}</span><span class="event-meta-sep" aria-hidden="true">·</span><span>{{ event.venue or 'Venue not set' }}</span>
+                {% if own_kind_name(event) %}<span data-event-kind>{{ own_kind_name(event) }}</span><span class="event-meta-sep" aria-hidden="true">·</span>{% endif %}<span>{{ event.category or 'Event' }}</span><span class="event-meta-sep" aria-hidden="true">·</span><span>{{ event.venue or 'Venue not set' }}</span>
               </div>
               <h3 class="fw-extrabold mb-1" style="color:var(--ink-900); font-family: var(--font-heading); font-size:24px;">{{ event.title }}</h3>
               <div class="small text-muted">
@@ -1593,6 +1593,18 @@ h1, h2, h3, h4, h5, h6 {
             {% if pn.stage == 'cancelled' %}<p class="small text-danger mb-0 mt-1" data-stage-cancelled>This event is cancelled. Nobody can register.</p>{% endif %}
           </nav>
           {% endif %}
+          {#- UPG-584: a custom event's own stages, set by its SPOC -#}
+          {% set own_stages = stages_of(event) %}
+          {% if own_stages %}
+          {% from 'includes/event_stages.html' import event_stages %}
+          <section class="mb-3" data-own-stages aria-label="Stages of the event">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+              <h4 class="h6 m-0">Stages of the event</h4>
+              <a href="/spoc/event/{{ event.id }}/setup#step-3" class="btn btn-sm btn-outline-primary"><i class="fas fa-pen me-1" aria-hidden="true"></i>Edit stages</a>
+            </div>
+            {{ event_stages(own_stages) }}
+          </section>
+          {% endif %}
           <section class="panel-top mb-3" data-top-row aria-label="Key numbers and main actions">
             <div class="panel-top-numbers">
               <div class="panel-num"><span class="panel-num-val">{{ rc }}{% if max_p > 0 %}<small>/{{ max_p }}</small>{% endif %}</span><span class="panel-num-label">registered</span></div>
@@ -1617,10 +1629,17 @@ h1, h2, h3, h4, h5, h6 {
             {% if pn.steps %}
             <div class="next-steps-grid">
               {% for label, href, why in pn.steps %}
+              {% if href == '#add-judges' %}{#- UPG-585: this one opens the window on this page -#}
+              <button type="button" class="next-step" data-next-step data-h-click="spoc/dashboard:28" data-h-a6="{{ event.id }}">
+                <span class="fw-semibold">{{ label }}</span>
+                <span class="small text-muted">{{ why }}</span>
+              </button>
+              {% else %}
               <a href="{{ href }}" class="next-step" data-next-step>
                 <span class="fw-semibold">{{ label }}</span>
                 <span class="small text-muted">{{ why }}</span>
               </a>
+              {% endif %}
               {% endfor %}
             </div>
             {% else %}

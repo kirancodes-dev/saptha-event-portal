@@ -49,6 +49,13 @@
 
   <div class="row g-3">
     <div class="col-lg-4">
+      {% if event_plan %}{#- UPG-584: a custom event's own stages -#}
+      {% from 'includes/event_stages.html' import event_stages %}
+      <section class="hk-card" aria-labelledby="planHead">
+        <h2 id="planHead"><i class="fas fa-calendar-check" aria-hidden="true"></i> Stages of the event</h2>
+        {{ event_stages(event_plan) }}
+      </section>
+      {% endif %}
       <section class="hk-card" aria-labelledby="stagesHead">
         <h2 id="stagesHead"><i class="fas fa-route" aria-hidden="true"></i> Where things stand</h2>
         <ol class="hk-stages">

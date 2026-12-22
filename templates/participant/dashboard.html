@@ -200,6 +200,7 @@
           <div style="flex:1;min-width:0;">
             <h3 class="ticket-title-lms">{{ reg.event_title }}</h3>
             <div class="ticket-meta-lms">
+              {% if reg.kind_name %}<span data-event-kind>{{ reg.kind_name }}</span> &nbsp;·&nbsp;{% endif %}
               <i class="fas fa-calendar-alt me-1"></i> {{ (reg.event_date or 'TBD')|day }}
               &nbsp;·&nbsp;
               <i class="fas fa-map-marker-alt me-1"></i> {{ reg.event_venue or 'Venue to be announced' }}
@@ -210,6 +211,20 @@
         </div>
 
         <div class="ticket-body-lms">
+          {% if reg.line %}{#- UPG-585: the steps this event has; a custom event's own stages are among them (UPG-584) -#}
+          {% from 'includes/event_stages.html' import event_stages %}
+          <details class="ev-line mb-3" data-event-stage-line>
+            <summary>
+              <span class="ev-line__bar" aria-hidden="true">{% for s in reg.line %}<i class="ev-line__seg ev-line__seg--{{ s.state }}"></i>{% endfor %}</span>
+              <span class="ev-line__text">
+                {%- if reg.stage_now %}Now: <strong>{{ reg.stage_now.name }}</strong>{% endif %}
+                {%- if reg.stage_next %}{{ ' · ' if reg.stage_now }}Next: <strong>{{ reg.stage_next.name }}</strong>{% if reg.stage_next.when %}, {{ reg.stage_next.when }}{% endif %}{% endif -%}
+              </span>
+              <span class="ev-line__more">All steps</span>
+            </summary>
+            {{ event_stages(reg.line) }}
+          </details>
+          {% endif %}
           {#- UPG-227: whose team this is, for a member and the lead alike -#}
           {% if reg.team_code or (reg.members and reg.members|length > 1) %}
           <div class="small mb-2" data-my-team="{{ 'lead' if reg.is_lead else 'member' }}">

@@ -205,38 +205,9 @@ def numbers(db, event_id: str, event: dict, regs: list) -> dict:
 
 
 def next_steps(event_id: str, event: dict, current: str) -> list:
-    """[(label, href, why)] for the "What to do now" card."""
-    from routes_forms import team_limits
-    regs = f"/coordinator/registrations/{event_id}"
-    team = team_limits(event)[1] > 1
-    status = str(event.get('status') or '').strip().lower()
-    if current == 'draft':
-        return [('Open registration' if status == 'published' else 'Review and publish',
-                 f"/spoc/event/{event_id}/review", "Check every detail, then make it live."),
-                ('Edit the details', f"/spoc/event/{event_id}/setup", "Date, venue, limits, fees."),
-                ('Build the registration form', f"/forms/builder/{event_id}", "The questions people answer.")]
-    if current == 'open':
-        return [('Registrations', regs, "Who has registered, and their teams."),
-                ('Waitlist', f"{regs}#waitlist", "People waiting for a seat."),
-                ('Share the link', f"/spoc/event/{event_id}/share", "Links and QR codes to post.")]
-    if current == 'closed':
-        steps = []
-        if team:
-            steps.append(('Let teams add members', f"{regs}#add-members-window",
-                          "Open a time window for registered teams."))
-            steps.append(('Documents for teams', f"{regs}#documents", "An undertaking form, instructions."))
-        steps.append(('Entry list', f"{regs}#entry-list", "Choose who may attend, if seats are short."))
-        steps.append(('Registrations', regs, "Check details before the day."))
-        return steps
-    if current == 'day':
-        return [('Scan tickets', f"/spoc/scan/{event_id}", "Check people in at the door."),
-                ("Who's checked in", regs, "Attendance, team by team.")]
-    if current == 'after':
-        return [('Results', f"/spoc/results/{event_id}", "Scores and winners."),
-                ('Certificates', f"/certificates/events/{event_id}", "Design and send them."),
-                ('Event report', f"/spoc/event_report/{event_id}", "The Excel report."),
-                ('Feedback', f"/feedback/analytics/{event_id}", "What people said.")]
-    return []
+    """[(label, href, why)] for the "What to do now" card, from the event's tools (UPG-585)."""
+    import services_event_steps
+    return services_event_steps.next_steps(event_id, event, current)
 
 
 def panel(db, event_id: str, event: dict, regs: list) -> dict:

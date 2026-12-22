@@ -36,6 +36,10 @@
     return r ? r.value : '';
   }
   function spec() { return TYPES[selectedType()] || TYPES.custom || {}; }
+  function kindName() {   // a custom event is called what its SPOC calls it (UPG-584)
+    var own = $('#f-kind-name');
+    return (selectedType() === 'custom' && own && own.value.trim()) || spec().name || '';
+  }
 
   // ── Steps ──────────────────────────────────────────────────────────────
   root.classList.add('js');
@@ -74,6 +78,10 @@
       var mode = ($('input[name="event_mode"]:checked') || {}).value || 'offline';
       if (mode !== 'online' && !$('#f-venue').value.trim() && !$('#f-room').value)
         return problem($('#f-venue'), 'Add a venue or pick a room.');
+      if (selectedType() === 'custom') {
+        var gap = stageProblem();
+        if (gap) return problem(gap.field, gap.msg);
+      }
     }
     if (n === 5) {
       var missing = $$('.type-details:not([disabled]) [required]').filter(function (f) { return !f.value.trim(); })[0];
@@ -120,6 +128,8 @@
     });
     $$('[data-hide-for-fest]').forEach(function (n) { n.hidden = fest; });
     $$('[data-show-for-fest]').forEach(function (n) { n.hidden = !fest; });
+    // A custom event has its own name and stages (UPG-584)
+    $$('[data-custom-only]').forEach(function (n) { n.hidden = key !== 'custom'; });
     // Rounds, judging, prizes: asked only when one of their tools is ticked (UPG-583)
     var on = featureBoxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
     $$('[data-tool-part]').forEach(function (n) {
@@ -209,7 +219,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
       body: JSON.stringify({ title: title, prompt: document.getElementById('ai-prompt').value.trim(),
-                             event_type: spec().name || '' })
+                             event_type: kindName() })
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.description) $('#f-description').value = d.description;
       if (d.rules) $('#f-rules').value = d.rules;
@@ -290,6 +300,49 @@
     });
   }
   document.getElementById('sponsor-add').addEventListener('click', function () { sponsors.push({ tier: 'Partner' }); drawSponsors(); syncSponsors(); sponsorRows.lastChild.querySelector('input').focus(); });
+
+  // A custom event's stages: a name and a date each, in the SPOC's order (UPG-584)
+  var stages = readJson('stages-json');
+  var stageRows = document.getElementById('stage-rows');
+  function filled(s) { return !!((s.name || '').trim() || s.date || s.time); }
+  function namedStages() { return stages.filter(filled); }
+  function syncStages() { document.getElementById('stages-json').value = JSON.stringify(namedStages()); }
+  function drawStages() {
+    stageRows.textContent = '';
+    stages.forEach(function (s, i) {
+      var n = i + 1;
+      var name = el('input', { 'class': 'form-control', maxlength: '60', placeholder: 'Stage, e.g. Auditions', 'aria-label': 'Stage ' + n + ' name', value: s.name || '' });
+      var date = el('input', { 'class': 'form-control', type: 'date', 'aria-label': 'Stage ' + n + ' date', value: s.date || '' });
+      var time = el('input', { 'class': 'form-control', type: 'time', 'aria-label': 'Stage ' + n + ' time (optional)', value: s.time || '' });
+      [[name, 'name'], [date, 'date'], [time, 'time']].forEach(function (p) {
+        ['input', 'change'].forEach(function (ev) { p[0].addEventListener(ev, function () { s[p[1]] = p[0].value; syncStages(); }); });
+      });
+      function move(d) { stages[i] = stages[i + d]; stages[i + d] = s; drawStages(); syncStages(); }
+      stageRows.appendChild(el('div', { 'class': 'builder-row stage', 'data-stage-row': n }, [name, date, time,
+        moveBtn('Move stage ' + n + ' up', 'fa-arrow-up', function () { move(-1); }, i === 0),
+        moveBtn('Move stage ' + n + ' down', 'fa-arrow-down', function () { move(1); }, i === stages.length - 1),
+        removeBtn('Remove stage ' + n, function () { stages.splice(i, 1); drawStages(); syncStages(); })]));
+    });
+    document.getElementById('stage-add').disabled = stages.length >= 15;
+  }
+  document.getElementById('stage-add').addEventListener('click', function () {
+    stages.push({ name: '', date: '', time: '' });
+    drawStages();
+    stageRows.lastChild.querySelector('input').focus();
+  });
+  function stageProblem() {
+    var before = '', found = null;
+    stages.forEach(function (s, i) {
+      if (found || !filled(s)) return;
+      var box = stageRows.children[i].querySelectorAll('input');
+      var name = (s.name || '').trim(), at = s.date + 'T' + (s.time || '00:00');
+      if (!name) found = { field: box[0], msg: 'Give the stage a name.' };
+      else if (!s.date) found = { field: box[1], msg: 'Choose a date for "' + name + '".' };
+      else if (at < before) found = { field: box[1], msg: '"' + name + '" is dated before the stage above it.' };
+      before = at;
+    });
+    return found;
+  }
 
   // ── Step 6: the registration form, exactly as listed (UPG-219) ─────────
   // Name and email are fixed rows in the page; phone and USN start as ordinary
@@ -416,10 +469,13 @@
     var mode = ($('input[name="event_mode"]:checked') || {}).value || 'offline';
     var start = v('f-date') + (v('f-time') ? ' ' + v('f-time') : '');
     var end = v('f-end-date') ? v('f-end-date') + (v('f-end-time') ? ' ' + v('f-end-time') : '') : '';
-    row('Kind', s.name);
+    row('Kind', kindName());
     row('Title', v('f-title') || '(missing)');
     row('Category', v('f-category'));
     row('When', end && end !== start ? start + ' to ' + end : start || '(missing)');
+    if (selectedType() === 'custom') {
+      row('Stages', namedStages().map(function (x) { return x.name + (x.date ? ' (' + x.date + (x.time ? ' ' + x.time : '') + ')' : ''); }).join(', '));
+    }
     row('How', { offline: 'In person', online: 'Online', hybrid: 'In person and online' }[mode]);
     row('Where', mode === 'online' ? 'Online' : (v('f-venue') || ($('#f-room').selectedOptions[0] || {}).textContent || '(missing)'));
     if (!s.fest) {
@@ -462,16 +518,19 @@
   }
 
   form.addEventListener('submit', function (e) {
-    syncCrit(); syncSponsors(); syncFields();
+    syncCrit(); syncSponsors(); syncFields(); syncStages();
     for (var i = 1; i < steps.length; i++) {
       if (!stepOk(i)) { e.preventDefault(); show(i); return; }
     }
   });
 
   // ── Start ──────────────────────────────────────────────────────────────
-  drawCrit(); drawSponsors(); drawFields(); previewBanner();
+  drawCrit(); drawSponsors(); drawFields(); drawStages(); previewBanner();
   applyType(true);
   if (!hadErrors && !$('#f-team-min').value) applyType(false);
   show(hadErrors ? 2 : (selectedType() && selectedType() !== 'custom' && /[?&]type=/.test(location.search) ? 2 : 1));
+  // The console's links open a step: /spoc/event/<id>/setup#step-3
+  var asked = /^#step-([1-7])$/.exec(location.hash);
+  if (asked && !hadErrors) show(+asked[1]);
   if (hadErrors) { var box = document.getElementById('wz-errors'); if (box) box.focus(); }
 })();

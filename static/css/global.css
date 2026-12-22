@@ -2776,3 +2776,28 @@ form.list-search.is-live .list-search__go { display: none; }
 .table-key__letters > div { display: flex; gap: 4px; }
 .table-key__letters dt { font-weight: 700; color: var(--bs-body-color, #222); }
 .table-key__letters dd { margin: 0; }
+
+/* A custom event's own stages, the current one marked (UPG-584, includes/event_stages.html) */
+.ev-stages { isolation: isolate; list-style: none; margin: 0; padding: 0; }
+.ev-stage { position: relative; display: flex; align-items: center; gap: 12px; padding: 7px 0; }
+.ev-stage + .ev-stage::before { content: ""; position: absolute; left: 12px; top: -50%; height: 100%; width: 2px; background: var(--border-strong); }
+.ev-stage__dot { position: relative; z-index: 1; flex: 0 0 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; background: var(--surface-card); border: 2px solid var(--border-strong); color: var(--text-muted); }
+.ev-stage--done .ev-stage__dot { border-color: var(--success); color: var(--success-text); }
+.ev-stage--current .ev-stage__dot { border-color: var(--brand-ink); color: var(--brand-ink); box-shadow: 0 0 0 3px var(--brand-navy-50); }
+.ev-stage__text { min-width: 0; overflow-wrap: anywhere; }
+.ev-stage__name { color: var(--text-strong); font-weight: 600; }
+.ev-stage--current .ev-stage__name { font-weight: 800; }
+.ev-stage__when { display: block; font-size: var(--fs-sm); color: var(--text-muted); }
+
+/* The student's progress on a ticket: a bar with one part for each step the
+   event has, opening to the full list (UPG-585) */
+.ev-line > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; min-height: 44px; }
+.ev-line > summary::-webkit-details-marker { display: none; }
+.ev-line__bar { grid-column: 1 / -1; display: flex; gap: 4px; }
+.ev-line__seg { flex: 1 1 0; height: 6px; border-radius: 3px; background: var(--border); }
+.ev-line__seg--done { background: var(--success); }
+.ev-line__seg--current { background: var(--brand-gold); }
+.ev-line__text { font-size: var(--fs-sm); min-width: 0; overflow-wrap: anywhere; }
+.ev-line__more { font-size: var(--fs-sm); font-weight: 600; color: var(--brand-ink); text-decoration: underline; }
+.ev-line[open] .ev-line__more { visibility: hidden; }
+.ev-line[open] > .ev-stages { margin-top: 6px; }

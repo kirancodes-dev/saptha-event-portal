@@ -50,7 +50,7 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="expected_round" value="{{ round }}">
   {% for r in p.go %}<input type="hidden" name="go" value="{{ r.reg_id }}">{% endfor %}
-  <p>Confirming moves {{ p.go | length }} team(s) to the finale and eliminates {{ p.out | length }}. Every team gets a notice on its hackathon page and "Finalists announced" is posted there; no email is sent. You can undo it until judges start scoring the finale.</p>
+  <p>Confirming moves {{ p.go | length }} team(s) to the finale and eliminates {{ p.out | length }}. Every team gets a notice on its {{ team_page_name(event) }} and "Finalists announced" is posted there; no email is sent. You can undo it until judges start scoring the finale.</p>
   <button class="btn btn-primary" type="submit">Confirm the shortlist</button>
   <a class="btn btn-link" href="/spoc/hackathon/{{ event.id }}#ranking">Back</a>
 </form>

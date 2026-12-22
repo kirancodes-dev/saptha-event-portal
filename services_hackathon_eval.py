@@ -893,10 +893,10 @@ def confirm(db, event_id: str, event: dict, go_ids, expected_round, actor: str) 
                       'event_before': {'total_rounds': info['total']}}
     hk._save(db, event_id, h)   # saved first, so a failure part-way can still be undone
     event['hackathon'] = h
-    title = event.get('title', 'the hackathon')
+    title = event.get('title', 'the event')
     texts = {
         'through': (f"Shortlisted for the finale: {title}",
-                    "Your team is shortlisted for the finale. Check the hackathon page for what's next."),
+                    f"Your team is shortlisted for the finale. Check the {hk.page_name(event)} for what's next."),
         'out': (f"Shortlist result: {title}",
                 "Your team wasn't shortlisted for the finale this time. Thank you for taking part."),
         'update': ("Finalists announced", f"{len(finalists)} team(s) go to the finale: {names}."),
@@ -911,7 +911,7 @@ def confirm(db, event_id: str, event: dict, go_ids, expected_round, actor: str) 
         event['hackathon'] = h
         return False, result['message']
     return True, f"Finalists announced: {names}. {len(result['eliminated'])} team(s) are out. " \
-                 "Every team sees its result on its hackathon page."
+                 f"Every team sees its result on its {hk.page_name(event)}."
 
 
 def can_undo(db, event_id: str, event: dict) -> tuple:
@@ -969,11 +969,11 @@ def undo(db, event_id: str, event: dict, actor: str) -> tuple:
     h['shortlist_undone'] = (list(h.get('shortlist_undone') or []) + [done])[-10:]
     hk._save(db, event_id, h)
     event['hackathon'] = h
-    title = event.get('title', 'the hackathon')
+    title = event.get('title', 'the event')
     for reg in regs:
         hk.notify(db, {**event, 'id': event_id}, reg, f"Shortlist withdrawn: {title}",
                   "The organisers withdrew the shortlist to review it again. Your team is back in the "
-                  "evaluation; the new shortlist will appear on the hackathon page.", link=f"/hackathon/{event_id}")
+                  f"evaluation; the new shortlist will appear on the {hk.page_name(event)}.", link=f"/hackathon/{event_id}")
     hk.post_update(db, event_id, event, "Shortlist withdrawn",
                    "The organisers are reviewing the shortlist again. Every team is back in the evaluation.",
                    kind='round', by=actor)
@@ -1013,7 +1013,7 @@ def publish_results(db, event_id: str, event: dict, actor: str = '') -> dict:
     from services_leaderboard import for_event
     ranked = {row['id']: row for row in for_event(db, event_id)}
     regs = _event_regs(db, event_id)
-    title = event.get('title', 'Hackathon')
+    title = event.get('title', 'Event')
     for reg_id, reg in regs:
         row = ranked.get(reg_id) or {}
         result = outcome(reg, row.get('rank'))
@@ -1024,7 +1024,7 @@ def publish_results(db, event_id: str, event: dict, actor: str = '') -> dict:
         reg.update(fields)
         rank_text = f" (rank {row['rank']})" if row.get('rank') else ''
         hk.notify(db, {**event, 'id': event_id}, reg, f"Results are out: {title}",
-                  f"Your team's result: {result}{rank_text}. Open the hackathon page for the winners "
+                  f"Your team's result: {result}{rank_text}. Open the {hk.page_name(event)} for the winners "
                   "and your certificate.", link=f"/hackathon/{event_id}")
     podium = sorted((r for r in ranked.values() if r['rank'] and r['rank'] <= 3), key=lambda r: r['rank'])
     lines = [f"{OUTCOMES.get(r['rank'], r['rank'])}: {r['team_name']}" for r in podium]
@@ -1034,7 +1034,7 @@ def publish_results(db, event_id: str, event: dict, actor: str = '') -> dict:
     emailed, pending = send_result_emails(db, event_id, event, regs, ranked)
     message = f"Result emails: {emailed} sent to team leads."
     if pending:
-        message += f" {pending} not sent (today's email limit); send them later from the hackathon page."
+        message += f" {pending} not sent (today's email limit); send them later from the {hk.page_name(event)}."
     return {'emailed': emailed, 'pending': pending, 'podium': podium, 'message': message}
 
 
@@ -1052,9 +1052,9 @@ def send_result_emails(db, event_id: str, event: dict, regs=None, ranked=None) -
         row = ranked.get(reg_id) or {}
         try:
             ok = send_hackathon_result_email(
-                lead, reg.get('lead_name') or '', event.get('title', 'Hackathon'), _team_name(reg),
+                lead, reg.get('lead_name') or '', event.get('title', 'Event'), _team_name(reg),
                 reg.get('result_outcome') or outcome(reg, row.get('rank')), row.get('rank'), None,   # the place, no score (UPG-336)
-                hk.portal_url(event_id))
+                hk.portal_url(event_id), page_name=hk.page_name(event))
         except Exception:
             log.warning("Result email to the lead of %s failed", reg_id, exc_info=True)
             ok = False

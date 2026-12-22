@@ -77,6 +77,15 @@ def submissions_off(event: dict) -> bool:
     return not has_part(event, 'problems') and not has_part(event, 'submissions')
 
 
+def page_name(event: dict) -> str:
+    """What texts call the team's page: only a hackathon has a "hackathon page" (UPG-584)."""
+    return 'hackathon page' if is_hackathon(event) else 'team page'
+
+
+def _the_event(event: dict) -> str:
+    return 'the hackathon' if is_hackathon(event) else 'the event'
+
+
 def email_mode(event: dict) -> str:
     """'portal' or 'all'. Not set: portal for a hackathon, all for the rest.
     With submissions unticked there is no portal page to read, so every email
@@ -135,7 +144,8 @@ def registration_instructions(event: dict, event_id: str) -> dict | None:
     """What the registration email tells a portal-mode team (UPG-195)."""
     if not portal_only(event):
         return None
-    return {'group_link': group_link(event), 'portal_url': portal_url(event_id)}
+    return {'group_link': group_link(event), 'portal_url': portal_url(event_id), 'page_name': page_name(event),
+            'problems': has_part(event, 'problems')}
 
 
 # ── Times (the SPOC types the event's local time; stored in UTC) ────────────
@@ -605,7 +615,7 @@ def choose(db, event_id: str, event: dict, reg_id: str, reg: dict, pid: str, by:
     if str(reg.get('lead_email') or '').strip().lower() != str(by or '').strip().lower():
         return False, "Only the team lead can choose."
     if reg.get('is_eliminated'):
-        return False, "Your team is no longer in the hackathon."
+        return False, f"Your team is no longer in {_the_event(event)}."
     problem = next((p for p in released_problems(event) if p['id'] == str(pid or '')), None)
     if problem is None:
         return False, "Choose one of the released problem statements."
@@ -862,7 +872,7 @@ def submit(db, event_id: str, event: dict, reg_id: str, reg: dict, form_data, fi
     if str(reg.get('lead_email') or '').strip().lower() != str(by or '').strip().lower():
         return False, "Only the team lead can submit.", {}
     if reg.get('is_eliminated'):
-        return False, "Your team is no longer in the hackathon.", {}
+        return False, f"Your team is no longer in {_the_event(event)}.", {}
     # UPG-321: with a time to choose, the team's chosen problem statement is
     # the one submitted, whatever the form sends
     chosen = choice_of(reg) if selection_on(event) else {}
@@ -1083,8 +1093,10 @@ def page_version(event: dict, reg: dict | None, submission: dict | None,
     """Changes whenever what the student's page shows changes (for the
     60-second poll)."""
     import hashlib
+    from services_event_stages import stages as event_stages
     now = now or _now()
     parts = [
+        str(event_stages(event, now)), str(event.get('kind_name') or ''),   # a custom event's own (UPG-584)
         ','.join(u.get('id', '') for u in updates(event)),
         ','.join(p.get('id', '') for p in released_problems(event, now)),
         str(form(event).get('opens_at')), str(form(event).get('closes_at')), window(event, now),

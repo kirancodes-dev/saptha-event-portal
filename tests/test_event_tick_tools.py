@@ -76,7 +76,8 @@ def ready(portal):  # noqa: F811
             updates['placement'] = {'company': 'Acme'}
         ref.update(updates)
         return event_id
-    return dict(p, event_id=event_id, ref=ref, student=student, show=show)
+    yield dict(p, event_id=event_id, ref=ref, student=student, show=show)
+    ref.delete()   # its match is live today: other tests count the live matches
 
 
 # ── Criterion 1: each tick alone shows its tool and nothing else ────────────

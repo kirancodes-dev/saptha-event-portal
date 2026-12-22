@@ -192,6 +192,13 @@ def _eligibility(event):
 
 app.jinja_env.globals.update(eligibility=_eligibility)
 
+# What a kind of event is called, and a custom event's own stages (UPG-584)
+from services_event_types import own_name as _own_name, shown_kind as _shown_kind  # noqa: E402
+from services_event_stages import stages as _event_stages  # noqa: E402
+from services_hackathon import page_name as _team_page_name  # noqa: E402
+app.jinja_env.globals.update(own_kind_name=_own_name, shown_kind=_shown_kind, stages_of=_event_stages,
+                             team_page_name=_team_page_name)
+
 # ── Server-side sessions (BLK-08): Redis when configured, else the database ──
 if app.config.get('SESSION_TYPE') == 'redis':
     try:

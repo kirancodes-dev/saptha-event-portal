@@ -1,0 +1,14 @@
+{#- A custom event's own stages in the SPOC's order, the current one marked (UPG-584).
+    `line` comes from services_event_stages.stages(event), or a student's whole line
+    from services_event_steps.student_line (UPG-585); styles: global.css. -#}
+{% macro event_stages(line) -%}
+<ol class="ev-stages" data-event-stages>
+  {%- for s in line %}
+  <li class="ev-stage ev-stage--{{ s.state }}" data-event-stage="{{ s.state }}"{% if s.state == 'current' %} aria-current="step"{% endif %}>
+    <span class="ev-stage__dot" aria-hidden="true">{% if s.state == 'done' %}<i class="fas fa-check"></i>{% else %}{{ loop.index }}{% endif %}</span>
+    <span class="ev-stage__text"><span class="ev-stage__name">{{ s.name }}</span>{% if s.when or s.note %} <span class="ev-stage__when">{{ s.note or s.when }}</span>{% endif %}</span>
+    {% if s.state == 'current' %}<span class="se-badge se-badge--brand">Now</span>{% elif s.state == 'done' %}<span class="visually-hidden">(done)</span>{% endif %}
+  </li>
+  {%- endfor %}
+</ol>
+{%- endmacro %}

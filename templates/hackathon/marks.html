@@ -70,7 +70,7 @@
   <input type="hidden" name="upload_id" value="{{ upload.id }}">
   <input type="hidden" name="n" value="{{ p.n }}">
   <input type="hidden" name="expected_round" value="{{ round }}">
-  <p>Submit saves these marks as round {{ round }}'s scores, ends round {{ round }}, and sends the top {{ p.go | length }} to round {{ round + 1 }}. Every team gets a notice on its hackathon page and "Finalists announced" is posted; no email is sent. Judges then see only those {{ p.go | length }} teams. You can undo it until judges start scoring.</p>
+  <p>Submit saves these marks as round {{ round }}'s scores, ends round {{ round }}, and sends the top {{ p.go | length }} to round {{ round + 1 }}. Every team gets a notice on its {{ team_page_name(event) }} and "Finalists announced" is posted; no email is sent. Judges then see only those {{ p.go | length }} teams. You can undo it until judges start scoring.</p>
   <button class="btn btn-primary" type="submit" {% if not p.ok %}disabled{% endif %}>Submit the marks and start round {{ round + 1 }}</button>
   {% if not p.ok %}<span class="hk-note ms-2">Fix the file first.</span>{% endif %}
 </form>

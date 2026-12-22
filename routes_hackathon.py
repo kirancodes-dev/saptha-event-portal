@@ -259,12 +259,15 @@ def _portal_context(event, reg_id, reg):
     now = h._now()
     released = h.released_problems(event, now)
     upcoming = h.next_release(event, now)
-    from services_event_types import get_type   # a paper presentation, ideathon... uses this page too (UPG-610)
-    kind = get_type(str(event.get('event_type') or ''))
+    from services_event_stages import stages as event_stages
+    from services_event_steps import student_line
+    from services_event_types import shown_kind   # a paper presentation, ideathon... uses this page too (UPG-610)
+    certificates = services_hackathon_eval.certificates_for(event['id'], reg)
     return {
-        'kind_name': 'Hackathon' if kind['key'] in ('hackathon', 'custom') else kind['name'],
+        'kind_name': shown_kind(event) or 'Team page', 'event_plan': event_stages(event, now),   # UPG-584
         'event': event, 'reg_id': reg_id, 'reg': reg, 'submission': submission, 'sub_id': sub_id,
-        'stages': h.stages(event, reg, submission, now), 'problems': released,
+        'stages': student_line(event, reg, submission, now, own=False, certificate=bool(certificates)),   # UPG-585
+        'problems': released,
         'next_release': h.show(h._iso(upcoming), event) if upcoming else '',
         'form': h.form(event), 'window': h.window(event, now),
         'opens': h.show(h.form(event).get('opens_at'), event), 'closes': h.show(h.form(event).get('closes_at'), event),
@@ -275,7 +278,7 @@ def _portal_context(event, reg_id, reg):
         'pdf_limit': h.DEFAULT_PDF_MB,
         'results': (services_hackathon_eval.results_for(db, event['id'], event, reg)
                     if event.get('results_published') else None),
-        'certificates': services_hackathon_eval.certificates_for(event['id'], reg),
+        'certificates': certificates,
         'selection': _selection_context(event, reg, now),
         'has_problems': h.has_part(event, 'problems'), 'has_submissions': h.has_part(event, 'submissions'),
     }
@@ -636,7 +639,7 @@ def post_update(event_id):
         return _back(event_id, 'updates')
     services_hackathon.post_update(db, event_id, event, title, request.form.get('message', '').strip(),
                                    kind='announcement', by=_me())
-    flash("Update posted. Registered teams see it on their hackathon page.", 'success')
+    flash(f"Update posted. Registered teams see it on their {services_hackathon.page_name(event)}.", 'success')
     return _back(event_id, 'updates')
 
 

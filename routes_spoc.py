@@ -1554,8 +1554,8 @@ def blast_email(event_id):
                                        by=session.get('user_id', ''))
         log_action(db, "BLAST_EMAIL", f"SPOC {session.get('user_id')} posted '{subject}' to the "
                                       f"portal of event {event_id} (portal-only emails)")
-        flash("This event sends no bulk email: your message is posted as an update on the hackathon page.",
-              "success")
+        flash("This event sends no bulk email: your message is posted as an update on the "
+              f"{services_hackathon.page_name(event)}.", "success")
         return redirect('/spoc/dashboard')
 
     from utils_email import _send, _html_wrapper

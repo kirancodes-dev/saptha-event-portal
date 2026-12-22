@@ -284,7 +284,7 @@ def rank_rows(rows: List[dict], key=lambda r: (-r['score'],)) -> List[dict]:
 
 def listing(db, *, viewer_dept: str = '', is_admin: bool = False) -> List[dict]:
     """Listed tech events, soonest first, with the tools each one runs (UPG-611)."""
-    from services_event_types import get_type, is_listed
+    from services_event_types import get_type, is_listed, type_label
     out = []
     for doc in db.collection('events').stream():
         ev = doc.to_dict() or {}
@@ -292,7 +292,7 @@ def listing(db, *, viewer_dept: str = '', is_admin: bool = False) -> List[dict]:
             continue
         spec = get_type(str(ev.get('event_type') or ''))
         out.append({'id': doc.id, 'title': ev.get('title') or 'Event', 'date': str(ev.get('date') or ''),
-                    'venue': ev.get('venue') or '', 'kind': spec['name'], 'icon': spec.get('icon') or 'fa-code',
+                    'venue': ev.get('venue') or '', 'kind': type_label(ev), 'icon': spec.get('icon') or 'fa-code',
                     'mode': ev.get('mode') or '', 'fee': ev.get('entry_fee') or 0,
                     'challenges_live': bool(part(ev, 'challenges').get('items')) and not hidden(ev, 'challenges'),
                     'stage_live': bool(part(ev, 'quizmaster').get('teams')) and not hidden(ev, 'quizmaster'),

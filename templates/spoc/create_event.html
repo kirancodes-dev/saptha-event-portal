@@ -61,8 +61,9 @@
 .builder-row.sponsor { grid-template-columns: 2fr 1fr 2fr 2fr 40px; }
 .builder-row.field { grid-template-columns: 2fr 1fr 2fr 90px 40px 40px 40px; }
 .builder-row.field.fixed { grid-template-columns: 2fr 3fr; padding: 8px 12px; border-radius: 8px; background: var(--surface-2, #f4f5f8); font-weight: 600; }
+.builder-row.stage { grid-template-columns: 3fr 170px 130px 40px 40px 40px; }
 .builder-row .is-unused { visibility: hidden; }
-@media (max-width: 767.98px) { .builder-row, .builder-row.sponsor, .builder-row.field { grid-template-columns: 1fr; padding-bottom: 10px; border-bottom: 1px solid var(--divider); } .builder-row.field { grid-template-columns: 1fr 44px 44px 44px; } .builder-row.field > .form-control, .builder-row.field > .form-select { grid-column: 1 / -1; } .builder-row.field.fixed { grid-template-columns: 1fr; } .builder-row .is-unused { display: none; } }
+@media (max-width: 767.98px) { .builder-row, .builder-row.sponsor, .builder-row.field { grid-template-columns: 1fr; padding-bottom: 10px; border-bottom: 1px solid var(--divider); } .builder-row.field { grid-template-columns: 1fr 44px 44px 44px; } .builder-row.stage { grid-template-columns: 1fr 1fr 44px 44px 44px; } .builder-row.stage input:first-child { grid-column: 1 / -1; } .builder-row.field > .form-control, .builder-row.field > .form-select { grid-column: 1 / -1; } .builder-row.field.fixed { grid-template-columns: 1fr; } .builder-row .is-unused { display: none; } }
 .wz-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 18px; }
 .wz-summary dl { display: grid; grid-template-columns: 200px 1fr; gap: 6px 16px; margin: 0; font-size: var(--fs-sm); }
 .wz-summary dt { color: var(--text-muted); font-weight: 600; }
@@ -71,7 +72,7 @@
 .banner-preview { max-width: 360px; aspect-ratio: 2 / 1; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); display: block; margin-top: 8px; }
 .only-when-hidden { display: none !important; }
 </style>
-<noscript><style>[data-tool-part][hidden] { display: block !important; }</style></noscript>
+<noscript><style>[data-tool-part][hidden], [data-custom-only][hidden] { display: block !important; }</style></noscript>
 {% endblock %}
 
 {% block content %}
@@ -121,6 +122,13 @@
           </fieldset>
           {% endif %}
         {% endfor %}
+
+        {#- UPG-584: a custom event is called what its SPOC calls it -#}
+        <div class="wz-sub" data-custom-only{% if chosen != 'custom' %} hidden{% endif %}>
+          <label class="form-label" for="f-kind-name">What do you call this kind of event?</label>
+          <input class="form-control" id="f-kind-name" name="kind_name" maxlength="40" style="max-width:420px" value="{{ val('kind_name') }}" placeholder="e.g. Treasure hunt, Blood donation camp, Alumni meet">
+          <div class="wz-hint">Shown on the event page, to students and on your console. Tick the tools it needs below, and list its stages in step 3.</div>
+        </div>
 
         {#- UPG-531, UPG-583: the kind is only a preset. The SPOC picks the tools
             the event uses, one tick each; step 5 asks only what they need. -#}
@@ -236,6 +244,14 @@
         <div class="wz-row" data-mode="online hybrid">
           <div><label class="form-label" for="f-online">Meeting link</label><input class="form-control" type="url" id="f-online" name="online_link" value="{{ val('online_link') }}" placeholder="https://meet.google.com/…"><div class="wz-hint">Shown to registered participants, not on the public page.</div></div>
         </div>
+        {#- UPG-584: a custom event's own stages, in order, with a date each -#}
+        <fieldset class="wz-sub" id="stages" data-custom-only{% if (v.get('event_type') or ('custom' if not parent else '')) != 'custom' %} hidden{% endif %}>
+          <legend class="form-label">Stages of the event <span class="text-muted fw-normal">(optional)</span></legend>
+          <input type="hidden" name="stages_json" id="stages-json" value="{{ val('stages_json', '[]') or '[]' }}">
+          <div id="stage-rows"></div>
+          <button type="button" class="btn btn-outline-primary btn-sm" id="stage-add"><i class="fas fa-plus" aria-hidden="true"></i> Add a stage</button>
+          <div class="wz-hint">For example Auditions, Rehearsal, Final. Everyone sees which one is on now, from the dates.</div>
+        </fieldset>
       </div>
     </section>
 

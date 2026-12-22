@@ -162,6 +162,12 @@ def dashboard():
         r['leaderboard_public'] = evt.get('leaderboard_public') is True   # the button shows once it's public (UPG-300)
         r['event_venue']  = venue_label(evt)   # UPG-111
         r['event_cat']    = evt.get('category', 'General')
+        import services_event_steps
+        from services_event_types import own_name   # a custom event's own name (UPG-584)
+        r['kind_name'] = own_name(evt)
+        # Where the student stands: the steps this event has, no others (UPG-585)
+        r['line'] = services_event_steps.student_line(evt, r)
+        r['stage_now'], r['stage_next'] = services_event_steps.here_and_next(r['line'])
         r['days_until']   = _days_until(evt.get('date', ''))
 
         # A team sees its place once the results are out, never a score or the judges' marks (UPG-336)

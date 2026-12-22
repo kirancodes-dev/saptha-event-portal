@@ -70,7 +70,7 @@
                 </select>
             </div>
             <div class="col-md-3"><button type="submit" class="btn btn-sm btn-outline-primary">Save</button></div>
-            <p class="small text-muted mb-0">Each person downloads theirs from My certificates{% if has_form %} and the hackathon page{% endif %}, and can share it on LinkedIn.</p>
+            <p class="small text-muted mb-0">Each person downloads theirs from My certificates{% if has_form %} and the {{ team_page_name(event) }}{% endif %}, and can share it on LinkedIn.</p>
         </form>
         <form method="POST" action="/certificates/events/{{ event.id }}/auto" class="mt-3 d-flex gap-2 align-items-center flex-wrap">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -11,7 +11,7 @@
             <li><a href="/">Home</a></li><li><a href="/events">Events</a></li><li><span aria-current="page">{{ event.title }}</span></li>
         </ol></nav>{% endif %}
         <div class="ev-hero__chips">
-            {% if spec and spec.key != 'custom' %}<span class="ev-hero__chip"><i class="fas {{ spec.icon }}" aria-hidden="true"></i> {{ spec.name }}</span>{% endif %}
+            {% if spec and shown_kind(event) %}<span class="ev-hero__chip" data-event-kind><i class="fas {{ spec.icon }}" aria-hidden="true"></i> {{ shown_kind(event) }}</span>{% endif %}
             <span class="ev-hero__chip"><i class="fas fa-tag" aria-hidden="true"></i> {{ event.category }}</span>
             {% if not event.is_fest %}<span class="ev-hero__chip"><i class="fas fa-users" aria-hidden="true"></i> {{ {'Team': 'Teams', 'Both': 'Individuals or teams'}.get(event.participation_type, 'Individuals') }}</span>{% endif %}
             {% if event.event_mode in ('online', 'hybrid') %}<span class="ev-hero__chip"><i class="fas fa-video" aria-hidden="true"></i> {{ 'Online' if event.event_mode == 'online' else 'In person and online' }}</span>{% endif %}
@@ -77,6 +77,15 @@
             {% else %}
             <p class="text-muted mb-0">The programme will be announced soon.</p>
             {% endif %}
+        </section>
+        {% endif %}
+
+        {% set own_stages = stages_of(event) %}{#- UPG-584: a custom event's own stages -#}
+        {% if own_stages %}
+        {% from 'includes/event_stages.html' import event_stages %}
+        <section class="panel" id="stages">
+            <h2 class="ev-section-title"><i class="fas fa-route" aria-hidden="true"></i>Stages</h2>
+            {{ event_stages(own_stages) }}
         </section>
         {% endif %}
 

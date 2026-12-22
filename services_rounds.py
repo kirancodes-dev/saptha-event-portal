@@ -185,9 +185,10 @@ def advance(db, *, event_id: str, event: dict, mode: str, top_n=0, cutoff=None,
     db.collection('events').document(event_id).update({'active_round': nxt, 'scoring_locked': False})
     advanced, eliminated = _apply(db, teams, results, cur, nxt, actor)
 
+    import services_hackathon
     portal = _notify(event, advanced, eliminated, cur, nxt, db=db, event_id=event_id)
     note = f" {len(absent)} absent." if absent else ''
-    told = ("Every team sees the result on its hackathon page." if portal
+    told = (f"Every team sees the result on its {services_hackathon.page_name(event)}." if portal
             else "Every team has been emailed.")
     return {'ok': True, 'round': nxt, 'advanced': advanced, 'eliminated': eliminated,
             'message': f"Round {nxt} of {info['total']} started: {len(advanced)} team(s) went through, "
@@ -221,8 +222,9 @@ def advance_to(db, *, event_id: str, event: dict, go_ids, scores: dict | None = 
     db.collection('events').document(event_id).update(fields)
     advanced, eliminated = _apply(db, teams, results, cur, nxt, actor, scores=scores or {}, kind='shortlist')
 
+    import services_hackathon
     portal = _notify(event, advanced, eliminated, cur, nxt, db=db, event_id=event_id, texts=texts)
-    told = ("Every team sees the result on its hackathon page." if portal
+    told = (f"Every team sees the result on its {services_hackathon.page_name(event)}." if portal
             else "Every team has been emailed.")
     return {'ok': True, 'round': nxt, 'advanced': advanced, 'eliminated': eliminated,
             'message': f"{len(advanced)} team(s) go through to round {nxt}; {len(eliminated)} didn't. {told}"}
@@ -266,7 +268,7 @@ def _notify(event, advanced, eliminated, cur, nxt, db=None, event_id='', texts=N
         link = f"/hackathon/{event_id}"
         texts = texts or {}
         through = texts.get('through') or (f"Through to round {nxt}: {title}",
-                                           f"Your team is through to round {nxt}. Check the hackathon page for what's next.")
+                                           f"Your team is through to round {nxt}. Check the {services_hackathon.page_name(event)} for what's next.")
         out = texts.get('out') or (f"Round {cur} result: {title}",
                                    f"Your team didn't go through after round {cur}. Thank you for taking part.")
         update = texts.get('update') or (f"Round {cur} results are out",

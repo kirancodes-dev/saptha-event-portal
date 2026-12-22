@@ -597,6 +597,8 @@ def _instructions_block(instructions: dict | None) -> str:
         return ''
     portal = instructions.get('portal_url') or ''
     group = instructions.get('group_link') or ''
+    page = _e(instructions.get('page_name') or 'hackathon page')   # "team page" for other kinds (UPG-584)
+    first = 'Problem statements, the' if instructions.get('problems', True) else 'The'
     wa = (f"""<li style="margin-bottom:8px;"><strong>Join the WhatsApp group:</strong>
               <a href="{_e(group)}" style="color:#15803d;font-weight:700;">{_e(group)}</a></li>""" if group else '')
     return f"""
@@ -604,9 +606,9 @@ def _instructions_block(instructions: dict | None) -> str:
           <p style="color:#92400e;font-size:14px;margin:0 0 10px;font-weight:700;">📌 What to do next</p>
           <ol style="color:#475569;font-size:14px;margin:0;padding-left:18px;line-height:1.6;">
             {wa}
-            <li style="margin-bottom:8px;"><strong>Check your hackathon page regularly:</strong>
+            <li style="margin-bottom:8px;"><strong>Check your {page} regularly:</strong>
               <a href="{_e(portal)}" style="color:#1a2557;font-weight:700;">{_e(portal)}</a><br>
-              Problem statements, the submission form, deadlines, shortlists and all
+              {first} submission form, deadlines, shortlists and all
               news appear there. <strong>We won't email them.</strong></li>
             <li>Log in as <strong>Student</strong> with this email. Only the team lead submits.</li>
           </ol>
@@ -1078,14 +1080,15 @@ def _team_label(name):
 
 
 def send_hackathon_result_email(to_email: str, name: str, event_title: str, team_name: str,
-                                result: str, rank=None, score=None, portal_url: str = '') -> bool:
+                                result: str, rank=None, score=None, portal_url: str = '',
+                                page_name: str = 'hackathon page') -> bool:
     """The one result email a hackathon team's lead gets (UPG-194): the
     team's outcome and a link to the hackathon page, where the winners and
     certificates are."""
     rank_line = f"Rank {_e(rank)}" + (f" · score {_e(score)}" if score is not None else '') if rank else ''
     link = (f'<p style="text-align:center;margin:20px 0;"><a href="{_e(portal_url)}" '
             'style="background:#1a2557;color:#fff;padding:12px 22px;border-radius:8px;'
-            'text-decoration:none;font-weight:700;">Open the hackathon page</a></p>') if portal_url else ''
+            'text-decoration:none;font-weight:700;">Open the ' + _e(page_name) + '</a></p>') if portal_url else ''
     html = _html_wrapper(f"""
         <p style="color:#475569;">Dear <strong>{_e(name)}</strong>,</p>
         <p style="color:#475569;">The results of <strong>{_e(event_title)}</strong> are out.</p>
@@ -1096,7 +1099,7 @@ def send_hackathon_result_email(to_email: str, name: str, event_title: str, team
           {f'<p style="color:#475569;margin:6px 0 0;">{rank_line}</p>' if rank_line else ''}
         </div>
         <p style="color:#475569;">The winners, your team's certificates and the rest of the
-           results are on the hackathon page. Please share this with your team.</p>
+           results are on the {_e(page_name)}. Please share this with your team.</p>
         {link}
     """, f"Results — {_e(event_title)}")
     return _send(to_email, f"Results — {event_title}", html)

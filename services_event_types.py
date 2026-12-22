@@ -396,6 +396,8 @@ def default_features(spec: Dict[str, Any]) -> List[str]:
     return [k for k in FEATURE_KEYS if shown.get(k)]
 
 
+KIND_NAME_LENGTH = 40   # a custom event's own name for its kind (UPG-584)
+
 LEGACY_TYPES = {'competition': 'custom', 'sports': 'sports_tournament', 'cultural': 'cultural_competition'}
 
 
@@ -411,8 +413,24 @@ def grouped() -> List[Dict[str, Any]]:
             for g, label, icon in GROUPS]
 
 
+def is_custom(event: Optional[dict]) -> bool:
+    """An event of the custom kind, which its SPOC names and shapes (UPG-584)."""
+    return get_type(str((event or {}).get('event_type') or '')) is TYPES['custom']
+
+
+def own_name(event: Optional[dict]) -> str:
+    """What the SPOC calls a custom event's kind ("Treasure hunt"), or ''."""
+    return str((event or {}).get('kind_name') or '').strip() if is_custom(event) else ''
+
+
 def type_label(event: dict) -> str:
-    return get_type((event or {}).get('event_type')).get('name', 'Event')
+    """The kind of event in words: a custom event's own name for it, if it has one."""
+    return own_name(event) or get_type((event or {}).get('event_type')).get('name', 'Event')
+
+
+def shown_kind(event: Optional[dict]) -> str:
+    """The kind as visitors read it: nothing for a custom event with no name of its own."""
+    return own_name(event) if is_custom(event) else type_label(event or {})
 
 
 # ── Form → event fields ─────────────────────────────────────────────────────
@@ -700,6 +718,15 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
             errors.append(f"The event must take place during the fest ({p_start.isoformat()} to "
                           f"{p_end.isoformat()}).")
 
+    # What a custom event is called, and its own stages (UPG-584)
+    own: Dict[str, Any] = {}
+    if key == 'custom':
+        if form.get('kind_name') is not None:
+            own['kind_name'] = ' '.join(_clean(form.get('kind_name'), 200).split())[:KIND_NAME_LENGTH]
+        if form.get('stages_json') is not None:
+            import services_event_stages
+            own['plan'] = services_event_stages.parse(form.get('stages_json'), errors)
+
     def iso(day, clock):
         return f"{day.isoformat()}T{clock or '00:00'}:00" if day else None
 
@@ -763,6 +790,7 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
         data['features'] = features
     if tools is not None:      # one tick for each tool (UPG-583)
         data.update(services_event_tools.updates(tools))
+    data.update(own)   # a custom event's own name and stages (UPG-584)
     return data, errors, warnings
 
 
@@ -835,6 +863,7 @@ def form_values(event: dict) -> Dict[str, Any]:
         # The saved ticks (UPG-531); an older event ticks the tools it shows now (UPG-582)
         'features': [k for k in FEATURE_KEYS if kinds(ev).get(k)],
         'tools': form_tools(ev),   # one tick for each tool (UPG-583)
+        'kind_name': ev.get('kind_name') or '', 'stages_json': json.dumps(ev.get('plan') or []),   # UPG-584
         'title': ev.get('title', ''), 'category': ev.get('category', spec['category']),
         'visibility': ev.get('visibility', 'Public'), 'description': ev.get('description', ''),
         'rules': ev.get('rules', ''), 'banner_url': ev.get('banner_url', ''),

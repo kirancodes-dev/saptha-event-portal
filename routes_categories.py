@@ -44,14 +44,14 @@ def public_links(ev: dict) -> List[dict]:
 
 def listing(category: str, *, viewer_dept: str = '', is_admin: bool = False) -> List[dict]:
     """Listed events of the category, soonest first."""
-    from services_event_types import get_type, is_listed
+    from services_event_types import get_type, is_listed, type_label
     out = []
     for doc in db.collection('events').stream():
         ev = dict(doc.to_dict() or {}, id=doc.id)
         if category_of(ev) != category or not is_listed(ev, viewer_dept=viewer_dept, is_admin=is_admin):
             continue
         spec = get_type(str(ev.get('event_type') or ''))
-        kind = spec['name']
+        kind = type_label(ev)   # a custom event's own name for it (UPG-584)
         detail = ev.get('sport') or ev.get('discipline') or ''
         out.append({'id': doc.id, 'title': ev.get('title') or 'Event', 'date': str(ev.get('date') or ''),
                     'venue': ev.get('venue') or '', 'kind': f'{kind} · {detail}' if detail else kind,

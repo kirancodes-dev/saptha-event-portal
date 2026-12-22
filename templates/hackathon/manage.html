@@ -52,8 +52,8 @@
     </div>
     <button class="btn btn-primary" type="submit">Save</button>
   </form>
-  <p class="hk-note mt-2 mb-0">Portal only keeps you inside the free email quota: tickets, reminders, round results, broadcasts and certificates appear on the team's hackathon page instead. Staff emails are unchanged.
-    {% if not group_link %}<br><strong>No WhatsApp group link is set.</strong> Add it in the event's details (Contact) so the registration email and the hackathon page show it.{% endif %}</p>
+  <p class="hk-note mt-2 mb-0">Portal only keeps you inside the free email quota: tickets, reminders, round results, broadcasts and certificates appear on the team's {{ team_page_name(event) }} instead. Staff emails are unchanged.
+    {% if not group_link %}<br><strong>No WhatsApp group link is set.</strong> Add it in the event's details (Contact) so the registration email and the {{ team_page_name(event) }} show it.{% endif %}</p>
 </section>
 
 {% if has_problems %}
@@ -116,7 +116,7 @@
     <div class="col-md-2"><label class="form-label fw-semibold" for="selCap">Most teams per problem</label><input class="form-control" type="number" min="0" max="10000" id="selCap" name="cap" value="{{ selection.cap or 0 }}"></div>
     <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Save</button></div>
   </form>
-  <p class="hk-note mt-2">Each team's lead chooses one released problem statement on the team's hackathon page in this time, and can change it until it closes. Then it is locked, and the team's submission is for that problem statement. 0 = no limit; with a limit, a full problem statement can't be chosen (first come, first served). Without a time here, teams pick on the submission form as before.</p>
+  <p class="hk-note mt-2">Each team's lead chooses one released problem statement on the team's {{ team_page_name(event) }} in this time, and can change it until it closes. Then it is locked, and the team's submission is for that problem statement. 0 = no limit; with a limit, a full problem statement can't be chosen (first come, first served). Without a time here, teams pick on the submission form as before.</p>
 
   {% if sel_board %}
   <form method="POST" action="/spoc/hackathon/{{ event.id }}/selection/extend" class="row g-2 align-items-end mt-1">
@@ -237,7 +237,7 @@
     <input class="form-control mb-2" name="title" maxlength="200" placeholder="Title" aria-label="Update title" required>
     <textarea class="form-control mb-2" name="message" rows="3" maxlength="2000" placeholder="Message (optional)" aria-label="Update message"></textarea>
     <button class="btn btn-primary" type="submit">Post update</button>
-    <span class="hk-note ms-2">Shown on every registered team's hackathon page; no email is sent.</span>
+    <span class="hk-note ms-2">Shown on every registered team's {{ team_page_name(event) }}; no email is sent.</span>
   </form>
   {% for u in updates[:30] %}
   <div class="border-start border-3 ps-2 mb-2" data-update><form method="POST" action="/spoc/hackathon/{{ event.id }}/update/delete" class="float-end ms-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ u.id or u.at }}"><button class="btn btn-sm btn-outline-danger" type="submit" data-delete-update data-confirm="Delete this update? Teams will no longer see it.">Delete</button></form><span class="hk-note">{{ show(u.at) }}</span><br><strong>{{ u.title }}</strong>{% if u.message %}<div class="small" style="white-space:pre-line">{{ u.message }}</div>{% endif %}</div>
@@ -470,7 +470,7 @@
     <button class="btn btn-primary" type="submit" name="mode" value="top_n" form="hkShortlist">Preview the top N</button>
     <button class="btn btn-outline-primary" type="submit" name="mode" value="pick" form="hkShortlist">Preview the ticked teams</button>
   </div>
-  <p class="hk-note mt-2 mb-0">Nothing changes until you confirm on the next page. Teams that didn't submit can't go through. Every team sees its result on its hackathon page (no email); you can undo until judges start scoring the finale.</p>
+  <p class="hk-note mt-2 mb-0">Nothing changes until you confirm on the next page. Teams that didn't submit can't go through. Every team sees its result on its {{ team_page_name(event) }} (no email); you can undo until judges start scoring the finale.</p>
   {% endif %}
   {% else %}<p class="text-muted mb-0">No teams in round {{ round }}.</p>{% endif %}
 </section>

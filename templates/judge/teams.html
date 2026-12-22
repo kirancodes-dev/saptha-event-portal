@@ -63,7 +63,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
           <div class="d-flex align-items-start justify-content-between gap-3">
             <div class="flex-grow-1">
               <div class="team-name">{{ team.team_name }}</div>{% if team.team_code %}<div class="small text-muted">Team code <code data-team-code>{{ team.team_code }}</code></div>{% endif %}
-              <div class="lead-name">{{ team.lead_name }}</div>
+              {% if team.lead_name != team.team_name %}<div class="lead-name">{{ team.lead_name }}</div>{% endif %}
               <div class="room-tag mt-1">
                 <i class="fas fa-door-open me-1"></i>{{ team.assigned_room or 'No room' }}
                 &nbsp;·&nbsp; Round {{ team.current_round or 1 }}
@@ -165,7 +165,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 <script nonce="{{ csp_nonce() }}">
 const EVENT_ID    = "{{ event.id }}";
 const CRITERIA    = {{ (event.judging_criteria_normalized or event.judging_criteria or ['Overall Score']) | tojson | safe }};
-const TEAMS_DATA  = {{ teams | tojson | safe }};
+const TEAMS_DATA  = {{ cards | tojson | safe }};
 (function () {   // the team search (UPG-309)
   const box = document.getElementById('teamSearch');
   if (!box) return;

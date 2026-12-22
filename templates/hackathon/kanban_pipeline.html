@@ -4,6 +4,38 @@
 
 {% set hide_page_head = true %}
 {% block content %}
+{% macro render_project_card(p) %}
+<div class="card mb-2 p-3 shadow-sm hover-lift">
+    <div class="d-flex justify-content-between align-items-start mb-2">
+        <h6 class="mb-0 text-strong fw-bold">
+            <a href="{{ url_for('hackathon.project_detail', submission_id=p.id) }}" class="text-strong text-decoration-none">
+                {{ p.project_title }}
+            </a>
+        </h6>
+        {% if staff %}<span class="badge bg-secondary border text-info">{{ p.total_score or '0.0' }} / 10</span>{% endif %}
+    </div>
+    <p class="small text-secondary mb-2">{{ p.tagline or (p.solution_overview or '') | truncate(80) }}</p>
+    <div class="d-flex justify-content-between align-items-center small text-muted">
+        <span><i class="fas fa-users me-1"></i> {{ p.team_name | own_team or 'Individual entry' }}</span>
+        {% if p.github_url %}
+        <a href="{{ p.github_url }}" target="_blank" class="text-secondary"><i class="fab fa-github"></i> Repo</a>
+        {% endif %}
+    </div>
+
+    {% if staff and session.get('role') in ['ClubSPOC', 'Admin', 'SuperAdmin'] %}
+    <div class="mt-2 pt-2 border-top d-flex justify-content-between align-items-center">
+        <span class="small text-muted">Move Stage:</span>
+        <select aria-label="Stage of {{ p.project_title }}" class="form-select form-select-sm py-0 px-2 w-auto" 
+                data-h-change="hackathon/kanban_pipeline:1" data-h-a0="{{ p.id }}">
+            <option value="Ideation" {{ 'selected' if p.milestone_stage == 'Ideation' }}>Ideation</option>
+            <option value="Prototype" {{ 'selected' if p.milestone_stage == 'Prototype' }}>Prototype</option>
+            <option value="Finalist" {{ 'selected' if p.milestone_stage == 'Finalist' }}>Finalist</option>
+            <option value="Winner" {{ 'selected' if p.milestone_stage == 'Winner' }}>Winner</option>
+        </select>
+    </div>
+    {% endif %}
+</div>
+{% endmacro %}
 <div>
 
     <!-- HEADER -->
@@ -23,6 +55,10 @@
             {% endif %}
         </div>
     </div>
+
+    {% if not everyone %}
+    <p class="text-muted small mb-3"><i class="fas fa-lock me-1" aria-hidden="true"></i> Every team's project shows here once the results are out. Until then you see your own.</p>
+    {% endif %}
 
     <!-- KANBAN BOARD COLUMNS -->
     <div class="row g-3">
@@ -99,38 +135,6 @@
 
 </div>
 
-{% macro render_project_card(p) %}
-<div class="card mb-2 p-3 shadow-sm hover-lift">
-    <div class="d-flex justify-content-between align-items-start mb-2">
-        <h6 class="mb-0 text-strong fw-bold">
-            <a href="{{ url_for('hackathon.project_detail', submission_id=p.id) }}" class="text-strong text-decoration-none">
-                {{ p.project_title }}
-            </a>
-        </h6>
-        <span class="badge bg-secondary border text-info">{{ p.total_score or '0.0' }} / 10</span>
-    </div>
-    <p class="small text-secondary mb-2">{{ p.tagline or (p.solution_overview[:80] ~ '...') }}</p>
-    <div class="d-flex justify-content-between align-items-center small text-muted">
-        <span><i class="fas fa-users me-1"></i> {{ p.team_name }}</span>
-        {% if p.github_url %}
-        <a href="{{ p.github_url }}" target="_blank" class="text-secondary"><i class="fab fa-github"></i> Repo</a>
-        {% endif %}
-    </div>
-
-    {% if session.get('role') in ['ClubSPOC', 'Admin', 'SuperAdmin'] %}
-    <div class="mt-2 pt-2 border-top d-flex justify-content-between align-items-center">
-        <span class="small text-muted">Move Stage:</span>
-        <select aria-label="Text" class="form-select form-select-sm py-0 px-2 w-auto" 
-                data-h-change="hackathon/kanban_pipeline:1" data-h-a0="{{ p.id }}">
-            <option value="Ideation" {{ 'selected' if p.milestone_stage == 'Ideation' }}>Ideation</option>
-            <option value="Prototype" {{ 'selected' if p.milestone_stage == 'Prototype' }}>Prototype</option>
-            <option value="Finalist" {{ 'selected' if p.milestone_stage == 'Finalist' }}>Finalist</option>
-            <option value="Winner" {{ 'selected' if p.milestone_stage == 'Winner' }}>Winner</option>
-        </select>
-    </div>
-    {% endif %}
-</div>
-{% endmacro %}
 
 <script src="/static/js/pages/hackathon__kanban_pipeline.js"></script>
 {% endblock %}

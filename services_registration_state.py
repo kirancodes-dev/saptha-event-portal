@@ -290,6 +290,14 @@ def own_team(name) -> str:
     return '' if text == 'Individual' else text
 
 
+def entrant(reg, fallback: str = 'Participant') -> str:
+    """What to call an entry: the team's name or, for someone who came alone,
+    their own (UPG-662). Never the stored word 'Individual', which on an
+    individual event is the same for everybody."""
+    reg = reg or {}
+    return own_team(reg.get('team_name')) or str(reg.get('lead_name') or '').strip() or fallback
+
+
 def team_label(name) -> str:
     """'Phoenix' is 'Team Phoenix'; a name that already says it ('Team Phoenix',
     'TEAM X', 'team-alpha') stays as it is (UPG-377). Someone who came alone is

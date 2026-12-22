@@ -161,21 +161,21 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
       {% if top3|length >= 2 %}
       <span class="podium-medal m2"><i class="fas fa-medal" aria-hidden="true"></i><span class="visually-hidden">Rank 2</span></span>
       <p class="podium-team">{{ top3[1].team_name }}</p>
-      <p class="podium-lead">{{ top3[1].lead_name }}</p>
+      {% if top3[1].lead_name != top3[1].team_name %}<p class="podium-lead">{{ top3[1].lead_name }}</p>{% endif %}
       <div class="podium-score">{{ top3[1].avg_score }}<span>/100</span></div>
       {% endif %}
     </div>
     <div class="podium-card p1">
       <span class="podium-medal m1"><i class="fas fa-medal" aria-hidden="true"></i><span class="visually-hidden">Rank 1</span></span>
       <p class="podium-team">{{ top3[0].team_name }}</p>
-      <p class="podium-lead">{{ top3[0].lead_name }}</p>
+      {% if top3[0].lead_name != top3[0].team_name %}<p class="podium-lead">{{ top3[0].lead_name }}</p>{% endif %}
       <div class="podium-score">{{ top3[0].avg_score }}<span>/100</span></div>
     </div>
     <div class="podium-card p3">
       {% if top3|length >= 3 %}
       <span class="podium-medal m3"><i class="fas fa-medal" aria-hidden="true"></i><span class="visually-hidden">Rank 3</span></span>
       <p class="podium-team">{{ top3[2].team_name }}</p>
-      <p class="podium-lead">{{ top3[2].lead_name }}</p>
+      {% if top3[2].lead_name != top3[2].team_name %}<p class="podium-lead">{{ top3[2].lead_name }}</p>{% endif %}
       <div class="podium-score">{{ top3[2].avg_score }}<span>/100</span></div>
       {% endif %}
     </div>
@@ -199,7 +199,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
         </div>
         <div style="min-width:0;flex:1;">
           <p class="sc-team-name">{{ r.team_name }}</p>
-          <p class="sc-lead">{{ r.lead_name }}</p>
+          {% if r.lead_name != r.team_name %}<p class="sc-lead">{{ r.lead_name }}</p>{% endif %}
         </div>
         {% if s and s.headline %}
         <div style="font-size:12px;color:#64748b;flex:2;min-width:0;

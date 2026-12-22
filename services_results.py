@@ -7,6 +7,7 @@ newest first, with its top three; `event_results` gives one event's ranking.
 """
 from services_entry import inactive
 from services_event_types import is_listed
+from services_registration_state import entrant, own_team
 
 SHOWN_AFTER = ('completed', 'closed', 'ended', 'archived')
 TOP = 3
@@ -21,9 +22,7 @@ def _visible(ev, viewer_dept='', is_admin=False):
 
 
 def _name(reg):
-    team = (reg.get('team_name') or '').strip()
-    lead = (reg.get('lead_name') or '').strip()
-    return team or lead or 'Participant'
+    return entrant(reg)
 
 
 def ranking(db, event_id, limit=None):
@@ -40,7 +39,7 @@ def ranking(db, event_id, limit=None):
         if rank <= 0:
             continue
         rows.append({'rank': rank, 'name': _name(r),
-                     'lead': (r.get('lead_name') or '') if r.get('team_name') else '',
+                     'lead': (r.get('lead_name') or '') if own_team(r.get('team_name')) else '',
                      'score': r.get('final_score')})
     rows.sort(key=lambda x: (x['rank'], x['name'].lower()))
     return rows[:limit] if limit else rows

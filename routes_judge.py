@@ -35,6 +35,7 @@ class DynamicDBProxy:
 
 db = DynamicDBProxy()
 import services_gemini
+from services_registration_state import entrant, taking_part
 from utils import login_required, role_required, log_action, safe_int
 
 judge_bp    = Blueprint('judge', __name__, url_prefix='/judge')
@@ -134,7 +135,6 @@ def judge_teams(event_id: str, event: dict, judge_email: str) -> list:
     the deadline, every team still in that submitted; a team assigned to a
     judge is that judge's only."""
     import services_own_entry   # nobody marks their own entry (UPG-633)
-    from services_registration_state import taking_part
     usn = services_own_entry.usn_of(db, judge_email)
 
     def own(entry):
@@ -273,13 +273,16 @@ def event_teams(event_id):
     teams = []
     for reg_id, d in judge_teams(event_id, event, judge_email):
         d['id']       = reg_id
+        d['team_name'] = entrant(d)
         d['my_score'] = (d.get('scores') or {}).get(judge_email)
         teams.append(d)
 
-    teams.sort(key=lambda x: x.get('team_name', ''))
+    teams.sort(key=lambda x: entrant(x).lower())
     import services_hackathon   # a link to each team's submission (UPG-194)
     return render_template('judge/teams.html',
                             event=event, teams=teams,
+                            # what the page's script uses: never the phones, or another judge's marks (UPG-665)
+                            cards=[{k: t.get(k) for k in ('id', 'team_name', 'my_score')} for t in teams],
                             judge_email=judge_email,
                             open_hall=open_hall,
                             is_hackathon=services_hackathon.has_form(event),

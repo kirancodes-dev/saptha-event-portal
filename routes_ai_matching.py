@@ -65,6 +65,7 @@ except ImportError:
 
 import services_gemini
 from models import db
+from services_registration_state import entrant
 from utils import login_required, role_required, log_action
 
 logger   = logging.getLogger(__name__)
@@ -133,7 +134,7 @@ def _project_info(reg: dict) -> dict:
         answers.get('project_title') or answers.get('Project Title') or
         answers.get('title') or answers.get('project_name') or
         answers.get('Project Name') or
-        reg.get('team_name', 'Unnamed Project')
+        entrant(reg, 'Unnamed Project')
     )
     desc = (
         reg.get('project_desc') or reg.get('abstract') or
@@ -203,7 +204,7 @@ def match_judges(event_id):
             proj = _project_info(d)
             regs.append({
                 'reg_id':    r.id,
-                'team_name': d.get('team_name', r.id),
+                'team_name': entrant(d, r.id),
                 'title':     proj['title'],
                 'desc':      proj['desc'],
                 'domain':    proj['domain'],
@@ -517,7 +518,7 @@ def match_page(event_id):
         proj = _project_info(d)
         teams.append({
             'reg_id':     r.id,
-            'team_name':  d.get('team_name', r.id),
+            'team_name':  entrant(d, r.id),
             'lead_name':  d.get('lead_name', ''),
             'title':      proj['title'],
             'desc':       proj['desc'],
@@ -741,7 +742,7 @@ def generate_summaries(event_id):
             proj = _project_info(d)
             scored.append({
                 'reg_id':         r.id,
-                'team_name':      d.get('team_name', r.id),
+                'team_name':      entrant(d, r.id),
                 'lead_name':      d.get('lead_name', ''),
                 'lead_email':     d.get('lead_email', ''),
                 'score_block':    sb,
@@ -874,7 +875,7 @@ def get_summaries(event_id):
             sb = _build_score_block(d, criteria)
             results.append({
                 'reg_id':       r.id,
-                'team_name':    d.get('team_name', ''),
+                'team_name':    entrant(d, ''),
                 'lead_name':    d.get('lead_name', ''),
                 'lead_email':   d.get('lead_email', ''),
                 'final_rank':   d.get('final_rank'),
@@ -923,7 +924,7 @@ def regenerate_summary(reg_id):
         proj = _project_info(reg_data)
         team = {
             'reg_id':         reg_id,
-            'team_name':      reg_data.get('team_name', reg_id),
+            'team_name':      entrant(reg_data, reg_id),
             'lead_name':      reg_data.get('lead_name', ''),
             'score_block':    sb,
             'project_title':  proj['title'],
@@ -983,7 +984,7 @@ def results_page(event_id):
         sb = _build_score_block(d, criteria)
         results.append({
             'reg_id':      r.id,
-            'team_name':   d.get('team_name', ''),
+            'team_name':   entrant(d, ''),
             'lead_name':   d.get('lead_name', ''),
             'lead_email':  d.get('lead_email', ''),
             'final_rank':  d.get('final_rank'),

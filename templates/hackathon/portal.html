@@ -3,7 +3,7 @@
     the submission form, updates and the team. Polls every 60 seconds. -#}
 {% block title %}{{ event.title }} — {{ kind_name }}{% endblock %}
 {% block page_title %}{{ event.title }}{% endblock %}
-{% block page_sub %}Team <strong>{{ reg.team_name or reg.lead_name }}</strong> · this page is where every update appears{% endblock %}
+{% block page_sub %}{% if reg.team_name | own_team %}Team {% endif %}<strong>{{ reg | entrant }}</strong> · this page is where every update appears{% endblock %}
 {% block page_actions %}<a href="/participant/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Dashboard</a>{% endblock %}
 {% block extra_css %}
 <style>
@@ -74,7 +74,7 @@
 
       <section class="hk-card" aria-labelledby="teamHead">
         <h2 id="teamHead"><i class="fas fa-users" aria-hidden="true"></i> Your team</h2>
-        <p class="mb-1"><strong>{{ reg.team_name or 'Team' }}</strong></p>
+        <p class="mb-1"><strong>{{ reg | entrant('Team') }}</strong></p>
         <ul class="list-unstyled small mb-0">
           <li><i class="fas fa-crown text-warning" aria-hidden="true"></i> {{ reg.lead_name }} (lead)</li>
           {% for m in members %}<li><i class="fas fa-user text-muted" aria-hidden="true"></i> {{ m.name }}</li>{% endfor %}

@@ -404,7 +404,7 @@
                             </div>
                             {% endif %}
                             <div class="info-item">
-                                <div class="label">Team Name</div>
+                                <div class="label">{{ 'Team Name' if reg.get('team_name') | own_team else 'Entry' }}</div>
                                 <div class="value">{{ reg.get('team_name', 'Individual') }}
                                     {% if reg.get('team_code') %}<a href="/teams/{{ reg.get('reg_id') }}" style="font-size:12px;">Team page</a>{% endif %}</div>
                             </div>

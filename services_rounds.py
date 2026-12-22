@@ -26,7 +26,7 @@ import logging
 from google.cloud import firestore   # a pinned requirement; the adapter honours its sentinels
 
 from services_leaderboard import score_of
-from services_registration_state import taking_part
+from services_registration_state import entrant, taking_part
 
 log = logging.getLogger(__name__)
 
@@ -76,7 +76,7 @@ def history(db, event_id: str) -> list:
     by_round: dict = {}
     for doc in db.collection('registrations').where('event_id', '==', event_id).stream():
         reg = doc.to_dict() or {}
-        name = reg.get('team_name') or reg.get('lead_name') or '—'
+        name = entrant(reg, '—')
         for entry in reg.get('round_history') or []:
             if not isinstance(entry, dict):
                 continue

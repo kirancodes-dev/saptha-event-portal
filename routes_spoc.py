@@ -903,7 +903,7 @@ def scan_page(event_id):
             'reg_id': d.get('reg_id') or r.id,  # the ID in the ticket, which a scan reports (UPG-02)
             'lead_name': d.get('lead_name', ''),
             'lead_email': d.get('lead_email', ''),
-            'team_name': d.get('team_name', ''),
+            'team_name': registration_state.own_team(d.get('team_name')),
             'attendance': d.get('attendance', 'Absent'),
             'checkin_time': d.get('checkin_time', ''),
             'delivery_status': d.get('delivery_status') or d.get('email_status') or 'Unknown'
@@ -1007,7 +1007,7 @@ def api_checkin(event_id, reg_id):
                     'status':       'success',
                     'message':      f'Entry granted (day {len(days)}).',
                     'name':         reg.get('lead_name', ''),
-                    'team':         reg.get('team_name', ''),
+                    'team':         registration_state.own_team(reg.get('team_name')),
                     'members':      len(reg.get('members') or []),
                     'checkin_time': reg.get('checkin_time', ''),
                 }), 200
@@ -1015,7 +1015,7 @@ def api_checkin(event_id, reg_id):
             'status':       'already_in',
             'message':      f'Already checked in for Round {round_to_scan}',
             'name':         reg.get('lead_name', ''),
-            'team':         reg.get('team_name', ''),
+            'team':         registration_state.own_team(reg.get('team_name')),
             'checkin_time': reg.get('checkin_time', ''),
         }), 200
 
@@ -1038,7 +1038,7 @@ def api_checkin(event_id, reg_id):
         'status':       'success',
         'message':      'Entry granted',
         'name':         reg.get('lead_name', ''),
-        'team':         reg.get('team_name', ''),
+        'team':         registration_state.own_team(reg.get('team_name')),
         'members':      len(reg.get('members') or []),
         'checkin_time': checkin_time,
     }), 200
@@ -1052,7 +1052,7 @@ def _late_checkin(event_id, event, reg_id, reg, override=False):
     import services_entry
     if services_entry.inactive(reg):
         return jsonify({'status': 'invalid', 'message': "This registration is cancelled: it can't be marked present."}), 409
-    name, team = reg.get('lead_name', ''), reg.get('team_name', '')
+    name, team = reg.get('lead_name', ''), registration_state.own_team(reg.get('team_name'))
     off_list = not services_entry.may_enter(event, reg)
     if off_list and not override:
         why = 'was out of the competition in a round' if reg.get('is_eliminated') else "isn't on the entry list"
@@ -2242,7 +2242,7 @@ def round_panel(event_id):
         d = t['reg']
         leaderboard.append({
             'id':            t['id'],
-            'team_name':     d.get('team_name') or d.get('lead_name') or '—',
+            'team_name':     registration_state.entrant(d, '—'),
             'lead_name':     d.get('lead_name', '—'),
             'lead_email':    d.get('lead_email', ''),
             'assigned_room': d.get('assigned_room', '—'),
@@ -2430,7 +2430,7 @@ def api_stats():
             'name': r_data.get('lead_name', 'Student'),
             'event': event_title,
             'time': r_data.get('registered_at', 'TBA')[11:19] if r_data.get('registered_at') else 'TBA',
-            'details': f"Registered team: {r_data.get('team_name') or 'Solo'}"
+            'details': f"Registered team: {registration_state.own_team(r_data.get('team_name')) or 'Solo'}"
         })
 
     # Sort recent activity by time descending

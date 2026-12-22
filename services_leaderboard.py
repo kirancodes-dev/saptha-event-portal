@@ -14,7 +14,7 @@ the same score and place everywhere:
 from typing import Optional
 
 import services_rooms
-from services_registration_state import taking_part
+from services_registration_state import entrant, taking_part
 
 TIEBREAK_CRITERIA = ('innovation', 'impact', 'clarity', 'presentation')
 
@@ -99,12 +99,11 @@ def rank(regs, *, include_unscored: bool = False) -> list:
         score, judges = score_of(reg)
         if score is None and not include_unscored:
             continue
-        team_name = (reg.get('team_name') or '').strip()
-        lead_name = (reg.get('lead_name') or '').strip()
+        name, lead_name = entrant(reg, '—'), (reg.get('lead_name') or '').strip()
         rows.append({
             'id': str(reg.get('id') or ''),
-            'team': team_name or lead_name or '—',
-            'team_name': team_name or lead_name or '—',
+            'team': name,
+            'team_name': name,
             'lead_name': lead_name,
             'lead_email': reg.get('lead_email') or '',
             'members': len(reg.get('members') or []),

@@ -39,11 +39,12 @@ def usn_of(db, email) -> str:
 def entries_of(db, event_id, email) -> list:
     """The names of this event's entries the person is in, cancelled ones left out."""
     from services_registration_edit import cancelled
+    from services_registration_state import entrant
     usn, names = usn_of(db, email), []
     for doc in db.collection('registrations').where('event_id', '==', str(event_id)).stream():
         entry = doc.to_dict() or {}
         if not cancelled(entry) and is_in(entry, email, usn):
-            names.append(str(entry.get('team_name') or entry.get('lead_name') or 'their entry'))
+            names.append(entrant(entry, 'their entry'))
     return names
 
 

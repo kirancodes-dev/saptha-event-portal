@@ -1,8 +1,8 @@
 {% extends "base_classic.html" %}
 {#- One team's submission (UPG-194): for the finale's judges (without the AI
     score) and the event's staff (with it). -#}
-{% block title %}{{ reg.team_name or reg.lead_name or 'Team' }} — {{ event.title }}{% endblock %}
-{% block page_title %}{{ reg.team_name or reg.lead_name or 'Team' }}{% endblock %}
+{% block title %}{{ reg | entrant('Team') }} — {{ event.title }}{% endblock %}
+{% block page_title %}{{ reg | entrant('Team') }}{% endblock %}
 {% block page_sub %}{{ event.title }} · submission{% endblock %}
 {% block page_actions %}{% if staff %}<a href="/spoc/hackathon/{{ event.id }}#ranking" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Ranking</a>{% else %}<a href="/judge/event/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Teams to score</a>{% endif %}{% endblock %}
 {% block extra_css %}

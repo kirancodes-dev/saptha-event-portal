@@ -27,6 +27,7 @@ class DynamicDBProxy:
 db = DynamicDBProxy()
 from utils import login_required, role_required, log_action
 import services_payment_state as payment_state
+import services_registration_state as registration_state
 from services_accounts import create_unverified_account, send_set_password_link
 from services_roles import ASSIGNABLE_ROLES, current_name
 
@@ -1781,7 +1782,7 @@ def all_registrations():
         r['event_title'] = titles.get(r.get('event_id'), r.get('event_title') or '—')
         r['lead_email'] = r.get('lead_email') or r.get('leadEmail') or ''
         r['lead_name'] = r.get('lead_name') or r.get('leadName') or ''
-        r['team_name'] = r.get('team_name') or r.get('teamName') or ''
+        r['team_name'] = registration_state.own_team(r.get('team_name') or r.get('teamName'))
         if status_filter and str(r.get('status') or '').lower() != status_filter:
             continue
         if attendance_filter and str(r.get('attendance') or 'pending').lower() != attendance_filter:

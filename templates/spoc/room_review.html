@@ -70,7 +70,7 @@
 <div class="card" data-review-unknown>
   <div class="section-title">Rooms not in your list</div>
   <table class="list"><tbody>
-  {% for t, room in summary.unknown %}<tr><td>{{ t.team_name or t.lead_name }}</td><td>{{ room }}</td></tr>{% endfor %}
+  {% for t, room in summary.unknown %}<tr><td>{{ t | entrant }}</td><td>{{ room }}</td></tr>{% endfor %}
   </tbody></table>
 </div>
 {% endif %}

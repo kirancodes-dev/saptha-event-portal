@@ -3,7 +3,7 @@
     organisers allow it, each question right or wrong with its explanation. -#}
 {% block title %}{{ s.title }} — result{% endblock %}
 {% block page_title %}{{ s.title }}: your result{% endblock %}
-{% block page_sub %}{{ event.title }} · Team <strong>{{ team }}</strong>{% endblock %}
+{% block page_sub %}{{ event.title }} · {% if reg.team_name | own_team %}Team {% endif %}<strong>{{ team }}</strong>{% endblock %}
 {% block page_actions %}<a href="/participant/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Dashboard</a>{% endblock %}
 {% block extra_css %}
 <style>

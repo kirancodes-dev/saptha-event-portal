@@ -149,7 +149,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
             <div class="team-num">{{ loop.index }}</div>
             <div style="flex:1;min-width:0;">
               <p class="team-name-t">{{ t.team_name }}</p>
-              <p class="team-title-t">{{ t.title }}</p>
+              {% if t.title != t.team_name %}<p class="team-title-t">{{ t.title }}</p>{% endif %}
               {% if t.domain %}
               <span class="domain-pill">{{ t.domain }}</span>
               {% endif %}

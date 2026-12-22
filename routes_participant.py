@@ -39,6 +39,7 @@ class DynamicDBProxy:
 db = DynamicDBProxy()
 import services_gemini
 from services_activity import when_text
+from services_registration_state import own_team
 from utils import (login_required, role_required, log_action, venue_label)
 
 participant_bp = Blueprint('participant', __name__, url_prefix='/participant')
@@ -541,7 +542,7 @@ def submit_feedback(reg_id):
         name = reg_data.get('lead_name', '') if is_lead else (member or {}).get('name', '')
         db.collection(RESPONSES).document(response_id(event_id, reg_id, me)).set(dict(
             response, event_id=event_id, reg_id=reg_id, email=me, name=name,
-            team=reg_data.get('team_name', ''), submitted_at=now.isoformat()))
+            team=own_team(reg_data.get('team_name')), submitted_at=now.isoformat()))
         if is_lead:  # where the certificate rule and older reports look for it
             reg_ref.update({'feedback': dict(response, timestamp=now)})
         flash("Thank you for your feedback!", "success")

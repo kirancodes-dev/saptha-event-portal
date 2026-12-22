@@ -19,6 +19,8 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
+from services_registration_state import entrant
+
 
 
 def _utcnow_iso() -> str:
@@ -239,7 +241,7 @@ class EvaluationEngine:
 
             candidates.append({
                 "registration_id": r["id"],
-                "team_name": r.get("team_name") or r.get("lead_name", "Anonymous"),
+                "team_name": entrant(r, "Anonymous"),
                 "lead_name": r.get("lead_name", ""),
                 "lead_email": r.get("lead_email", ""),
                 "composite_score": avg_score,

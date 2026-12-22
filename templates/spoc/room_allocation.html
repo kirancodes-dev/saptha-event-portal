@@ -153,7 +153,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
       <tbody id="allocBody">
         {% for reg in registrations %}
         {% set draft_room = plan.draft.get(reg.id) or '' %}
-        <tr data-reg-row="{{ reg.id }}" data-search="{{ (reg.lead_name ~ ' ' ~ reg.lead_email ~ ' ' ~ (reg.team_name or '') ~ ' ' ~ draft_room ~ ' ' ~ (reg.assigned_room or '')) | lower }}">
+        <tr data-reg-row="{{ reg.id }}" data-search="{{ (reg.lead_name ~ ' ' ~ reg.lead_email ~ ' ' ~ (reg.team_name | own_team) ~ ' ' ~ draft_room ~ ' ' ~ (reg.assigned_room or '')) | lower }}">
           <td style="color:#94a3b8;font-size:12px;">{{ loop.index }}</td>
           <td>
             <div style="font-weight:600;color: var(--brand-ink);">{{ reg.team_name if reg.team_name and reg.team_name != 'Individual' else (reg.lead_name or '—') }}</div>
@@ -162,7 +162,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
           <td>{{ size(reg) }}</td>
           <td style="font-size:12px;color:#94a3b8;white-space:nowrap;">{{ (reg.registered_at or '—')|day }}</td>
           <td>
-            <select aria-label="Draft room for {{ reg.team_name or reg.lead_name }}" class="room-select" data-reg="{{ reg.id }}" data-event="{{ event.id }}"
+            <select aria-label="Draft room for {{ reg | entrant }}" class="room-select" data-reg="{{ reg.id }}" data-event="{{ event.id }}"
                     data-orig="{{ draft_room }}" data-h-change="spoc/room_allocation:6">
               <option value="">— No room —</option>
               {% for room in rooms %}

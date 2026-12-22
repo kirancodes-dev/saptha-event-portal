@@ -16,6 +16,7 @@ except ImportError:
     FieldFilter = None
 
 from models import db
+from services_registration_state import own_team
 from utils import login_required, role_required
 
 feedback_bp = Blueprint('feedback', __name__, url_prefix='/feedback')
@@ -56,7 +57,7 @@ def event_responses(event_id):
         lead = (reg.get('lead_email') or '').lower()
         if fb and (reg.get('reg_id') or doc.id, lead) not in answered and (doc.id, lead) not in answered:
             responses.append(dict(fb, reg_id=reg.get('reg_id') or doc.id, email=lead, name=reg.get('lead_name', ''),
-                                  team=reg.get('team_name', ''), submitted_at=str(fb.get('timestamp', ''))))
+                                  team=own_team(reg.get('team_name')), submitted_at=str(fb.get('timestamp', ''))))
     return responses
 
 

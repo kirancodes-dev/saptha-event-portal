@@ -9,7 +9,7 @@ departments, as a printable page or a CSV.
 """
 from __future__ import annotations
 
-from services_registration_state import taking_part
+from services_registration_state import own_team, taking_part
 
 def _people(reg):
     """Everyone on a registration: the lead first, then members, once each."""
@@ -72,5 +72,5 @@ def event_list(db, event_id):
         if not taking_part(reg):
             continue
         for p in _people(reg):
-            rows.append(dict(p, team=reg.get('team_name') or '', reg_id=d.id))
+            rows.append(dict(p, team=own_team(reg.get('team_name')), reg_id=d.id))
     return sorted(rows, key=lambda r: (r['usn'] or '~', r['name'].lower()))

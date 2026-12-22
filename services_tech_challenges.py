@@ -30,6 +30,7 @@ import uuid
 from typing import Dict, List, Optional, Tuple
 
 import services_tech as st
+from services_registration_state import own_team
 
 CATEGORIES = ('Web', 'Crypto', 'Forensics', 'Pwn', 'Reverse', 'Misc', 'Algorithms', 'Output')
 DEFAULT_TRIES = 10
@@ -309,7 +310,7 @@ def solves(db, event_id: str, event: dict) -> List[dict]:
 def public_name(reg: dict, reg_id: str = '') -> str:
     """A team's name for public pages: never an email."""
     for key in ('team_name', 'lead_name'):
-        name = str(reg.get(key) or '').strip()
+        name = own_team(reg.get(key))
         if name and '@' not in name:
             return name
     return f"Team {str(reg_id)[-4:].upper()}" if reg_id else 'Team'

@@ -28,7 +28,7 @@ from __future__ import annotations
 import datetime
 from typing import Dict, List, Optional, Tuple
 
-from services_registration_state import taking_part, unpaid
+from services_registration_state import entrant, taking_part, unpaid
 
 # The tools, by event type. A type not listed gets none; "custom" gets them all.
 TOOLS_BY_TYPE: Dict[str, Tuple[str, ...]] = {
@@ -207,8 +207,7 @@ def registration_for(db, event_id: str, email) -> Tuple[Optional[str], dict]:
 
 
 def team_name(reg: dict) -> str:
-    return (str(reg.get('team_name') or '').strip() or str(reg.get('lead_name') or '').strip()
-            or str(reg.get('lead_email') or '').strip() or 'Team')
+    return entrant(reg, str(reg.get('lead_email') or '').strip() or 'Team')
 
 
 # ── Scores into the event's results (UPG-612) ───────────────────────────────

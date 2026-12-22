@@ -19,6 +19,7 @@ except ImportError:
     FieldFilter = None
 
 from models import db
+from services_registration_state import own_team
 from services_workflow import is_event_day_status
 from utils import log_action, login_required, role_required
 
@@ -192,7 +193,7 @@ def submit_self_checkin(event_id):
     return render_template('public/checkin_success.html',
                            event=event,
                            name=reg.get('lead_name', ''),
-                           team=reg.get('team_name', ''),
+                           team=own_team(reg.get('team_name')),
                            checkin_time=checkin_time)
 
 
@@ -318,7 +319,7 @@ def kiosk_search():
             'reg_id': str(doc_id),
             'event_title': event_title,
             'lead_name': reg_data.get('lead_name', ''),
-            'team_name': reg_data.get('team_name', ''),
+            'team_name': own_team(reg_data.get('team_name')),
             'attendance': reg_data.get('attendance', 'Pending')
         })
         seen_ids.add(doc_id)

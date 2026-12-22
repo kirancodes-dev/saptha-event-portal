@@ -34,6 +34,7 @@ as already final and shown on the website (as they were).
 import datetime
 
 import services_registration_filters as filters
+from services_registration_state import own_team
 
 PLAN = 'room_plan'
 MAX_ROOMS = 200
@@ -311,7 +312,7 @@ CSV_COLUMNS = ['Room', 'Team', 'Lead', 'Lead email', 'People', 'Members', 'Regis
 def _row(room, t):
     members = ', '.join(str(m.get('name') or m.get('email') or '') for m in t.get('members') or []
                         if isinstance(m, dict))
-    return [room or 'No room', t.get('team_name') or '', t.get('lead_name') or '', t.get('lead_email') or '',
+    return [room or 'No room', own_team(t.get('team_name')), t.get('lead_name') or '', t.get('lead_email') or '',
             size(t), members, t.get('registered_at') or '']
 
 

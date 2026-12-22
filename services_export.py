@@ -12,6 +12,7 @@ import re
 from collections import Counter, defaultdict
 
 import services_entry
+from services_registration_state import own_team
 
 # One row per registration; a team's lead, then its other members
 COLUMNS = ['Ticket ID', 'Lead Name', 'Lead USN', 'Department', 'Year', 'Lead Email', 'Lead Phone', 'Team',
@@ -529,7 +530,7 @@ def event_report(db, event_id):
         'by_participant_type': {k: dict(v) for k, v in sorted(by_type.items())},   # UPG-12
         'feedback': {'responses': len(ratings),
                      'average_rating': round(sum(ratings) / len(ratings), 2) if ratings else None},
-        'winners': [{'rank': rank, 'name': r.get('lead_name', ''), 'team': r.get('team_name', ''),
+        'winners': [{'rank': rank, 'name': r.get('lead_name', ''), 'team': own_team(r.get('team_name')),
                      'score': r.get('final_score') or _average(r)} for rank, r in winners],
         'polls': _poll_results(event_id),                                          # UPG-160
         'generated_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M'),

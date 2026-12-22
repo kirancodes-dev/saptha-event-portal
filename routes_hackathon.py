@@ -67,7 +67,7 @@ def submit_project(event_id):
         return redirect(url_for('event_details', event_id=event_id))
 
     reg_data = reg_data or {}
-    team_name = reg_data.get('team_name') or reg_data.get('lead_name') or 'Team'
+    team_name = services_registration_state.entrant(reg_data, 'Team')
 
     # Check for existing submission
     existing = list(db.collection('project_submissions').where('registration_id', '==', str(reg_id)).limit(1).stream())
@@ -123,7 +123,8 @@ def submit_project(event_id):
 
 @hackathon_bp.route('/hackathon/pipeline/<event_id>')
 def kanban_pipeline(event_id):
-    """Public / SPOC Hackathon Kanban Pipeline View."""
+    """Every project by its stage. The event's staff see all of them; anybody else
+    their own team's, and all of them once the results are out (UPG-664)."""
     event_ref = db.collection('events').document(event_id)
     event_doc = event_ref.get()
     if not event_doc.exists:
@@ -133,9 +134,15 @@ def kanban_pipeline(event_id):
     event_data = event_doc.to_dict()
     event_data['id'] = event_doc.id
 
-    all_subs = [s.to_dict() for s in db.collection('project_submissions').stream()]
-    target_event_ids = {str(event_id), str(to_uuid(event_id))}
-    event_subs = [s for s in all_subs if str(s.get('event_id')) in target_event_ids]
+    from services_event_visibility import hidden_from
+    if hidden_from(db, event_id, session, event_data):
+        abort(404)
+
+    import services_leaderboard
+    all_subs = services_hackathon.submissions(db, event_id)
+    staff = services_leaderboard.is_staff(event_data, session, db=db)
+    everyone = staff or bool(event_data.get('results_published'))
+    event_subs = all_subs if everyone else [s for s in all_subs if _own_project(s)]
 
     # Group submissions by milestone stages
     pipeline = {
@@ -148,7 +155,8 @@ def kanban_pipeline(event_id):
     return render_template('hackathon/kanban_pipeline.html',
                            event=event_data,
                            pipeline=pipeline,
-                           total_submissions=len(event_subs))
+                           staff=staff, everyone=everyone,
+                           total_submissions=len(all_subs))
 
 
 def _event_of(submission):
@@ -487,6 +495,7 @@ def manage(event_id):
     sort = 'ai' if request.args.get('sort') == 'ai' else 'rank'
     undo_ok, undo_why = ev.can_undo(db, event_id, event)
     from services_rounds import round_info
+    ranking = ev.ranking(db, event_id, event, sort)
     return render_template(
         'hackathon/manage.html', event=event, problems=h.problems(event),
         is_released=h.is_released, show=lambda v: h.show(v, event), local=lambda v: h.local_input(v, event),
@@ -497,7 +506,7 @@ def manage(event_id):
         email_mode=h.email_mode(event), is_hackathon=h.is_hackathon(event), group_link=h.group_link(event),
         max_pdf=h.MAX_PDF_MB, default_pdf=h.DEFAULT_PDF_MB,
         ai_on=ev.ai_enabled(), ai_off=ev.OFF, ai_engine=ev.engine(), ai_step=ev.batch_size(), ai=ev.progress(db, event_id, event, subs),
-        criteria=ev.criteria(event), max_criteria=ev.MAX_CRITERIA, max_description=ev.DESCRIPTION_CHARS, ranking=ev.ranking(db, event_id, event, sort),
+        criteria=ev.criteria(event), max_criteria=ev.MAX_CRITERIA, max_description=ev.DESCRIPTION_CHARS, ranking=ranking, team_names={str(r['reg_id']): r['team'] for r in ranking},
         sort=sort, shortlist=ev.shortlist(event), undo_ok=undo_ok, undo_why=undo_why,
         round=round_info(event)['current'], unsent_results=_unsent_results(event_id, event),
         eval_mode=ev.mode(event), eval_modes=ev.MODES, judging=_judging_summary(event_id, event),

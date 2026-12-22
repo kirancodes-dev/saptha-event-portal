@@ -253,7 +253,7 @@
     <tbody>
     {% for s in submissions %}
       <tr>
-        <td><strong>{{ s.team_name }}</strong></td>
+        <td><strong>{{ s.team_name | own_team or team_names.get(s.registration_id) or 'Individual entry' }}</strong></td>
         <td>{{ s.project_title }}</td>
         <td>{{ problem_titles.get(s.problem_id, '—') if s.problem_id else '—' }}</td>
         <td>{{ show(s.updated_at) }}</td>

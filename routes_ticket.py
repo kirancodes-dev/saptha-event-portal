@@ -19,6 +19,7 @@ from itsdangerous import URLSafeSerializer
 
 from utils import login_required, log_action, safe_int
 import services_payment_state as payment_state
+from services_registration_state import own_team
 from utils_qr import generate_qr_base64, generate_qr_response
 from routes_checkin import _can_manage_event, COORD_ROLES
 
@@ -233,7 +234,7 @@ def check_in(reg_id: str, actor, expected_event_id: Optional[str] = None,
     details = {
         'reg_id':      reg_id,
         'name':        reg.get('lead_name', ''),
-        'team':        reg.get('team_name', ''),
+        'team':        own_team(reg.get('team_name')),
         'event_title': event.get('title', 'Event'),
         'room':        reg.get('assigned_room') or reg.get('allocated_room') or '',
         'members':     scan_people(reg),   # everyone on the team, the lead first (UPG-318)

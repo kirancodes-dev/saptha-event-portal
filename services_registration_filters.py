@@ -19,6 +19,7 @@ so they keep working on their own and inside the combined form.
 from typing import Callable, Dict, List, Optional, Tuple
 
 from services_payment_state import is_paid
+from services_registration_state import entrant, own_team
 
 CANCELLED = ('cancelled', 'refunded')
 
@@ -162,7 +163,7 @@ def sort(regs: List[dict], how: str) -> List[dict]:
     if how == 'oldest':
         return list(reversed(newest))
     keys = {
-        'team': lambda r: (not _name(r.get('team_name')), _name(r.get('team_name'))),
+        'team': lambda r: (not own_team(r.get('team_name')), _name(entrant(r))),
         'lead': lambda r: _name(r.get('lead_name') or r.get('name')),
         'most': lambda r: -size(r),
         'fewest': lambda r: size(r),
@@ -225,7 +226,7 @@ def whatsapp_text(regs: List[dict], event: dict, picked: Dict[str, str], q: str,
     for n, r in enumerate(regs, start=1):
         lead = str(r.get('lead_name') or r.get('name') or '').strip()
         phone = str(r.get('lead_phone') or r.get('phone') or '').strip()
-        team = str(r.get('team_name') or '').strip()
+        team = own_team(r.get('team_name'))
         who = ' – '.join(x for x in (team, lead + (f' ({phone})' if phone else '')) if x) or 'Registration'
         fix = problems(r, event, member_confirm)
         line = f"{n}. {who}" + (''.join(f"\n   • {p}" for p in fix) if fix else '')

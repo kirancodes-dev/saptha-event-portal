@@ -29,7 +29,7 @@ import time
 
 import services_gemini
 import services_hackathon as hk
-from services_registration_state import taking_part
+from services_registration_state import entrant, own_team, taking_part
 
 log = logging.getLogger(__name__)
 
@@ -394,8 +394,8 @@ def rerun(db, event_id: str, event: dict, sub_id: str) -> tuple:
         return False, f"This event has used its {MAX_CALLS_PER_EVENT} AI calls."
     result = evaluate(db, event_id, event, sub, ai)
     if result['status'] == 'scored':
-        return True, f"{sub.get('team_name') or 'The team'}: {result['total']} / 100."
-    return False, f"{sub.get('team_name') or 'The team'}: not scored ({result.get('error')})."
+        return True, f"{own_team(sub.get('team_name')) or 'The entry'}: {result['total']} / 100."
+    return False, f"{own_team(sub.get('team_name')) or 'The entry'}: not scored ({result.get('error')})."
 
 
 def evaluate(db, event_id: str, event: dict, sub: dict, ai: dict) -> dict:
@@ -687,7 +687,7 @@ def total(scores: dict, crits) -> float:
 # ═══════════════════════════════════════════════════════════════════════════
 
 def _team_name(reg: dict) -> str:
-    return str(reg.get('team_name') or reg.get('lead_name') or 'Team')
+    return entrant(reg, 'Team')
 
 
 def ranking(db, event_id: str, event: dict, sort: str = 'rank') -> list:

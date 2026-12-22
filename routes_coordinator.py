@@ -1856,6 +1856,7 @@ def get_ticket(reg_id):
     data = {k: reg.get(k) for k in ('reg_id', 'lead_name', 'lead_usn', 'team_name', 'assigned_room',
                                     'allocated_room', 'attendance', 'payment_status', 'event_title')}
     data['reg_id'] = data['reg_id'] or reg_id
+    data['team_name'] = registration_state.own_team(data['team_name'])
     data['members'] = [{'name': m.get('name', ''), 'usn': m.get('usn', ''), 'attendance': m.get('attendance', '')}
                        for m in (reg.get('members') or [])]
     return jsonify({'status': 'success', 'data': data})

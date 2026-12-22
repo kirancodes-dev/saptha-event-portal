@@ -26,7 +26,7 @@ import re
 import uuid
 from zoneinfo import ZoneInfo
 
-from services_registration_state import taking_part
+from services_registration_state import entrant, taking_part
 
 log = logging.getLogger(__name__)
 
@@ -650,7 +650,7 @@ def assign(db, event_id: str, event: dict, reg_id: str, pid: str, by: str) -> tu
             or not taking_part(reg):
         return False, "Team not found."
     old = choice_of(reg).get('pid', '')
-    team = reg.get('team_name') or reg.get('lead_name') or 'The team'
+    team = entrant(reg, 'The team')
     if old == problem['id']:
         return True, f"{team} already has “{problem['title']}”."
     _take(event_id, problem['id'], 0)
@@ -672,7 +672,7 @@ def selection_board(db, event_id: str, event: dict) -> dict:
     for reg_id, reg in ev._event_regs(db, event_id):
         if reg.get('is_eliminated'):
             continue
-        row = {'id': reg_id, 'team': reg.get('team_name') or reg.get('lead_name') or 'Team',
+        row = {'id': reg_id, 'team': entrant(reg, 'Team'),
                'lead': reg.get('lead_email') or '', 'choice': choice_of(reg)}
         pid = row['choice'].get('pid')
         (by_pid[pid] if pid in by_pid else not_chosen).append(row)
@@ -936,7 +936,7 @@ def submit(db, event_id: str, event: dict, reg_id: str, reg: dict, form_data, fi
     if chosen:
         problem_id = chosen['pid']
     title_field = next((f for f in form(event)['fields'] if f['kind'] == 'text' and answers.get(f['id'])), None)
-    team_name = reg.get('team_name') or reg.get('lead_name') or 'Team'
+    team_name = entrant(reg, 'Team')
     now = _iso(_now())
     record = {
         'event_id': str(event_id), 'registration_id': str(reg_id), 'team_name': team_name,

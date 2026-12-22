@@ -561,6 +561,17 @@ def _criterion_names(criteria) -> list:
     return names or ['Overall Score']
 
 
+def _criterion_maxes(criteria) -> dict:
+    """{name: its maximum mark}, 100 for one saved without a maximum, as on
+    the judge's page (UPG-637)."""
+    if isinstance(criteria, dict):
+        given = {str(k).strip(): v for k, v in criteria.items()}
+    else:
+        given = {str(c.get('name') or c.get('title') or c.get('label') or '').strip(): c.get('max_score')
+                 for c in (criteria if isinstance(criteria, (list, tuple)) else []) if isinstance(c, dict)}
+    return {name: _num(given.get(name)) if _num(given.get(name)) > 0 else 100.0 for name in _criterion_names(criteria)}
+
+
 def _num(value) -> float:
     try:
         return float(value)
@@ -992,7 +1003,8 @@ def results_page(event_id):
         'coordinator/results_summary.html',
         event      = event_data,
         results    = results,
-        criteria   = criteria,
+        criteria   = _criterion_names(criteria),
+        maxes      = _criterion_maxes(criteria),
         summaries_generated = event_data.get('ai_summaries_generated', False),
         user_name  = session.get('name'),
     )

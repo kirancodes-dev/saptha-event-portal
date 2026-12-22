@@ -20,7 +20,7 @@ h2{font-size:18px;text-transform:uppercase;letter-spacing:.06em;color:#c69d67;ma
 </style>
 {% endblock %}
 {% block body %}
-<div class="hdr">{{ event.title }} · Live polls &amp; questions</div>
+<div class="hdr" role="heading" aria-level="1">{{ event.title }} · Live polls &amp; questions</div>
 <div class="wrap" id="screen" data-event-id="{{ event.id }}">
   <section><h2>Poll</h2><div id="polls">
     {% for p in snapshot.polls %}

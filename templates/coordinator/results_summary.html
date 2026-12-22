@@ -252,7 +252,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
       <div class="crit-row">
         <div class="crit-label">{{ c }}</div>
         <div class="crit-bar">
-          <div class="crit-fill" style="width:{{ r.crit_avgs.get(c, 0) }}%;"></div>
+          <div class="crit-fill" style="width:{{ [100 * r.crit_avgs.get(c, 0) / maxes[c], 100] | min | round(1) }}%;"></div>
         </div>
         <div class="crit-val">{{ r.crit_avgs.get(c, 0) }}</div>
       </div>
@@ -378,6 +378,7 @@ async function regenOne(evt, regId, teamName) {
 
 function renderSummaryInline(bodyEl, s) {
   const criteria = {{ criteria | tojson | safe }};
+  const maxes    = {{ maxes | tojson | safe }};
   const critAvgs = s.crit_avgs || {};
 
   const strengthsHtml = (s.strengths||[])
@@ -388,7 +389,7 @@ function renderSummaryInline(bodyEl, s) {
     const v = critAvgs[c] || 0;
     return `<div class="crit-row">
       <div class="crit-label">${escapeHtml(c)}</div>
-      <div class="crit-bar"><div class="crit-fill" style="width:${escapeHtml(v)}%;"></div></div>
+      <div class="crit-bar"><div class="crit-fill" style="width:${Math.min(100, 100 * v / maxes[c])}%;"></div></div>
       <div class="crit-val">${escapeHtml(v)}</div>
     </div>`;
   }).join('');

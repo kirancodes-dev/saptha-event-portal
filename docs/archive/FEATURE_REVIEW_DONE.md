@@ -8540,3 +8540,15 @@ the tests. Commit messages before that date on `claude/portal-refresh` still say
 - **Acceptance criteria:**
   1. ✅ Test: a list with a new person, an existing judge, a student and an incomplete row puts the first two on the event's staff once each (also when uploaded twice), leaves out the others, and the message names who was left out and why. (`tests/test_judges_list_upload.py:24`)
   2. ✅ Test: both can then open the event in their judge panel. (`tests/test_judges_list_upload.py:41`)
+
+#### UPG-637 — Pages that slide sideways, one that crashes and five without a heading
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on `e2d78f1` [T, SQLite and PostgreSQL 17]
+- **Problem:** following every link of every role at 1280 and 390 wide found: `/ai/results_page/<event>` answers 500 for an event whose criteria have a maximum mark (`routes_ai_matching.py`, `results_page`: a criterion saved as {name, max_score} used as a key), which is what the create form saves. On a phone the page slides sideways on `/participant/activity_points`, `/coordinator/registrations/<event>`, `/admin/registrations` and `/admin/users/<email>`, and at every width on `/forms/responses/<event>`: hidden labels inside a scrolling table are placed against the page, and the admin's user page lets its table widen its column. The ticket, badge, certificate, live leaderboard and live-questions screen have no main heading for a screen reader.
+- **What to build:** the AI results page shows each criterion by name with its bar out of its own maximum; `.table-responsive` keeps its hidden labels inside; the user page's column can't be wider than the screen; the five pages have a level-1 heading, looking the same.
+- **What was built:** the AI results page takes the criteria's names and each one's maximum (`routes_ai_matching.py:564`, 100 where none was saved, as on the judge's page). `.table-responsive` is what its hidden labels are placed against (`static/css/global.css:1121`), and the user page's column can shrink (`templates/admin/user_detail.html:14`). The ticket, badge, certificate, live leaderboard and questions screen say which line is their main heading, looking the same; an issued certificate's page has a line above the picture.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: the AI results page opens for criteria saved with a maximum and shows 8 of 10 as an 80% bar. (`tests/test_pages_fit_and_have_headings.py:21`)
+  2. ✅ Browser test: the five pages are no wider than the screen at 390 px (and the form's answers at 1280 px). (`tests/test_pages_fit_and_have_headings.py:65`; without the fixes each of the five is wider than the screen)
+  3. ✅ Test: each of the five pages has exactly one level-1 heading. (`tests/test_pages_fit_and_have_headings.py:99`)

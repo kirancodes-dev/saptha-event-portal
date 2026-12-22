@@ -167,6 +167,7 @@
     {% if issued_image and certificate_number %}
     {#- The certificate as issued, in the SPOC's own design (UPG-339) -#}
     <div class="issued-cert no-print" data-issued-certificate style="max-width:1000px;margin:20px auto 0;padding:0 12px;">
+        <h1 style="margin:0 0 14px;font-size:20px;text-align:center;">Your certificate for {{ event.title }}</h1>
         <img src="/certificates/c/{{ certificate_number }}/png" alt="Your certificate for {{ event.title }}"
              style="display:block;width:100%;height:auto;border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.12);">
     </div>
@@ -181,7 +182,7 @@
         <div class="univ-name">SAPTHAGIRI NPS UNIVERSITY</div>
         <div class="univ-sub">OFFICIAL EVENT REGISTRY</div>
         
-        <div class="cert-title">Certificate of Participation</div>
+        <div class="cert-title" role="heading" aria-level="1">Certificate of Participation</div>
         
         <div class="presented-to">This is proudly presented to</div>
         

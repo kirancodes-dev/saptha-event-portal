@@ -1118,6 +1118,7 @@ input[type="file"]::file-selector-button {
     background: var(--surface-card);
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    position: relative;   /* its hidden labels scroll with it, not the page (UPG-637) */
 }
 .table-responsive > .table, .table-wrap > .table { margin: 0; }
 .card > .table-responsive, .card-body > .table-responsive:only-child { border: 0; border-radius: 0; }

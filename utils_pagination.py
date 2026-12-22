@@ -113,14 +113,33 @@ def paginate_query(query, transform=lambda doc: doc) -> Page:
 ENDED_STATUSES = ('completed', 'certified', 'archived')
 
 
+def event_over(e) -> bool:
+    """Ended by its status, or past its last day while still marked open (the
+    SPOC didn't move it on). A draft or a cancelled event isn't "over" (UPG-559)."""
+    get = e.get if hasattr(e, 'get') else (lambda k, d=None: getattr(e, k, d))
+    st = str(get('status') or '').lower()
+    if st in ENDED_STATUSES:
+        return True
+    try:
+        from services_certificates import event_ended
+        return event_ended({k: get(k) for k in ('status', 'date', 'end_date', 'end_datetime')})
+    except Exception:
+        return False
+
+
 def filter_events(events, q: str = '', status: str = ''):
     """Dashboard event lists: search title, venue and category; `status` is
-    'active' (not ended or cancelled), 'completed' (ended), or an exact status."""
+    'active' (not ended or cancelled), 'completed' (ended, by status or because its
+    last day has passed: UPG-559), 'all' or '' (every
+    event), or an exact status."""
+    if status == 'all':
+        status = ''
+
     def keep(e):
         st = str((e.get('status') if isinstance(e, dict) else getattr(e, 'status', '')) or '').lower()
-        if status == 'active' and (st in ENDED_STATUSES or st == 'cancelled'):
+        if status == 'active' and (st == 'cancelled' or event_over(e)):
             return False
-        if status == 'completed' and st not in ENDED_STATUSES:
+        if status == 'completed' and not event_over(e):
             return False
         if status not in ('', 'active', 'completed') and st != status:
             return False
@@ -128,8 +147,10 @@ def filter_events(events, q: str = '', status: str = ''):
     return [e for e in events if keep(e)]
 
 
-def paginate_events(events) -> Page:
-    """Search (?q=), status filter (?status=) and page a dashboard's events."""
-    status = (request.args.get('status') or '').strip().lower()
+def paginate_events(events, default_status: str = '') -> Page:
+    """Search (?q=), status filter (?status=) and page a dashboard's events.
+    `default_status` applies when the URL names none (the SPOC console opens
+    on the events still to run, UPG-558)."""
+    status = (request.args.get('status') or '').strip().lower() or default_status
     q = page_args()[2]
     return paginate_items(filter_events(events, q, status))

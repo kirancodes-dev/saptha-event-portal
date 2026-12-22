@@ -31,7 +31,7 @@
 
 <!-- ═══ Favicons ═══ -->
 <link rel="icon" type="image/png" href="/static/app-icon.png">
-<link rel="apple-touch-icon" href="/static/app-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
 
 {% include 'includes/pwa_head.html' %}
 
@@ -110,38 +110,6 @@
 /* Load more */
 .load-more-container { display: flex; justify-content: center; margin: 2rem 0 0.5rem; }
 
-/* Hero trust indicators */
-.hero-trust-badges li {
-    display: inline-flex; align-items: center; gap: 0.45rem;
-    font-size: var(--fs-xs); font-weight: 600;
-    color: rgba(255, 255, 255, 0.85);
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: var(--radius-pill);
-    padding: 5px 12px;
-}
-.hero-trust-badges i { color: var(--brand-gold-300); }
-
-/* Campus gallery: two slow marquees, paused on hover, still for reduced motion */
-.photo-collage-section { padding: 64px 0 40px; background: var(--surface-card); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); overflow: hidden; }
-.marquee-outer { overflow: hidden; position: relative; margin-bottom: 12px; }
-.marquee-outer::before, .marquee-outer::after { content: ''; position: absolute; top: 0; bottom: 0; width: 96px; z-index: 2; pointer-events: none; }
-.marquee-outer::before { left: 0; background: linear-gradient(to right, var(--surface-card), transparent); }
-.marquee-outer::after { right: 0; background: linear-gradient(to left, var(--surface-card), transparent); }
-.marquee-track { display: flex; gap: 12px; width: max-content; will-change: transform; }
-@keyframes marquee-scroll-left { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-@keyframes marquee-scroll-right { from { transform: translateX(-50%); } to { transform: translateX(0); } }
-.marquee-left { animation: marquee-scroll-left 45s linear infinite; }
-.marquee-right { animation: marquee-scroll-right 50s linear infinite; }
-.marquee-outer:hover .marquee-left, .marquee-outer:hover .marquee-right { animation-play-state: paused; }
-.marquee-img-wrap { flex-shrink: 0; width: 260px; height: 172px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--surface-muted); }
-.marquee-img-wrap.tall { width: 300px; height: 196px; }
-.marquee-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
-@media (max-width: 576px) {
-    .marquee-img-wrap { width: 180px; height: 124px; }
-    .marquee-img-wrap.tall { width: 200px; height: 140px; }
-}
-
 /* ── Home page with real university information (UPG-86) ── */
 /* Hero: the full campus photograph under brand navy */
 .hero-section {
@@ -207,32 +175,6 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 .fact-row__title { font-weight: 800; color: var(--text-strong); font-size: var(--fs-sm); }
 .fact-row__text { font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.5; }
 .about-source { font-size: var(--fs-xs); color: var(--text-muted); margin: 18px 0 0; }
-
-/* Follow the university */
-.follow-section { background: var(--brand-navy); color: #fff; padding: clamp(48px, 6vw, 72px) 0; position: relative; overflow: hidden; }
-.follow-section::before { content: ''; position: absolute; inset: 0; background: radial-gradient(600px 300px at 10% 0%, rgba(198, 157, 103, 0.18), transparent 60%); pointer-events: none; }
-.follow-section .container-xl { position: relative; }
-.follow-eyebrow { color: var(--brand-gold-300); }
-.follow-h { font-family: var(--font-heading); font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 800; color: #fff; margin: 0 0 0.5rem; }
-.follow-p { color: var(--text-on-brand-muted); }
-.follow-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-.follow-card {
-    display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--radius);
-    background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14);
-    color: #fff; text-decoration: none; transition: transform var(--t-fast), background var(--t-fast), border-color var(--t-fast);
-}
-.follow-card:hover, .follow-card:focus-visible { background: rgba(255, 255, 255, 0.12); border-color: var(--brand-gold); color: #fff; transform: translateY(-2px); }
-.follow-card__icon { flex: 0 0 42px; height: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.15rem; color: #fff; }
-.follow-card--instagram .follow-card__icon { background: linear-gradient(45deg, #f58529, #dd2a7b 50%, #8134af); }
-.follow-card--youtube .follow-card__icon { background: #ff0000; }
-.follow-card--linkedin .follow-card__icon { background: #0a66c2; }
-.follow-card--facebook .follow-card__icon { background: #1877f2; }
-.follow-card--x .follow-card__icon { background: #000; border: 1px solid rgba(255, 255, 255, 0.3); }
-.follow-card__body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.follow-card__name { font-weight: 800; font-size: var(--fs-sm); }
-.follow-card__handle { font-size: var(--fs-xs); color: var(--text-on-brand-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.follow-card__go { font-size: 0.75rem; opacity: 0.55; }
-@media (prefers-reduced-motion: reduce) { .follow-card:hover { transform: none; } }
 
 /* Footer */
 .ft-about { font-size: 13px; line-height: 1.72; margin-bottom: 16px; }
@@ -344,70 +286,45 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 <!-- ═══ SKIP NAVIGATION LINK ═══ -->
 <a href="#main-content" class="skip-link">Skip to Main Content</a>
 
-<!-- NAVBAR -->
-<nav class="snav navbar navbar-expand-lg" role="navigation" aria-label="Main navigation">
-  <div class="container-xl px-3">
-    <a class="navbar-brand" href="/" aria-label="SapthaEvent Home">
+<!-- TOP BAR (owner, 2026-12-17: a cleaner, official home page). The page
+     keeps only the logo, the sign-in or dashboard button and the ⋮ menu,
+     which opens the same side menu as every other page (includes/side_menu.html). -->
+{%- set role = session.get('role','') -%}
+{%- set homes = {'Student': ('/participant/dashboard', 'My tickets'), 'Participant': ('/participant/dashboard', 'My tickets'),
+    'ClubSPOC': ('/spoc/dashboard', 'Dashboard'), 'SuperAdmin': ('/admin/dashboard', 'Dashboard'), 'Super Admin': ('/admin/dashboard', 'Dashboard'),
+    'EventCoordinator': ('/coordinator/dashboard', 'Dashboard'), 'Coordinator': ('/coordinator/dashboard', 'Dashboard'),
+    'Judge': ('/judge/dashboard', 'Judge panel'), 'Volunteer': ('/coordinator/scanner', 'Scanner')} -%}
+<header class="home-bar" role="banner">
+  <div class="container-xl px-3 home-bar__inner">
+    <button type="button" class="app-bar__menu-toggle home-bar__menu" id="side-menu-toggle" data-h-click="menu:toggle"
+            aria-controls="side-menu" aria-expanded="false" aria-label="Open the menu" title="Menu">
+      <span class="menu-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+    </button>
+    <a class="home-bar__brand" href="/" aria-label="SapthaEvent Home">
       <img loading="eager" src="/static/img/snpsu-logo-reversed.png"
            alt="Sapthagiri NPS University" class="brand-logo" width="159" height="40"
            data-h-error="index:1">
-      <div id="nav-logo-fallback" style="display:none;align-items:center;gap:10px;">
-        <div class="nav-logo-sq">SE</div>
-        <div>
-          <span class="brand-n">SapthaEvent</span>
-          <span class="brand-s">Sapthagiri NPS University</span>
-        </div>
-      </div>
+      <span id="nav-logo-fallback" style="display:none;align-items:center;gap:10px;">
+        <span class="nav-logo-sq">SE</span><span class="brand-n">SapthaEvent</span>
+      </span>
     </a>
-    <!-- Mobile: compact Login button, always visible -->
-    <div class="d-flex align-items-center gap-2 d-lg-none">
-      {% if session.get('user_id') %}
-        <a class="btn-login-mini" href="/logout" aria-label="Logout"><i class="fas fa-sign-out-alt"></i></a>
-      {% else %}
-        <a class="btn-login-mini" href="/login" aria-label="Login">
-          <i class="fas fa-sign-in-alt me-1"></i>Login
-        </a>
+    <nav class="home-bar__nav" aria-label="Main navigation">
+      {% if live_matches or today_matches or on_stage %}
+      <a class="home-bar__link nav-live" href="#live-now">{% if live_matches or on_stage %}<span class="live-dot" aria-hidden="true"></span>Live{% else %}Today{% endif %}</a>
       {% endif %}
-    </div>
-    <div class="collapse navbar-collapse" id="mainNav">
-      <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1 py-3 py-lg-0">
-        {% if live_matches or today_matches or on_stage %}
-        <li class="nav-item"><a class="nav-link nav-live" href="#live-now">{% if live_matches or on_stage %}<span class="live-dot" aria-hidden="true"></span>Live scores{% else %}Today's matches{% endif %}</a></li>
-        {% endif %}
-        <li class="nav-item"><a class="nav-link" href="#events" data-i18n="nav_events">Events</a></li>
-        <li class="nav-item"><a class="nav-link" href="#categories">Categories</a></li>
-        <li class="nav-item"><a class="nav-link" href="#about">About SNPSU</a></li>
-        {% if session.get('user_id') %}
-          {% set role = session.get('role','') %}
-          {% if role == 'Student' %}
-            <li class="nav-item"><a class="nav-link" href="/participant/dashboard"><i class="fas fa-ticket-alt me-1"></i><span data-i18n="nav_tickets">My Tickets</span></a></li>
-          {% elif role in ['SuperAdmin','Super Admin'] %}
-            <li class="nav-item"><a class="nav-link" href="/admin/dashboard"><i class="fas fa-tasks me-1"></i><span data-i18n="nav_dashboard">Dashboard</span></a></li>
-          {% elif role == 'ClubSPOC' %}
-            <li class="nav-item"><a class="nav-link" href="/spoc/dashboard"><i class="fas fa-tasks me-1"></i><span data-i18n="nav_dashboard">Dashboard</span></a></li>
-          {% elif role in ['EventCoordinator','Coordinator'] %}
-            <li class="nav-item"><a class="nav-link" href="/coordinator/dashboard"><i class="fas fa-tasks me-1"></i><span data-i18n="nav_dashboard">Dashboard</span></a></li>
-          {% elif role == 'Judge' %}
-            <li class="nav-item"><a class="nav-link" href="/judge/dashboard"><i class="fas fa-gavel me-1"></i>Judge Panel</a></li>
-          {% endif %}
-          <li class="nav-item ms-lg-2 d-none d-lg-block">
-            <a class="nav-link" href="/logout"><i class="fas fa-sign-out-alt me-1"></i><span data-i18n="nav_logout">Logout</span></a>
-          </li>
-        {% else %}
-          <li class="nav-item ms-lg-2 d-none d-lg-block">
-            <a class="nav-link btn-login" href="/login">
-              <i class="fas fa-sign-in-alt me-1"></i><span data-i18n="nav_login">Login</span>
-            </a>
-          </li>
-        {% endif %}
-
-        <li class="nav-item ms-lg-2">
-          {% include 'components/language_selector.html' %}
-        </li>
-      </ul>
-    </div>
+      <a class="home-bar__link d-none d-sm-inline-flex" href="#events" data-i18n="nav_events">Events</a>
+      {% include 'components/language_selector.html' %}
+      {% if session.get('user_id') %}
+        {%- set home = homes.get(role, ('/dashboard', 'Dashboard')) %}
+        <a class="home-bar__cta" href="{{ home[0] }}"><i class="fas fa-gauge-high me-1" aria-hidden="true"></i>{{ home[1] }}</a>
+      {% else %}
+        <a class="home-bar__cta" href="/login"><i class="fas fa-sign-in-alt me-1" aria-hidden="true"></i><span data-i18n="nav_login">Login</span></a>
+      {% endif %}
+    </nav>
   </div>
-</nav>
+</header>
+{% set hide_menu_items = ['/calendar'] %}{# not on the home page (owner, UPG-87) #}
+{% include 'includes/side_menu.html' %}
 
 <!-- FLASH MESSAGES -->
 {% if get_flashed_messages() %}<div class="container-xl px-3 pt-3">{% include 'includes/flash_messages.html' %}</div>{% endif %}
@@ -452,11 +369,6 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
           {% if live_matches %}<li class="hero-stat hero-stat--live"><strong>{{ live_matches|length }}</strong><span>{{ 'match' if live_matches|length == 1 else 'matches' }} live</span></li>{% endif %}
         </ul>
         {% endif %}
-        <ul class="hero-trust-badges list-unstyled mt-4 mb-0 d-flex flex-wrap gap-2 justify-content-center justify-content-lg-start">
-          <li><i class="fas fa-building-columns" aria-hidden="true"></i> Official university portal</li>
-          <li><i class="fas fa-qrcode" aria-hidden="true"></i> QR ticket entry</li>
-          <li><i class="fas fa-envelope-open-text" aria-hidden="true"></i> Email &amp; WhatsApp updates</li>
-        </ul>
       </div>
 
       <!-- Right: the next events open for registration (from the database) -->
@@ -812,108 +724,17 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 </section>
 
 <!-- ═══ JOIN IN THREE STEPS (UPG-281): what the portal really does, no timings or figures ═══ -->
-<section class="hiw-section section-block" id="join" aria-labelledby="join-h">
+<section class="join-strip" id="join" aria-labelledby="join-h">
   <div class="container-xl px-3">
-    <div class="text-center mb-4">
-      <div class="sec-eyebrow follow-eyebrow">Your ticket in three steps</div>
-      <h2 class="sec-h text-white" id="join-h">From finding an event to walking in</h2>
-    </div>
-    <ol class="row g-3 list-unstyled m-0 join-steps">
-      <li class="col-12 col-md-4">
-        <div class="step-card">
-          <div class="step-ico" aria-hidden="true"><i class="fas fa-magnifying-glass"></i></div>
-          <h3 class="step-title"><span class="join-num">1</span> Find an event</h3>
-          <p class="step-desc">Search, or pick a category. Tap any card for the rules, prizes, schedule and venue.</p>
-        </div>
-      </li>
-      <li class="col-12 col-md-4">
-        <div class="step-card">
-          <div class="step-ico" aria-hidden="true"><i class="fas fa-pen-to-square"></i></div>
-          <h3 class="step-title"><span class="join-num">2</span> Register online</h3>
-          <p class="step-desc">Sign up alone or with your team. Paid events take payment in the same form.</p>
-        </div>
-      </li>
-      <li class="col-12 col-md-4">
-        <div class="step-card">
-          <div class="step-ico" aria-hidden="true"><i class="fas fa-qrcode"></i></div>
-          <h3 class="step-title"><span class="join-num">3</span> Walk in with your QR</h3>
-          <p class="step-desc">Your ticket arrives by email. Show the QR at the desk, and your certificate follows the event.</p>
-        </div>
-      </li>
+    <h2 class="visually-hidden" id="join-h">From finding an event to walking in</h2>
+    <ol class="join-strip__steps list-unstyled m-0">
+      <li><span class="join-num">1</span> <strong>Find an event</strong> <span>search or pick a category</span></li>
+      <li><span class="join-num">2</span> <strong>Register online</strong> <span>alone or with your team</span></li>
+      <li><span class="join-num">3</span> <strong>Walk in with your QR</strong> <span>your ticket arrives by email</span></li>
     </ol>
-    <div class="join-cta">
-      <a href="#events" class="btn btn-lg hero-btn-primary"><i class="fas fa-calendar-check me-2" aria-hidden="true"></i>Find an event to join</a>
-      {% if not session.get('user_id') %}
-      <p class="join-org mb-0">Running an event for your club or department? <a href="/login">Log in as a coordinator</a> to publish it.</p>
-      {% endif %}
-    </div>
-  </div>
-</section>
-
-<!-- ═══ PHOTO COLLAGE GALLERY ═══ -->
-<section class="photo-collage-section" id="campus-gallery" aria-label="Campus photo gallery" role="region">
-  <div class="container-xl px-3 mb-4">
-    <div class="text-center">
-      <div class="sec-eyebrow">Campus Life</div>
-      <h2 class="sec-h">Life at Sapthagiri NPS University</h2>
-      <p class="sec-p mx-auto" style="max-width:520px;">Photographs from the university's own gallery.</p>
-    </div>
-  </div>
-
-  <!-- Row 1: scrolls left -->
-  <div class="marquee-outer" aria-hidden="true">
-    <div class="marquee-track marquee-left">
-      <!-- Photos set 1 (duplicated for seamless loop) -->
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/2048928306_2026-04-29_11-07-47.webp" alt="Campus event" loading="lazy" data-h-error="index:23"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/845797912_2026-04-15_09-36-01.webp" alt="Campus event" loading="lazy" data-h-error="index:24"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1526889240_2026-04-17_12-43-09.webp" alt="Campus event" loading="lazy" data-h-error="index:25"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1103649422_2026-04-17_02-25-58.webp" alt="Campus event" loading="lazy" data-h-error="index:26"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1103508763_2026-04-17_02-35-35.webp" alt="Campus event" loading="lazy" data-h-error="index:27"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1926836658_2026-04-14_03-25-07.webp" alt="Campus event" loading="lazy" data-h-error="index:28"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1624637338_2026-04-15_10-38-55.webp" alt="Campus event" loading="lazy" data-h-error="index:29"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/departments/banner/507099540_2026-04-14_05-45-28.webp" alt="Campus banner" loading="lazy" data-h-error="index:30"></div>
-      <!-- Duplicate for seamless loop -->
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/2048928306_2026-04-29_11-07-47.webp" alt="Campus event" loading="lazy" data-h-error="index:31"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/845797912_2026-04-15_09-36-01.webp" alt="Campus event" loading="lazy" data-h-error="index:32"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1526889240_2026-04-17_12-43-09.webp" alt="Campus event" loading="lazy" data-h-error="index:33"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1103649422_2026-04-17_02-25-58.webp" alt="Campus event" loading="lazy" data-h-error="index:34"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1103508763_2026-04-17_02-35-35.webp" alt="Campus event" loading="lazy" data-h-error="index:35"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1926836658_2026-04-14_03-25-07.webp" alt="Campus event" loading="lazy" data-h-error="index:36"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1624637338_2026-04-15_10-38-55.webp" alt="Campus event" loading="lazy" data-h-error="index:37"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/departments/banner/507099540_2026-04-14_05-45-28.webp" alt="Campus banner" loading="lazy" data-h-error="index:38"></div>
-    </div>
-  </div>
-
-  <!-- Row 2: scrolls right -->
-  <div class="marquee-outer" aria-hidden="true">
-    <div class="marquee-track marquee-right">
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/598302472_2026-04-15_09-12-35.webp" alt="Campus event" loading="lazy" data-h-error="index:39"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1466339825_2026-04-15_05-47-24.webp" alt="Campus event" loading="lazy" data-h-error="index:40"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1323184756_2026-04-15_05-29-48.webp" alt="Campus event" loading="lazy" data-h-error="index:41"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/671174912_2026-04-15_05-03-39.webp" alt="Campus event" loading="lazy" data-h-error="index:42"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/845797912_2026-04-15_09-36-01.webp" alt="Campus event" loading="lazy" data-h-error="index:43"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1526889240_2026-04-17_12-43-09.webp" alt="Campus event" loading="lazy" data-h-error="index:44"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/2048928306_2026-04-29_11-07-47.webp" alt="Campus event" loading="lazy" data-h-error="index:45"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1926836658_2026-04-14_03-25-07.webp" alt="Campus event" loading="lazy" data-h-error="index:46"></div>
-      <!-- Duplicate -->
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/598302472_2026-04-15_09-12-35.webp" alt="Campus event" loading="lazy" data-h-error="index:47"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1466339825_2026-04-15_05-47-24.webp" alt="Campus event" loading="lazy" data-h-error="index:48"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1323184756_2026-04-15_05-29-48.webp" alt="Campus event" loading="lazy" data-h-error="index:49"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/671174912_2026-04-15_05-03-39.webp" alt="Campus event" loading="lazy" data-h-error="index:50"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/845797912_2026-04-15_09-36-01.webp" alt="Campus event" loading="lazy" data-h-error="index:51"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1526889240_2026-04-17_12-43-09.webp" alt="Campus event" loading="lazy" data-h-error="index:52"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/2048928306_2026-04-29_11-07-47.webp" alt="Campus event" loading="lazy" data-h-error="index:53"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1926836658_2026-04-14_03-25-07.webp" alt="Campus event" loading="lazy" data-h-error="index:54"></div>
-    </div>
-  </div>
-
-  <div class="gallery-cta d-flex flex-wrap justify-content-center gap-2 mt-4">
-    <a href="https://snpsu.edu.in/gallery-category" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm">
-      <i class="fas fa-images me-2" aria-hidden="true"></i>University photo gallery
-    </a>
-    <a href="{{ university.social[0].url }}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm">
-      <i class="fab fa-instagram me-2" aria-hidden="true"></i>More on Instagram
-    </a>
+    {% if not session.get('user_id') %}
+    <p class="join-strip__org mb-0">Running an event for your club or department? <a href="/login">Log in as a coordinator</a> to publish it.</p>
+    {% endif %}
   </div>
 </section>
 
@@ -959,33 +780,6 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
       {% endfor %}
     </div>
     <p class="about-source">From the university's website, <a href="{{ university_source }}" target="_blank" rel="noopener">snpsu.edu.in</a>.</p>
-  </div>
-</section>
-
-<!-- ═══ FOLLOW THE UNIVERSITY ═══ -->
-<section class="follow-section" id="follow" aria-labelledby="follow-h">
-  <div class="container-xl px-3">
-    <div class="row g-4 align-items-center">
-      <div class="col-lg-4 text-center text-lg-start">
-        <div class="sec-eyebrow follow-eyebrow">Stay in the loop</div>
-        <h2 class="follow-h" id="follow-h">Follow {{ university.short }}</h2>
-        <p class="follow-p mb-0">Fest photos, results and campus news on the university's official accounts.</p>
-      </div>
-      <div class="col-lg-8">
-        <ul class="follow-grid list-unstyled m-0">
-          {% for sm in university.social %}
-          <li>
-            <a class="follow-card follow-card--{{ sm.name|lower }}" href="{{ sm.url }}" target="_blank" rel="noopener">
-              <span class="follow-card__icon" aria-hidden="true"><i class="fab {{ sm.icon }}"></i></span>
-              <span class="follow-card__body"><span class="follow-card__name">{{ sm.name }}</span><span class="follow-card__handle">{{ sm.handle }}</span></span>
-              <i class="fas fa-arrow-up-right-from-square follow-card__go" aria-hidden="true"></i>
-              <span class="visually-hidden">(opens in a new tab)</span>
-            </a>
-          </li>
-          {% endfor %}
-        </ul>
-      </div>
-    </div>
   </div>
 </section>
 
@@ -1079,6 +873,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 {% include 'components/mobile_nav.html' %}
 
 <!-- PWA and Internationalization Scripts -->
+<script src="/static/js/side-menu.js"></script>
 <script src="/static/js/pwa.js"></script>
 <script src="/static/js/i18n.js"></script>
 {% endblock %}

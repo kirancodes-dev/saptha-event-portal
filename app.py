@@ -319,6 +319,7 @@ from routes_sponsors    import sponsors_bp     # noqa: E402
 from routes_teams          import teams_bp           # noqa: E402
 from routes_placement      import placement_bp       # noqa: E402  (UPG-57)
 from routes_certificates   import certificates_bp    # noqa: E402  (UPG-123)
+from routes_upi            import upi_bp             # noqa: E402  (UPG-533)
 from routes_verification   import verify_limit       # noqa: E402  (UPG-126)
 from routes_naac           import naac_bp            # noqa: E402  (UPG-144)
 from routes_impact         import impact_bp          # noqa: E402  (UPG-145)
@@ -356,6 +357,7 @@ app.register_blueprint(sponsors_bp)
 app.register_blueprint(teams_bp)
 app.register_blueprint(placement_bp)
 app.register_blueprint(certificates_bp)
+app.register_blueprint(upi_bp)
 app.register_blueprint(naac_bp)
 app.register_blueprint(impact_bp)
 app.register_blueprint(reach_bp)
@@ -485,11 +487,67 @@ def _side_menu(role, signed_in, path=None):
         locale = get_locale()
     except Exception:
         locale = 'en'
-    return _services_menu.localised(_services_menu.menu_for(role, signed_in), locale)
+    sections = _services_menu.menu_for(role, signed_in)
+    if signed_in and role in _services_menu.SPOC_ROLES:   # jump to an event from any page (UPG-560)
+        try:
+            from flask import session
+            sections = _services_menu.with_events(sections, session.get('spoc_menu_events'))
+        except Exception:
+            pass
+    return _services_menu.localised(sections, locale)
 
 
 app.jinja_env.globals['side_menu'] = _side_menu
 app.jinja_env.globals['side_menu_current'] = _services_menu.current_href
+
+
+def _page_help(role, path):
+    """ "How this page works" for organiser pages (UPG-561)."""
+    try:
+        import services_page_help
+        return services_page_help.help_for(path, role)
+    except Exception:
+        return None
+
+
+app.jinja_env.globals['page_help'] = _page_help
+
+
+def _nice_date(value):
+    """UPG-565: "2026-12-28" reads "Mon, 28 Dec 2026". Anything that isn't a date comes back as given."""
+    import datetime as _dt
+    text = str(value or '').strip()
+    try:
+        day = _dt.date.fromisoformat(text[:10])
+    except ValueError:
+        return text or 'Date not set'
+    return day.strftime('%a, ') + str(day.day) + day.strftime(' %b %Y')
+
+
+app.jinja_env.filters['nice_date'] = _nice_date
+
+
+# A path at the top of every page that doesn't set its own (UPG-530)
+def _breadcrumbs_for(title=''):
+    import services_breadcrumbs
+    from flask import request, session
+    path = request.path
+    sections = _side_menu(session.get('role', ''), session.get('user_id'), path)
+    event = None
+    event_id = services_breadcrumbs.event_id_in(path)
+    if event_id:
+        try:
+            from models import db as _db
+            doc = _db.collection('events').document(event_id).get()
+            if doc.exists:
+                event = dict(doc.to_dict() or {}, id=doc.id)
+        except Exception:
+            event = None
+    return services_breadcrumbs.trail(sections, path, title, event,
+                                      _services_menu.current_href(sections, path))
+
+
+app.jinja_env.globals['breadcrumbs_for'] = _breadcrumbs_for
 
 
 @app.context_processor
@@ -526,6 +584,15 @@ def inject_auth_features():
 # =========================================================
 # NOISE SUPPRESSORS
 # =========================================================
+@app.route('/apple-touch-icon.png')
+@app.route('/apple-touch-icon-precomposed.png')
+def apple_touch_icon():
+    """iPhone, iPad and Mac Safari ask for this at the site root when a page
+    names no icon, e.g. a shared link saved to the home screen (UPG-536)."""
+    return send_from_directory(app.static_folder, 'apple-touch-icon.png', mimetype='image/png',
+                               max_age=86400)
+
+
 @app.route('/favicon.ico')
 def favicon():
     try:
@@ -1498,6 +1565,14 @@ def apply_security_headers(response):
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['X-Frame-Options']        = 'SAMEORIGIN'
     response.headers['Referrer-Policy']        = 'strict-origin-when-cross-origin'
+    # UPG-535: no other window keeps a handle on ours (popups such as a
+    # payment window still work); no Flash/PDF cross-domain policy files
+    response.headers.setdefault('Cross-Origin-Opener-Policy', 'same-origin-allow-popups')
+    response.headers['X-Permitted-Cross-Domain-Policies'] = 'none'
+    # Browsers only ever reach production over HTTPS, so they refuse plain
+    # HTTP for a year even on a first click from an http:// link
+    if os.environ.get('FLASK_ENV') == 'production':
+        response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
     # Don't cache HTML pages — allow static assets to cache normally
     if 'text/html' in response.content_type:
         response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'

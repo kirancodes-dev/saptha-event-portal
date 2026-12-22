@@ -9,7 +9,11 @@
   "background_color": "#0c122b",
   "theme_color": "#1a2557",
   "lang": "en-IN",
-  "categories": ["education", "productivity", "utilities"],
+  "categories": [
+    "education",
+    "productivity",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "/static/app-icon.png",
@@ -46,6 +50,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "/static/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
     }
   ],
   "shortcuts": [
@@ -54,28 +64,48 @@
       "short_name": "Events",
       "description": "Discover and register for campus events",
       "url": "/#events",
-      "icons": [{ "src": "/static/app-icon.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/static/app-icon.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "My Dashboard",
       "short_name": "Dashboard",
       "description": "View your registrations and tickets",
       "url": "/participant/dashboard",
-      "icons": [{ "src": "/static/app-icon.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/static/app-icon.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "My Certificates",
       "short_name": "Certs",
       "description": "Download and verify your achievement certificates",
       "url": "/participant/dashboard#certificates",
-      "icons": [{ "src": "/static/app-icon.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/static/app-icon.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "Login",
       "short_name": "Login",
       "description": "Sign in to your account",
       "url": "/login",
-      "icons": [{ "src": "/static/app-icon.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/static/app-icon.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ],
   "screenshots": [],

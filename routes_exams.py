@@ -1,24 +1,34 @@
 import datetime
 import json
 import time as _time
-from flask import (Blueprint, Response, flash, jsonify,
+from flask import (Blueprint, Response, abort, flash, jsonify,
                    redirect, render_template, request, session, url_for)
 from models import db
 from utils import login_required, role_required, log_action
 
 exams_bp = Blueprint('exams', __name__)
 
-# Global memory queue for real-time SSE proctoring notifications
+# The open exam monitors, as (event, waiting messages)
 _proctor_streams = []
 
 def _broadcast_proctor_event(event_id, payload):
-    """Pushes a proctoring alert to all connected SSE monitoring clients."""
+    """Sends a proctoring alert to the monitors open for that event (UPG-635)."""
     msg = f"data: {json.dumps(payload)}\n\n"
-    for queue in list(_proctor_streams):
-        try:
+    for watched, queue in list(_proctor_streams):
+        if watched == str(to_uuid(event_id)):
             queue.append(msg)
-        except Exception:
-            pass
+
+
+def _own_exam_or_abort(event_id):
+    """The event, for the people who run it (UPG-635)."""
+    from services_permission import can
+    doc = db.collection('events').document(event_id).get()
+    if not doc.exists:
+        abort(404)
+    event = dict(doc.to_dict() or {}, id=doc.id)
+    if not can(session, 'edit_event', event, db=db):
+        abort(403)
+    return event
 
 try:
     from db_adapter import to_uuid
@@ -204,14 +214,10 @@ def log_proctor_violation():
 @role_required('ClubSPOC')
 def spoc_proctor_room(event_id):
     """SPOC Real-Time Assessment Control Room & Proctoring Monitor."""
-    event_ref = db.collection('events').document(event_id)
-    event_doc = event_ref.get()
-    if not event_doc.exists:
+    if not db.collection('events').document(event_id).get().exists:
         flash("Event not found.", "danger")
         return redirect(url_for('spoc.dashboard'))
-
-    event_data = event_doc.to_dict()
-    event_data['id'] = event_doc.id
+    event_data = _own_exam_or_abort(event_id)
 
     # Fetch attempts
     attempts = [doc.to_dict() for doc in db.collection('exam_attempts').where('event_id', '==', event_id).stream()]
@@ -229,19 +235,24 @@ def spoc_proctor_room(event_id):
 @login_required
 @role_required('ClubSPOC')
 def proctor_sse_stream(event_id):
-    """SSE Stream providing live anti-cheat warning alerts to the SPOC dashboard."""
+    """SSE stream of this event's anti-cheat warnings, for its own SPOC (UPG-635)."""
+    watched = str(to_uuid(_own_exam_or_abort(event_id)['id']))
+
     def event_generator():
         q = []
-        _proctor_streams.append(q)
+        entry = (watched, q)
+        _proctor_streams.append(entry)
         try:
             yield "data: {\"type\": \"CONNECTED\"}\n\n"
-            while True:
-                if q:
-                    msg = q.pop(0)
-                    yield msg
+            # Five minutes, then the page connects again by itself. A line every 15
+            # seconds: without one, a closed page is never noticed
+            for tick in range(600):
+                while q:
+                    yield q.pop(0)
+                if tick % 30 == 29:
+                    yield ": still here\n\n"
                 _time.sleep(0.5)
-        except GeneratorExit:
-            if q in _proctor_streams:
-                _proctor_streams.remove(q)
+        finally:
+            _proctor_streams[:] = [e for e in _proctor_streams if e is not entry]
 
     return Response(event_generator(), mimetype='text/event-stream')

@@ -223,8 +223,7 @@ def test_no_list_shows_another_event(campus):
     helper, plain = _helper(c), _login(c['app'], c['person']('Student'), 'Student')
     secret, more = _title(c, c['theirs']), []
     for rule in c['app'].url_map.iter_rules():
-        # The announcements stream needs no sign-in and says nothing until there is one
-        if 'GET' not in rule.methods or rule.arguments or rule.rule in ('/logout', '/live/announcements/stream'):
+        if 'GET' not in rule.methods or rule.arguments or rule.rule == '/logout':
             continue
         got, words = _look(helper, rule.rule)
         if got == 200 and _look(plain, rule.rule)[0] != 200:

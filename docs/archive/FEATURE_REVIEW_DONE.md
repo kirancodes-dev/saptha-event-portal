@@ -6372,3 +6372,24 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   3. ✅ the running order tick gives students "My performance" and the console its Stage Manager link, also when it is the only tool ticked; unticked, both go. With rounds unticked, students see no "Round 1 of 3". `tests/test_event_tools.py`::test_the_running_order_tick_reaches_the_console_and_the_student, ::test_unticked_rounds_show_the_student_no_round
   4. ✅ the placement tick on any kind asks for the company, applies the eligibility rules at registration and opens the placement page; unticked on a placement drive, none of these apply; the edit page's box changes the tick. `tests/test_event_tools.py`::test_the_placement_tick_on_any_kind_asks_for_the_company_and_applies_the_rules, ::test_a_placement_drive_with_placement_unticked_has_no_rules_or_page, ::test_the_edit_pages_placement_box_and_the_tick_stay_in_step, ::test_the_wizard_ties_the_company_fields_to_the_placement_tick
   5. ✅ an event with no saved list behaves as before on every one of these, and opening it in the wizard ticks the tools it shows now. `tests/test_event_tools.py`::test_an_event_with_no_saved_list_goes_by_its_kind, ::test_opening_an_older_event_in_the_wizard_ticks_what_it_shows_now
+
+#### UPG-587 — On a phone the SPOC console shows no events
+- **Status:** DONE
+- **Last verified:** 2026-12-22, branch `claude/portal-refresh`, on `733702e` [T, in a browser at 375, 768, 991 and 1280px]
+- **Problem:** Found in UPG-582's full run. UPG-560 took the side list away and left one column, but `templates/spoc/dashboard.html` still hides `.detail-column` below 992px. A SPOC on a phone or a small tablet sees the help box and nothing else: no events, no search, no event panel. `tests/test_shared_layout.py::test_key_pages_fit_a_375px_phone_and_lose_nothing` and `tests/test_spoc_event_panel.py::test_the_open_panel_fits_a_375px_phone` fail for this reason on `c07cd33`. Not live: production has the older console.
+- **What to build:** the column shows at every width; the class that used to switch it goes.
+- **What was built:** `templates/spoc/dashboard.html:265` no longer hides the column below 992px; the unused `show-detail` switch and its handler are gone from `static/js/pages/spoc__dashboard.js` and `static/js/handlers/spoc__dashboard.js`. Create event is in the ⋮ menu, as UPG-558 put it, so the test checks the event list and the search instead of that link.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: at 375px and 768px the console's Home shows an event and its Create event link, and opening the event shows its panel. `tests/test_spoc_phone_console.py` (375, 768, 991 and 1280px; the first three fail on the old page)
+  2. ✅ Test: the two phone tests above pass unchanged. Both pass unchanged.
+
+#### UPG-588 — A coordinator test has a fixed date that has passed
+- **Status:** DONE
+- **Last verified:** 2026-12-22, branch `claude/portal-refresh`, on `733702e` [T, in a browser at 375, 768, 991 and 1280px]
+- **Problem:** `tests/test_scoped_roles_e2e.py::test_event_coordinator_scoped_to_assigned_events` makes its events on 2026-12-20 and 2026-12-25. The first is over since 2026-12-21, so the coordinator dashboard rightly leaves it out and the test fails.
+- **What to build:** the test's dates are counted from today, with every check kept.
+- **What was built:** `tests/test_scoped_roles_e2e.py:44,60`; no check changed.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: that test passes on any day, with none of its checks removed. The test passes on 2026-12-22.

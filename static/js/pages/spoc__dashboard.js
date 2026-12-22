@@ -103,10 +103,6 @@ function selectEvent(eventId) {
   // Update URL hash
   window.location.hash = 'event-' + eventId;
   window.scrollTo(0, 0);   // one column: start the event at the top (UPG-560)
-  
-  // Toggle detail view in CSS via class
-  const layout = document.querySelector('.dashboard-layout');
-  if (layout) layout.classList.add('show-detail');
 }
 
 function selectGlobalOverview() {
@@ -128,15 +124,6 @@ function selectGlobalOverview() {
   
   // Update URL hash
   window.location.hash = 'overview';
-  
-  // Toggle detail view in CSS via class
-  const layout = document.querySelector('.dashboard-layout');
-  if (layout) layout.classList.add('show-detail');
-}
-
-function showMasterList() {
-  const layout = document.querySelector('.dashboard-layout');
-  if (layout) layout.classList.remove('show-detail');
 }
 
 function switchTab(tabName, btnElement) {

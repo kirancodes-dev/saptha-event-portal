@@ -41,9 +41,6 @@ Object.assign(window.SE_H = window.SE_H || {}, {
   "spoc/dashboard:13": function (event) { with (document) { with (this.form || {}) { with (this) {
     document.getElementById('ann-form').action='/spoc/announce/'+this.value
   } } } },
-  "spoc/dashboard:14": function (event) { with (document) { with (this.form || {}) { with (this) {
-    showMasterList()
-  } } } },
   "spoc/dashboard:15": function (event) { with (document) { with (this.form || {}) { with (this) {
     switchTab('overview', this)
   } } } },

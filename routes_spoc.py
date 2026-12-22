@@ -366,7 +366,7 @@ def create_event():
             'results_published': False,
             'warnings': warnings,
         })
-        if spec['placement']:
+        if event_data['is_placement']:   # the kind, or the SPOC's tick on any kind (UPG-582)
             event_data['placement'] = __import__('services_placement').from_form(request.form)
         if room_id:
             event_data['room_id'] = room_id
@@ -540,7 +540,7 @@ def event_setup(event_id):
     organizer.update(phone=contact.get('phone') or organizer.get('phone', ''),
                      group_link=contact.get('group_link', ''))
     updates = dict(data, organizer=organizer, warnings=warnings, room_id=room_id or None)
-    if get_type(data['event_type'])['placement']:
+    if data['is_placement']:   # the kind, or the SPOC's tick on any kind (UPG-582)
         from services_placement import from_form as placement_from_form, settings as placement_settings
         updates['placement'] = placement_from_form(request.form, placement_settings(ev))
     if room_id:
@@ -1503,7 +1503,8 @@ def edit_event(event_id):
         abort(403)
 
     if request.method == 'GET':
-        return render_template('spoc/edit_event.html', event=event)
+        from services_placement import is_placement
+        return render_template('spoc/edit_event.html', event=dict(event, is_placement=is_placement(event)))
 
     updates = {}
     for field in ['title', 'description', 'rules', 'venue', 'room_id', 'date', 'time', 'start_datetime', 'end_datetime', 'reg_deadline', 'banner_url']:
@@ -1522,6 +1523,9 @@ def edit_event(event_id):
     if request.form.get('placement_sent'):   # the edit form's placement section (UPG-57); rounds are kept
         from services_placement import from_form as placement_from_form, settings as placement_settings
         updates['is_placement'] = request.form.get('is_placement') == 'yes'
+        if isinstance(event.get('features'), list):   # this box and the tool ticks say the same (UPG-582)
+            updates['features'] = ([k for k in event['features'] if k != 'placement']
+                                   + (['placement'] if updates['is_placement'] else []))
         updates['placement'] = placement_from_form(request.form, placement_settings(event))
     if request.form.get('allowed_participants_sent'):   # the edit form's "who can register" (UPG-12)
         from services_participants import from_form

@@ -84,7 +84,12 @@ def _number(value, default=0.0, low=0.0, high=1e6) -> float:
 
 
 def is_cultural(event: dict) -> bool:
-    """Whether the stage tools apply: a cultural competition (or an event that already has a stage)."""
+    """Whether the stage tools apply: the SPOC's tick (UPG-582), else a cultural
+    competition or an event that already has a stage."""
+    from services_event_types import ticked
+    on = ticked(event, 'cultural')
+    if on is not None:
+        return on
     return str((event or {}).get('event_type') or '') == 'cultural_competition' or bool((event or {}).get('stage'))
 
 

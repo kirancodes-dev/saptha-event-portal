@@ -36,6 +36,9 @@ def submit_project(event_id):
     event_data = event_doc.to_dict()
     event_data['id'] = event_doc.id
 
+    if services_hackathon.submissions_off(event_data):
+        return _no_submissions()
+
     # A hackathon with the SPOC's own form submits on its page (UPG-191)
     if services_hackathon.has_form(event_data):
         return redirect(url_for('hackathon.portal', event_id=event_id))
@@ -226,6 +229,12 @@ def _event(event_id):
     return event
 
 
+def _no_submissions():
+    """Where a student goes when the SPOC unticked submissions (UPG-582)."""
+    flash("This event doesn't take project submissions.", "info")
+    return redirect(url_for('participant.dashboard'))
+
+
 def _me():
     return str(session.get('user_id') or session.get('user_email') or '').strip().lower()
 
@@ -279,6 +288,8 @@ def portal(event_id):
         flash("This page is for teams registered for this event. Team leads log in with the email they registered with.",
               "warning")
         return redirect(url_for('event_details', event_id=event_id))
+    if services_hackathon.submissions_off(event):
+        return _no_submissions()
     errors = session.pop('hackathon_errors', {}) if request.args.get('errors') else {}
     return render_template('hackathon/portal.html', errors=errors, **_portal_context(event, reg_id, reg))
 
@@ -304,6 +315,8 @@ def portal_submit(event_id):
     reg_id, reg = _my_team(event_id)
     if not reg_id:
         abort(403)
+    if services_hackathon.submissions_off(event):
+        return _no_submissions()
     ok, message, errors = services_hackathon.submit(db, event_id, event, reg_id, reg, request.form,
                                                     request.files, _me())
     flash(message, 'success' if ok else 'danger')

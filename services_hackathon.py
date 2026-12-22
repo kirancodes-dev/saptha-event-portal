@@ -61,8 +61,18 @@ def is_hackathon(event: dict) -> bool:
     return get_type(str((event or {}).get('event_type') or '')) is TYPES['hackathon']
 
 
+def submissions_off(event: dict) -> bool:
+    """The SPOC unticked submissions. False for an event with no saved ticks."""
+    from services_event_types import ticked
+    return ticked(event, 'hackathon') is False
+
+
 def email_mode(event: dict) -> str:
-    """'portal' or 'all'. Not set: portal for a hackathon, all for the rest."""
+    """'portal' or 'all'. Not set: portal for a hackathon, all for the rest.
+    With submissions unticked there is no portal page to read, so every email
+    goes out whatever was set before (UPG-582)."""
+    if submissions_off(event):
+        return ALL
     mode = str((event or {}).get('participant_emails') or '').strip().lower()
     if mode in EMAIL_MODES:
         return mode

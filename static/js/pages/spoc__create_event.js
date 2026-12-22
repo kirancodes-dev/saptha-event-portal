@@ -106,13 +106,16 @@
     var key = selectedType();
     var s = spec();
     // Each type's own fields; the others are disabled so they don't submit
+    var fest = !!s.fest;
+    var hasDetails = false;
     $$('.type-details').forEach(function (fs) {
-      var on = fs.dataset.forType === key;
+      // The company and eligibility fields follow the Placement tick, on any kind (UPG-582)
+      var box = fs.dataset.forTool ? document.getElementById('feat-' + fs.dataset.forTool) : null;
+      var on = box ? box.checked && !fest : fs.dataset.forType === key;
       fs.hidden = !on;
       fs.disabled = !on;
+      if (on) hasDetails = true;
     });
-    var hasDetails = !!$('.type-details[data-for-type="' + key + '"]');
-    var fest = !!s.fest;
     $$('[data-hide-for-fest]').forEach(function (n) { n.hidden = fest; });
     $$('[data-show-for-fest]').forEach(function (n) { n.hidden = !fest; });
     var competitive = !!s.competitive || key === 'custom';
@@ -162,7 +165,6 @@
     if (members) members.hidden = p === 'Individual';
   }
 
-  $$('input[name="event_type"]').forEach(function (r) { r.addEventListener('change', function () { applyType(false); }); });
   // UPG-531: picking a kind ticks its tools, until the SPOC changes a tick themselves
   var featureBoxes = $$('[data-features] input[name="features"]');
   var featuresTouched = false;
@@ -173,6 +175,9 @@
       featureBoxes.forEach(function (b) { b.checked = (' ' + b.dataset.onFor).indexOf(' ' + r.value + ' ') !== -1; });
     });
   });
+  // After the ticks above, so the fields a tick opens match the new kind (UPG-582)
+  $$('input[name="event_type"]').forEach(function (r) { r.addEventListener('change', function () { applyType(false); }); });
+  featureBoxes.forEach(function (b) { b.addEventListener('change', function () { applyType(true); }); });
   $$('input[name="event_mode"]').forEach(function (r) { r.addEventListener('change', applyMode); });
   $('#f-participation').addEventListener('change', applyParticipation);
 

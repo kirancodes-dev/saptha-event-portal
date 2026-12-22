@@ -25,7 +25,10 @@ STATUSES = ('shortlisted', 'rejected')
 
 
 def is_placement(event: dict) -> bool:
-    return bool((event or {}).get('is_placement'))
+    """The SPOC's tick (UPG-582), else the event's own flag."""
+    from services_event_types import ticked
+    on = ticked(event, 'placement')
+    return bool((event or {}).get('is_placement')) if on is None else on
 
 
 def settings(event: dict) -> dict:

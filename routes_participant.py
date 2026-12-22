@@ -167,7 +167,8 @@ def dashboard():
         r['round_status'] = status_for(evt, r)
         import services_hackathon   # the team lead's hackathon page (UPG-196)
         r['is_lead'] = reg_id in led_ids
-        r['hackathon_page'] = services_hackathon.is_hackathon(evt) and r['is_lead']
+        r['hackathon_page'] = (services_hackathon.is_hackathon(evt) and r['is_lead']
+                               and not services_hackathon.submissions_off(evt))   # UPG-582
         import services_tech   # online test, challenges, submission page (UPG-294)
         r['tech_links'] = [link for link in services_tech.participant_links(dict(evt, id=r.get('event_id')), r['is_lead'])
                            if not (r['hackathon_page'] and link['href'].startswith('/hackathon/'))]

@@ -169,7 +169,7 @@ def kinds(event: dict) -> dict:
             'sports': 'sports' in on,
             'placement': 'placement' in on,
             'cultural': 'cultural' in on,
-        }
+        }   # the student pages and emails read the same list (services_event_types.ticked, UPG-582)
     return {
         'hackathon': unknown or spec is TYPES['hackathon'] or 'submissions' in tech,
         'tech': bool(tech),

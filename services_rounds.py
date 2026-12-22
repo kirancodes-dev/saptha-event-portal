@@ -104,7 +104,10 @@ def history(db, event_id: str) -> list:
 
 def status_for(event: dict, reg: dict):
     """What a student sees for a multi-round event, or None for a one-round one:
-    {'label', 'tone'}."""
+    {'label', 'tone'}. None too when the SPOC unticked rounds (UPG-582)."""
+    from services_event_types import ticked
+    if ticked(event, 'rounds') is False:
+        return None
     info = round_info(event)
     if not info['multi'] or not reg:
         return None

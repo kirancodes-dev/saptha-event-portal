@@ -108,11 +108,19 @@ def is_tech(event: dict) -> bool:
 
 
 def tools(event: dict) -> Tuple[str, ...]:
-    """The tech tools this event's staff page offers."""
+    """The tech tools this event has. Submissions follow the SPOC's tick
+    (UPG-582); the others have no tick yet and go by the kind (UPG-583)."""
+    from services_event_types import ticked
     key = type_key(event)
     if key == 'custom':
-        return ALL_TOOLS if is_tech(event) else ()
-    return TOOLS_BY_TYPE.get(key, ())
+        by_kind = ALL_TOOLS if is_tech(event) else ()
+    else:
+        by_kind = TOOLS_BY_TYPE.get(key, ())
+    submissions = ticked(event, 'hackathon')
+    if submissions is None:
+        return by_kind
+    rest = tuple(t for t in by_kind if t != 'submissions')
+    return ('submissions',) + rest if submissions else rest
 
 
 def has_tool(event: dict, tool: str) -> bool:

@@ -369,6 +369,14 @@ FEATURES = (
 FEATURE_KEYS = tuple(k for k, _, _ in FEATURES)
 
 
+def ticked(event: dict, key: str) -> Optional[bool]:
+    """Whether the SPOC ticked this tool. None for an event with no saved list
+    (made before UPG-531): the caller then goes by the event's kind. Every page
+    and email that depends on a tool asks here first (UPG-582)."""
+    chosen = (event or {}).get('features')
+    return key in chosen if isinstance(chosen, list) else None
+
+
 def default_features(spec: Dict[str, Any]) -> List[str]:
     """The tools a type's preset ticks in the wizard."""
     from services_spoc_panel import kinds
@@ -583,7 +591,12 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
             details[field['name']] = value
     if key == 'sports_tournament' and details.get('sport') == 'Other' and not details.get('sport_other'):
         errors.append('Name the sport.')
-    if spec['placement'] and not _clean(form.get('placement_company')):
+    # The ticks decide (UPG-582); a form without them goes by the kind
+    features = [k for k in FEATURE_KEYS if k in getlist('features')] if form.get('features_set') else None
+    if features is not None and spec['fest']:   # the form hides the ticks for a fest
+        features = [k for k in features if k != 'placement']
+    placement = bool(spec['placement']) if features is None else 'placement' in features
+    if placement and not _clean(form.get('placement_company')):
         errors.append('Name the company for the placement drive.')
 
     # Competition setup
@@ -710,7 +723,7 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
         'contact': {'phone': contact_phone, 'group_link': group_link},
         'activity_points': points,
         'activity_hours': hours,
-        'is_placement': bool(spec['placement']),
+        'is_placement': placement,
         'is_fest': bool(spec['fest']),
     }
     if spec['fest']:
@@ -721,8 +734,8 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
     data['competitive'] = competitive
     if deadline and deadline < today and not spec['fest']:
         warnings.append('Registration has already closed (the last date to register has passed).')
-    if form.get('features_set'):   # the wizard sent its tool checkboxes (UPG-531)
-        data['features'] = [k for k in FEATURE_KEYS if k in getlist('features')]
+    if features is not None:   # the wizard sent its tool checkboxes (UPG-531)
+        data['features'] = features
     return data, errors, warnings
 
 
@@ -780,6 +793,7 @@ def is_listed(event: dict, *, viewer_dept: str = '', is_admin: bool = False, vie
 
 def form_values(event: dict) -> Dict[str, Any]:
     """The wizard's field values for a saved event, so the same wizard edits it."""
+    from services_spoc_panel import kinds
     ev = event or {}
     spec = get_type(ev.get('event_type'))
     limits = ev.get('limits') or {}
@@ -790,7 +804,8 @@ def form_values(event: dict) -> Dict[str, Any]:
     placement = ev.get('placement') or {}
     values: Dict[str, Any] = {
         'event_type': spec['key'],
-        'features': ev.get('features') if isinstance(ev.get('features'), list) else default_features(spec),  # UPG-531
+        # The saved ticks (UPG-531); an older event ticks the tools it shows now (UPG-582)
+        'features': [k for k in FEATURE_KEYS if kinds(ev).get(k)],
         'title': ev.get('title', ''), 'category': ev.get('category', spec['category']),
         'visibility': ev.get('visibility', 'Public'), 'description': ev.get('description', ''),
         'rules': ev.get('rules', ''), 'banner_url': ev.get('banner_url', ''),

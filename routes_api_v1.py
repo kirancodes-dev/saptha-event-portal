@@ -92,7 +92,10 @@ def api_login():
     user_role = getattr(user_role, "value", user_role)
     # Accounts touched by the old role migration log in with their old roles (BLK-07)
     user_role = {"UniversityAdmin": "SuperAdmin", "UnitAdmin": "ClubSPOC"}.get(user_role, user_role)
-    if role != user_role and user_role != "SuperAdmin":
+    # A student on an event's staff may sign in with that role; the token stays a
+    # student's, and each event's staff list decides (UPG-630)
+    import services_staff
+    if role != user_role and user_role != "SuperAdmin" and role not in services_staff.of_account(user):
         return api_error("role_mismatch", f"Account role is {user_role}, not {role}", status=403)
     # QA Q-13 (UPG-509): like the web login, a deactivated account gets no token.
     if user.get("is_active") is False:
@@ -119,6 +122,7 @@ def api_login():
 
 
 def _login_result(email, user, user_role):
+    import services_staff
     tokens = create_tokens(
         user_email=email,
         role=user_role,
@@ -132,6 +136,7 @@ def _login_result(email, user, user_role):
             "email": email,
             "name": user.get("name", ""),
             "role": user_role,
+            "staff_roles": services_staff.of_account(user),   # a student's roles on events' staff (UPG-630)
             "phone": user.get("phone", ""),
             "college": user.get("college", ""),
             "department": user.get("department", ""),
@@ -422,6 +427,8 @@ def _save_api_draft(data):
     preset_fields = apply_preset(event, spec)
     _, ref = db.collection("events").add(event)
     event["id"] = ref.id
+    import services_staff
+    services_staff.refresh(db, *services_staff.people(event))   # a student named coordinator (UPG-630)
     if preset_fields:
         db.collection("event_forms").document(ref.id).set({
             "event_id": ref.id, "form_type": "custom", "fields": preset_fields, "created_by": owner,

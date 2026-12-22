@@ -480,7 +480,11 @@ def score_inline(reg_id):
 def leaderboard(event_id):
     """Returns JSON leaderboard for AJAX refresh on teams page."""
     # One ranking for every board (UPG-84)
-    from services_leaderboard import for_event
+    from services_leaderboard import for_event, may_see
+    doc = db.collection('events').document(event_id).get()
+    # This event's judges and staff, or anyone once it is public (UPG-630)
+    if not doc.exists or not may_see(dict(doc.to_dict() or {}, id=event_id), db=db):
+        return jsonify({'status': 'error', 'message': "This leaderboard isn't yours to see."}), 403
     board = [{'team_name': row['team_name'], 'lead_name': row['lead_name'], 'score': row['score'],
               'score_text': row['score_text'], 'judges': row['judges'], 'room': row['room'] or '—',
               'rank': row['rank'], 'tied': row['tied']}

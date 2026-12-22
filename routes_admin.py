@@ -1225,6 +1225,8 @@ def _restore_role(ra):
         if not usnap.exists or (usnap.to_dict() or {}).get('role') != role:
             return ''
         udoc.update({'role': previous})
+        import services_staff
+        services_staff.refresh(db, user_id)   # a student again: their events' staff lists count (UPG-630)
         return previous
     except Exception:
         current_app.logger.warning("Could not restore the role of %s", user_id, exc_info=True)
@@ -1734,6 +1736,9 @@ def user_detail(email):
             updates['category'] = category
         old_role = _role_name(user)
         ref.update(updates)
+        if role == 'Student' and old_role != role:   # and any event that lists them on its staff (UPG-630)
+            import services_staff
+            services_staff.refresh(db, email)
         log_action(db, "ADMIN_USER_UPDATED", f"{me} updated {email}" +
                    (f" (role {old_role} → {role})" if role and role != old_role else ''))
         flash("Account saved." + (" Role changes apply at their next login." if role and role != old_role else ''),

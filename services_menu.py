@@ -5,7 +5,7 @@ theme and the user, and the page gets the whole width. Every item has a
 one-line `detail` that the menu shows under its label, so people see what a
 page is for before they open it.
 
-`menu_for(role, signed_in)` returns a list of sections:
+`menu_for(role, signed_in, staff_roles)` returns a list of sections:
     [{'title': str, 'items': [{'href', 'icon', 'label', 'detail'}]}]
 `is_current(href, path)` says whether an item is the page being shown.
 """
@@ -174,12 +174,27 @@ def _admin():
     ]
 
 
-def menu_for(role, signed_in):
+def _helping(staff_roles):
+    """What a student on an event's staff gets beside their own pages (UPG-630)."""
+    items = []
+    if 'EventCoordinator' in staff_roles:
+        items.append(_i('/coordinator/dashboard', 'fa-clipboard-check', 'Coordinator desk',
+                        'Registrations and check-in for your events'))
+        items.append(_i('/coordinator/on_spot', 'fa-user-plus', 'Walk-ins', 'Register someone at the desk'))
+    if 'EventCoordinator' in staff_roles or 'Volunteer' in staff_roles:
+        items.append(_i('/coordinator/scanner', 'fa-qrcode', 'Scanner', 'Check people in with their QR ticket'))
+    if 'Judge' in staff_roles:
+        items.append(_i('/judge/dashboard', 'fa-gavel', 'Judge panel', 'Teams to score and your scores so far'))
+    return [{'title': 'Events you help run', 'items': items}] if items else []
+
+
+def menu_for(role, signed_in, staff_roles=()):
     """The side menu for a role. Signed out: the public pages and Log in."""
     if not signed_in:
         return _guest()
     if role in STUDENT_ROLES:
-        return _student()
+        sections = _student()
+        return sections[:1] + _helping(staff_roles or ()) + sections[1:]
     if role in SPOC_ROLES:
         return _spoc()
     if role in COORD_ROLES:
@@ -240,6 +255,18 @@ def current_href(sections, path):
 # journey is translated since UPG-173). A line with no entry stays in English.
 MENU_TEXT = {
     'My space': {'kn': 'ನನ್ನ ಸ್ಥಳ', 'hi': 'मेरा स्थान'},
+    # A student on an event's staff (UPG-630)
+    'Events you help run': {'kn': 'ನೀವು ಸಹಾಯ ಮಾಡುವ ಕಾರ್ಯಕ್ರಮಗಳು', 'hi': 'आप जिन कार्यक्रमों में मदद करते हैं'},
+    'Coordinator desk': {'kn': 'ಸಂಯೋಜಕರ ಡೆಸ್ಕ್', 'hi': 'समन्वयक डेस्क'},
+    'Registrations and check-in for your events': {'kn': 'ನಿಮ್ಮ ಕಾರ್ಯಕ್ರಮಗಳ ನೋಂದಣಿ ಮತ್ತು ಚೆಕ್-ಇನ್',
+                                                   'hi': 'आपके कार्यक्रमों के पंजीकरण और चेक-इन'},
+    'Walk-ins': {'kn': 'ಸ್ಥಳದಲ್ಲೇ ನೋಂದಣಿ', 'hi': 'मौके पर पंजीकरण'},
+    'Register someone at the desk': {'kn': 'ಡೆಸ್ಕ್‌ನಲ್ಲಿ ಒಬ್ಬರನ್ನು ನೋಂದಾಯಿಸಿ', 'hi': 'डेस्क पर किसी का पंजीकरण करें'},
+    'Scanner': {'kn': 'ಸ್ಕ್ಯಾನರ್', 'hi': 'स्कैनर'},
+    'Check people in with their QR ticket': {'kn': 'QR ಟಿಕೆಟ್‌ನಿಂದ ಜನರನ್ನು ಚೆಕ್-ಇನ್ ಮಾಡಿ', 'hi': 'QR टिकट से लोगों का चेक-इन करें'},
+    'Judge panel': {'kn': 'ತೀರ್ಪುಗಾರರ ಪುಟ', 'hi': 'निर्णायक पैनल'},
+    'Teams to score and your scores so far': {'kn': 'ಅಂಕ ನೀಡಬೇಕಾದ ತಂಡಗಳು ಮತ್ತು ಈವರೆಗಿನ ನಿಮ್ಮ ಅಂಕಗಳು',
+                                              'hi': 'जिन टीमों को अंक देने हैं और अब तक आपके अंक'},
     'Discover': {'kn': 'ಅನ್ವೇಷಿಸಿ', 'hi': 'खोजें'},
     'Account': {'kn': 'ಖಾತೆ', 'hi': 'खाता'},
     'Dashboard': {'kn': 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್', 'hi': 'डैशबोर्ड'},

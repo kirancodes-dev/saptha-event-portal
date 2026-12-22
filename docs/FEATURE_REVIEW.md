@@ -610,8 +610,13 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-627 | The first-visit tour changes the tab under a SPOC's hands | DONE | The tour never starts over an event someone has opened, and its event steps point into the open event. |
 | UPG-628 | "Participants submit" and the old certificate upload are saved but never used | TODO | Two settings in the SPOC's pages change nothing. |
 | UPG-629 | The timetable page shows invented clashes | DONE | The timetable page counts real clashes: rooms needed twice, rooms another event uses, students in two events at once; each with a free time. |
-| UPG-630 | A student added to an event's staff stops being a student | TODO | Being made a volunteer, judge or coordinator takes away their own tickets, teams and certificates. |
+| UPG-630 | A student added to an event's staff stops being a student | DONE | A student who helps at an event stays a student: their own pages as before, and that event's staff pages beside them. |
 | UPG-631 | Returning visitors get the last version's styles on their first visit after a deploy | TODO | The service worker answers `/static/` from its own copy first; its version number is changed by hand. |
+| UPG-632 | Staff who hold a different role at another event can't open its pages | TODO | A SPOC or a coordinator named judge (or a judge named coordinator) at someone else's event is refused there. |
+| UPG-633 | A judge can score their own entry | TODO | Someone who takes part in an event and also judges it can mark their own team. |
+| UPG-634 | The project page's rubric scoring checks no event | TODO | Any judge or SPOC can overwrite the rubric marks of any event's project. |
+| UPG-635 | Two live-update addresses send what other events are doing | TODO | The announcements stream is open to anyone and sends every event's; the exam monitor sends every exam's warnings to any SPOC. |
+| UPG-636 | Judges uploaded as a list never get onto the event | TODO | The CSV upload makes the accounts but doesn't add them to the event, and fails outright when one already has an account. |
 | UPG-587 | On a phone the SPOC console shows no events | DONE | The console's column shows at every width. |
 | UPG-588 | A coordinator test has a fixed date that has passed | DONE | The test counts its dates from today. |
 | UPG-589 | Volleyball and other sets sports: set-by-set results, live scoring from the court, FIVB tables | DONE | Kinnu (owner), 2026-12-13: "in sports also do the best you can, volleyball is main needed now". Tournaments took one score per match; no sets, no live score. |
@@ -2217,17 +2222,6 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 - **Acceptance criteria:**
   1. Test: no setting on the SPOC's pages is saved without something reading it, for these two.
 
-#### UPG-630 — A student added to an event's staff stops being a student
-- **Status:** TODO
-- **Last verified:** 2026-12-22, on `8fa7b9f` [C]
-- **Problem:** `assign_staff` (`routes_coordinator.py`) changes the account's role from Student to the staff role when a SPOC adds a student as a volunteer, judge or coordinator. From then on the person can't sign in as a student: "My events", their tickets, teams and certificates are closed to them, for good, though they only help at one event. Student volunteers and coordinators are the normal case in a college. (A student who signs up for a shift keeps their role: UPG-167.)
-- **What to build:** a student keeps the student's pages while they are on an event's staff, with one sign-in, and gets the staff pages of that event beside them.
-- **Effort:** M · **Depends on:** UPG-618 · **Risk:** high (permissions).
-- **Acceptance criteria:**
-  1. Test: a student with a ticket is added as a volunteer, coordinator and judge; after signing in they still open their ticket, teams and certificates.
-  2. Test: the same person opens the staff pages for that event only, and nothing of another event.
-  3. Test: taken off the staff, they are a plain student again; an account that was never a student is unchanged.
-
 #### UPG-631 — Returning visitors get the last version's styles on their first visit after a deploy
 - **Status:** TODO
 - **Last verified:** 2026-12-22, on `70d9115` [C]
@@ -2238,11 +2232,60 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
   1. Test: `/sw.js` changes when the version or commit changes, and is the same between two requests of one deploy.
   2. Browser test: after the version changes, the first page load uses the new file.
 
+#### UPG-632 — Staff who hold a different role at another event can't open its pages
+- **Status:** TODO
+- **Last verified:** 2026-12-22, on `6590e4d` [C]
+- **Problem:** the pages a staff account opens come from its one role. `add_judge` (`routes_spoc.py`) accepts a SPOC or a coordinator as a judge, but the judge panel lets in only the Judge role (`routes_judge.py`, `JUDGE_ROLES`) and `can()` gives a SPOC nothing at an event they don't own, so they can't score. The same happens to a judge or volunteer account added as a coordinator. Teachers do both all the time: they run their club's event and judge another's.
+- **What to build:** what UPG-630 gives a student, for every staff account: the event's own staff list opens that event's pages beside their own.
+- **Effort:** S · **Depends on:** UPG-630 · **Risk:** high (permissions).
+- **Acceptance criteria:**
+  1. Test: a SPOC, a coordinator and a judge account, each added to another SPOC's event in a role other than their own, open that event's pages for it and do its work (score, check in) without signing in again.
+  2. Test: they get nothing at an event that doesn't list them, and only that role's rights where it does.
+  3. Test: accounts added before this change get the pages at their next sign-in; taken off the staff they lose them.
+
+#### UPG-633 — A judge can score their own entry
+- **Status:** TODO
+- **Last verified:** 2026-12-22, on `6590e4d` [C]
+- **Problem:** the judge's team list and both scoring addresses (`routes_judge.py`, `submit_score`, `score_inline`) and the API's never look at whether the judge is in the entry they mark. With UPG-630 a student can be a judge and a participant of one event with one account.
+- **What to build:** nobody marks an entry they are in: it isn't in their list and the scoring addresses refuse it, with a plain reason. The SPOC is told when they name a participant as judge.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: a judge who leads or is a member of an entry doesn't see it in their list, and the web and API scoring addresses refuse it; they still score the others.
+  2. Test: naming a participant as judge says that they won't mark their own entry.
+
+#### UPG-634 — The project page's rubric scoring checks no event
+- **Status:** TODO
+- **Last verified:** 2026-12-22, on `6590e4d` [C]
+- **Problem:** `score_project_rubric` (`routes_hackathon.py`, `/api/hackathon/score/<submission_id>`) checks only the role in the session: any judge or SPOC can set the marks of any submission, a made-up id creates a submission, and marks aren't limited to 0 to 10. A student who judges the event (UPG-630) is refused. The milestone address beside it (`update_milestone_stage`) has the same kind of check.
+- **What to build:** the submission's own event decides (`score` for marks, `edit_event` for the milestone); an unknown submission is 404; marks outside the scale are refused.
+- **Effort:** S · **Depends on:** UPG-630 · **Risk:** medium (someone else's marks).
+- **Acceptance criteria:**
+  1. Test: this event's judge saves marks; another event's judge and SPOC get 403 and change nothing; an unknown id is 404 and creates nothing; 11 and "abc" are refused.
+
+#### UPG-635 — Two live-update addresses send what other events are doing
+- **Status:** TODO
+- **Last verified:** 2026-12-22, on `6590e4d` [C]
+- **Problem:** (a) `/live/announcements/stream` (`routes_live.py`) needs no sign-in and, without `?events=`, sends every event's new announcements, those of private events and drafts too; no page uses it. (b) `/spoc/proctor/stream/<event_id>` (`routes_exams.py`) checks neither the event nor its id: any SPOC who opens it gets every exam's cheating warnings, with names.
+- **What to build:** (a) take the unused address away, or send only events the person may see; (b) the event's own check, and only its warnings.
+- **Effort:** S · **Depends on:** none · **Risk:** medium (students' names).
+- **Acceptance criteria:**
+  1. Test: signed out, the announcements address gives no announcement of a private or draft event.
+  2. Test: a SPOC of another event is refused the exam monitor's stream, and the owner's stream carries only their event's warnings.
+
+#### UPG-636 — Judges uploaded as a list never get onto the event
+- **Status:** TODO
+- **Last verified:** 2026-12-22, on `6590e4d` [C]
+- **Problem:** `upload_judges_csv` (`routes_spoc.py`) creates an account for each new row and says "judge(s) created", but never adds the person to the event's staff, so their judge panel is empty. For a row whose email already has an account it calls `db.field_path_to_sentinel`, which doesn't exist: the page fails with an error and the rows after it are not read. Checked by running both, 2026-12-22.
+- **What to build:** a row does what "Add judge" does: the same checks, the same account, on the staff list once.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: a list with a new person, an existing judge, a student and an incomplete row puts the first two on the event's staff once each (also when uploaded twice), leaves out the others, and the message names who was left out and why.
+  2. Test: both can then open the event in their judge panel.
+
 ## Changelog (last 20)
 
 | Date | Commit | Item ID | What changed |
 |---|---|---|---|
-| 2026-12-16 | (branch `claude/simple-menu-and-gaps`, PR #65) | UPG-501 | **The demo recorder shows the three-bar menu:** `scripts/record_demo.py` gains a scene where a student opens the menu to the transcript, volunteer shifts and clubs and a SPOC opens budgets, and the admin scene opens approvals and budgets. Every page and form field the script uses was checked over HTTP against a fresh showcase seed on this branch (all scenes reach their pages; the team registration goes through). Not run in a real browser here: Chromium isn't installed in the build container. Tests changed: none. |
 | 2026-12-17 | (branch `claude/simple-menu-and-gaps`, PR #65) | UPG-516 to UPG-522, D-23 | **Still better (owner's message: "continue with your work to improve the sapth event still more better"):** the API lets a ClubSPOC act only on their own events and never publish past approval (UPG-516); an office cancel frees the seat, emails the lead and marks the ticket, a room with bookings can't be deleted, and the showcase seed issues 257 certificates (UPG-517, Q-29, Q-30, Q-31, Q-48); the 11 low QA bugs (UPG-518); the type-check test runs without a `.venv` (UPG-519); budgets, approvals, coupons and the room calendar refuse bad input, approvals refuse the organiser and a double click, and the student and visitor menu follows Kannada and Hindi (UPG-520). **New items** UPG-521 (Q-40) and UPG-522 (Q-47), **new decision** D-23. Tests changed: `test_low_email_auth.py` checks the new "email not sent" wording (UPG-518). Full pytest: 2,003 passed, 42 skipped, 1 xfailed (Q-10); `test_finance_engine.py::test_payout_summary_api` failed in the run and passes after the admin ledger fix in UPG-516 (admins read a payout summary even when its event is gone). |
 | 2026-12-17 | (branch `claude/simple-menu-and-gaps`, PR #65) | UPG-512, UPG-515, UPG-521, UPG-522, UPG-523, UPG-527, D-22, D-23, D-24 | **All QA bugs closed, and event-day load (owner's messages: "Can you please fix that all problems?" and "I need it work to all the events without any lags"):** new accounts confirm their email before signing in (UPG-522, D-23); the old sign-up route sends people to the event's form (UPG-515, Q-10); logout and the test email ask first when started from another site (UPG-521, Q-40); an API sign-in with admin rights asks for an emailed 6-digit code (UPG-512, D-22); `scripts/load_test.py` and three fixes it found: a cheap placeholder password hash, a team lookup that reads only the teams naming the person, and members and scores loaded for a whole list in two queries (UPG-523: registering 0.05 s a team at any size, was 0.82 s at 1,000; 1,000 people at 100 at once all registered, checked in and submitted on one process); the AI summaries no longer overwrite published places and decimals (UPG-527, found as a 1-in-4 test failure). **New items** UPG-524 (form limit per address, needs D-24), UPG-525 (indexes, needs a migration), UPG-526 (organiser dashboard). Tests changed (owner's decisions): `test_e2e_student.py` loses Q-10's xfail; three legacy-route tests check the redirect (UPG-515); `test_role_migration_keeps_access.py::test_api_login_works_for_migrated_accounts` finishes the emailed code (D-22). Full pytest: 2,020 passed, 42 skipped, 0 failed, 0 xfailed. Ruff clean. Not deployed. |
 | 2026-12-17 | (branch `claude/portal-refresh`, PR #66) | UPG-528 to UPG-537, UPG-538, UPG-539, UPG-540, UPG-541, UPG-542, D-18 | **A cleaner, more flexible portal (owner, on a call: "Let it fine done from my side", and "Apple device need to work, okay?"):** a cleaner home page and a three-dot menu that fills a phone screen (UPG-528); lists filter as you type (UPG-529); breadcrumbs on every page (UPG-530); custom events where the organiser picks the tools (UPG-531); a certificate designer in the portal on vendored Fabric.js 5.3.0, saving a design the bulk generator uses (UPG-532); UPI payments to the organiser's UPI ID with a QR for the fee, the seat held until the UTR is matched by bank statement CSV or by hand, demo mode only with PAYMENT_SIMULATION (UPG-533, UPG-537); UTRs, health notes, emergency contacts and dates of birth encrypted at rest (UPG-534); HSTS in production and stricter headers (UPG-535); iPhone, iPad and Mac Safari fixes (UPG-536). **New items** UPG-538 (bank API), UPG-539 (unpaid holds, needs D-18), UPG-540 (check on real Apple devices). A second tab caught by the team check is told it's already registered (UPG-541, found when `test_two_tabs_at_once_give_one_registration` failed about 1 run in 10 under load). Also: `scripts/load_test.py` gives its plain page requests a timeout (bandit's test caught it); `.env.example` documents `UPI_VERIFIER` and `DATA_ENCRYPTION_KEY`. Tests changed: `test_registrations_page.py`'s browser test presses Enter, as the Search button is hidden while typing filters (UPG-529). Ruff clean. Not deployed. |
@@ -2262,3 +2305,4 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 | 2026-12-22 | (on `ec0bc4e`) | UPG-629 | **The timetable page tells the truth.** It showed 18 clashes and a made-up schedule for every event, and its button only changed the numbers. It now shows rooms needed twice, rooms another event uses, and students registered for two events at the same time, with a free time for each room clash. Tests: `tests/test_timetable_clashes.py` (7); no existing test changed. Not deployed. |
 | 2026-12-22 | (on `8fa7b9f`) | UPG-618 | **Five roles only (owner: "analyse all the roles, only the keep the required"):** super admin, SPOC, event coordinator, judge and student are the only roles an admin can give. A new page in the admin menu, "Who can do what", says what each one opens, read from the portal's own rules. Accounts holding an older role (IQAC, department admin, event organiser) can sign in from the menu again and keep exactly what they had; the page lists them so they can be moved. Volunteers are added to an event by its SPOC, as before. **Test changed:** `tests/test_naac.py` gave the two reporting roles through the admin's form; it now checks that the form refuses them and that accounts holding them still land on the reports. Tests: `tests/test_five_roles.py` (22). New: UPG-630. Not deployed. |
 | 2026-12-22 | (on `70d9115`) | UPG-619 | **No lag, and the page's shape while it loads (owner: "without any lags, without any loading, and loading skeleton also is important"):** a page that takes longer than a moment shows a grey outline of itself instead of nothing; lists inside pages do the same, and say so if they can't load. A quarter-second wait that was put on the home, sign-in and register pages on purpose is removed. The student's dashboard, My events, the SPOC console, the coordinator's and admin's pages read all events in one go: with 15 events, 12 to 16 queries instead of up to 82. Tests: `tests/test_page_loading.py` (14). New: UPG-631. Not deployed. |
+| 2026-12-22 | (on `6590e4d`) | UPG-630 | **A student who helps at an event stays a student:** added as a volunteer, coordinator or judge they keep their tickets, teams and certificates, and "Events you help run" in their menu opens that event's staff pages, no other event's. Before, being added took the student's own pages away for good. Any judge could read any event's scores before they were public; now only that event's staff. Tests: `tests/test_student_staff.py` (27, both databases); full SQLite run: 2,952 passed, 1 failed (a new test of this item, rewritten since and passing). New: UPG-632 to UPG-636. Not deployed. |

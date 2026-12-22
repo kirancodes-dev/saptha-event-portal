@@ -69,8 +69,13 @@ def role_required(roles):
                 for alias in ROLE_ALIASES.get(r, []):
                     valid_roles.add(alias)
 
-            # Check if user's role or any of its aliases match
-            user_roles_to_test = {user_role} | set(ROLE_ALIASES.get(user_role, []))
+            # Check if user's role or any of its aliases match. A student on an
+            # event's staff also opens that role's pages (UPG-630); the page
+            # itself still checks the event.
+            from services_staff import of_session
+            user_roles_to_test = set()
+            for held in [user_role] + of_session(session):
+                user_roles_to_test |= {held} | set(ROLE_ALIASES.get(held, []))
             if not user_roles_to_test.intersection(valid_roles):
                 flash(
                     f"🛑 Access denied. You are logged in as '{session.get('role')}', "

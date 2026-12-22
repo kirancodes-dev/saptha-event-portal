@@ -26,6 +26,7 @@ from utils import (login_required, role_required, log_action, safe_int, create_r
 from utils_email import (send_appointment_email, send_broadcast_email,
                          send_ticket_email, send_result_email)
 from services_accounts import create_unverified_account, send_set_password_link
+import services_staff
 try:
     from utils_whatsapp import (send_room_assignment_whatsapp, send_result_whatsapp,
         send_elimination_whatsapp, send_broadcast_whatsapp,
@@ -1148,9 +1149,10 @@ def edit_event(event_id):
 @login_required
 @role_required(COORD_ROLES)
 def delete_event(event_id):
-    _event_or_abort(event_id, 'edit_event')
+    event = _event_or_abort(event_id, 'edit_event')
     try:
         db.collection('events').document(event_id).delete()
+        services_staff.refresh(db, *services_staff.people(event))   # UPG-630
         for r in (db.collection('registrations')
                     .where(filter=_ff('event_id', '==', event_id)).stream()):
             r.reference.delete()
@@ -1193,12 +1195,14 @@ def assign_staff(event_id):
             _wa(send_staff_appointment_whatsapp, phone, name, role, event_title, email)
             flash(f"Account created for {name}. A link to set their password was emailed.", "success")
         else:
-            if user_ref.get().to_dict().get('role') == 'Student':
-                user_ref.update({'role': role})
-            send_appointment_email(email, name, role, event_title)
-            flash(f"{name} already had an account. Role updated.", "info")
+            # A student stays a student (UPG-630): the event's staff list opens its pages
+            student = services_staff.is_student((user_ref.get().to_dict() or {}).get('role'))
+            send_appointment_email(email, name, role, event_title, student=student)
+            flash(f"{name} keeps their student account; this event's pages are in their menu." if student
+                  else f"{name} already had an account.", "info")
         db.collection('events').document(event_id).update({
             'staff': firestore.ArrayUnion([{'name': name, 'email': email, 'role': role}])})
+        services_staff.refresh(db, email)
         log_action(db, "STAFF_ASSIGNED", f"{name} ({role}) to event {event_id}")
         flash(f"{name} appointed as {role}!", "success")
     except Exception as exc:
@@ -1507,9 +1511,14 @@ def export_excel(event_id):
 @role_required(['EventCoordinator', 'SuperAdmin', 'Super Admin'])
 def on_spot_form():
     from services_workflow import EVENT_DAY_STATUSES
+    from services_permission import can
+    import services_batch
+    roles_once = services_batch.remembering(db, 'role_assignments')
+    # Only the events they may register a walk-in at, as the form's own check (UPG-630)
     events = [{'id': e.id, 'title': e.to_dict().get('title')}
               for e in (db.collection('events')
-                          .where(filter=_ff('status', 'in', list(EVENT_DAY_STATUSES))).stream())]
+                          .where(filter=_ff('status', 'in', list(EVENT_DAY_STATUSES))).stream())
+              if can(session, 'manage_registrations', dict(e.to_dict() or {}, id=e.id), db=roles_once)]
     return render_template('coordinator/on_spot.html', events=events)
 
 

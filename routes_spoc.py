@@ -7,6 +7,7 @@ import io
 import json
 from utils import login_required, role_required, log_action
 import services_registration_state as registration_state   # check-in days (UPG-378)
+import services_staff
 from services_accounts import create_unverified_account, send_set_password_link
 
 XLSX_MIMETYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -424,6 +425,7 @@ def create_event():
 
         _, new_ref = db.collection('events').add(event_data)
         new_event_id = new_ref.id
+        services_staff.refresh(db, *services_staff.people(event_data))   # a student named coordinator (UPG-630)
 
         if room_id and start_time_val:
             from services_venue import create_or_update_venue_booking
@@ -611,6 +613,8 @@ def event_setup(event_id):
             if not updates.get('venue'):
                 updates['venue'] = updates['room_name']
     db.collection('events').document(event_id).update(updates)
+    if sorted(updates.get('coordinators') or []) != sorted(ev.get('coordinators') or []):   # UPG-630
+        services_staff.refresh(db, *services_staff.people(ev), *services_staff.people(updates))
     try:
         from services_venue import notify_event_details_changed
         notify_event_details_changed(db, event_id=event_id, previous_data=ev, new_data={**ev, **updates})
@@ -1788,6 +1792,7 @@ def delete_event(event_id):
     for r in regs:
         r.reference.delete()
     db.collection('events').document(event_id).delete()
+    services_staff.refresh(db, *services_staff.people(event))   # UPG-630
     flash("Event and all registrations deleted.", "success")
     return redirect('/spoc/dashboard')
 
@@ -1824,15 +1829,17 @@ def assign_coordinator(event_id):
     else:
         user_data = user_docs[0].to_dict()
         user_role = user_data.get('role', '')
-        if user_role not in ('EventCoordinator', 'Coordinator', 'ClubSPOC', 'SuperAdmin'):
+        student = services_staff.is_student(user_role)   # stays a student, and coordinates this event (UPG-630)
+        if not student and user_role not in ('EventCoordinator', 'Coordinator', 'ClubSPOC', 'SuperAdmin'):
             flash(f"{email} is registered as '{user_role}', not a Coordinator.", "warning")
             return redirect(f'/spoc/dashboard#event-{event_id}')
         name = user_data.get('name', name)
         try:
-            send_appointment_email(email, name, 'Coordinator', event_title)
+            send_appointment_email(email, name, 'Coordinator', event_title, student=student)
         except Exception:
             pass
-        account_msg = f"Appointment email sent to {email}."
+        account_msg = f"Appointment email sent to {email}." + (
+            " They keep their student account; this event's pages are in their menu." if student else '')
 
     coords = data.get('coordinators', [])
     if email in coords:
@@ -1850,6 +1857,7 @@ def assign_coordinator(event_id):
         'coordinators': coords,
         'staff':        staff,
     })
+    services_staff.refresh(db, email)
     log_action(db, "COORDINATOR_ASSIGNED", f"SPOC {session.get('user_id')} assigned {email} to event {event_id}")
     flash(f"✅ {email} assigned as coordinator. {account_msg}", "success")
     return redirect(f'/spoc/dashboard#event-{event_id}')
@@ -1875,6 +1883,7 @@ def remove_staff(event_id):
         flash(f"{email or 'That person'} isn't on this event's staff.", "warning")
         return redirect(f'/spoc/dashboard#event-{event_id}')
     db.collection('events').document(event_id).update({'staff': kept_staff, 'coordinators': kept_coords})
+    services_staff.refresh(db, email)   # a student is a plain student again (UPG-630)
     log_action(db, "STAFF_REMOVED", f"SPOC {session.get('user_id')} removed {email} from event {event_id}")
     flash(f"{email} removed from this event's staff.", "success")
     return redirect(f'/spoc/dashboard#event-{event_id}')

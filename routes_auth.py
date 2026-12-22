@@ -7,6 +7,7 @@ from models import db
 
 from utils import log_action, ROLE_REDIRECTS, validate_password_strength
 import services_login_throttle as throttle
+import services_staff
 from services_roles import LOGIN_MENU_ROLES
 import utils_email
 from utils_email import send_password_reset_email
@@ -133,6 +134,11 @@ def login():
             # account picks, it gets its own, and only with the right password
             if db_role and db_role not in LOGIN_MENU_ROLES:
                 role = db_role
+            # A student on an event's staff may pick that role too (UPG-630):
+            # they sign in as the student they are, and land on its page
+            home = role
+            if role in services_staff.of_account(user):
+                role = db_role
 
             # Password verification — hashed only.
             stored_pw = user.get('password') or user.get('password_hash') or ''
@@ -188,7 +194,7 @@ def login():
             log_action("LOGIN_SUCCESS", f"{email} logged in as {role}")
             if _safe_next():
                 return redirect(_safe_next())
-            return _redirect_by_role(role)
+            return _redirect_by_role(home)
 
         except Exception as exc:
             flash(f"Login error: {exc}", "danger")

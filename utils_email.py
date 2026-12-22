@@ -1035,13 +1035,17 @@ def send_refund_email(to_email: str, name: str, event_title: str, amount, reg_id
 
 
 def send_appointment_email(to_email: str, name: str, role: str,
-                           event_title: str) -> bool:
+                           event_title: str, student: bool = False) -> bool:
     base = _base_url()
+    # A student keeps their account and tickets (UPG-630)
+    how = ('<p style="color:#475569;">Sign in with your student account, as you do now. '
+           "Your tickets stay where they are, and the menu has this event's pages.</p>" if student else '')
     html = _html_wrapper(f"""
         <p style="color:#475569;">Dear <strong>{_e(name)}</strong>,</p>
         <p style="color:#475569;">You have been appointed as
            <strong style="color:#1a2557;">{_e(role)}</strong>
            for <strong>{_e(event_title)}</strong>.</p>
+        {how}
         <p style="margin-top:20px;">
           <a href="{_e(base)}/login"
              style="background:#c9a227;color:#fff;padding:10px 24px;

@@ -337,11 +337,15 @@ def can(user, permission: str, target=None, db=None) -> bool:
                     any(s.get('email') == user_id for s in target_event_data.get('staff', [])))
         return True
 
-    elif norm_session_role in ('Student', 'Participant') and permission == 'check_in' and target_event_data:
-        # A student approved for a volunteer shift checks people in at that
-        # event, during the shift, and nowhere else (UPG-167)
-        import services_volunteer
-        return services_volunteer.in_shift(target_event_data, user_id)
+    elif norm_session_role in ('Student', 'Participant'):
+        # A student keeps their role while they help at an event (UPG-630): that
+        # event's staff list says what they may do there, and nowhere else. A
+        # shift volunteer only during the shift (UPG-167).
+        import services_staff
+        if target_event_data:
+            return services_staff.allows(permission, target_event_data, user_id)
+        if target is None:   # the page itself, before any event is chosen
+            return any(permission in ROLE_PERMISSIONS.get(r, set()) for r in user.get('staff_roles') or [])
 
     return False
 

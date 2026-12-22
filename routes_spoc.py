@@ -278,8 +278,8 @@ def _form_outline(ev):
     """An event's registration form as step 6 lists it when editing (UPG-219):
     the questions in the page's order and what each team member is asked."""
     from routes_forms import (_get_form, _simple_schema_fallback, form_sections, member_settings,
-                              team_limits, LAYOUT_TYPES, MEMBER_DETAILS)
-    schema = _get_form(ev['id'], ev) or _simple_schema_fallback()
+                              player_details, sports_team_details, team_limits, LAYOUT_TYPES, MEMBER_DETAILS)
+    schema = _get_form(ev['id'], ev) or dict(_simple_schema_fallback(), member_fields=ev.get('form_member_fields'))
     sections = form_sections(schema.get('fields'), bool(schema.get('chosen')))
     questions = [{'label': f.get('label') or f.get('id'), 'required': bool(f.get('required'))}
                  for f in sections['participant'] + sections['details']
@@ -289,6 +289,13 @@ def _form_outline(ev):
         settings = member_settings(schema)
         members = ['Name', 'Email'] + [f"{label} ({settings[key]})" for key, label, _ in MEMBER_DETAILS
                                        if settings[key] != 'off']
+        # What the portal asks a sports team by itself (UPG-405, UPG-423), so the outline is the whole form (UPG-428)
+        team, player = sports_team_details(ev), player_details(ev)
+        if team['logo']:
+            questions.append({'label': 'Team logo (asked of every sports team)', 'required': True})
+        members += (['Jersey number (required)'] if team['jersey'] else []) \
+            + (['Date of birth (optional)'] if player['dob'] else []) \
+            + (['Position (optional)'] if player['positions'] else [])
     return {'questions': questions, 'members': members}
 
 
@@ -987,7 +994,23 @@ def api_checkin(event_id, reg_id):
             'message': 'Participant is eliminated and cannot progress to subsequent rounds.'
         }), 403
 
-    if reg.get('attendance') == 'Present' and reg.get('current_round', 1) >= round_to_scan:
+    days = services_entry.days_with_today(event, reg)
+    if reg.get('attendance') == 'Present' and (reg.get('current_round') or 1) >= round_to_scan:
+        before = sorted(reg.get('attendance_days') or [])
+        if days != before:
+            # Another day of the event (UPG-379). One checked in before days were
+            # recorded counts today as that day, as the shared check-in does.
+            db.collection('registrations').document(reg_id).update({'attendance_days': days})
+            if before:
+                log_action(db, "CHECKIN", f"Reg {reg_id} checked in for another day, {days[-1]} (spoc)")
+                return jsonify({
+                    'status':       'success',
+                    'message':      f'Entry granted (day {len(days)}).',
+                    'name':         reg.get('lead_name', ''),
+                    'team':         reg.get('team_name', ''),
+                    'members':      len(reg.get('members') or []),
+                    'checkin_time': reg.get('checkin_time', ''),
+                }), 200
         return jsonify({
             'status':       'already_in',
             'message':      f'Already checked in for Round {round_to_scan}',
@@ -1000,6 +1023,7 @@ def api_checkin(event_id, reg_id):
     db.collection('registrations').document(reg_id).update({
         'attendance':   'Present',
         'checkin_time': checkin_time,
+        'attendance_days': days,
         'current_round': round_to_scan,
     })
 
@@ -1015,7 +1039,7 @@ def api_checkin(event_id, reg_id):
         'message':      'Entry granted',
         'name':         reg.get('lead_name', ''),
         'team':         reg.get('team_name', ''),
-        'members':      len(reg.get('members', [])),
+        'members':      len(reg.get('members') or []),
         'checkin_time': checkin_time,
     }), 200
 
@@ -1528,6 +1552,16 @@ def _generate_ai_narrative(event: dict, stats: dict, top10: list) -> str:
         return fallback
 
 
+def _blast_html(event, name, subject, body) -> str:
+    """The blast email, the same in the preview and when sent. The lead's name,
+    the subject and the message are text, never markup (UPG-200)."""
+    from utils_email import _e, _html_wrapper
+    return _html_wrapper(f"""
+        <p style="color:#475569;">Hello <strong>{_e(name)}</strong>,</p>
+        <div style="font-size:14px;color:#334155;line-height:1.75;white-space:pre-wrap;">{_e(body)}</div>
+    """, f"{_e(event.get('title', 'Event'))} — {_e(subject)}")
+
+
 @spoc_bp.route('/blast_preview/<event_id>', methods=['POST'])
 @login_required
 @role_required('ClubSPOC')
@@ -1547,12 +1581,7 @@ def blast_preview(event_id):
     if not subject or not body:
         return jsonify({'error': 'Subject and body are required'}), 400
 
-    from utils_email import _html_wrapper
-    event_title = event.get('title', 'Event')
-    html = _html_wrapper(f"""
-        <p style="color:#475569;">Hello <strong>[Participant Name]</strong>,</p>
-        <div style="font-size:14px;color:#334155;line-height:1.75;white-space:pre-wrap;">{body}</div>
-    """, f"{event_title} — {subject}")
+    html = _blast_html(event, '[Participant Name]', subject, body)
     return jsonify({'html': html})
 
 
@@ -1595,9 +1624,8 @@ def blast_email(event_id):
               f"{services_hackathon.page_name(event)}.", "success")
         return redirect('/spoc/dashboard')
 
-    from utils_email import _send, _html_wrapper
+    from utils_email import _send
 
-    event_title = event.get('title', 'Event')
     regs   = list(db.collection('registrations').where('event_id', '==', event_id).stream())
     sent   = 0
     failed = 0
@@ -1614,10 +1642,7 @@ def blast_email(event_id):
         if not email:
             continue
 
-        html = _html_wrapper(f"""
-            <p style="color:#475569;">Hello <strong>{name}</strong>,</p>
-            <div style="font-size:14px;color:#334155;line-height:1.75;white-space:pre-wrap;">{body}</div>
-        """, f"{event_title} — {subject}")
+        html = _blast_html(event, name, subject, body)
 
         try:
             _send(email, subject, html)

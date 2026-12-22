@@ -1,6 +1,8 @@
 import india_clock  # noqa: F401  first: the server's clock is India's (UPG-657)
 import os
+import re
 import json
+import uuid
 import datetime
 import logging
 try:
@@ -194,6 +196,7 @@ def _eligibility(event):
 app.jinja_env.globals.update(eligibility=_eligibility)
 
 # What a kind of event is called, and a custom event's own stages (UPG-584)
+import services_event_visibility as visibility  # noqa: E402  (UPG-276)
 from services_event_visibility import public_facts  # noqa: E402  (BLK-20)
 from services_event_types import own_name as _own_name, shown_kind as _shown_kind  # noqa: E402
 from services_event_stages import stages as _event_stages  # noqa: E402
@@ -323,12 +326,15 @@ app.jinja_env.filters['event_when'] = registration_state.event_when  # UPG-648
 app.jinja_env.filters['rupees'] = __import__('services_payment_state').rupees  # UPG-647
 app.jinja_env.filters['prize'] = registration_state.prize_text   # UPG-367
 app.jinja_env.filters['team'] = registration_state.team_label   # UPG-377
+app.jinja_env.filters['own_team'] = registration_state.own_team   # UPG-303
 import services_payment_state as _payment_state                 # noqa: E402
 app.jinja_env.filters['payment'] = _payment_state.label       # UPG-642
 app.jinja_env.tests['paid'] = _payment_state.is_paid
 import services_activity as _activity   # noqa: E402
 app.jinja_env.filters['action_words'] = _activity.action_text   # UPG-297 (a)
 app.jinja_env.filters['ist'] = _activity.when_text
+from services_criteria import names_text as _criteria_names  # noqa: E402  (UPG-311)
+app.jinja_env.filters['criteria_names'] = _criteria_names
 
 
 def _organiser_status(event):
@@ -1082,7 +1088,7 @@ def event_ics_download(slug):
         except Exception:
             pass
 
-    if not ev:
+    if not ev or visibility.file_hidden_from(db, ev, session):   # UPG-276
         return Response("Event not found", status=404)
 
     ics_content = generate_event_ics(ev)
@@ -1254,8 +1260,10 @@ def event_details(event_id):
         except ValueError:
             days_until = None
         reg_state = registration_state.for_event(db, event_id, event)   # UPG-266
+        from services_venue import get_google_calendar_url   # the event's own time (UPG-660)
         page_args = dict(share_url=share_url, days_until=days_until, closed=not reg_state['registerable'],
-                         reg_state=reg_state)
+                         reg_state=reg_state, google_calendar_url=get_google_calendar_url(event),
+                         calendar_file=not visibility.file_hidden_from(db, event, session))
 
         # The home page's event popup shows the same content (UPG-92)
         if request.args.get('fragment') == '1':
@@ -1586,6 +1594,15 @@ def verify_lookup():
 # =========================================================
 # REQUEST LOGGING MIDDLEWARE
 # =========================================================
+@app.url_value_preprocessor
+def event_id_as_stored(_endpoint, values):
+    """An event's id typed without its dashes is the same event: every page
+    looks it up as it is stored (UPG-458)."""
+    typed = (values or {}).get('event_id')
+    if isinstance(typed, str) and re.fullmatch(r'[0-9a-fA-F]{32}', typed):
+        values['event_id'] = str(uuid.UUID(typed))
+
+
 @app.before_request
 def end_sessions_of_deactivated_accounts():
     """Every request re-checks the signed-in account: a Super Admin's
@@ -1688,7 +1705,6 @@ def site_feedback_gate():
 def hide_unpublished_events():
     """An unpublished event's pages are "not found" to anyone but its staff
     (UPG-638)."""
-    import services_event_visibility as visibility
     if request.endpoint in visibility.PAGES and visibility.hidden_from(db, request.view_args['event_id'], session):
         abort(404)
 

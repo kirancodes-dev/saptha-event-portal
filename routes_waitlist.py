@@ -203,15 +203,19 @@ def promotion_terms(ev: dict, reg_id: str, reg_data: Optional[dict] = None) -> d
     confirmed only after a verified payment; a free event is confirmed.
     Used by auto_promote and tasks.waitlist_tasks.promote_from_waitlist.
     An event with ticket types is paid when the chosen type costs something
-    (UPG-155).
+    (UPG-155), one with group fees when the person's group pays (UPG-188).
     """
     title = ev.get("title", "Event")
-    is_paid = safe_int(ev.get("fee", 0)) > 0 or safe_int(ev.get("entry_fee", 0)) > 0
-    import services_ticket_types as tt
-    if tt.types_for(ev):
-        ticket = tt.find(ev, (reg_data or {}).get("ticket_type_id", ""))
-        members = (reg_data or {}).get("member_count") or len((reg_data or {}).get("members") or []) or 1
-        is_paid = ticket is not None and tt.price(ticket, members) > 0
+    # Priced as the registration form prices the same person: their ticket type,
+    # else their group's fee, else the event's (UPG-188)
+    import services_payments as payments
+    asked = payments.priced_as(reg_data or {})
+    priced = dict(ev, entry_fee=safe_int(ev.get("entry_fee", 0)) or safe_int(ev.get("fee", 0)))
+    try:
+        is_paid = payments.registration_fee(priced, asked["participant_type"], asked["ticket_type"],
+                                            asked["member_count"]) > 0
+    except payments.PaymentError:   # a ticket type the event no longer has
+        is_paid = False
     pay_path = f"/payment/pay/{reg_id}"
     from utils_email import _base_url
     base_url = _base_url()

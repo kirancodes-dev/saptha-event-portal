@@ -393,7 +393,10 @@ def view_certificate(reg_id):
         flash("Certificates are only available once the event is completed.", "warning")
         return redirect('/participant/dashboard')
 
-    if reg_data.get('attendance') != 'Present':
+    # Their own attendance: a member marked absent has none, though the team came (UPG-340)
+    mine = next((m for m in (reg_data.get('members') or []) if isinstance(m, dict)
+                 and str(m.get('email') or '').strip().lower() == str(user_email or '').strip().lower()), {})
+    if (mine.get('attendance') or reg_data.get('attendance')) != 'Present':
         flash("Certificates are only issued to students who attended.", "warning")
         return redirect('/participant/dashboard')
 

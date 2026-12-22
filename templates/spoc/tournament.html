@@ -42,6 +42,10 @@
   </div>
 </nav>
 {% endif %}
+{% set twins = sports.same_names(t.teams if t and t.teams else teams) %}
+{% if twins and can_generate %}
+<div class="alert alert-warning small" data-same-names>{{ 'Two teams are' if twins|length == 1 else 'More than one team is' }} called {% for n in twins %}<strong>{{ n }}</strong>{% if not loop.last %}, {% endif %}{% endfor %}. Nobody can tell them apart on the fixtures, the tables or the sheet you upload. {% if t and t.teams %}<a href="#teams">Rename one below</a>.{% else %}Rename one after the fixtures are made, or ask one of them to choose another name.{% endif %}</div>
+{% endif %}
 {% if can_generate %}
 <div class="card mb-3" id="setup">
     <div class="card-body">

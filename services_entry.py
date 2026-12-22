@@ -50,6 +50,23 @@ def checked_in(reg) -> bool:
                for m in reg.get('members') or [] if isinstance(m, dict))
 
 
+def refusal(reg) -> str:
+    """Why this registration can't come in whatever the entry list says: it was
+    cancelled or refunded (UPG-215). '' when it can."""
+    return f"This registration was {str(reg.get('status')).strip().lower()}; no entry." if inactive(reg) else ''
+
+
+def days_with_today(event, reg) -> list:
+    """The days this registration came, with today when the event is on. A
+    multi-day event certifies people by the days they came (UPG-122), so every
+    way of checking in records the day, not only the ticket scanner (UPG-379)."""
+    import services_registration_state as state
+    days = set((reg or {}).get('attendance_days') or [])
+    if state.checkin_window(event)['key'] == 'open':
+        days.add(state.today().isoformat())
+    return sorted(days)
+
+
 def selected(reg) -> bool:
     return bool((reg or {}).get(FIELD))
 

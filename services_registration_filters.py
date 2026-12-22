@@ -86,7 +86,8 @@ def choices(member_confirm: bool, team_event: bool, any_late: bool, takes_outsid
         'entry': ENTRY,
         'pay': PAY,
         'origin': ORIGIN if takes_outside else [],
-        'sort': [(v, n) for v, n in SORTS if team_event or v not in ('most', 'fewest', 'waiting')],
+        'sort': [(v, n) for v, n in SORTS if (team_event or v not in ('most', 'fewest', 'waiting'))
+                 and (member_confirm or v != 'waiting')],   # nobody confirms: nothing to sort by (UPG-390)
     }
 
 

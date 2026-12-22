@@ -137,13 +137,28 @@ def join_team():
         flash(f"This team is full ({team_max} people).", "warning")
         return redirect('/teams/join')
 
+    # A sports team's player gives a jersey number too (UPG-406): asked on this page, once the code is right
+    questions, playing = services_team_members.player_questions(event), {}
+    if questions:
+        problem = ''
+        if request.form.get('player') == '1':
+            try:
+                playing = services_team_members.player_answers(event, request.form)
+            except services_team_members.AddError as exc:
+                problem = str(exc)
+        if request.form.get('player') != '1' or problem:
+            return render_template('teams/join.html', code=code, questions=questions, values=request.form,
+                                   problem=problem, team_name=reg.get('team_name') or 'the team',
+                                   event_title=event.get('title') or ''), 400 if problem else 200
+
     profile_doc = db.collection('users').document(me).get()
     profile = (profile_doc.to_dict() or {}) if profile_doc.exists else {}
     # Signed in to join, so already confirmed (UPG-207)
     import datetime
     member = {'role': 'Member', 'email': me, 'name': profile.get('name') or session.get('name', ''),
               'usn': (profile.get('usn') or '').upper(), 'phone': profile.get('phone', ''),
-              'confirmed_at': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'confirmed_by': 'invite'}
+              'confirmed_at': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'confirmed_by': 'invite',
+              **playing}
     if services_team_members.late_fields(event):           # joined in the SPOC's window (UPG-252)
         member.update(late=True, added_at=member['confirmed_at'], added_by=me)
     # The checks above are re-made atomically while adding (UPG-52)
@@ -198,6 +213,7 @@ def view_team(reg_id):
                            window_closes=services_team_members.window_closes(event or {}),
                            may_remove=not services_team_members.why_not_remove(reg, event or {}),
                            room_left=services_team_members.room_left(reg, team_max),
+                           player_questions=services_team_members.player_questions(event or {}),   # UPG-406
                            confirm_on=confirm.enabled(event or {}) and services_hackathon.email_allowed(
                                event or {}, 'member_confirm'))
 

@@ -69,6 +69,7 @@ STANDING = {
     'accepted': 'Accepted: registered',
     'already': 'Already registered',
     'left': 'Left the waitlist',
+    'ended': 'No longer registered',
     'closed': 'No longer waiting',
 }
 
@@ -145,7 +146,9 @@ def standing(db, email: str) -> list:
             reg = _registration(db, event_id, lead)
             if reg is None:   # the organiser deleted the team: gone from this event (UPG-245)
                 continue
-            if _norm(reg.get('status')) == 'pending_payment':
+            if _norm(reg.get('status')) in ('cancelled', 'refunded'):   # accepted, then cancelled (UPG-247)
+                row['state'] = 'ended'
+            elif _norm(reg.get('status')) == 'pending_payment':
                 row['state'] = 'pay'
                 if row['is_lead']:
                     row.update(link=f"/payment/pay/{reg.get('reg_id')}", link_label='Pay to confirm your seat')

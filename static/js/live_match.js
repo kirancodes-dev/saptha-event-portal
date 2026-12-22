@@ -47,6 +47,7 @@
     function show() {
       var gone = (Date.now() - at) / 1000;
       var s = Math.floor(s0.clock + (s0.running ? gone : 0));
+      if (s0.half) { s = Math.min(s, s0.half); }              // it stops at time up (UPG-454)
       if (el) { el.textContent = clockText(s); }
       var left = root.querySelector('[data-clock-left]');
       if (left) {
@@ -258,6 +259,63 @@
     var queue = [];
     var busy = false;
 
+    // The phone's own id (UPG-474), and its taps not saved yet, kept on the
+    // phone so a reload or a closed browser doesn't lose them (UPG-475)
+    var DEVICE_KEY = 'saptha.scorerPhone', TAPS_KEY = 'saptha.scorerTaps.' + url;
+    var phone = '';
+    try { phone = window.localStorage.getItem(DEVICE_KEY) || ''; } catch (e) { /* private mode: for this page only */ }
+    if (!phone) {
+      phone = tapId();
+      try { window.localStorage.setItem(DEVICE_KEY, phone); } catch (e) { /* as above */ }
+    }
+    var offline = false, waitingText = '', before = 0, lost = 0;
+    var watching = false;                    // another phone is scoring
+    function taps() { return queue.filter(function (b) { return b.op !== 'state'; }); }
+    function keep() {
+      var mine = taps();
+      try {
+        if (mine.length) { window.localStorage.setItem(TAPS_KEY, JSON.stringify(mine)); } else { window.localStorage.removeItem(TAPS_KEY); }
+      } catch (e) { /* no storage: they wait in the page */ }
+      var note = root.querySelector('[data-waiting]');
+      if (note) {
+        note.hidden = !offline || !mine.length;
+        note.textContent = tapsText(mine.length) + ' waiting to be saved';
+      }
+    }
+    function tapsText(n) { return n + (n === 1 ? ' tap' : ' taps'); }
+    function ago(secs) { return secs < 60 ? secs + ' s' : Math.floor(secs / 60) + ' min'; }
+
+    // Another phone scores this match: this page shows it and its buttons are off
+    function phoneState(s) {
+      if (!s) { return; }
+      var box = root.querySelector('[data-other-phone]');
+      if (!box) { return; }
+      if (s.other && !watching && taps().length) { lost += taps().length; queue = []; }
+      var starts = !!s.other && !watching;
+      watching = !!s.other;
+      box.hidden = !watching;
+      if (starts) { setTimeout(function () { box.scrollIntoView({ block: 'start' }); }, 0); }   // the reason the buttons went grey
+      if (!watching && lost) {
+        say(tapsText(lost) + ' made on this phone ' + (lost === 1 ? 'wasn\'t' : 'weren\'t') +
+            ' saved: another phone has scored since. Check the score.', true);
+        lost = 0;
+      }
+      if (watching) {
+        root.querySelector('[data-other-text]').textContent = 'Being scored on another phone (' + (s.name || 'someone else') +
+          ', last tap ' + ago(s.secs) + ' ago).' +
+          (lost ? ' ' + tapsText(lost) + ' made on this phone ' + (lost === 1 ? 'wasn\'t' : 'weren\'t') + ' saved.' : '');
+      }
+      Array.prototype.forEach.call(root.children, function (part) {
+        if (part !== box && !part.hasAttribute('data-live-top')) { part.toggleAttribute('inert', watching); }
+      });
+      var match = root.querySelector('.live-phase');
+      if (match) { match.toggleAttribute('inert', watching); }
+      keep();
+    }
+    setInterval(function () {                // while watching: the score, and whether the other phone went quiet
+      if (watching && !queue.length && !busy) { resync(); }
+    }, 5000);
+
     function refreshButtons() {
       var phase = root.getAttribute('data-phase');
       var scoring = phase === 'first_half' || phase === 'second_half';
@@ -306,40 +364,66 @@
       if (busy || !queue.length) { return; }
       busy = true;
       var body = queue[0];
+      var sent = Object.assign({}, body, { device: phone });
+      delete sent.made;
+      if (body.made) { sent.waited = Math.max(0, Math.round((Date.now() - body.made) / 1000)); }
+      var signedOut = false;
       fetch(url, {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
-        body: JSON.stringify(body)
+        body: JSON.stringify(sent)
       }).then(function (resp) {
+        signedOut = resp.redirected || (resp.headers.get('Content-Type') || '').indexOf('json') < 0;
         return resp.json().then(function (data) { return { status: resp.status, data: data }; });
       }).then(function (r) {
         queue.shift();
         busy = false;
+        if (r.data && r.data.refused_for === 'other_phone') {
+          queue.unshift(body);               // counted with the others that weren't saved
+          watching = false;
+          phoneState(r.data.scorer && r.data.scorer.other ? r.data.scorer : { other: true, name: '', secs: 0 });
+          say(r.data.error, true);
+          resync();
+          return;
+        }
         if (r.data && r.data.ok) {
+          phoneState(r.data.scorer);
           // While more taps wait, keep their scores shown; the last answer has them all
           if (!queue.length) {
             render(root, r.data.state, clock);
             renderEntries(r.data.entries);
             renderPanel(r.data.panel);
           }
-          if (body.op !== 'state') {
+          var more = taps().length;          // besides these, only the match itself is asked for
+          if (body.op === 'state') {
+            if (offline && !more) { say(''); }
+          } else {
             var st = r.data.state || {};
             var first = st.recent && st.recent[0];
             var saved = (body.op === 'raid' || body.op === 'call') && first ? 'Saved: ' + first + (st.recent_secs && st.recent_secs[0] ? ' · ' + st.recent_secs[0] : '') :
               body.op === 'toss' && st.toss ? 'Saved: ' + st.toss.text + '.' :
               body.op === 'timings' ? 'Saved: ' + st.half_minutes + '-minute halves, a ' + st.break_minutes + '-minute break.' : '';
-            say(queue.length ? 'Sending…' : saved);
+            if (body.op === 'take') { saved = 'This phone scores the match now.'; }
+            if (before && !more) { saved = tapsText(before) + ' sent from before.'; }
+            say(more ? 'Sending…' : saved);
           }
+          if (!more) { offline = false; before = 0; }
         } else {
           say((r.data && r.data.error) || 'That didn\'t save.', true);
           if (body.op !== 'state') { resync(); }
         }
+        keep();
         refreshButtons();
         next();
       }).catch(function () {
         // Offline or a dropped connection: the same tap (same id) is tried again
         busy = false;
-        say('No connection. Retrying…', true);
+        offline = true;
+        keep();
+        waitingText = signedOut ?
+          'Not saved yet: you may be signed out. Your taps are kept on this phone: sign in and open this page again.' :
+          'No connection. Your taps are kept on this phone and sent when it is back.';
+        say(waitingText, true);
         setTimeout(next, 2000);
       });
     }
@@ -385,6 +469,7 @@
     function raidToggle() {
       var box = raidBox();
       if (!box) { return false; }
+      if (watching) { return true; }
       var rc = raidNow(box);
       if (rc && rc.running) {
         box.setAttribute('data-secs', String(rc.secs));
@@ -563,13 +648,17 @@
     }
 
     function send(body) {
+      if (watching && body.op !== 'take') { return; }
       body.tap = tapId();
+      body.made = Date.now();
       queue.push(body);
-      say('Sending…');
+      keep();
+      if (offline) { say(waitingText, true); } else { say('Sending…'); }
       next();
     }
 
     root.addEventListener('click', function (e) {
+      if (e.target.closest('[data-take-over]')) { lost = 0; send({ op: 'take' }); return; }
       if (e.target.closest('[data-raid-clock-btn]')) { raidToggle(); return; }
       if (e.target.closest('[data-focus-toggle]')) { focusSet(!root.classList.contains('is-focus'), true); return; }
       var sw = e.target.closest('[data-raid-clock-switch]');             // the raid clock on or off (UPG-464)
@@ -815,6 +904,17 @@
     });
     reapply();
     refreshButtons();
+    // Taps kept from before the page opened go first (UPG-475). Otherwise the page itself says which
+    // phone is scoring (UPG-474), so the first tap never waits behind a question to the server.
+    try { queue = JSON.parse(window.localStorage.getItem(TAPS_KEY) || '[]') || []; } catch (e) { queue = []; }
+    before = queue.length;
+    var holder = root.querySelector('[data-other-phone]');
+    if (before) {
+      say('Sending ' + tapsText(before) + ' from before…');
+      resync();
+    } else if (holder && holder.getAttribute('data-held-by') && holder.getAttribute('data-held-by') !== phone) {
+      phoneState({ other: true, name: holder.getAttribute('data-held-name'), secs: Number(holder.getAttribute('data-held-secs')) || 0 });
+    }
   }
 
   // The toss, played once on each screen (UPG-438): a coin, the winner's logo

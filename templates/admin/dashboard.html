@@ -919,7 +919,7 @@ async function approveAiProposal() {
             <div class="col-md-4"><label class="form-label">Deadline</label><input aria-label="Deadline" type="text" name="deadline" class="form-control" value="{{ event.deadline|default('') }}" required></div>
             <div class="col-md-4"><label class="form-label">Venue</label><input aria-label="Venue" type="text" name="venue" class="form-control" value="{{ event.venue|default('') }}" required></div>
             <div class="col-12"><label class="form-label">Judging Criteria (comma-separated)</label>
-              <input aria-label="Judging Criteria (comma-separated)" type="text" name="criteria" class="form-control" value="{{ event.judging_criteria|default([])|join(', ') }}" required>
+              <input aria-label="Judging Criteria (comma-separated)" type="text" name="criteria" class="form-control" value="{{ event.judging_criteria | criteria_names }}" required>
             </div>
             <div class="col-12"><label class="form-label">Overview</label><textarea aria-label="Overview" name="overview" class="form-control" rows="3">{{ event.overview|default('') }}</textarea></div>
             <div class="col-md-6"><label class="form-label">Rules</label><textarea aria-label="Rules" name="rules" class="form-control" rows="3">{{ event.rules|default('') }}</textarea></div>

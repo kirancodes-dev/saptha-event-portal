@@ -632,6 +632,8 @@ def mine():
                  event_title=(c['data'] or {}).get('event_title') or 'Event', verify=certs.verify_url(c['number']),
                  pending=changes.pending_for(db, c['number']))
             for c in certs.for_person([session.get('user_id', '')])]
+    for c in rows:   # a revoked one has nothing to add (UPG-575)
+        c['linkedin_add'] = certs.linkedin_add_url(c, c['type_title'], c['event_title']) if c['status'] == 'valid' else ''
     return render_template('certificates/mine.html', certificates=rows)
 
 

@@ -72,6 +72,28 @@ def is_hidden(event: dict) -> bool:
     return str((event or {}).get('status') or '').strip().lower() in HIDDEN_STATUSES
 
 
+def file_hidden_from(db, event, user) -> bool:
+    """Whether the event's calendar file is kept from this person (UPG-276): the
+    event page's own rules (published, a club's members-only event), and a
+    department-only event is for that department, its staff and admins. A
+    private event's file, like its page, opens for whoever has the link."""
+    import services_clubs
+    import services_leaderboard
+    from services_event_types import is_listed
+    if hidden_from(db, event.get('id'), user, event) or not services_clubs.may_join_event(db, event, user):
+        return True
+    scope = str(event.get('visibility') or '').strip().lower()
+    if scope not in ('department', 'department_only') and event.get('department_only') is not True:
+        return False
+    user = user or {}
+    dept = (user.get('user') or {}).get('department') if isinstance(user.get('user'), dict) else ''
+    if not dept and user.get('user_id'):
+        doc = db.collection('users').document(user['user_id']).get()
+        dept = (doc.to_dict() or {}).get('department') if doc.exists else ''
+    return not (is_listed(dict(event, status='active'), viewer_dept=dept or '')
+                or services_leaderboard.is_staff(event, user, db=db))
+
+
 def hidden_from(db, event_id, user, event=None) -> bool:
     """Whether this event is unpublished and the person isn't on its staff."""
     import services_leaderboard

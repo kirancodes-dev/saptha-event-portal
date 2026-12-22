@@ -28,8 +28,13 @@ def _utcnow_iso() -> str:
 
 
 def _get_signing_key() -> bytes:
-    """Retrieve secret key for HMAC token signing."""
-    secret = os.environ.get("SECRET_KEY") or os.environ.get("JWT_SECRET_KEY") or "saptha-secure-ticket-secret-key-2026"
+    """The key tickets are signed with: the app's own secret. With none set,
+    signing stops; a key written in the code could be used by anyone (UPG-290)."""
+    from flask import current_app, has_app_context
+    secret = (os.environ.get("SECRET_KEY") or os.environ.get("JWT_SECRET_KEY")
+              or (current_app.config.get("SECRET_KEY") if has_app_context() else ""))
+    if not secret:
+        raise RuntimeError("SECRET_KEY must be set: tickets can't be signed without it.")
     return secret.encode("utf-8")
 
 

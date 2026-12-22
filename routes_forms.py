@@ -20,6 +20,7 @@ import datetime
 import io
 import json
 import logging
+import os
 import re
 
 logger = logging.getLogger(__name__)
@@ -81,9 +82,6 @@ def _allowed(event_id, event: dict, permission: str) -> bool:
 # =========================================================
 
 LAYOUT_TYPES = ('heading', 'paragraph', 'divider')
-
-CLOSED_STATUSES = ('draft', 'pending_approval', 'published', 'registration_closed',
-                   'completed', 'certified', 'cancelled', 'archived')
 
 
 def registration_closed(event: dict) -> bool:
@@ -442,7 +440,10 @@ def team_blocks(team) -> dict:
 def registration_schema(event_id: str, event: dict) -> dict:
     """The form a registrant fills: the event's form (or the default one)
     plus the team fields its limits call for."""
-    schema = _get_form(event_id, event) or _simple_schema_fallback(is_team=team_limits(event)[1] > 1)
+    schema = _get_form(event_id, event)
+    if not schema:   # no form saved: the default one, still asking members what the event says (UPG-430)
+        schema = dict(_simple_schema_fallback(is_team=team_limits(event)[1] > 1),
+                      member_fields=member_settings({'member_fields': event.get('form_member_fields')}))
     schema['fields'] = schema['fields'] + team_fields(event, {f['id'] for f in schema['fields']},
                                                       member_settings(schema))
     return schema
@@ -874,27 +875,60 @@ def save_form(event_id):
 # 3b. THE ORGANISER ADDS A TEAM BY HAND (UPG-244)
 # =========================================================
 ADD_TEAM = 'team'
+ADD_DESK = 'desk'   # the walk-in desk registers someone on the event's day (UPG-221)
 
 
 def _adding_by_hand() -> bool:
-    """The request is a SPOC adding a team through the event's form (asked
-    with `add=team`); the permission is checked by `_organiser_for`."""
-    return (request.values.get('add') or '') == ADD_TEAM and bool(session.get('user_id'))
+    """The request is a SPOC adding a team through the event's form (asked with
+    `add=team`), or the walk-in desk (`add=desk`); the permission is checked by
+    `_organiser_for`."""
+    return (request.values.get('add') or '') in (ADD_TEAM, ADD_DESK) and bool(session.get('user_id'))
 
 
-def _organiser_for(event_id: str, event: dict) -> bool:
-    """True when the hosting SPOC adds a team by hand; 403 when someone else
-    asks for it; False for an ordinary sign-up."""
-    if (request.values.get('add') or '') != ADD_TEAM:
-        return False
+# How often the form may be opened and sent (UPG-524, D-24). A whole campus
+# shares one Wi-Fi address, so the limits per address are high; one person is
+# held by their email address. Read at each request: no new version is needed
+# to change them on an event's day.
+def page_limit() -> str:
+    return os.environ.get('REGISTRATION_PAGE_LIMIT') or '10000 per hour'
+
+
+def address_limit() -> str:
+    return os.environ.get('REGISTRATION_ADDRESS_LIMIT') or '3000 per hour'
+
+
+def email_limit() -> str:
+    return os.environ.get('REGISTRATION_EMAIL_LIMIT') or '5 per minute'
+
+
+def _form_email() -> str:
+    """Whose form it is: the email typed in it, else who is signed in. With
+    neither, only the address is counted."""
+    typed = request.form.get('email') or request.form.get('email_address') or session.get('user_id') or ''
+    return str(typed).strip().lower()
+
+
+def _organiser_for(event_id: str, event: dict) -> str:
+    """ADD_TEAM when the hosting SPOC adds a team by hand, ADD_DESK when the
+    walk-in desk registers someone on the day (whoever may manage the event's
+    registrations, UPG-221); 403 when someone else asks for it; '' for an
+    ordinary sign-up."""
+    mode = request.values.get('add') or ''
+    if mode not in (ADD_TEAM, ADD_DESK):
+        return ''
     from services_permission import can
-    if not session.get('user_id') or not can(session, 'edit_event', dict(event, id=event_id), db=db):
+    need = 'edit_event' if mode == ADD_TEAM else 'manage_registrations'
+    if not session.get('user_id') or not can(session, need, dict(event, id=event_id), db=db):
         abort(403)
-    return True
+    if mode == ADD_DESK:
+        import services_desk
+        if not services_desk.takes_walk_ins(event):
+            abort(403)
+    return mode
 
 
 @forms_bp.route('/register/<event_id>')
-@limiter.limit("600 per hour")   # per IP, and a whole campus shares one Wi-Fi NAT IP
+@limiter.limit(page_limit)
 def registration_page(event_id):
     # Fetch event
     event_doc = db.collection('events').document(event_id).get()
@@ -958,7 +992,11 @@ def registration_page(event_id):
     else:
         back_url = remembered.get(event_id) or f'/event/{event_id}'
     if organiser:
-        back_url = f'/coordinator/registrations/{event_id}'
+        back_url = '/coordinator/on_spot' if organiser == ADD_DESK else f'/coordinator/registrations/{event_id}'
+    desk_full = ''
+    if organiser == ADD_DESK:
+        import services_desk
+        desk_full = services_desk.full(db, event_id, event)
 
     import uuid
     return render_template(
@@ -977,7 +1015,8 @@ def registration_page(event_id):
         ticket_types=_ticket_types_offered(event, event_id),   # UPG-155
         share_src=share_src,
         organiser=organiser,   # UPG-244
-        organiser_paid=organiser and _paid_event(event),
+        organiser_paid=bool(organiser) and _paid_event(event),
+        desk=organiser == ADD_DESK, desk_full=desk_full,   # UPG-221
     )
 
 
@@ -1018,10 +1057,11 @@ def _ticket_types_offered(event, event_id):
 # 4. SUBMIT FORM
 # =========================================================
 @forms_bp.route('/submit/<event_id>', methods=['POST'])
-@limiter.limit("200 per hour", exempt_when=_adding_by_hand)   # per IP (one campus NAT); a SPOC adding many teams is exempt (UPG-244)
+@limiter.limit(address_limit, exempt_when=_adding_by_hand)   # a SPOC adding many teams is exempt (UPG-244)
+@limiter.limit(email_limit, key_func=_form_email, exempt_when=_adding_by_hand)
 def submit_form(event_id):
     sub_key = ''
-    organiser = False
+    organiser = ''
     form_url = f'/forms/register/{event_id}'
     try:
         event_doc = db.collection('events').document(event_id).get()
@@ -1030,7 +1070,7 @@ def submit_form(event_id):
             return redirect('/')
         event_data = event_doc.to_dict()
         organiser = _organiser_for(event_id, event_data)   # the hosting SPOC adds a team (UPG-244)
-        form_url = f'/forms/register/{event_id}' + (f'?add={ADD_TEAM}' if organiser else '')
+        form_url = f'/forms/register/{event_id}' + (f'?add={organiser}' if organiser else '')
         import services_clubs   # a club's members-only event takes its members only (UPG-182)
         if not organiser and not services_clubs.may_join_event(db, event_data, session):
             abort(403)
@@ -1115,6 +1155,9 @@ def submit_form(event_id):
 
         # Extract core fields. BLK-02: registration never logs anyone in.
         core = _extract_core(answers)
+        from services_export import own_details   # a USN or phone question added by hand (UPG-223)
+        by_hand = own_details(schema.get('fields'), answers)
+        core.update({k: v for k, v in by_hand.items() if v and not core[k]})
         # An existing account's email registers without logging in (UPG-97)
         email, without_login = resolve_registrant(db, core['email'], by_organiser=organiser)
         full_name = core['full_name'] or (session.get('name', '') if session_email else '')
@@ -1146,7 +1189,17 @@ def submit_form(event_id):
             flash(jersey_error, 'danger')
             session['form_state'] = {'event_id': event_id, 'values': answers, 'errors': {}}
             return redirect(form_url)
-        if organiser and _registration_fee_of(event_data, ptype, ticket_id, 1 + len(team_members)) > 0:
+        fee_by_hand = _registration_fee_of(event_data, ptype, ticket_id, 1 + len(team_members)) if organiser else 0
+        payment_mode = (request.form.get('payment_mode') or '').strip()
+        if organiser == ADD_DESK:   # the walk-in desk: a free seat, and the fee taken there (UPG-221)
+            import services_desk
+            no_seat = services_desk.full(db, event_id, event_data)
+            if no_seat or (fee_by_hand > 0 and payment_mode not in services_desk.PAYMENT_MODES):
+                flash(no_seat or services_desk.CHOOSE_PAYMENT, 'danger')
+                session['form_state'] = {'event_id': event_id, 'values': answers, 'errors':
+                                         {} if no_seat else {'payment_mode': services_desk.CHOOSE_PAYMENT}}
+                return redirect(form_url)
+        elif organiser and fee_by_hand > 0:
             flash("This event has a fee, so a team can't be added by hand: the team registers and pays online.",
                   'warning')
             return redirect(f'/coordinator/registrations/{event_id}')
@@ -1286,6 +1339,8 @@ def submit_form(event_id):
         if organiser:   # added by hand (UPG-244)
             reg_data.update(added_by=(session.get('user_id') or '').strip().lower(),
                             added_at=datetime.datetime.now(datetime.timezone.utc).isoformat())
+        if organiser == ADD_DESK:   # a desk sign-up, not an online form (UPG-145)
+            reg_data.update(source=services_desk.SOURCE, current_round=event_data.get('active_round') or 1)
         if request.form.get('whatsapp_opt_in') == 'yes':   # saved with the time (UPG-147)
             reg_data.update(whatsapp_opt_in=True,
                             whatsapp_opt_in_at=datetime.datetime.now(datetime.timezone.utc).isoformat())
@@ -1358,8 +1413,8 @@ def submit_form(event_id):
             flash(f"This event is full! You've joined the waitlist at position #{place}. We'll email you if a spot opens.", "info")
             return redirect('/participant/dashboard' if session_email else f'/event/{event_id}')
 
-        # Free vs paid
-        if fee > 0:
+        # Free vs paid (at the walk-in desk the fee has been taken, UPG-221)
+        if fee > 0 and organiser != ADD_DESK:
             reg_data.update({
                 'status':         'Pending Payment',
                 'payment_status': 'Pending',
@@ -1376,6 +1431,8 @@ def submit_form(event_id):
             'payment_status': 'Free',
             'amount_paid':    0
         })
+        if organiser == ADD_DESK:
+            reg_data.update(services_desk.payment(fee, payment_mode))
         # A free ticket type's seat, taken at once (UPG-155)
         if ticket is not None and not tt.take_seat(event_id, ticket):
             from services_idempotency import release_submission
@@ -1435,7 +1492,12 @@ def submit_form(event_id):
         instructions = services_hackathon.registration_instructions(event_data, event_id)
         from services_event_contact import support_email   # "Questions? Write to ..." (UPG-242)
         login_email = ''
-        if is_new_user:
+        if organiser == ADD_DESK:   # the ticket, and a link to set a password for a new account (UPG-33)
+            if is_new_user:
+                login_email = _email_new_account(
+                    email, full_name, f"when you registered at the desk for {event_data.get('title', 'an event')}")
+            services_desk.email_ticket(event_data, reg_id, email, full_name)
+        elif is_new_user:
             login_email = _email_new_account(email, full_name, registration={
                 'event_title': event_data.get('title', ''), 'event_date': event_data.get('date', ''),
                 'venue': event_data.get('venue', ''), 'team_name': team_name if team_max > 1 else '',
@@ -1476,6 +1538,16 @@ def submit_form(event_id):
                     'ticket_link': f"{_base_url().rstrip('/')}/ticket/{reg_id}"}, key=reg_id)
             except Exception:
                 pass
+
+        if organiser == ADD_DESK:   # in, by the gate's own check-in, and ready for the next person (UPG-221)
+            log_action(db, "WALKIN_REGISTERED", f"{session.get('user_id')} registered {email} "
+                       f"({len(members)} people) at the desk for event {event_id}: {reg_id}")
+            finish_submission(sub_key, reg_id)
+            taken_fee = f" ₹{fee:g} received by {payment_mode}." if fee > 0 else ''
+            is_in, came_in = services_desk.let_in(reg_id, session)
+            flash(f"{team_name if team_max > 1 else full_name} is registered ({reg_id}). {came_in}{taken_fee}",
+                  'success' if is_in else 'warning')
+            return redirect(f'/coordinator/on_spot?event={event_id}')
 
         if organiser:   # straight into the list, even past the limit (UPG-244)
             actor = (session.get('user_id') or '').strip().lower()

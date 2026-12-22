@@ -20,7 +20,8 @@
     root.querySelectorAll('[data-screen-clock]').forEach(function (el) {
       var s = parseInt(el.getAttribute('data-screen-clock'), 10) || 0;
       if (el.getAttribute('data-running') === 'true') { s += gone; }
-      s = Math.max(0, Math.floor(s));
+      var half = parseInt(el.getAttribute('data-half'), 10) || 0;   // it stops at time up (UPG-454)
+      s = Math.max(0, Math.floor(half ? Math.min(s, half) : s));
       el.textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60);
     });
     // The half's or the break's time left (UPG-439)

@@ -27,6 +27,8 @@ removed, and a match ended by mistake is reopened (its result is taken back).
 Fixtures made again, playoffs undone or a team replaced keep the live records
 in step (`forget`, `retarget`).
 """
+import contextlib
+import contextvars
 import datetime
 import threading
 import time
@@ -1105,11 +1107,13 @@ def shootout_decide(db, event_id: str, match_id: str, tap: str, way: str, winner
 
 
 def clock_seconds(doc: dict, now: float = None) -> int:
+    """How far into the half the match is. It stops at the half's length: a
+    half left running shows time up, not hours (UPG-454)."""
     c = doc.get('clock') or {}
     elapsed = float(c.get('elapsed') or 0)
     if c.get('running') and c.get('since'):
         elapsed += max(0.0, (now or _now()) - float(c['since']))
-    return int(elapsed)
+    return int(min(elapsed, _half_seconds(doc)))
 
 
 def _half(doc):
@@ -1132,7 +1136,72 @@ def score(doc: dict) -> dict:
     return out
 
 
-def _change(db, event_id, match_id, tap, fn):
+# ── One phone scores a match (UPG-474) ──────────────────────────────────────
+SCORER_SECONDS = 120          # a phone quiet for this long no longer holds the match
+_phone = contextvars.ContextVar('scoring_phone', default=None)
+
+
+class OtherPhone(LiveMatchError):
+    """Another phone is scoring this match."""
+
+
+@contextlib.contextmanager
+def scoring_from(device: str, name: str = '', waited: float = 0):
+    """The phone the taps inside come from: a random id it keeps, who is signed
+    in on it, and how many seconds the tap waited for a connection (UPG-475).
+    Without an id nothing is checked: only the scorer's page sends one."""
+    device = str(device or '').strip()[:64]
+    token = _phone.set({'device': device, 'name': str(name or '')[:80], 'waited': max(0.0, waited)} if device else None)
+    try:
+        yield
+    finally:
+        _phone.reset(token)
+
+
+def scoring_phone(doc: dict, now: Optional[float] = None) -> dict:
+    """Who is scoring, as the phone asking sees it: `other` when it's another
+    phone that sent something in the last two minutes."""
+    held, me = doc.get('scorer') or {}, _phone.get()
+    secs = int(max(0.0, (now or _now()) - float(held.get('at') or 0)))
+    other = bool(me and held.get('device') and held['device'] != me['device'] and secs < SCORER_SECONDS)
+    return {'other': other, 'name': held.get('name') or '' if other else '', 'secs': secs if other else 0}
+
+
+def held_by(doc: dict) -> dict:
+    """The phone scoring now ({} for none), for the scorer's own page: it knows
+    at once whether that's this phone, without asking first."""
+    held = doc.get('scorer') or {}
+    secs = int(max(0.0, _now() - float(held.get('at') or 0)))
+    if not held.get('device') or secs >= SCORER_SECONDS:
+        return {}
+    return {'device': held['device'], 'name': held.get('name') or '', 'secs': secs}
+
+
+def _hold(doc: dict, take: bool = False) -> None:
+    """This tap's phone is the one scoring now, or the tap is refused: another
+    phone is scoring, or has scored since this tap was made."""
+    me = _phone.get()
+    if not me:
+        return
+    held, seen = doc.get('scorer') or {}, scoring_phone(doc)
+    theirs = bool(held.get('device')) and held['device'] != me['device']
+    if not take and (seen['other'] or (theirs and me['waited'] and float(held.get('at') or 0) > _now() - me['waited'])):
+        who = held.get('name') or 'someone else'
+        raise OtherPhone(f"Being scored on another phone ({who}, last tap {ago(_now() - float(held.get('at') or 0))} ago).")
+    doc['scorer'] = {'device': me['device'], 'name': me['name'], 'at': _now()}
+
+
+def ago(secs: float) -> str:
+    secs = int(max(0, secs))
+    return f"{secs} s" if secs < 60 else f"{secs // 60} min"
+
+
+def take_over(db, event_id: str, match_id: str, tap: str) -> dict:
+    """This phone scores from now on; the other one is told at its next tap."""
+    return _change(db, event_id, match_id, tap, lambda doc: None, take=True)
+
+
+def _change(db, event_id, match_id, tap, fn, take=False):
     """Apply `fn(doc)` to the match's document once per tap id."""
     tap = str(tap or '').strip()[:64]
     if not tap:
@@ -1143,6 +1212,7 @@ def _change(db, event_id, match_id, tap, fn):
             raise LiveMatchError("Open the match's scoring page first.")
         if tap in (doc.get('taps') or []):
             return doc                       # sent twice: counted once
+        _hold(doc, take)
         fn(doc)
         doc['taps'] = ((doc.get('taps') or []) + [tap])[-KEEP_TAPS:]
         _save(db, event_id, match_id, doc)

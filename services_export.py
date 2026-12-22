@@ -163,6 +163,23 @@ def _labelled(fields, pattern, kinds=None):
             and pattern.search(str(f.get('label') or ''))]
 
 
+# "Parent's phone" and "Emergency contact number" are somebody else's
+NOT_THEIR_OWN = re.compile(r"\b(emergency|parent|guardian|father|mother|spouse|friend|faculty|mentor|coach|teacher|manager|"
+                           r"captain|leader|member|team\s*mate|alternat\w*|second\w*|other|another|referr\w*)\b", re.I)
+
+
+def own_details(fields, answers) -> dict:
+    """The USN and phone somebody typed into questions their SPOC added by
+    hand (UPG-223): {'usn', 'phone'}, '' where no question asks it."""
+    asked = [f for f in fields or [] if isinstance(f, dict) and not NOT_THEIR_OWN.search(str(f.get('label') or ''))
+             and not re.match(r'(member_\d+|lead)_', _fid(f) or '')]
+    out = {}
+    for key, pattern, kinds in (('usn', USN_LABEL, (None, 'text', 'number')),
+                                ('phone', PHONE_LABEL, (None, 'text', 'tel', 'number'))):
+        out[key] = next((_text(answers.get(i)) for i in _labelled(asked, pattern, kinds) if _text(answers.get(i))), '')
+    return out
+
+
 def _lead(reg, key, ids, profile):
     """The lead's USN or phone: the registration's, else the answer to a
     question asking it, else the account's."""

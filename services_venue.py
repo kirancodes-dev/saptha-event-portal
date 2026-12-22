@@ -473,23 +473,36 @@ def seed_default_venues(db) -> Dict[str, int]:
 
 # ── Calendar & Export Helpers ────────────────────────────────────────────────
 
+def calendar_times(event: Dict[str, Any]):
+    """When the event starts and ends, in UTC, for every calendar link and file
+    (UPG-660): its stored start and end, else its day with its time of day.
+    With no end it's given two hours."""
+    from datetime import timedelta
+
+    def moment(day, clock):
+        day, clock = str(day or '').strip()[:10], str(clock or '').strip()
+        for text in ([f'{day} {clock}'] if clock else []) + [day]:
+            try:
+                return parse_to_utc(text) if day else None
+            except (ValueError, OverflowError):   # a time typed in words: the day alone
+                continue
+        return None
+
+    start = (parse_to_utc(event["start_datetime"]) if event.get("start_datetime")
+             else moment(event.get("date"), event.get("time"))) or datetime.now(timezone.utc)
+    end = (parse_to_utc(event["end_datetime"]) if event.get("end_datetime")
+           else moment(event.get("end_date") or event.get("date"), event.get("end_time")) if event.get("end_time")
+           else None)
+    return start, end if end and end > start else start + timedelta(hours=2)
+
+
 def get_google_calendar_url(event_data: Dict[str, Any]) -> str:
     """Generate a direct 'Add to Google Calendar' URL."""
     title = event_data.get("title") or event_data.get("name") or "Campus Event"
     desc = event_data.get("description") or ""
     venue = event_data.get("room_name") or event_data.get("venue") or "Sapthagiri NPS University"
 
-    # Resolve timestamps
-    start_raw = event_data.get("start_datetime") or event_data.get("date")
-    end_raw = event_data.get("end_datetime") or start_raw
-
-    start_dt = parse_to_utc(start_raw) if start_raw else datetime.now(timezone.utc)
-    if end_raw and end_raw != start_raw:
-        end_dt = parse_to_utc(end_raw)
-    else:
-        # Default 2-hour event duration
-        from datetime import timedelta
-        end_dt = start_dt + timedelta(hours=2)
+    start_dt, end_dt = calendar_times(event_data)
 
     fmt_start = start_dt.strftime("%Y%m%dT%H%M%SZ")
     fmt_end = end_dt.strftime("%Y%m%dT%H%M%SZ")
@@ -511,15 +524,7 @@ def generate_event_ics(event_data: Dict[str, Any]) -> str:
     venue = (event_data.get("room_name") or event_data.get("venue") or "Sapthagiri NPS University").replace("\n", " ")
     ev_id = event_data.get("id") or "event"
 
-    start_raw = event_data.get("start_datetime") or event_data.get("date")
-    end_raw = event_data.get("end_datetime") or start_raw
-
-    start_dt = parse_to_utc(start_raw) if start_raw else datetime.now(timezone.utc)
-    if end_raw and end_raw != start_raw:
-        end_dt = parse_to_utc(end_raw)
-    else:
-        from datetime import timedelta
-        end_dt = start_dt + timedelta(hours=2)
+    start_dt, end_dt = calendar_times(event_data)
 
     dt_stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     dt_start = start_dt.strftime("%Y%m%dT%H%M%SZ")
@@ -566,14 +571,7 @@ def generate_calendar_feed_ics(events_list: List[Dict[str, Any]], calendar_name:
         venue = (ev.get("room_name") or ev.get("venue") or "Sapthagiri NPS University").replace("\n", " ")
         ev_id = ev.get("id") or uuid.uuid4().hex[:8]
 
-        start_raw = ev.get("start_datetime") or ev.get("date")
-        end_raw = ev.get("end_datetime") or start_raw
-        start_dt = parse_to_utc(start_raw) if start_raw else datetime.now(timezone.utc)
-        if end_raw and end_raw != start_raw:
-            end_dt = parse_to_utc(end_raw)
-        else:
-            from datetime import timedelta
-            end_dt = start_dt + timedelta(hours=2)
+        start_dt, end_dt = calendar_times(ev)
 
         dt_start = start_dt.strftime("%Y%m%dT%H%M%SZ")
         dt_end = end_dt.strftime("%Y%m%dT%H%M%SZ")

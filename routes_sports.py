@@ -776,6 +776,7 @@ def scorer(event_id, match_id):
     full = live.with_squads(db, event_id, event, match_id)
     names = services_sports.names(t)
     return render_template('spoc/live_scorer.html', event=event, match=live._match(t, match_id), doc=doc,
+                           held_by=live.held_by(doc),   # which phone is scoring (UPG-474)
                            watched=live.views(db, event_id, match_id),   # UPG-433: seen, not counted
                            state=live.state(doc, names), actions=live.actions(t), names=names,
                            groups=live.button_groups(t),
@@ -836,11 +837,19 @@ def point(event_id, match_id):
 def score_tap(event_id, match_id):
     """One tap from the scorer: a point, an undo, or a change of phase. JSON in and out."""
     import services_live_match as live
-    import services_sports
     event = _event(event_id)
     if not _allowed(event, 'edit_event', 'manage_registrations'):
         abort(403)
     data = request.get_json(silent=True) or request.form
+    # The phone it comes from (UPG-474) and how long the tap waited there (UPG-475)
+    with live.scoring_from(data.get('device'), session.get('name') or session.get('user_id', ''),
+                           _int(data.get('waited'), 0)):
+        return _score_tap(event_id, match_id, event, data)
+
+
+def _score_tap(event_id, match_id, event, data):
+    import services_live_match as live
+    import services_sports
     op, tap = data.get('op'), data.get('tap')
     try:
         if op == 'point':
@@ -854,6 +863,10 @@ def score_tap(event_id, match_id):
         elif op == 'reopen':
             doc = live.reopen(db, event_id, match_id, tap)
             log_action(db, "MATCH_RESULT_CLEARED", f"{session.get('user_id')} reopened {match_id} of {event_id}")
+        elif op == 'take':                            # this phone scores from now on (UPG-474)
+            doc = live.take_over(db, event_id, match_id, tap)
+            log_action(db, "SCORING_TAKEN_OVER", f"{session.get('user_id')} scores {match_id} of {event_id} "
+                                                 "on this phone now")
         elif op == 'state':                           # after a refused tap: the match as it is
             doc = live.get(db, event_id, match_id)
             if doc is None:
@@ -900,13 +913,16 @@ def score_tap(event_id, match_id):
                            f"{doc['result']['home']}-{doc['result']['away']}")
         else:
             return jsonify(ok=False, error="Unknown action."), 400
+    except live.OtherPhone as exc:
+        return jsonify(ok=False, error=str(exc), refused_for='other_phone',
+                       scorer=live.scoring_phone(live.get(db, event_id, match_id) or {})), 409
     except live.LiveMatchError as exc:
         return jsonify(ok=False, error=str(exc)), 409
     _fresh(event_id)
     live._cache.pop(('state', event_id, match_id), None)
     names = services_sports.names(event.get('tournament') or {})   # names don't change with a tap (UPG-403)
     st = live.state(doc, names)
-    return jsonify(ok=True, state=st, entries=live.entries(doc, names),
+    return jsonify(ok=True, state=st, entries=live.entries(doc, names), scorer=live.scoring_phone(doc),
                    panel=_scorer_panel(event, match_id, doc, st, names))
 
 

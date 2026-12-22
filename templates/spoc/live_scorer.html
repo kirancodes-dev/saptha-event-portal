@@ -22,10 +22,19 @@
      data-half-seconds="{{ state.half_seconds }}" data-break-left="{{ state.break_left if state.break_left is not none else '' }}"
      data-tiebreak="{{ 'true' if tiebreak else 'false' }}">
 
+  {#- Another phone is scoring (UPG-474): this one only watches until it takes over #}
+  <div class="live-other" data-other-phone role="status" hidden{% if held_by %}
+       data-held-by="{{ held_by.device }}" data-held-name="{{ held_by.name }}" data-held-secs="{{ held_by.secs }}"{% endif %}>
+    <span><i class="fas fa-mobile-screen" aria-hidden="true"></i> <span data-other-text></span></span>
+    <button type="button" class="btn btn-warning" data-take-over>Take over</button>
+  </div>
+
   {#- The score, the clock and the match's buttons together (UPG-470): in full
       screen they stay at the top while the scorer taps the raids below -#}
   <div class="live-top" data-live-top>
     <div class="live-top__bar">
+      {#- Taps kept on the phone until the network is back (UPG-475) #}
+      <span class="live-waiting" data-waiting role="status" hidden></span>
       <button type="button" class="btn btn-dark live-top__focus" data-focus-toggle aria-pressed="false"><i class="fas fa-expand" aria-hidden="true"></i> <span data-focus-label>Full screen scoring</span></button>
     </div>
     <section class="live-board" aria-live="polite">

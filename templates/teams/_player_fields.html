@@ -1,0 +1,20 @@
+{#- What a sports team's player gives when they join or are added (UPG-406):
+    questions = services_team_members.player_questions(event) -#}
+{% macro player_fields(questions, values={}, prefix='pl', small=False) %}
+{% set sm = ' form-control-sm' if small else '' %}
+{% for q in questions %}
+<div class="{{ 'col-sm-6' if small else 'mb-3' }}">
+  <label class="form-label{{ ' small fw-semibold' if small }}" for="{{ prefix }}-{{ q.id }}">{{ q.label }}{% if not q.required %} <span class="text-subtle fw-normal">(optional)</span>{% endif %}</label>
+  {% if q.type == 'select' %}
+  <select class="form-select{{ ' form-select-sm' if small }}" id="{{ prefix }}-{{ q.id }}" name="{{ q.id }}"{% if q.required %} required{% endif %}>
+    <option value="">Choose…</option>
+    {% for o in q.options %}<option value="{{ o }}"{% if values.get(q.id) == o %} selected{% endif %}>{{ o }}</option>{% endfor %}
+  </select>
+  {% else %}
+  <input class="form-control{{ sm }}" type="{{ q.type }}" id="{{ prefix }}-{{ q.id }}" name="{{ q.id }}" value="{{ values.get(q.id, '') }}"
+         {%- if q.type == 'number' %} min="{{ q.min }}" max="{{ q.max }}" inputmode="numeric"{% endif %}{% if q.maxlength %} maxlength="{{ q.maxlength }}"{% endif %}{% if q.placeholder %} placeholder="{{ q.placeholder }}"{% endif %}{% if q.required %} required{% endif %} autocomplete="off">
+  {% endif %}
+  {% if q.help_text %}<div class="form-text">{{ q.help_text }}</div>{% endif %}
+</div>
+{% endfor %}
+{% endmacro %}

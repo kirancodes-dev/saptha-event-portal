@@ -263,6 +263,13 @@ def organiser_status(event: dict, view: Optional[dict] = None) -> dict:
     return {'label': label, 'tone': tone, 'explanation': view['explanation'], 'key': view['key']}
 
 
+def own_team(name) -> str:
+    """The team's name as it was typed, or '' for someone who came alone, whom
+    the form saves as 'Individual' (UPG-303)."""
+    text = str(name or '').strip()
+    return '' if text == 'Individual' else text
+
+
 def team_label(name) -> str:
     """'Phoenix' is 'Team Phoenix'; a name that already says it ('Team Phoenix',
     'TEAM X', 'team-alpha') stays as it is (UPG-377). Someone who came alone is

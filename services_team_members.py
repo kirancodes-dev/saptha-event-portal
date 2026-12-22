@@ -288,6 +288,43 @@ def why_not(reg: dict, event: dict) -> str:
     return ''
 
 
+def player_questions(event: dict) -> list:
+    """What a sports team's new player gives besides who they are, as the
+    registration form asks each member (UPG-406): the jersey number (required),
+    the jersey name as the SPOC chose, the date of birth and the position.
+    Nothing for other events."""
+    from routes_forms import member_settings, player_details, sports_team_details, team_fields, team_limits
+    if team_limits(event or {})[1] <= 1:
+        return []
+    settings = member_settings({'member_fields': (event or {}).get('form_member_fields')})
+    asked = {'jersey': sports_team_details(event)['jersey'], 'jersey_name': settings['jersey_name'] != 'off',
+             'dob': player_details(event)['dob'], 'position': bool(player_details(event)['positions'])}
+    need = {'jersey'} | ({'jersey_name'} if settings['jersey_name'] == 'required' else set())
+    out = []
+    for f in team_fields(event, (), (event or {}).get('form_member_fields')):
+        key = f['id'][len('member_1_'):] if f['id'].startswith('member_1_') else ''
+        if asked.get(key):
+            out.append(dict(f, id=key, label=f['label'].replace('Member 2 ', '', 1), required=key in need,
+                            placeholder='' if f['type'] == 'select' else f.get('placeholder') or ''))
+    return out
+
+
+def player_answers(event: dict, form) -> dict:
+    """The new player's answers to those questions, checked by the form's own
+    rules, or AddError. Two players may share a number (the owner, UPG-460)."""
+    from routes_forms import _field_errors, jersey_number
+    questions = player_questions(event)
+    if not questions:
+        return {}
+    typed = {q['id']: ' '.join(str(form.get(q['id']) or '').split())[:q.get('maxlength') or 40] for q in questions}
+    problems = _field_errors({'fields': questions}, typed)
+    if problems:
+        raise AddError(str(problems[0][1]))
+    if typed.get('jersey'):
+        typed['jersey'] = jersey_number(typed['jersey'])
+    return {k: v for k, v in typed.items() if v}
+
+
 def add(db, reg_id: str, reg: dict, event: dict, form, by: str) -> tuple:
     """Add the member the lead typed in. (member, how_told), or AddError."""
     from routes_forms import team_limits
@@ -313,7 +350,7 @@ def add(db, reg_id: str, reg: dict, event: dict, form, by: str) -> tuple:
     _, team_max = team_limits(event)
     member = {'role': 'Member', 'name': name, 'email': email, 'usn': usn, 'phone': phone,
               'added_by': by, 'added_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
-              **late_fields(event)}
+              **player_answers(event, form), **late_fields(event)}
     added = _add_member(reg_id, member, team_max)      # the size is re-checked atomically (UPG-52)
     if added == 'full':
         raise AddError(f"Your team is full: {team_max} people is the most this event allows.")

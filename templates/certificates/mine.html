@@ -21,6 +21,8 @@
                     <a href="/certificates/c/{{ c.number }}/pdf" class="btn btn-primary btn-sm"><i class="fas fa-file-pdf" aria-hidden="true"></i> Download PDF</a>
                     <a href="/certificates/c/{{ c.number }}/png" class="btn btn-outline-primary btn-sm"><i class="fas fa-image" aria-hidden="true"></i> Image for LinkedIn</a>
                     <a href="{{ c.verify }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-link" aria-hidden="true"></i> Share link</a>
+                    <a href="{{ c.linkedin_add }}" class="btn btn-outline-secondary btn-sm" data-linkedin-add
+                       rel="noopener" target="_blank"><i class="fab fa-linkedin" aria-hidden="true"></i> Add to LinkedIn profile<span class="visually-hidden"> (opens in a new tab)</span></a>
                     <a href="https://www.linkedin.com/sharing/share-offsite/?url={{ c.verify|urlencode }}" class="btn btn-outline-secondary btn-sm"
                        rel="noopener" target="_blank"><i class="fab fa-linkedin" aria-hidden="true"></i> Share on LinkedIn<span class="visually-hidden"> (opens in a new tab)</span></a>
                 </div>

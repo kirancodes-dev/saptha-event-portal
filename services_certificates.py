@@ -523,6 +523,23 @@ def pdf_key(event_id: str, number: str, version: int) -> str:
     return f"certificates/{event_id}/{number}-v{version}.pdf"
 
 
+def linkedin_add_url(cert: dict, title: str, event_title: str, organisation: str = '') -> str:
+    """LinkedIn's "Add to profile" page, filled in with this certificate (UPG-575)."""
+    from urllib.parse import urlencode
+    import certificate_pdf
+    issued = cert.get('issued_at')
+    if issued is not None:
+        from services_registration_state import IST
+        if issued.tzinfo is None:
+            issued = issued.replace(tzinfo=datetime.timezone.utc)
+        issued = issued.astimezone(IST)
+    fields = {'startTask': 'CERTIFICATION_NAME', 'name': f'{title}: {event_title}'[:200],
+              'organizationName': organisation or certificate_pdf.branding()['name'],
+              'issueYear': issued.year if issued else '', 'issueMonth': issued.month if issued else '',
+              'certId': cert['number'], 'certUrl': verify_url(cert['number'])}
+    return 'https://www.linkedin.com/profile/add?' + urlencode({k: v for k, v in fields.items() if v != ''})
+
+
 def verify_url(number: str) -> str:
     from utils_email import _base_url
     return f"{_base_url().rstrip('/')}/verify/{number}"

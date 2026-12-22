@@ -23,7 +23,7 @@
           {% if side == 'away' %}
           <div class="tv-board__middle">
             <div class="tv-board__phase">{{ st.phase_name if st else 'Starting' }}</div>
-            <div class="tv-board__clock" data-screen-clock="{{ st.clock if st else 0 }}" data-running="{{ 'true' if st and st.running else 'false' }}">{% if st %}{{ '%02d:%02d' % (st.clock // 60, st.clock % 60) }}{% else %}00:00{% endif %}</div>
+            <div class="tv-board__clock" data-screen-clock="{{ st.clock if st else 0 }}" data-half="{{ st.half_seconds if st else 0 }}" data-running="{{ 'true' if st and st.running else 'false' }}">{% if st %}{{ '%02d:%02d' % (st.clock // 60, st.clock % 60) }}{% else %}00:00{% endif %}</div>
             {#- The half's time left or the break's (UPG-439), the raid clock (UPG-413); ticked by the script #}
             {% if st and st.left is not none %}<div class="tv-board__left{% if st.time_up %} is-up{% endif %}" data-screen-left="{{ st.left }}" data-running="{{ 'true' if st.running else 'false' }}" data-prefix="">{% if st.time_up %}Time up{% else %}{{ '%02d:%02d' % (st.left // 60, st.left % 60) }} left{% endif %}</div>
             {% elif st and st.break_left is not none %}<div class="tv-board__left" data-screen-left="{{ st.break_left }}" data-running="true" data-prefix="Break · ">Break · {{ '%02d:%02d' % (st.break_left // 60, st.break_left % 60) }} left</div>{% endif %}

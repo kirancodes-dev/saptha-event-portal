@@ -281,13 +281,15 @@
         <section class="panel">
             <h2 class="ev-section-title"><i class="fas fa-calendar-plus" aria-hidden="true"></i>Add to calendar</h2>
             <div class="d-flex flex-column gap-2">
-                <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&text={{ (event.title or event.name)|urlencode }}&dates={{ (event.date|replace('-', '')) if event.date else '20260901' }}T090000Z/{{ (event.date|replace('-', '')) if event.date else '20260901' }}T180000Z&details={{ (event.description or '')|urlencode }}&location={{ (event.venue or '')|urlencode }}"
+                <a href="{{ google_calendar_url }}"
                    target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary w-100">
                     <i class="fab fa-google" aria-hidden="true"></i> Google Calendar
                 </a>
+                {% if calendar_file %}
                 <a href="/events/{{ event.slug or event.id }}/calendar.ics" class="btn btn-outline-secondary w-100">
                     <i class="fas fa-download" aria-hidden="true"></i> Download .ics file
                 </a>
+                {% endif %}
             </div>
         </section>
 

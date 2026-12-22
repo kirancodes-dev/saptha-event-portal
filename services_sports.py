@@ -1444,6 +1444,17 @@ def _team_key(name: str) -> str:
     return ' '.join(str(name or '').lower().split())
 
 
+def same_names(teams: list) -> list:
+    """The names more than one team has, as first written (UPG-401): a fixture
+    sheet names its teams, so nobody could tell which one is meant."""
+    count, first = {}, {}
+    for x in teams or []:
+        key = _team_key(x.get('name'))
+        count[key] = count.get(key, 0) + 1
+        first.setdefault(key, str(x.get('name') or ''))
+    return [first[k] for k, n in count.items() if n > 1 and k]
+
+
 def apply_schedule(tournament: dict, rows: list, skipped: 'list | None' = None) -> tuple:
     """Every match's date, time and venue — and its two teams, if the file
     names them (UPG-391) — from the schedule file's rows; all or nothing: one
@@ -1453,6 +1464,8 @@ def apply_schedule(tournament: dict, rows: list, skipped: 'list | None' = None) 
     t, matches = _copy(tournament)
     by_no = {match_no(m): m for m in matches}
     by_name = {_team_key(x['name']): x['id'] for x in t.get('teams') or []}
+    key_of = {x['id']: _team_key(x['name']) for x in t.get('teams') or []}
+    shared = {_team_key(n) for n in same_names(t.get('teams'))}       # one name, two teams (UPG-401)
     pool_of = {x['id']: x.get('pool') for x in t.get('teams') or [] if x.get('pool')}
     team_name = names(t)
     out = withdrawn(t)
@@ -1480,7 +1493,11 @@ def apply_schedule(tournament: dict, rows: list, skipped: 'list | None' = None) 
         sides, bad = {}, False
         for side, col in (('home', 'team 1'), ('away', 'team 2')):
             typed = row.get(col, '')
-            if not typed or typed.upper() == 'TBD' or by_name.get(_team_key(typed)) == m.get(side):
+            if not typed or typed.upper() == 'TBD' or (m.get(side) and key_of.get(m.get(side)) == _team_key(typed)):
+                continue                           # as it is: also when another team has that name
+            if _team_key(typed) in shared:
+                problems.append(f"Row {line} ({key}): two teams are called \"{typed}\"; rename one on the tournament page.")
+                bad = True
                 continue
             team_id = by_name.get(_team_key(typed))
             if team_id is None:

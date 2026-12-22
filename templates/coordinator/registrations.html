@@ -240,11 +240,11 @@
         </thead>
         <tbody>
           {% for w in waitlist_shown %}
-          {% set wlabel = w.reg.team_name or w.reg.lead_name or w.reg.lead_email or 'this person' %}
+          {% set wteam = w.reg.team_name|own_team %}{% set wlabel = wteam or w.reg.lead_name or w.reg.lead_email or 'this person' %}
           <tr data-waitlist-entry="{{ w.id }}">
             <td class="fw-bold"><span class="visually-hidden">Place </span>#{{ w.place }}</td>
             <td>
-              {% if w.reg.team_name %}<div class="fw-semibold">{{ w.reg.team_name }}</div><div><span class="text-muted">Lead:</span> {{ w.reg.lead_name or '—' }}</div>
+              {% if wteam %}<div class="fw-semibold">{{ wteam }}</div><div><span class="text-muted">Lead:</span> {{ w.reg.lead_name or '—' }}</div>
               {% else %}<div class="fw-semibold">{{ w.reg.lead_name or '—' }}</div>{% endif %}
               {% if w.reg.lead_usn %}<div class="text-muted">{{ w.reg.lead_usn }}</div>{% endif %}
               {% if w.members|length > 1 %}<div class="text-muted">{{ w.members|length }} members</div>{% endif %}
@@ -417,7 +417,7 @@
       </thead>
       <tbody>
         {% for reg in registrations %}
-        {% set label = reg.team_name or reg.lead_name or reg.name or 'this registration' %}
+        {% set rteam = reg.team_name|own_team %}{% set label = rteam or reg.lead_name or reg.name or 'this registration' %}
         <tr data-reg="{{ reg.id }}">
           {% if may_select %}
           <td>
@@ -427,8 +427,8 @@
           </td>
           {% endif %}
           <td data-team-cell>
-            {% if reg.team_name %}<div class="fw-semibold">{{ reg.team_name }}</div>{% endif %}
-            <div{% if not reg.team_name %} class="fw-semibold"{% endif %}>{% if reg.team_name %}<span class="text-muted">Lead:</span> {% endif %}{{ reg.lead_name or reg.name or '—' }}</div>
+            {% if rteam %}<div class="fw-semibold">{{ rteam }}</div>{% endif %}
+            <div{% if not rteam %} class="fw-semibold"{% endif %}>{% if rteam %}<span class="text-muted">Lead:</span> {% endif %}{{ reg.lead_name or reg.name or '—' }}</div>
             {% if reg.lead_usn or reg.usn %}<div class="text-muted" data-lead-usn>{{ reg.lead_usn or reg.usn }}</div>{% endif %}
             {#- UPG-270: someone from outside the institution is marked, with where they are from -#}
             {% if reg.participant_type == 'external' %}<div data-outside><span class="se-badge se-badge--info">External</span>{% if reg.institution %} <span class="text-muted">{{ reg.institution }}</span>{% endif %}</div>{% endif %}
@@ -530,7 +530,7 @@
   {#- The dialogs live outside the folds and the table, so they open from anywhere -#}
   {% if may_accept %}
   {% for w in waitlist_shown %}
-  {% set wlabel = w.reg.team_name or w.reg.lead_name or w.reg.lead_email or 'this person' %}
+  {% set wteam = w.reg.team_name|own_team %}{% set wlabel = wteam or w.reg.lead_name or w.reg.lead_email or 'this person' %}
   <dialog class="reg-dialog" id="accept-{{ w.id }}" aria-labelledby="accept-title-{{ w.id }}">
     <form method="post" action="/coordinator/registrations/{{ event.id }}/accept_waitlist" data-accept-form>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -603,7 +603,7 @@
 
   {% if may_cancel %}
   {% for reg in registrations %}
-  {% set label = reg.team_name or reg.lead_name or reg.name or 'this registration' %}
+  {% set rteam = reg.team_name|own_team %}{% set label = rteam or reg.lead_name or reg.name or 'this registration' %}
   {% if not reg.cancelled and not reg.checked_in %}
   <dialog class="reg-dialog" id="cancel-{{ reg.id }}" aria-labelledby="cancel-title-{{ reg.id }}">
     <form method="post" action="/coordinator/registrations/{{ event.id }}/cancel_team" data-cancel-team>

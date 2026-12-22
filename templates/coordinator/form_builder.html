@@ -175,6 +175,20 @@ h1,h2,h3,h4,h5{font-family: var(--font-heading);}
   <div class="panel">
     <div class="panel-header"><h6><i class="fas fa-plus me-2"></i>Add Field</h6></div>
 
+    {#- UPG-223: with the ids the ticket, the certificate and the check-in search read -#}
+    <div style="padding:12px 16px 8px;">
+      <div style="font-size:11px;color:#94a3b8;font-weight:600;
+                  text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">
+        Ready questions
+      </div>
+    </div>
+    <button class="field-btn" data-h-click="se:call" data-call="addReady" data-args='["usn"]' data-ready="usn">
+      <span class="icon"><i class="fas fa-id-card"></i></span> Their USN
+    </button>
+    <button class="field-btn" data-h-click="se:call" data-call="addReady" data-args='["phone"]' data-ready="phone">
+      <span class="icon"><i class="fas fa-mobile-screen"></i></span> Their phone number
+    </button>
+
     <div style="padding:12px 16px 8px;">
       <div style="font-size:11px;color:#94a3b8;font-weight:600;
                   text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">
@@ -494,6 +508,19 @@ const DEFAULTS = {
   paragraph:     { label:'Add your info text here.', placeholder:'' },
   divider:       { label:'',               placeholder:'' },
 };
+
+// The person's own USN and phone, kept as theirs everywhere (UPG-223)
+const READY = {
+  usn:   { type:'text', label:'USN / Roll Number', placeholder:'e.g. 1SN21CS001', required:true },
+  phone: { type:'tel',  label:'Phone Number',      placeholder:'10-digit mobile', required:true },
+};
+function addReady(id) {
+  if (fields.some(f => f.id === id)) { selectField(id); toast(READY[id].label + ' is already on the form', 'info'); return; }
+  fields.push(Object.assign({ id: id, options: [], help_text: '', min: '', max: '' }, READY[id]));
+  renderCanvas();
+  selectField(id);
+  toast(READY[id].label + ' added', 'success');
+}
 
 function addField(type) {
   const def = DEFAULTS[type] || {};

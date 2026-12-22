@@ -25,7 +25,7 @@
 
         function recalculateMatches() {
             var container = document.getElementById('cards-container');
-            container.innerHTML = `<div class="text-muted small"><i class="fas fa-spinner fa-spin fs-4 mb-2"></i> Recalculating scores...</div>`;
+            container.replaceChildren(seSkeleton(3, 'Finding people for your team…'));
             
             fetch('/participant/matchmaker/api/match', {
                 method: 'POST',

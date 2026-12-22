@@ -611,6 +611,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-628 | "Participants submit" and the old certificate upload are saved but never used | TODO | Two settings in the SPOC's pages change nothing. |
 | UPG-629 | The timetable page shows invented clashes | DONE | The timetable page counts real clashes: rooms needed twice, rooms another event uses, students in two events at once; each with a free time. |
 | UPG-630 | A student added to an event's staff stops being a student | TODO | Being made a volunteer, judge or coordinator takes away their own tickets, teams and certificates. |
+| UPG-631 | Returning visitors get the last version's styles on their first visit after a deploy | TODO | The service worker answers `/static/` from its own copy first; its version number is changed by hand. |
 | UPG-587 | On a phone the SPOC console shows no events | DONE | The console's column shows at every width. |
 | UPG-588 | A coordinator test has a fixed date that has passed | DONE | The test counts its dates from today. |
 | UPG-589 | Volleyball and other sets sports: set-by-set results, live scoring from the court, FIVB tables | DONE | Kinnu (owner), 2026-12-13: "in sports also do the best you can, volleyball is main needed now". Tournaments took one score per match; no sets, no live score. |
@@ -643,7 +644,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-616 | Chess: a Swiss tournament with pairings, byes, results and Buchholz tie-breaks | DONE | Kinnu (owner), 2026-12-14: "full colllage event management" … "one for tech and one for cultural and one for sports". Chess could only be a knockout or a round robin, which does not fit 30 players in one day. |
 | UPG-617 | Volunteer is back on the login menu | DONE | Volunteers had no role to pick, so every sign-in failed the role check. |
 | UPG-618 | Keep only the roles the portal needs | DONE | Five roles can be given; an account with an older role signs in and keeps exactly what it had; a page in the admin menu says who can do what. |
-| UPG-619 | Pages show their shape while they load, and stay fast | TODO | Loading skeletons on the heavy pages; time limits as tests. |
+| UPG-619 | Pages show their shape while they load, and stay fast | DONE | A page that takes longer than a moment shows its shape; panels do too, or say why they can't; the busiest pages ask the same number of queries however many events there are. |
 | UPG-620 | Small flaws on the tournament's public screens | TODO | An empty strip, "LIVE" before the start, raw dates, a cut table on a phone. |
 | UPG-621 | The "Install" window opens by itself over the page | DONE | It opens by itself only for visitors and students, on pages people browse. |
 | UPG-622 | On SQLite some IDs are stored as numbers and break every read | DONE | IDs are text on SQLite. |
@@ -1956,6 +1957,7 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 - **Status:** OPEN
 - **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
 - **Problem:** Found by the UPG-523 load test. `routes_spoc.dashboard` loads every registration of every event the SPOC can see to count them, sum the money and build the charts (`routes_spoc.py:79`). After UPG-523 that is one query per event, not per team, but the time still grows with the teams: about 0.4 ms each, 0.3 s for 900 teams alone and a median of 1.7 s while 50 people registered at once.
+- **Since UPG-619 (2026-12-22):** the rows of all events come in one query instead of one per event, so the number of queries no longer grows; the rows themselves are still all read.
 - **What to build:** counts and totals by SQL (`COUNT`, `SUM` grouped by event) for the cards and charts; load the full rows only for the event that is open.
 - **Effort:** M · **Depends on:** none · **Risk:** medium (the "What to do now" panel reads the rows).
 - **Acceptance criteria:**
@@ -2171,19 +2173,6 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 
 ### One flow per kind of event, and a custom one (owner, 2026-12-22)
 
-#### UPG-619 — Pages show their shape while they load, and stay fast
-- **Status:** TODO
-- **Last verified:** 2026-12-22, on the merge of `be308b9` into `77a82cf` [C]
-- **Problem:** Owner, 2026-12-22: "without any likes [lags], without any loading, and loading skeleton also is important". Skeletons exist only on the home, sign-in and register pages (`templates/index.html`, `templates/login.html`, `templates/register.html`); elsewhere a slow page shows nothing until it arrives.
-- **What to build:** one shared placeholder that shows when a page takes longer than a moment to arrive and in every panel filled by a request; it goes away on arrival, on Back and on failure, and stands still for people who ask for less motion. Time limits on the busiest pages as tests.
-- **Effort:** M · **Depends on:** none · **Risk:** low.
-- **Acceptance criteria:**
-  1. Browser test: a slow page change shows the placeholder, a fast one doesn't, and it is gone after arrival and after Back.
-  2. Browser test: downloads, new tabs and links within the page never show it; it doesn't move under reduced motion.
-  3. Test: the home page, the student's dashboard, the SPOC console and the registrations list each stay within a set number of queries as events and registrations grow.
-
-### Found joining the two code lines (2026-12-22)
-
 #### UPG-620 — Small flaws on the tournament's public screens
 - **Status:** TODO
 - **Last verified:** 2026-12-22, on the merge of `be308b9` into `77a82cf` [C]
@@ -2239,11 +2228,20 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
   2. Test: the same person opens the staff pages for that event only, and nothing of another event.
   3. Test: taken off the staff, they are a plain student again; an account that was never a student is unchanged.
 
+#### UPG-631 — Returning visitors get the last version's styles on their first visit after a deploy
+- **Status:** TODO
+- **Last verified:** 2026-12-22, on `70d9115` [C]
+- **Problem:** the service worker answers every `/static/` file from its own copy and refreshes the copy behind it (`static/sw.js`, `cacheFirstWithUpdate`), so the first page after a deploy is new HTML with old styles and scripts. The copy is thrown away only when `CACHE_VERSION` changes, and that is done by hand: it was `v6` from `6a132b9` until UPG-619 made it `v7`.
+- **What to build:** `/sw.js` carries the deployed version by itself (the release and commit the footer shows), so each deploy starts a fresh copy.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: `/sw.js` changes when the version or commit changes, and is the same between two requests of one deploy.
+  2. Browser test: after the version changes, the first page load uses the new file.
+
 ## Changelog (last 20)
 
 | Date | Commit | Item ID | What changed |
 |---|---|---|---|
-| 2026-12-16 | (branch `claude/simple-menu-and-gaps`, PR #65) | UPG-167, UPG-170, UPG-173, UPG-179, UPG-181, UPG-182, UPG-508 to UPG-515, D-22 | **Ready for every kind of event (owner's message: "not it ready for all event"):** API and session holes closed (UPG-509, with UPG-508); event-day QA fixes (UPG-510); volunteer shifts (UPG-167); an event photo gallery (UPG-170); club pages and members-only events (UPG-182); an accommodation desk (UPG-181); Kannada and Hindi for the student journey (UPG-173); a verified transcript PDF (UPG-179); bill files on expenses (UPG-511); five more QA bugs (UPG-513); and all 33 event types checked end to end, which found and fixed athletics asking for a squad (UPG-514). **New items** UPG-512 and UPG-515, **new decision** D-22. Tests changed: 13 QA tests lose their xfail marks (bodies unchanged); `test_api_event_drafts.py` makes its admin token for a real SuperAdmin account (UPG-509); `test_e2e_admin.py` drops an unused import. The UPG-173 phone-width test skips without the Playwright Chromium browser. Full pytest: 1,944 passed, 42 skipped, 1 xfailed (Q-10), 1 failed (`test_type_check_config.py`, pyrefly, fails without these changes too). |
 | 2026-12-16 | (branch `claude/simple-menu-and-gaps`, PR #65) | UPG-501 | **The demo recorder shows the three-bar menu:** `scripts/record_demo.py` gains a scene where a student opens the menu to the transcript, volunteer shifts and clubs and a SPOC opens budgets, and the admin scene opens approvals and budgets. Every page and form field the script uses was checked over HTTP against a fresh showcase seed on this branch (all scenes reach their pages; the team registration goes through). Not run in a real browser here: Chromium isn't installed in the build container. Tests changed: none. |
 | 2026-12-17 | (branch `claude/simple-menu-and-gaps`, PR #65) | UPG-516 to UPG-522, D-23 | **Still better (owner's message: "continue with your work to improve the sapth event still more better"):** the API lets a ClubSPOC act only on their own events and never publish past approval (UPG-516); an office cancel frees the seat, emails the lead and marks the ticket, a room with bookings can't be deleted, and the showcase seed issues 257 certificates (UPG-517, Q-29, Q-30, Q-31, Q-48); the 11 low QA bugs (UPG-518); the type-check test runs without a `.venv` (UPG-519); budgets, approvals, coupons and the room calendar refuse bad input, approvals refuse the organiser and a double click, and the student and visitor menu follows Kannada and Hindi (UPG-520). **New items** UPG-521 (Q-40) and UPG-522 (Q-47), **new decision** D-23. Tests changed: `test_low_email_auth.py` checks the new "email not sent" wording (UPG-518). Full pytest: 2,003 passed, 42 skipped, 1 xfailed (Q-10); `test_finance_engine.py::test_payout_summary_api` failed in the run and passes after the admin ledger fix in UPG-516 (admins read a payout summary even when its event is gone). |
 | 2026-12-17 | (branch `claude/simple-menu-and-gaps`, PR #65) | UPG-512, UPG-515, UPG-521, UPG-522, UPG-523, UPG-527, D-22, D-23, D-24 | **All QA bugs closed, and event-day load (owner's messages: "Can you please fix that all problems?" and "I need it work to all the events without any lags"):** new accounts confirm their email before signing in (UPG-522, D-23); the old sign-up route sends people to the event's form (UPG-515, Q-10); logout and the test email ask first when started from another site (UPG-521, Q-40); an API sign-in with admin rights asks for an emailed 6-digit code (UPG-512, D-22); `scripts/load_test.py` and three fixes it found: a cheap placeholder password hash, a team lookup that reads only the teams naming the person, and members and scores loaded for a whole list in two queries (UPG-523: registering 0.05 s a team at any size, was 0.82 s at 1,000; 1,000 people at 100 at once all registered, checked in and submitted on one process); the AI summaries no longer overwrite published places and decimals (UPG-527, found as a 1-in-4 test failure). **New items** UPG-524 (form limit per address, needs D-24), UPG-525 (indexes, needs a migration), UPG-526 (organiser dashboard). Tests changed (owner's decisions): `test_e2e_student.py` loses Q-10's xfail; three legacy-route tests check the redirect (UPG-515); `test_role_migration_keeps_access.py::test_api_login_works_for_migrated_accounts` finishes the emailed code (D-22). Full pytest: 2,020 passed, 42 skipped, 0 failed, 0 xfailed. Ruff clean. Not deployed. |
@@ -2263,3 +2261,4 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 | 2026-12-22 | (on `a796a5e`) | UPG-626, UPG-627 | **An event published the normal way keeps all its tools.** Many places still asked for the old status `active`, so a properly published event had no self check-in switch, no "Mark as finished", no coordinator tools, and was missing from the sitemap and the chat assistant. One rule for "live" now covers them all. "Open it again" works only on a finished event, so it no longer makes a draft public without approval. The console's first-visit tour stays out of an event someone has opened. Tests: `tests/test_running_statuses.py`, `tests/test_spoc_tour_browser.py`; no existing test changed. New: UPG-629. Not deployed. |
 | 2026-12-22 | (on `ec0bc4e`) | UPG-629 | **The timetable page tells the truth.** It showed 18 clashes and a made-up schedule for every event, and its button only changed the numbers. It now shows rooms needed twice, rooms another event uses, and students registered for two events at the same time, with a free time for each room clash. Tests: `tests/test_timetable_clashes.py` (7); no existing test changed. Not deployed. |
 | 2026-12-22 | (on `8fa7b9f`) | UPG-618 | **Five roles only (owner: "analyse all the roles, only the keep the required"):** super admin, SPOC, event coordinator, judge and student are the only roles an admin can give. A new page in the admin menu, "Who can do what", says what each one opens, read from the portal's own rules. Accounts holding an older role (IQAC, department admin, event organiser) can sign in from the menu again and keep exactly what they had; the page lists them so they can be moved. Volunteers are added to an event by its SPOC, as before. **Test changed:** `tests/test_naac.py` gave the two reporting roles through the admin's form; it now checks that the form refuses them and that accounts holding them still land on the reports. Tests: `tests/test_five_roles.py` (22). New: UPG-630. Not deployed. |
+| 2026-12-22 | (on `70d9115`) | UPG-619 | **No lag, and the page's shape while it loads (owner: "without any lags, without any loading, and loading skeleton also is important"):** a page that takes longer than a moment shows a grey outline of itself instead of nothing; lists inside pages do the same, and say so if they can't load. A quarter-second wait that was put on the home, sign-in and register pages on purpose is removed. The student's dashboard, My events, the SPOC console, the coordinator's and admin's pages read all events in one go: with 15 events, 12 to 16 queries instead of up to 82. Tests: `tests/test_page_loading.py` (14). New: UPG-631. Not deployed. |

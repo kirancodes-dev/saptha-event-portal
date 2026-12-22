@@ -41,37 +41,8 @@
 
             {% include 'includes/flash_messages.html' %}
 
-            <!-- Skeleton Loading State -->
-            <div id="formSkeleton" role="status" aria-live="polite" aria-label="Loading registration form" class="p-1">
-                <div class="row g-3 mb-3">
-                    <div class="col-12 col-md-6">
-                        <div class="skeleton skeleton-text w-50"></div>
-                        <div class="skeleton w-100" style="height: 44px;"></div>
-                    </div>
-                    <div class="col-12 col-md-6">
-                        <div class="skeleton skeleton-text w-50"></div>
-                        <div class="skeleton w-100" style="height: 44px;"></div>
-                    </div>
-                </div>
-                <div class="row g-3 mb-3">
-                    <div class="col-12 col-md-6">
-                        <div class="skeleton skeleton-text w-50"></div>
-                        <div class="skeleton w-100" style="height: 44px;"></div>
-                    </div>
-                    <div class="col-12 col-md-6">
-                        <div class="skeleton skeleton-text w-50"></div>
-                        <div class="skeleton w-100" style="height: 44px;"></div>
-                    </div>
-                </div>
-                <div class="mb-3">
-                    <div class="skeleton skeleton-text w-25"></div>
-                    <div class="skeleton w-100" style="height: 44px;"></div>
-                </div>
-                <div class="skeleton skeleton-btn w-100 mt-4" style="height: 44px;"></div>
-            </div>
-
             <!-- Registration Form -->
-            <form action="/register" method="POST" class="needs-validation" id="main-content" role="main" aria-label="Student registration form" novalidate style="display:none;">
+            <form action="/register" method="POST" class="needs-validation" id="main-content" role="main" aria-label="Student registration form" novalidate>
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 
                 <div class="row g-3 mb-3">

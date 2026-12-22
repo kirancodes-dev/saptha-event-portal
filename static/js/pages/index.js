@@ -1,15 +1,6 @@
 /* Moved unchanged from an inline <script> in templates/index.html so the CSP
    needs no inline script (UPG-25). */
-// ── SKELETON LOADER & INITIALIZATION ────
-document.addEventListener('DOMContentLoaded',function(){
-  const skeleton=document.getElementById('evGridSkeleton');
-  const grid=document.getElementById('evGrid');
-  if(grid){
-    grid.style.display='';
-    if(skeleton)skeleton.remove();
-  }
-  initVoiceSearch();
-});
+document.addEventListener('DOMContentLoaded',function(){ initVoiceSearch(); });
 
 // ── INTERSECTION OBSERVER FOR SCROLL ANIMATIONS ────
 function initScrollAnimations(){
@@ -78,7 +69,7 @@ function openEventPopup(eventId){
   }
   var titleEl = document.getElementById('eventModalLabel');
   if(titleEl) titleEl.textContent = 'Event details';
-  body.innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div><p class="mt-3 text-muted">Loading the event…</p></div>';
+  body.replaceChildren(seSkeleton(4, 'Loading the event…'));
   bootstrap.Modal.getOrCreateInstance(modalEl).show();
   fetch('/event/' + encodeURIComponent(eventId) + '?fragment=1', { headers: { 'Accept': 'text/html' }, credentials: 'same-origin' })
     .then(function(res){ if(!res.ok) throw new Error('HTTP ' + res.status); return res.text(); })

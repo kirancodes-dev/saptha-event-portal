@@ -545,7 +545,11 @@ fetch('/participant/referrals/api/stats', { credentials: 'same-origin' })
       var e = document.getElementById('ref-earned-val');
       if (e) e.innerText = '₹' + data.earned;
     }
-  }).catch(function() {});
+    if (!data.success) throw new Error('no link');
+  }).catch(function() {   // never left at "Loading link…" (UPG-619)
+    var linkInput = document.getElementById('ref-link-val');
+    if (linkInput) linkInput.value = 'Your link could not be loaded';
+  });
 
 function copyRefLink() {
   var input = document.getElementById('ref-link-val');

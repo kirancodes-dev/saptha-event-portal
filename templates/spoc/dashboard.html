@@ -1,4 +1,5 @@
 {% extends "base_classic.html" %}
+{% from "includes/ui.html" import loading_rows %}
 {#- On the app layout and portal design system (UPG-63). -#}
 {% set app_active = 'dashboard' %}
 {% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
@@ -1487,7 +1488,7 @@ h1, h2, h3, h4, h5, h6 {
           <summary><span><i class="fas fa-satellite-dish" aria-hidden="true"></i> Recent activity</span><span class="home-fold-hint" id="activity-sync-badge">Registrations and check-ins</span></summary>
           <div class="home-fold-body">
             <div class="activity-timeline" id="live-activity-feed">
-              <div class="text-center py-3 text-muted small"><i class="fas fa-spinner fa-spin me-2"></i>Loading recent activity…</div>
+              {{ loading_rows('Loading recent activity…') }}
             </div>
           </div>
         </details>

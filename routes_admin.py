@@ -52,6 +52,9 @@ def dashboard():
         unique_staff_emails = set()
         cat_counts      = {}
 
+        events_ref = list(events_ref)
+        import services_batch   # one read for all the events' registrations (UPG-619)
+        regs_of = services_batch.by_field(db, 'registrations', 'event_id', [e.id for e in events_ref])
         for e in events_ref:
             d       = e.to_dict()
             d['id'] = e.id
@@ -61,8 +64,7 @@ def dashboard():
                     unique_staff_emails.add(s['email'])
             cat = d.get('category', 'Other')
             cat_counts[cat] = cat_counts.get(cat, 0) + 1
-            regs = [r.to_dict() or {} for r in
-                    db.collection('registrations').where('event_id', '==', e.id).stream()]
+            regs = [r for _, r in regs_of[e.id]]
             # Counted from the registrations, not the cached counter, which can
             # be stale; revenue is what was actually paid (UPG-81)
             d['registration_count'] = len(regs)

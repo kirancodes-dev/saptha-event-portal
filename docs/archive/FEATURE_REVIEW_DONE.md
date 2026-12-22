@@ -8459,3 +8459,17 @@ the tests. Commit messages before that date on `claude/portal-refresh` still say
   2. ✅ Test: an account holding each dropped role signs in and lands on a page it may open; nobody gains a permission they didn't have. `::test_an_older_role_signs_in_from_the_menu_and_gets_its_own_role_only`, `::test_an_event_organiser_keeps_the_event_they_were_given_and_no_more`, `::test_one_of_the_five_still_has_to_pick_its_own_role`.
   3. ✅ Test: every page a dropped role could open still opens for the super admin. `::test_the_admin_opens_every_page_a_dropped_role_could`.
   4. ✅ Test: a volunteer added by a SPOC still signs in and scans. `::test_a_volunteer_added_by_a_spoc_signs_in_and_scans`.
+
+#### UPG-619 — Pages show their shape while they load, and stay fast
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on `70d9115` [T, SQLite and PostgreSQL 17]
+- **Problem:** Owner, 2026-12-22: "without any likes [lags], without any loading, and loading skeleton also is important". Skeletons exist only on the home, sign-in and register pages, and there they are a made-up wait: the page is ready and is hidden for a quarter of a second (`templates/index.html`, `templates/login.html`, `templates/register.html`); elsewhere a slow page shows nothing until it arrives.
+- **What to build:** one shared placeholder that shows when a page takes longer than a moment to arrive and in every panel filled by a request; it goes away on arrival, on Back and on failure, and stands still for people who ask for less motion. Time limits on the busiest pages as tests.
+- **What was built:** one script for every page (`static/js/page-loading.js:21`): after 0.3 s without an answer the page's shape shows, after 8 s it offers the page back, after 30 s it leaves; also on Back, Escape and a cancelled change. Files, new tabs, links within the page and anything marked `data-no-loading` never show it. Panels use `templates/includes/ui.html:119` or `seSkeleton()` (`static/js/page-loading.js:54`): notifications, the event popup, the console's activity, judges' scores, team finder, kiosk search, certificate versions; the ones that could stay "Loading…" for ever now say what went wrong. The made-up waits on the home, sign-in and register pages are gone. The pages that asked one query per event ask one for all (`services_batch.py:42`, `services_batch.py:56`). The service worker keeps the new files (`static/sw.js`, v7).
+- **Effort:** M · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Browser test: a slow page change shows the placeholder, a fast one doesn't, and it is gone after arrival and after Back. `tests/test_page_loading.py::test_a_slow_page_shows_its_shape_until_it_arrives_and_a_fast_one_never_does`, `::test_the_shape_leaves_on_escape_and_when_the_page_never_comes`.
+  2. ✅ Browser test: downloads, new tabs and links within the page never show it; it doesn't move under reduced motion. `::test_files_new_tabs_and_links_within_the_page_never_show_it`, `::test_it_stands_still_for_people_who_ask_for_less_motion`, `::test_every_address_that_sends_a_file_is_known_to_the_script`.
+  3. ✅ Test: the home page, the student's dashboard, the SPOC console and the registrations list each stay within a set number of queries as events and registrations grow. `::test_the_busiest_pages_ask_the_same_number_of_questions_as_the_portal_grows` (from 3 to 15 events: student's dashboard 15 queries, console 12, registrations 15, coordinator 8, admin 11, My events 16, before up to 82).
+
+### Found joining the two code lines (2026-12-22)

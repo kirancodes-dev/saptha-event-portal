@@ -19,11 +19,14 @@
     <meta name="checkin-staff" content="{{ checkin_staff_key() }}">
     {% include 'includes/csrf_fetch.html' %}
     <link rel="stylesheet" href="/static/css/fonts.css">
+    {# Placeholders for a page or panel still on its way (UPG-619) #}
+    <link rel="stylesheet" href="/static/css/loading.css">
     <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
     {# Binds the data-h-<event> handlers each page registers (UPG-25) #}
     <script src="/static/js/handlers.js"></script>
     {# One submit per click on every form (UPG-26) #}
     <script src="/static/js/forms.js"></script>
+    <script src="/static/js/page-loading.js"></script>
     {# Lists filter as you type (UPG-529) #}
     <script src="/static/js/live-filter.js" defer></script>
     <style>

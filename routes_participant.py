@@ -146,14 +146,16 @@ def dashboard():
                                                .stream())]
     led_ids = {reg_id for reg_id, _ in led}
     # A team member sees their team's registration too (UPG-227)
-    for reg_id, r in led + member_registrations(me):
+    mine_all = led + member_registrations(me)
+    import services_batch   # every event in one read, not one each (UPG-619)
+    my_event_docs = services_batch.documents(db, 'events', [(r or {}).get('event_id') for _, r in mine_all])
+    for reg_id, r in mine_all:
         r = dict(r or {})
         r['id'] = reg_id
 
-        event_doc = db.collection('events').document(r.get('event_id', '')).get()
-        if not event_doc.exists:
+        evt = my_event_docs.get(str(r.get('event_id') or ''))
+        if evt is None:
             continue
-        evt = event_doc.to_dict()
 
         # Enrich registration with event info
         r['event_banner'] = evt.get('banner_url', '')
@@ -844,6 +846,15 @@ def my_events():
         # A team member's team registrations too (UPG-227)
         pairs += [(reg_id, data) for reg_id, data in member_registrations(user_email) if reg_id not in seen]
 
+        # Their events, tickets and check-ins in one read each, not one per registration (UPG-619)
+        import services_batch
+        event_docs = services_batch.documents(db, 'events', [data.get('event_id') for _, data in pairs])
+        own_tickets = services_batch.documents(db, 'tickets', [data.get('ticket_id') for _, data in pairs])
+        reg_tickets = services_batch.by_field(db, 'tickets', 'registration_id', [i for i, _ in pairs])
+        reg_checkins = services_batch.by_field(db, 'checkins', 'registration_id', [i for i, _ in pairs])
+        my_checkins = {str(c.get('event_id')) for _, c in services_batch.by_field(
+            db, 'checkins', 'attendee_email', [user_email]).get(user_email, [])}
+
         for reg_id, data in pairs:
             r = dict(data)
             r['id'] = reg_id
@@ -855,8 +866,7 @@ def my_events():
 
             # Fetch event
             ev_id = str(r.get('event_id', ''))
-            event_doc = db.collection('events').document(ev_id).get() if ev_id else None
-            evt = (event_doc.to_dict() if event_doc and event_doc.exists else {})
+            evt = dict(event_docs.get(ev_id) or {})
             evt['id'] = ev_id
 
             # Enrich registration object
@@ -870,19 +880,9 @@ def my_events():
             r['slug'] = evt.get('slug') or ev_id
 
             # Fetch ticket if any
-            ticket = None
-            ticket_id = r.get('ticket_id')
-            if ticket_id:
-                tdoc = db.collection('tickets').document(ticket_id).get()
-                if tdoc.exists:
-                    ticket = tdoc.to_dict()
+            ticket = own_tickets.get(str(r.get('ticket_id') or ''))
             if not ticket and ev_id:
-                try:
-                    t_stream = list(db.collection('tickets').where('registration_id', '==', reg_id).stream())
-                    if t_stream:
-                        ticket = t_stream[0].to_dict()
-                except Exception:
-                    pass
+                ticket = next((t for _, t in reg_tickets.get(reg_id, [])), None)
             r['ticket'] = ticket
             r['ticket_code'] = ticket.get('ticket_code') if ticket else r.get('ticket_code')
 
@@ -897,14 +897,7 @@ def my_events():
             if own:
                 is_checked_in = own == 'Present'
             elif not is_checked_in:
-                try:
-                    chk_stream = list(db.collection('checkins').where('registration_id', '==', reg_id).stream())
-                    if not chk_stream and user_email and ev_id:
-                        chk_stream = list(db.collection('checkins').where('attendee_email', '==', user_email).where('event_id', '==', ev_id).stream())
-                    if chk_stream:
-                        is_checked_in = True
-                except Exception:
-                    pass
+                is_checked_in = bool(reg_checkins.get(reg_id)) or bool(ev_id and ev_id in my_checkins)
             r['is_checked_in'] = is_checked_in
 
             # Check certificate status

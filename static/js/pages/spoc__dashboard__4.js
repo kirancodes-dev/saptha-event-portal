@@ -91,10 +91,15 @@ document.addEventListener('click', function(e) {
 var _syncIcon = document.getElementById('stats-sync-icon');
 function refreshStats() {
   if (_syncIcon) _syncIcon.style.animation = 'spin 1s linear infinite';
+  // The placeholder never stays when the answer doesn't come (UPG-619)
+  function noAnswer() {
+    var feed = document.querySelector('#live-activity-feed [data-skeleton]');
+    if (feed) feed.outerHTML = '<div class="text-center py-3 text-muted small">Recent activity couldn\'t be loaded. It is tried again every 30 seconds.</div>';
+  }
   fetch('/spoc/api/stats')
     .then(function(r) { return r.ok ? r.json() : null; })
     .then(function(data) {
-      if (!data) return;
+      if (!data) return noAnswer();
       var te = document.getElementById('stat-total-events');
       var tr = document.getElementById('stat-total-regs');
       var pr = document.getElementById('stat-present');
@@ -132,7 +137,7 @@ function refreshStats() {
         });
       }
     })
-    .catch(function() {})
+    .catch(noAnswer)
     .finally(function() {
       if (_syncIcon) _syncIcon.style.animation = '';
     });

@@ -12,7 +12,7 @@
       app_cta     — (url, icon, label): the page's one gold action
       hide_page_head — true when the page draws its own header -#}
 {% extends "layouts/document.html" %}
-{% from "includes/ui.html" import app_bar with context %}
+{% from "includes/ui.html" import app_bar, loading_rows with context %}
 {% block head %}
     <meta name="theme-color" content="#00185e">
     <meta name="description" content="{% block meta_description %}SapthaEvent: Official event management portal for Sapthagiri NPS University. Manage events, register participants, and track event attendance.{% endblock %}">
@@ -47,7 +47,7 @@
                     <span><i class="fas fa-bell" aria-hidden="true"></i> Notifications</span>
                     <button type="button" class="btn btn-link btn-sm p-0" data-h-click="notif:mark-all">Mark all read</button>
                 </div>
-                <div id="notif-list" class="notif-panel__list" aria-live="polite"><div class="notif-empty">Loading…</div></div>
+                <div id="notif-list" class="notif-panel__list" aria-live="polite">{{ loading_rows('Loading your notifications…') }}</div>
             </div>
         </div>
         {% endif %}

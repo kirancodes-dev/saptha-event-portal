@@ -77,25 +77,8 @@
 
                 {% include 'includes/flash_messages.html' %}
 
-                    <!-- Skeleton Loading State -->
-                    <div id="formSkeleton" role="status" aria-live="polite" aria-label="Loading login form" class="p-1">
-                        <div class="mb-3">
-                            <div class="skeleton skeleton-text w-25"></div>
-                            <div class="skeleton w-100" style="height: 44px;"></div>
-                        </div>
-                        <div class="mb-3">
-                            <div class="skeleton skeleton-text w-25"></div>
-                            <div class="skeleton w-100" style="height: 44px;"></div>
-                        </div>
-                        <div class="mb-3">
-                            <div class="skeleton skeleton-text w-25"></div>
-                            <div class="skeleton w-100" style="height: 44px;"></div>
-                        </div>
-                        <div class="skeleton skeleton-btn w-100 mt-4" style="height: 44px;"></div>
-                    </div>
-
                     <!-- Form -->
-                    <form action="/login" method="POST" id="main-content" role="main" aria-label="Login form" style="display:none;">
+                    <form action="/login" method="POST" id="main-content" role="main" aria-label="Login form">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
 

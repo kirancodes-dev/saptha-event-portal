@@ -55,13 +55,17 @@ def dashboard():
     from services_permission import can
     spoc_id = session.get('user_id')
     # Filter events strictly to what the user may see
+    import services_batch   # one read for all the events' records, not one per event (UPG-619)
     all_events = list(db.collection('events').stream())
     query = []
+    roles_once = services_batch.remembering(db, 'role_assignments')
     for doc in all_events:
         data = doc.to_dict() or {}
         data['id'] = doc.id
-        if can(session, 'view_analytics', data, db=db):
+        if can(session, 'view_analytics', data, db=roles_once):
             query.append(doc)
+    regs_of = services_batch.by_field(db, 'registrations', 'event_id', [doc.id for doc in query])
+    waiting_of = services_batch.by_field(db, 'waitlists', 'event_id', [doc.id for doc in query])
 
     events = []
     total_regs = 0
@@ -77,7 +81,7 @@ def dashboard():
         data = doc.to_dict()
         # Counted from the registrations, not the cached counter, which can be
         # stale; revenue is what was actually paid (UPG-81)
-        regs = [r.to_dict() or {} for r in db.collection('registrations').where('event_id', '==', doc.id).stream()]
+        regs = [r for _, r in regs_of[doc.id]]
         reg_count = len(regs)
         p_count   = sum(1 for r in regs if r.get('attendance') == 'Present')
         insight_events.append(dict(data, id=doc.id))
@@ -95,7 +99,8 @@ def dashboard():
         data['paid_total'] = sum(paid_amount(r) for r in regs)
         # The panel's top row, "What to do now" and which tools fit the event (UPG-253)
         import services_spoc_panel
-        data['panel'] = services_spoc_panel.panel(db, doc.id, data, regs)
+        data['panel'] = services_spoc_panel.panel(db, doc.id, data, regs, waiting=sum(
+            1 for _, w in waiting_of[doc.id] if w.get('status') == 'waiting'))
         try:
             from services_workflow import WorkflowEngine
             data['allowed_transitions'] = WorkflowEngine.get_allowed_transitions(data, data.get('status', 'active'))

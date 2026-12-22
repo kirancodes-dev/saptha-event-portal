@@ -1,4 +1,5 @@
 {% extends "base_classic.html" %}
+{% from "includes/ui.html" import loading_rows %}
 {#- On the app layout and portal design system (UPG-63). -#}
 {% set app_active = 'dashboard' %}
 {% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
@@ -127,9 +128,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
           <span id="lb-updated" style="font-size:10.5px;color:var(--text-muted);"></span>
         </div>
         <div id="leaderboard-container">
-          <p style="font-size:13px;color:var(--text-muted);text-align:center;padding:20px 0;">
-            Loading scores...
-          </p>
+          {{ loading_rows('Loading the scores…', 4) }}
         </div>
         <button data-h-click="judge/teams:3" class="btn-edit-sm w-100 mt-2">
           <i class="fas fa-sync-alt me-1"></i> Refresh
@@ -351,6 +350,8 @@ async function fetchLeaderboard() {
       'Updated ' + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
   } catch (e) {
     console.error('Leaderboard fetch failed', e);
+    const waiting = document.querySelector('#leaderboard-container [data-skeleton]');   // UPG-619
+    if (waiting) waiting.outerHTML = '<p class="text-muted text-center small py-3">The scores couldn\'t be loaded. Press Refresh to try again.</p>';
   }
 }
 

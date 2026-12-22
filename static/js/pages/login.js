@@ -1,15 +1,5 @@
 /* Moved unchanged from an inline <script> in templates/login.html so the CSP
    needs no inline script (UPG-25). */
-        // ── SKELETON LOADER ────
-        document.addEventListener('DOMContentLoaded', function(){
-            setTimeout(function(){
-                const skeleton = document.getElementById('formSkeleton');
-                const form = document.getElementById('main-content');
-                if(skeleton) skeleton.style.display = 'none';
-                if(form) form.style.display = '';
-            }, 250);
-        });
-
         // ── PWA modal logic (mirrors mobile_nav.html) ────
             const isIOS      = /iPad|iPhone|iPod/.test(navigator.userAgent);
             const isAndroid  = /Android/.test(navigator.userAgent);

@@ -88,10 +88,13 @@ def dashboard():
                             .stream())
         events = []; total_regs = 0; total_staff = 0
         from services_permission import can
+        import services_batch   # one read for all the events' records, not one per event (UPG-619)
+        roles_once = services_batch.remembering(db, 'role_assignments')
         for e in all_events_ref:
             d = e.to_dict(); d['id'] = e.id
             # Scoped check: only events the user is authorized to manage or view
-            if not can(session, 'manage_registrations', d, db=db) and not can(session, 'view_analytics', d, db=db):
+            if not can(session, 'manage_registrations', d, db=roles_once) \
+                    and not can(session, 'view_analytics', d, db=roles_once):
                 continue
             if not is_super:
                 # Hide completed events
@@ -99,9 +102,11 @@ def dashboard():
                 event_date = d.get('date', '9999-99-99')
                 if event_date < current_date:
                     continue
+            events.append(d)
+        regs_of = services_batch.by_field(db, 'registrations', 'event_id', [d['id'] for d in events])
+        for d in events:
             total_staff += len(d.get('staff', []))
-            regs = [r.to_dict() or {} for r in (db.collection('registrations')
-                      .where(filter=_ff('event_id', '==', e.id)).stream())]
+            regs = [r for _, r in regs_of[d['id']]]
             # Count the registrations themselves: the cached counter on the event
             # can be stale (seeded or never reconciled) (UPG-80)
             d['registration_count'] = len(regs)
@@ -110,8 +115,7 @@ def dashboard():
                 1 for r in regs
                 if not r.get('is_eliminated') and r.get('scores'))
             # The form builder needs edit_event: show its button only to those who have it (UPG-68)
-            d['can_edit_form'] = can(session, 'edit_event', d, db=db)
-            events.append(d)
+            d['can_edit_form'] = can(session, 'edit_event', d, db=roles_once)
     except Exception as exc:
         flash(f"Dashboard error: {exc}", "danger")
         events = []; total_regs = 0; total_staff = 0
@@ -189,10 +193,13 @@ def view_registrations(event_id):
         # Everything the form asked, labelled, under each row (UPG-231)
         import services_export
         form_details = services_export.FormDetails(db, event_id)
+        import services_batch   # the page's accounts in one read (UPG-619)
+
+        def lead_of(reg):
+            return str(reg.get('lead_email') or reg.get('student_email') or '').strip().lower()
+        profiles = services_batch.documents(db, 'users', [lead_of(reg) for reg in page.items])
         for reg in page.items:
-            lead = str(reg.get('lead_email') or reg.get('student_email') or '').strip().lower()
-            doc = db.collection('users').document(lead).get() if lead else None
-            profile = (doc.to_dict() or {}) if doc is not None and doc.exists else None
+            profile = profiles.get(lead_of(reg))
             reg['login'] = login_status(profile)
             reg['details'] = form_details.of(reg, profile)
         # Each member's confirmation (UPG-207), and how many still wait

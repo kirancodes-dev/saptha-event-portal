@@ -187,9 +187,10 @@ def kinds(event: dict) -> dict:
     }
 
 
-def numbers(db, event_id: str, event: dict, regs: list) -> dict:
+def numbers(db, event_id: str, event: dict, regs: list, waiting_now=None) -> dict:
     """{'waiting': people on the waitlist, 'unconfirmed': team members who
-    haven't confirmed, 'checked_in': registrations checked in}."""
+    haven't confirmed, 'checked_in': registrations checked in}. `waiting_now`
+    is the first when the caller has already counted it (UPG-619)."""
     import services_team_confirm as confirm
     from services_waitlist import waiting
     unconfirmed = 0
@@ -197,7 +198,7 @@ def numbers(db, event_id: str, event: dict, regs: list) -> dict:
         unconfirmed = sum(1 for r in regs if confirm.active(r)
                           for _, st in confirm.summary(r) if st['key'] != 'confirmed')
     try:
-        on_waitlist = len(waiting(db, event_id))
+        on_waitlist = len(waiting(db, event_id)) if waiting_now is None else waiting_now
     except Exception:
         on_waitlist = 0
     return {'waiting': on_waitlist, 'unconfirmed': unconfirmed,
@@ -210,7 +211,7 @@ def next_steps(event_id: str, event: dict, current: str) -> list:
     return services_event_steps.next_steps(event_id, event, current)
 
 
-def panel(db, event_id: str, event: dict, regs: list) -> dict:
+def panel(db, event_id: str, event: dict, regs: list, waiting=None) -> dict:
     """Everything the template needs for one event."""
     current = stage(event)
     badge, tone = status_badge(event, current)
@@ -219,4 +220,4 @@ def panel(db, event_id: str, event: dict, regs: list) -> dict:
     return {'links': event_tools.console_links(ev), 'judged': not event_tools.unticked(ev, 'judging'),   # UPG-583
             'stage': current, 'stage_title': STAGE_TITLE[current], 'steps': next_steps(event_id, event, current),
             'badge': badge, 'tone': tone, 'line': stage_line(current),
-            'kinds': kinds(event), **numbers(db, event_id, event, regs)}
+            'kinds': kinds(event), **numbers(db, event_id, event, regs, waiting)}

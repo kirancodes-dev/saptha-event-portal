@@ -9,14 +9,16 @@
  * ─────────────────────────────────────────────────────────────
  */
 
-const CACHE_VERSION  = 'sapthaevent-v6';   // v6: full campus photo, profile photos (UPG-63, UPG-71)
+const CACHE_VERSION  = 'sapthaevent-v7';   // v7: the loading shape has its own styles and script (UPG-619)
 const OFFLINE_URL    = '/offline';
 
 // Assets cached immediately on install (shell)
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
   '/static/css/global.css',
+  '/static/css/loading.css',
   '/static/js/global.js',
+  '/static/js/page-loading.js',
   '/static/js/offline-sync.js',   // the scanner's offline queue (UPG-02)
   '/static/snpsu-logo.png',
   '/static/img/snpsu-logo-reversed.png',

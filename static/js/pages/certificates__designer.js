@@ -1625,8 +1625,7 @@
     var list = $('[data-versions]');
     list.textContent = '';
     var wait = document.createElement('li');
-    wait.className = 'dropdown-item-text small text-muted';
-    wait.textContent = 'Loading…';
+    wait.appendChild(window.seSkeleton(2, 'Loading the saved versions…'));
     list.appendChild(wait);
     fetch(BASE + '/designer/versions.json', { credentials: 'same-origin' })
       .then(function (r) { return r.json(); })

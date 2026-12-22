@@ -1651,18 +1651,7 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
     animation: sp-spin 0.9s linear infinite;
 }
 @keyframes sp-spin { to { transform: rotate(360deg); } }
-.skeleton, .skeleton-v8 {
-    background: linear-gradient(90deg, var(--surface-muted) 25%, var(--border) 50%, var(--surface-muted) 75%);
-    background-size: 200% 100%;
-    animation: sp-shimmer 1.6s ease-in-out infinite;
-    border-radius: var(--radius-xs);
-}
-@keyframes sp-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-.skeleton-text { height: 14px; margin-bottom: 8px; width: 80%; }
-.skeleton-title { height: 22px; margin-bottom: 12px; width: 60%; }
-.skeleton-card { height: 120px; border-radius: var(--radius); }
-.skeleton-btn { height: 40px; width: 120px; border-radius: var(--radius-sm); }
-.skeleton-avatar { width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0; }
+/* The .skeleton placeholders are in loading.css, which every page has (UPG-619) */
 
 /* --------------------------------------------------------------------------
    24. TIMELINE / TOOLTIP / HELPERS

@@ -1,142 +1,60 @@
 {% extends "base_classic.html" %}
-{#- On the app layout and portal design system (UPG-63). -#}
-{% block title %}Schedule optimizer — {{ event.title }}{% endblock %}
+{#- What clashes in the event's schedule, counted from what the portal holds (UPG-629). -#}
+{% block title %}Timetable check — {{ event.title }}{% endblock %}
 {% block page_title %}Schedule &amp; Timetable Optimizer{% endblock %}
-{% block page_sub %}Event: <span class="text-strong fw-semibold">{{ event.title }}</span> | Real-time participant clash intelligence optimization.{% endblock %}
-{% block page_actions %}<a href="/spoc/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Console</a>
-<button type="button" class="btn btn-gold " data-h-click="spoc/schedule_optimizer:1">
-                        <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Recalculate Clash Optimizer
-                    </button>{% endblock %}
+{% block page_sub %}{{ event.title }}{% if event.date %} · {{ event.date }}{% endif %} · rooms and students needed in two places at once{% endblock %}
+{% block page_actions %}<a href="/spoc/agenda/{{ event.id }}" class="btn btn-primary"><i class="fas fa-pen" aria-hidden="true"></i> Change the schedule</a>
+<a href="/spoc/dashboard#event-{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Console</a>{% endblock %}
 {% block extra_css %}
 <style>
-/* Schedule optimizer (UPG-63) */
-.glass-panel { background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-xs); }
-.metric-card, .kpi-card { padding: 20px; text-align: center; }
-.metric-val, .kpi-val { font-size: 1.8rem; font-weight: 800; font-family: var(--font-heading); color: var(--text-strong); font-variant-numeric: tabular-nums; }
-.uppercase { text-transform: uppercase; letter-spacing: .05em; }
-.opt-container { max-width: 1200px; }
-.kpi-row { margin-bottom: var(--section-gap); }
-.timeline-wrapper { position: relative; padding-left: 28px; border-left: 2px solid var(--border); margin-top: 20px; }
-.timeline-wrapper .timeline-item { position: relative; margin-bottom: 24px; }
-.timeline-wrapper .timeline-item::before { content: ''; position: absolute; left: -36px; top: 4px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface-card); border: 3px solid var(--warning); box-shadow: none; }
-.timeline-wrapper .timeline-item.resolved::before { border-color: var(--success); }
-.time-badge { font-size: var(--fs-xs); font-weight: 700; color: var(--warning-text); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; display: block; }
-.resolved .time-badge { color: var(--success-text); }
-.timeline-card { padding: 16px; background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.tt-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: var(--section-gap); max-width: 920px; }
+.tt-kpi { padding: 16px 20px; }
+.tt-kpi strong { display: block; font-size: 1.7rem; line-height: 1.2; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.tt-item { border-top: 1px solid var(--border); padding: 14px 20px; display: flex; gap: 16px; }
+.tt-item:first-child { border-top: 0; }
+.tt-time { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 104px; }
+.tt-item--clash { background: var(--warning-soft, #fffbeb); }
+@media (max-width: 575px) { .tt-item { flex-direction: column; gap: 4px; } }
 </style>
 {% endblock %}
 {% block content %}
+  <div class="tt-kpis">
+    <div class="card tt-kpi"><strong data-clashes>{{ plan.clashes }}</strong>{{ 'clash' if plan.clashes == 1 else 'clashes' }} in the schedule</div>
+    <div class="card tt-kpi"><strong data-clear>{{ plan.no_clash }} of {{ plan['items']|length }}</strong>schedule items with no clash</div>
+    <div class="card tt-kpi"><strong data-students>{{ plan.students }} of {{ plan.registered }}</strong>registered people also in another event then</div>
+  </div>
 
-    
-
-    <div class="opt-container">
-        <!-- Header -->
-
-        <!-- KPIs -->
-        <div class="row g-4 kpi-row">
-            <div class="col-sm-4">
-                <div class="glass-panel kpi-card">
-                    <span class="text-muted small fw-bold">SCHEDULE CONFLICTS</span>
-                    <div class="kpi-val text-danger mt-1" id="clash-counter">{{ clashes }} Students</div>
-                </div>
-            </div>
-            <div class="col-sm-4">
-                <div class="glass-panel kpi-card">
-                    <span class="text-muted small fw-bold">RESOLVED BY OPTIMIZER</span>
-                    <div class="kpi-val text-success mt-1" id="resolved-counter">{{ clashes - 1 }} Students</div>
-                </div>
-            </div>
-            <div class="col-sm-4">
-                <div class="glass-panel kpi-card">
-                    <span class="text-muted small fw-bold">CLASH-FREE RATIO</span>
-                    <div class="kpi-val text-primary mt-1" id="ratio-counter">{{ ratio }}%</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="row g-4">
-            <!-- Timeline Optimizer Display -->
-            <div class="col-md-7">
-                <div class="glass-panel p-4">
-                    <h5 class="fw-bold text-strong mb-3"><i class="fas fa-calendar-days text-primary me-2"></i>Optimized Agenda Timeline</h5>
-                    
-                    <div class="timeline-wrapper" id="timeline-box">
-                        {% for t in timeline %}
-                        <div class="timeline-item {% if t.conflict != 'None' %}resolved{% endif %}">
-                            <span class="time-badge">{{ t.time }}</span>
-                            <div class="timeline-card">
-                                <h6 class="fw-bold text-strong mb-1">{{ t.activity }}</h6>
-                                <p class="text-muted small mb-2"><i class="fas fa-location-dot me-1 text-primary"></i> {{ t.room }}</p>
-                                
-                                {% if t.conflict == 'None' %}
-                                    <span class="badge bg-light text-muted border font-monospace" style="font-size: 10px;">
-                                        No clashes detected
-                                    </span>
-                                {% else %}
-                                    <span class="badge bg-success bg-opacity-25 text-success border border-success font-monospace" style="font-size: 10px;">
-                                        <i class="fas fa-circle-check me-1"></i> {{ t.conflict }}
-                                    </span>
-                                {% endif %}
-                            </div>
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
-            </div>
-
-            <!-- Optimizer Settings Panel -->
-            <div class="col-md-5">
-                <div class="glass-panel p-4">
-                    <h5 class="fw-bold text-strong mb-3"><i class="fas fa-sliders text-primary me-2"></i>Optimizer Rules</h5>
-                    <p class="text-muted small mb-4">Select constraints to include in schedule overlap calculation.</p>
-
-                    <div class="mb-3 form-check form-switch">
-                        <input class="form-check-input" type="checkbox" role="switch" id="opt-rooms" checked>
-                        <label class="form-check-label small fw-bold" for="opt-rooms">Detect Room/Venue Double-Booking</label>
-                        <p class="text-muted" style="font-size: 11px;">Prevents multiple presentations/events inside the same zone at the same time.</p>
-                    </div>
-
-                    <div class="mb-3 form-check form-switch">
-                        <input class="form-check-input" type="checkbox" role="switch" id="opt-participants" checked>
-                        <label class="form-check-label small fw-bold" for="opt-participants">Calculate Student Cross-Registration Overlaps</label>
-                        <p class="text-muted" style="font-size: 11px;">Prevents participants who registered to multiple events from having clashing schedules.</p>
-                    </div>
-
-                    <div class="mb-4 form-check form-switch">
-                        <input class="form-check-input" type="checkbox" role="switch" id="opt-judges" checked>
-                        <label class="form-check-label small fw-bold" for="opt-judges">Prevent Judge Panel Overlaps</label>
-                        <p class="text-muted" style="font-size: 11px;">Ensures allocated judges are not booked for simultaneous tracks.</p>
-                    </div>
-
-                    <div class="alert alert-info bg-primary bg-opacity-10 border border-primary rounded-4 p-3 small">
-                        <i class="fas fa-circle-info text-primary me-2 fs-5"></i>
-                        Applying the optimization matrix shifts clashing events to vacant slot segments automatically, then alerts affected students via email blasts.
-                    </div>
-                </div>
-            </div>
-        </div>
+  <div class="card mb-4" style="max-width:920px;">
+    <div class="card-header"><span><i class="fas fa-calendar-days" aria-hidden="true"></i> Optimized Agenda Timeline</span></div>
+    {% if not plan.one_day %}<p class="small text-subtle mb-0" style="padding:12px 20px 0;">This event runs for more than a day and the schedule has times, not days, so two items at one time may be on different days. No other times are suggested.</p>{% endif %}
+    {% for item in plan['items'] %}
+    <div class="tt-item{% if item.notes %} tt-item--clash{% endif %}" data-item="{{ item.id }}">
+      <div class="tt-time">{{ item.when }}</div>
+      <div>
+        <div class="fw-bold">{{ item.title }}</div>
+        <div class="small text-subtle">{% if item.room %}<i class="fas fa-door-open" aria-hidden="true"></i> {{ item.room }}{% else %}No room yet, so only its time can be checked{% endif %}</div>
+        {% for note in item.notes %}<div class="small mt-1"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> {{ note }}</div>{% endfor %}
+        {% if item.free %}<div class="small mt-1" data-free><i class="fas fa-circle-check" aria-hidden="true"></i> {{ item.room }} is free {{ item.free }}. <a href="/spoc/agenda/{{ event.id }}">Change the time</a></div>{% endif %}
+      </div>
     </div>
-
-    <!-- Optimization overlay -->
-    <div class="modal fade" id="optModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border text-strong rounded-4">
-                <div class="modal-body p-4 text-center">
-                    <div style="width:60px; height:60px; border-radius:50%; display:flex; align-items:center; justify-content:center; background: rgba(16,185,129,0.1); color:#10b981; border: 2px solid rgba(16,185,129,0.2); margin:0 auto 20px;" class="fs-3">
-                        <i class="fas fa-circle-check"></i>
-                    </div>
-                    <h6 class="fw-bold mb-2">Clashes Optimized!</h6>
-                    <p class="text-muted small mb-0">The AI algorithm has shifted agenda slots to eliminate 100% of detected student registration clashes. Update email notifications have been queued.</p>
-                </div>
-                <div class="modal-footer border-top bg-light bg-opacity-20">
-                    <button type="button" class="btn btn-success btn-sm px-3" data-bs-dismiss="modal">Apply & Sync</button>
-                </div>
-            </div>
-        </div>
+    {% else %}
+    <div style="padding:24px;" data-no-schedule>
+      <p class="mb-2"><strong>This event has no schedule yet.</strong></p>
+      <p class="text-subtle mb-0">Add its items, with a time and a room for each, in <a href="/spoc/agenda/{{ event.id }}">the schedule</a>. Clashes show here.</p>
     </div>
+    {% endfor %}
+  </div>
 
-    {% include "layouts/_bootstrap_js.html" %}
-    <script src="/static/js/pages/spoc__schedule_optimizer.js"></script>
-{% endblock %}
-{% block handler_scripts %}{{ super() }}<script src="/static/js/handlers/spoc__schedule_optimizer.js"></script>
+  <div class="card" style="max-width:920px;">
+    <div class="card-header"><span><i class="fas fa-user-group" aria-hidden="true"></i> Events that share your students</span></div>
+    {% for other in plan.events %}
+    <div class="tt-item" data-shared-event>
+      <div class="tt-time">{{ other.time or 'No time' }}</div>
+      <div><div class="fw-bold">{{ other.title }}</div>
+        <div class="small text-subtle">{{ other.day }} · {{ other.students }} {{ 'person is' if other.students == 1 else 'people are' }} registered for both</div></div>
+    </div>
+    {% else %}
+    <p class="text-subtle mb-0" style="padding:20px;">{% if plan.registered %}Nobody registered here is in another event at the same time.{% else %}Nobody is registered yet.{% endif %}</p>
+    {% endfor %}
+  </div>
 {% endblock %}

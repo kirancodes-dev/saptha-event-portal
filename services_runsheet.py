@@ -120,12 +120,12 @@ def check(agenda: List[dict], owners: Optional[Dict[str, dict]] = None, one_day:
     return problems, warnings
 
 
-def elsewhere(db, event_id: str, event: dict, agenda: List[dict]) -> List[dict]:
-    """Warnings for rooms another event uses at the same time on the same day
+def rooms_elsewhere(db, event_id: str, event: dict) -> List[dict]:
+    """What other events have on in their rooms on this event's day: their
+    schedule items and the events themselves, each with the event's `name`
     (single-day events only: the schedule has no days)."""
     day = str((event or {}).get('date') or '')[:10]
-    mine = [i for i in agenda if _room(i) and _span(i) and status_of(i) != 'cancelled']
-    if not day or not mine or multi_day(event):
+    if not day or multi_day(event):
         return []
     from services_event_types import is_listed
     out = []
@@ -140,17 +140,26 @@ def elsewhere(db, event_id: str, event: dict, agenda: List[dict]) -> List[dict]:
             theirs.append({'title': other.get('title', ''), 'time': other.get('time'), 'end': other.get('end_time'),
                            'room': other.get('room_name') or other.get('venue')})
         name = f"“{other.get('title', '')}”" if is_listed(other) else "another event that isn't published yet"
-        for a in mine:
-            for b in theirs:
-                sb = _span(b)
-                if sb and _room(a) == _room(b) and _overlap(_span(a), sb):
-                    out.append({'ids': [a['id']], 'message':
-                                f"{a['room']} is also used by {name} at {_when(b)}, while {_name(a)} ({_when(a)}) is there."})
-                    break
+        out += [dict(i, name=name, event=str(doc.id)) for i in theirs]
     return out
 
 
-# ── Owners and staff notes ──────────────────────────────────────────────────
+def elsewhere(db, event_id: str, event: dict, agenda: List[dict]) -> List[dict]:
+    """Warnings for rooms another event uses at the same time on the same day:
+    one for each item of this event and each other event."""
+    mine = [i for i in agenda if _room(i) and _span(i) and status_of(i) != 'cancelled']
+    if not mine:
+        return []
+    out, told = [], set()
+    for b in rooms_elsewhere(db, event_id, event):
+        for a in mine:
+            sb = _span(b)
+            if (a['id'], b['event']) not in told and sb and _room(a) == _room(b) and _overlap(_span(a), sb):
+                told.add((a['id'], b['event']))
+                out.append({'ids': [a['id']], 'message':
+                            f"{a['room']} is also used by {b['name']} at {_when(b)}, while {_name(a)} ({_when(a)}) is there."})
+    return out
+
 
 def staff_fields(db, event_id: str) -> Dict[str, dict]:
     """`{item id: {'owner', 'note'}}`: for the event's staff only."""

@@ -8434,3 +8434,15 @@ the tests. Commit messages before that date on `claude/portal-refresh` still say
 - **Effort:** S · **Depends on:** none · **Risk:** low.
 - **Acceptance criteria:**
   1. ✅ Browser test: on a first visit straight to an event, the tab the SPOC opens stays open; on the list the tour starts and its event steps point into the event it opened. `tests/test_spoc_tour_browser.py` (3 tests; two of them fail on the old script).
+
+#### UPG-629 — The timetable page shows invented clashes
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on `ec0bc4e` [T]
+- **Problem:** `/spoc/schedule/optimize/<id>` (`routes_spoc.py`, `schedule_optimize`) shows 18 clashes, 17 resolved and 94.4% whatever the event, invents a schedule for an event without one, writes "Resolved 12 participant clashes" on its third item, and asks an AI for figures it can't know. "Recalculate" only changes the numbers on screen to 0 and 100% and says mails were queued. Nothing is checked, changed or sent. UPG-65 missed this page.
+- **What to build:** a real check: rooms needed twice (the run sheet's own check), rooms another event uses, and students of this event who are also registered for another event at the same time. For an item whose room is taken, the next free time of the same length. A link to change the schedule. No figure that isn't counted.
+- **What was built:** `services_timetable.py:86` on top of the run sheet's checks (`services_runsheet.py:123`); `services_timetable.py:53` compares registrations with every live event on at the same time; `services_timetable.py:77` finds the next free time between 8 am and 9 pm. The page changes nothing and links to the schedule. The two scripts that faked a result are gone, and so is the AI call.
+- **Effort:** M · **Depends on:** none · **Risk:** low: it only reads.
+- **Acceptance criteria:**
+  1. ✅ Test: an event with no schedule shows none and links to where one is made; no invented figure or item is on the page. `tests/test_timetable_clashes.py::test_an_event_without_a_schedule_shows_none_and_nothing_invented`.
+  2. ✅ Test: two items in one room at one time, and a room another event uses, are shown with a time that is free; taking that time clears the clash. `::test_a_room_needed_twice_is_shown_with_a_time_that_is_free_and_taking_it_clears_the_clash`, `::test_a_room_another_event_uses_is_shown_and_the_free_time_keeps_clear_of_it`.
+  3. ✅ Test: students registered for two events at the same time are counted once each, and one at another time isn't. `::test_students_in_two_events_at_once_are_counted_once`.

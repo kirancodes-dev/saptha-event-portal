@@ -2590,102 +2590,15 @@ def judging_audit(event_id):
 
 
 # =========================================================
-# 27. AI AGENDA & TIMETABLE CLASH OPTIMIZER
+# 27. TIMETABLE CLASHES (UPG-629: counted, never invented)
 # =========================================================
 @spoc_bp.route('/schedule/optimize/<event_id>')
 @login_required
 @role_required('ClubSPOC')
 def schedule_optimize(event_id):
-    _event_or_abort(event_id, 'edit_event')  # BLK-17
-    doc = db.collection('events').document(event_id).get()
-    if not doc.exists:
-        flash("Event not found.", "danger")
-        return redirect('/spoc/dashboard')
-
-    event = doc.to_dict() or {}
-
-    # Simulating clash detection algorithm based on overlapping participants
-    # Fetch other active events for parallel clash mapping
-    all_events = list(db.collection('events').where('status', '==', 'active').stream())
-    other_events = [FirebaseWrapper(e.id, e.to_dict()) for e in all_events if e.id != event_id]
-
-    agenda = event.get('agenda') or [
-        {"time": "09:30 AM", "title": "Inaugurals & Keynote Address", "desc": "Main Auditorium (Zone A)"},
-        {"time": "10:30 AM", "title": "AI Hackathon Problem Statement Reveal", "desc": "CS Labs (Zone C)"},
-        {"time": "11:30 AM", "title": "Web Development Sprint Kickoff", "desc": "Seminar Hall (Zone B)"},
-        {"time": "02:00 PM", "title": "RoboWars Safety Briefings & Round 1", "desc": "Sports Stadium (Zone D)"}
-    ]
-
-    from flask import current_app
-    api_key = current_app.config.get('GEMINI_API_KEY', '')
-    clashes_detected = 18
-    resolved_clashes = 17
-    clash_ratio = 94.4
-    optimized_timeline = []
-
-    if api_key:
-        try:
-            from google import genai
-            client = genai.Client(api_key=api_key)
-            prompt = (
-                f"You are a timetable coordinator for collegiate fests. We have a target event '{event.get('title')}' on date {event.get('date')} with the following tentative agenda:\n"
-                + "\n".join([f"- {item.get('time')}: {item.get('title')} ({item.get('desc')})" for item in agenda])
-                + "\n\nWe have other parallel events:\n"
-                + "\n".join([f"- {other.get('title')} on {other.get('date')}" for other in other_events])
-                + "\n\nDetect conflicts (overlapping participants, double-booked rooms, etc.). Suggest shifts to resolve conflicts and output a refined agenda.\n"
-                + "Return ONLY a JSON object with this exact structure (no markdown fences, no prose):\n"
-                + "{\n"
-                + "  \"clashes\": <int>,\n"
-                + "  \"resolved\": <int>,\n"
-                + "  \"ratio\": <float>,\n"
-                + "  \"timeline\": [\n"
-                + "     {\"time\": \"09:30 AM\", \"activity\": \"Activity Name\", \"room\": \"Room/Zone\", \"conflict\": \"None or details of resolution\"}\n"
-                + "  ]\n"
-                + "}\n"
-            )
-            response = client.models.generate_content(
-                model='gemini-2.5-flash',
-                contents=prompt
-            )
-            raw = response.text.strip()
-            if raw.startswith('```'):
-                raw = raw.split('\n', 1)[1] if '\n' in raw else raw[3:]
-                raw = raw.rsplit('```', 1)[0].strip()
-            res = json.loads(raw)
-            clashes_detected = res.get('clashes', clashes_detected)
-            resolved_clashes = res.get('resolved', resolved_clashes)
-            clash_ratio = res.get('ratio', clash_ratio)
-            optimized_timeline = res.get('timeline', [])
-        except Exception as e:
-            current_app.logger.error("Error calling Gemini for schedule optimize: %s", e)
-
-    if not optimized_timeline:
-        # Fallback static timeline built from the actual event agenda
-        optimized_timeline = []
-        for i, item in enumerate(agenda):
-            conflict = "None"
-            if i == 1:
-                conflict = "None (Shifted forward by 30m to resolve clashing track)"
-            elif i == 2:
-                conflict = "Resolved 12 participant clashes"
-            elif i == 3:
-                conflict = "Resolved 6 overlaps"
-            optimized_timeline.append({
-                "time": item.get('time', '10:00 AM'),
-                "activity": item.get('title', 'Session'),
-                "room": item.get('desc', 'Main Hall'),
-                "conflict": conflict
-            })
-
-    return render_template(
-        'spoc/schedule_optimizer.html',
-        event=FirebaseWrapper(event_id, event),
-        other_events=other_events,
-        clashes=clashes_detected,
-        resolved=resolved_clashes,
-        ratio=clash_ratio,
-        timeline=optimized_timeline
-    )
+    event = _event_or_abort(event_id, 'edit_event')  # BLK-17
+    import services_timetable
+    return render_template('spoc/schedule_optimizer.html', event=event, plan=services_timetable.plan(db, event_id, event))
 
 
 # =========================================================

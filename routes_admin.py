@@ -27,6 +27,7 @@ class DynamicDBProxy:
 db = DynamicDBProxy()
 from utils import login_required, role_required, log_action
 from services_accounts import create_unverified_account, send_set_password_link
+from services_roles import ASSIGNABLE_ROLES, current_name
 
 admin_bp    = Blueprint('admin', __name__, url_prefix='/admin')
 logger      = logging.getLogger(__name__)
@@ -1140,10 +1141,14 @@ def create_org_unit():
     return redirect('/admin/org_units')
 
 
-# Older names of the five roles an admin can give (ASSIGNABLE_ROLES, UPG-618):
-# the same role with the same permissions, stored under the name in use now
-OLD_ROLE_NAMES = {'Admin': 'SuperAdmin', 'UniversityAdmin': 'SuperAdmin', 'SPOC': 'ClubSPOC', 'UnitAdmin': 'ClubSPOC',
-                  'Coordinator': 'EventCoordinator', 'Participant': 'Student'}
+@admin_bp.route('/roles')
+@login_required
+@role_required(SUPER_ROLES)
+def who_can_do_what():
+    """The five roles and what each may do; accounts still on an older role (UPG-618)."""
+    import services_roles
+    roles, older = services_roles.guide(db)
+    return render_template('admin/roles.html', roles=roles, older=older, current_page='users')
 
 
 @admin_bp.route('/roles/assign', methods=['POST'])
@@ -1159,7 +1164,7 @@ def assign_role():
         if not user_id or not role:
             flash("User email and role are required.", "warning")
             return redirect('/admin/org_units')
-        role = OLD_ROLE_NAMES.get(role, role)
+        role = current_name(role)   # an older name of one of the five
         if role not in dict(ASSIGNABLE_ROLES):   # QA Q-39: any text was taken as a role
             flash(f"'{role}' isn't a role here. Pick one from the list.", "warning")
             return redirect('/admin/org_units')
@@ -1537,10 +1542,6 @@ def delete_room(room_id):
 # system itself. Access was never the gap (role_required and can() let a
 # Super Admin through everywhere); these pages make it usable.
 # =========================================================
-# The five roles the portal needs (UPG-618). An account with an older role keeps
-# it until an admin changes it; volunteers are added to an event by its SPOC.
-ASSIGNABLE_ROLES = [('Student', 'Student / participant'), ('EventCoordinator', 'Event coordinator'),
-                    ('ClubSPOC', 'Club SPOC'), ('Judge', 'Judge'), ('SuperAdmin', 'Super Admin')]
 SPOC_CATEGORIES = ('Technical', 'Cultural', 'Sports', 'Management', 'All')
 EVENT_STATUSES = ('draft', 'pending_approval', 'published', 'registration_open', 'registration_closed',
                   'in_progress', 'evaluation', 'active', 'completed', 'certified', 'cancelled', 'archived')

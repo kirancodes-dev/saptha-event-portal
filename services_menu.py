@@ -149,6 +149,7 @@ def _admin():
         ]},
         {'title': 'Campus', 'items': [
             _i('/admin/users', 'fa-users', 'Users', 'Accounts, roles and invites'),
+            _i('/admin/roles', 'fa-user-lock', 'Who can do what', 'The five roles and what each one opens'),
             _i('/admin/org_units', 'fa-sitemap', 'Units and roles', 'Departments, clubs and who runs them'),
             _i('/admin/approval_chain', 'fa-list-ol', 'Approval steps', 'Who approves events, in what order'),
             _i('/admin/event_templates', 'fa-bookmark', 'Event templates', 'Ready-made set-ups every SPOC can start from'),

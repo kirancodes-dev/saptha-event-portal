@@ -7,6 +7,7 @@ from models import db
 
 from utils import log_action, ROLE_REDIRECTS, validate_password_strength
 import services_login_throttle as throttle
+from services_roles import LOGIN_MENU_ROLES
 import utils_email
 from utils_email import send_password_reset_email
 
@@ -128,6 +129,10 @@ def login():
                 return redirect('/login')
 
             db_role = _login_role(user.get('role', 'Participant'))
+            # An older role isn't on the menu (UPG-618): whichever role such an
+            # account picks, it gets its own, and only with the right password
+            if db_role and db_role not in LOGIN_MENU_ROLES:
+                role = db_role
 
             # Password verification — hashed only.
             stored_pw = user.get('password') or user.get('password_hash') or ''

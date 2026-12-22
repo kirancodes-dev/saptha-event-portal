@@ -1,0 +1,55 @@
+{% extends "base_classic.html" %}
+{#- Who can do what (UPG-618): the five roles, read from the table the portal
+    itself decides by, and the accounts still on an older role. -#}
+{% set app_active = 'users' %}
+{% block title %}Who can do what | Admin{% endblock %}
+{% block page_title %}Who can do what{% endblock %}
+{% block page_sub %}The five roles you can give, and what each one opens. Volunteers are added to an event by its SPOC.{% endblock %}
+{% block extra_css %}
+<style>
+.rl-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.rl-card { display: flex; flex-direction: column; gap: 8px; }
+.rl-name { font-size: 1.05rem; font-weight: 700; margin: 0; color: var(--text-strong); display: flex; align-items: center; gap: 8px; }
+.rl-name i { color: var(--brand-gold-600); }
+.rl-facts { margin: 0; font-size: var(--fs-sm); }
+.rl-facts dt { font-weight: 600; color: var(--text-strong); }
+.rl-facts dd { margin: 0 0 6px; color: var(--text-muted); }
+.rl-can { margin: 0; padding-left: 1.1rem; font-size: var(--fs-sm); }
+.rl-foot { margin-top: auto; font-size: var(--fs-sm); }
+.rl-old li { padding: 10px 0; border-top: 1px solid var(--divider); display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: space-between; align-items: center; }
+.rl-old li > div { min-width: 0; overflow-wrap: anywhere; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="rl-grid">
+  {% for r in roles %}
+  <section class="panel rl-card" data-role="{{ r.role }}" aria-labelledby="rl-{{ loop.index }}">
+    <h2 class="rl-name" id="rl-{{ loop.index }}"><i class="fas {{ r.icon }}" aria-hidden="true"></i> {{ r.name }}</h2>
+    <p class="mb-0">{{ r.purpose }}</p>
+    <dl class="rl-facts">
+      <dt>Works on</dt><dd>{{ r.where }}</dd>
+      <dt>How someone gets it</dt><dd>{{ r.how }}</dd>
+    </dl>
+    <ul class="rl-can" aria-label="What a {{ r.name | lower }} can do">
+      {% for line in r.can %}<li>{{ line }}</li>{% endfor %}
+    </ul>
+    <p class="rl-foot mb-0"><a href="/admin/users?role={{ r.role }}">{{ r.count }} account{{ '' if r.count == 1 else 's' }}</a></p>
+  </section>
+  {% endfor %}
+</div>
+
+{% if older %}
+<section class="panel mt-4" aria-labelledby="rl-older">
+  <h2 class="h5" id="rl-older">Accounts on an older role</h2>
+  <p class="text-muted">These roles are no longer given. The accounts work as before: at sign-in they can pick any role on the list and still get their own. Open one to move it to one of the five.</p>
+  <ul class="rl-old list-unstyled mb-0">
+    {% for a in older %}
+    <li>
+      <div><strong>{{ a.name }}</strong> <span class="text-muted small">{{ a.email }}</span><br><span class="small">{{ a.role }}: {{ a.does }}{% if not a.active %} Deactivated.{% endif %}</span></div>
+      <a class="btn btn-sm btn-outline-primary" href="/admin/users/{{ a.email }}" aria-label="Open {{ a.name }}">Open</a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

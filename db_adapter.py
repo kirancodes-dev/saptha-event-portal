@@ -344,6 +344,27 @@ def to_uuid(doc_id):
         return uuid.uuid5(uuid.NAMESPACE_DNS, str(doc_id))
 
 
+def member_row_id(reg_id, place):
+    """The ID of a registration's member row, made from their place in the list."""
+    return uuid.uuid5(uuid.NAMESPACE_DNS, f"{to_uuid(reg_id)}_member_{place}")
+
+
+def members_in_order(rows, reg_id, name=None):
+    """Member rows in the order they were saved (UPG-623). PostgreSQL returns
+    them as they lie on disk, and attendance is marked by place in the list.
+    `name` is the ID the caller used: rows saved before this were numbered from
+    it. Rows with any other ID (imports) come last, as they are."""
+    rows = list(rows)
+    if len(rows) < 2:
+        return rows
+    span = range(len(rows) + 4)        # a place can be left out, a row can be gone
+    places = {member_row_id(reg_id, i): i for i in span}
+    if name and str(name) != str(reg_id):
+        for i in span:
+            places.setdefault(uuid.uuid5(uuid.NAMESPACE_DNS, f"{name}_member_{i}"), i)
+    return sorted(rows, key=lambda m: places.get(m.id, len(places)))
+
+
 import decimal
 
 class CustomJSONEncoder(json.JSONEncoder):
@@ -1025,7 +1046,7 @@ class SQLDocumentReference:
             # keys like role or per-member attendance survive; older rows fall
             # back to the columns.
             m_list = []
-            for m in record.members:
+            for m in members_in_order(record.members, record.id, self.id):
                 stored = _load_shadow(m)
                 m_list.append(stored or {
                     'name': m.name,
@@ -1529,7 +1550,7 @@ class SQLDocumentReference:
                 for idx, m in enumerate(data['members']):
                     if isinstance(m, dict):
                         member = TeamMember(
-                            id=uuid.uuid5(uuid.NAMESPACE_DNS, f"{self.id}_member_{idx}"),
+                            id=member_row_id(reg_id, idx),
                             registration_id=reg_id,
                             name=safe_str(m.get('name', 'Unknown')),
                             email=safe_str(m.get('email', '')),

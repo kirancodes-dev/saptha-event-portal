@@ -71,9 +71,8 @@ def _add_member(reg_id, member, team_max):
         return 'added'
 
     import json
-    import uuid
     from sqlalchemy.orm import Session
-    from db_adapter import to_uuid
+    from db_adapter import member_row_id, to_uuid
     from db_pg import get_engine
     from models_pg import Registration, TeamMember
     with Session(get_engine()) as s, s.begin():
@@ -86,7 +85,10 @@ def _add_member(reg_id, member, team_max):
             return 'already'
         if len(rows) >= team_max:
             return 'full'
-        s.add(TeamMember(id=uuid.uuid4(), registration_id=reg.id, name=member.get('name') or 'Unknown',
+        used, place = {r.id for r in rows}, len(rows)
+        while member_row_id(reg.id, place) in used:    # they join at the end of the list (UPG-623)
+            place += 1
+        s.add(TeamMember(id=member_row_id(reg.id, place), registration_id=reg.id, name=member.get('name') or 'Unknown',
                          email=member.get('email', ''), phone=member.get('phone', ''),
                          usn=member.get('usn', ''), extra_json=json.dumps(member)))
         count = len(rows) + 1

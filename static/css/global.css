@@ -951,6 +951,8 @@ button:disabled, .btn:disabled, .btn.disabled {
 }
 .form-control-sm, .form-select-sm { min-height: var(--control-h-sm); font-size: var(--fs-sm); padding: 0.3rem 0.6rem; }
 .form-control-lg, .form-select-lg { min-height: var(--control-h-lg); }
+/* Room for a drop-down's own arrow, which the padding above would write over (UPG-650) */
+.form-select:not([multiple]) { padding-right: 2.25rem; }
 .form-control:hover, .form-select:hover { border-color: var(--text-subtle); }
 .form-control:focus, .form-select:focus, .form-input-v8:focus {
     background-color: var(--surface-card);

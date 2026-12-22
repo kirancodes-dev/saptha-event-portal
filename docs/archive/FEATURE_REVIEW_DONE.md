@@ -8731,7 +8731,7 @@ the tests. Commit messages before that date on `claude/portal-refresh` still say
 - **Last verified:** 2026-12-22, on `1577f56` [T, SQLite and PostgreSQL 17]
 - **Problem:** `templates/hackathon/manage.html:49`: "Portal only: registration, password and the final result" is wider than its box, so the end is hidden under the arrow.
 - **What to build:** the box is as wide as its longest choice.
-- **What was built:** the box is as wide as its choice and never wider than the page (`templates/hackathon/manage.html:47`).
+- **What was built:** the shared padding of every box had written over the space a drop-down keeps for its arrow, so any long choice ran under it. Every drop-down on the portal has that space again (`static/css/global.css:954`); this one is never wider than the page (`templates/hackathon/manage.html:47`). (Corrected the same day, on `360365b`: the first fix and its test didn't count the arrow, and a picture showed the text still under it.)
 - **Effort:** S · **Depends on:** none · **Risk:** low.
 - **Acceptance criteria:**
   1. ✅ Browser test: at 1440px the chosen text fits its box; at 390px the box stays inside the page. (`tests/test_live_board_fits.py:78`)

@@ -92,11 +92,12 @@ def test_the_hackathons_email_choice_is_readable(scored):
                 page.goto(f"{server.url}/spoc/hackathon/{scored['id']}", wait_until='load')
                 box = page.evaluate("""() => { const s = document.getElementById('emailMode'), c = getComputedStyle(s), r = s.getBoundingClientRect();
                     const pen = document.createElement('canvas').getContext('2d'); pen.font = c.font;
+                    const arrow = parseFloat(c.backgroundPositionX.match(/([\\d.]+)px/)[1]) + parseFloat(c.backgroundSize);
                     return {text: pen.measureText(s.selectedOptions[0].text).width,
-                            room: r.width - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), right: r.right}}""")
+                            room: r.width - parseFloat(c.paddingLeft) - Math.max(arrow, parseFloat(c.paddingRight)), arrow, right: r.right}}""")
                 assert box['right'] <= width
                 if width == 1440:
-                    assert box['text'] <= box['room'], box
+                    assert box['arrow'] >= 20 and box['text'] <= box['room'], box      # the arrow's own place
     finally:
         browser.close()
         play.stop()

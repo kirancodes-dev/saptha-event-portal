@@ -4,6 +4,7 @@ there are projects on it. The event's staff see them all with their marks; a
 team sees its own, and everybody's once the results are out, never the marks.
 """
 import datetime
+import re
 import uuid
 
 import pytest
@@ -51,6 +52,10 @@ def test_staff_see_every_project_with_its_marks_and_a_link(board):
     for sub in board['subs'].values():
         assert f'/hackathon/project/{sub}' in html
     assert 'aria-label="Stage of Smart Campus"' in html
+    # the stage list keeps the room its arrow needs, and each heading can be read on its background
+    stages = re.findall(r'<select[^>]*class="([^"]*)"', html)
+    assert len(stages) == 2 and not any(re.search(r'\b(px|pe|p)-\d', c) for c in stages)
+    assert not re.search(r'card-header bg-(primary|success)', html)
 
 
 def test_a_team_sees_its_own_project_until_the_results_are_out(board):

@@ -241,6 +241,8 @@ def dashboard():
             data['open_hall_mode'] = data.get('open_hall_mode', False)
             my_events.append(data)
 
+    # where somebody is waiting for this judge's marks comes first, then by date (UPG-666)
+    my_events.sort(key=lambda e: (e['teams_scored'] >= e['teams_total'], str(e.get('date') or '9999')))
     return render_template('judge/dashboard.html',
                             events=my_events,
                             user_name=session.get('name'))

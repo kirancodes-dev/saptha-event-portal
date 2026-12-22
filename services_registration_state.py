@@ -298,6 +298,12 @@ def entrant(reg, fallback: str = 'Participant') -> str:
     return own_team(reg.get('team_name')) or str(reg.get('lead_name') or '').strip() or fallback
 
 
+def entry_word(event) -> str:
+    """What an event's entries are called: 'participant' on an event people
+    enter alone, else 'team' (UPG-666)."""
+    return 'participant' if (event or {}).get('is_team_event') is False else 'team'
+
+
 def team_label(name) -> str:
     """'Phoenix' is 'Team Phoenix'; a name that already says it ('Team Phoenix',
     'TEAM X', 'team-alpha') stays as it is (UPG-377). Someone who came alone is

@@ -3,8 +3,8 @@
 {#- On the app layout and portal design system (UPG-63). -#}
 {% set app_active = 'dashboard' %}
 {% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
-{% block title %}Score teams — {{ event.title }}{% endblock %}
-{% block page_title %}Score teams{% endblock %}
+{% block title %}Score {{ event | entry_word }}s — {{ event.title }}{% endblock %}
+{% block page_title %}Score {{ event | entry_word }}s{% endblock %}
 {% block page_sub %}{{ event.title }} · Round {{ event.active_round or 1 }}{% if open_hall %} <span class="se-badge se-badge--gold ms-1"><i class="fas fa-door-open" aria-hidden="true"></i> Open hall mode</span>{% endif %}{% endblock %}
 {% block page_actions %}<a href="/judge/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Judge panel</a>{% endblock %}
 {% block extra_css %}
@@ -37,6 +37,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 </style>
 {% endblock %}
 {% block content %}
+{% set word = event | entry_word %}
 <div class="content">
   
 
@@ -45,7 +46,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
     <div class="col-12 col-xl-8">
       <div class="d-flex align-items-center justify-content-between mb-3">
         <div>
-          <h2 class="h5 m-0">Teams</h2>
+          <h2 class="h5 m-0">{{ word | capitalize }}s</h2>
           {% if submission_round and not submission_round.open %}<div class="small text-muted" data-judge-submission-round>Score each team's submission. Open it with "View submission".</div>{% endif %}
         </div>
         <span class="se-badge se-badge--neutral">
@@ -55,14 +56,14 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 
       {% if teams %}
       {#- Find a team by its name, code or lead (UPG-309) -#}
-      <input type="search" id="teamSearch" class="form-control mb-3" placeholder="Find a team by name or team code" aria-label="Find a team by name or team code" autocomplete="off" data-team-search>
-      <p class="text-muted small d-none" id="teamSearchNone" data-team-search-none>No team matches.</p>
+      <input type="search" id="teamSearch" class="form-control mb-3" placeholder="Find a {{ word }} by name or {{ word if word == 'team' else 'entry' }} code" aria-label="Find a {{ word }} by name or {{ word if word == 'team' else 'entry' }} code" autocomplete="off" data-team-search>
+      <p class="text-muted small d-none" id="teamSearchNone" data-team-search-none>No {{ word }} matches.</p>
       <div class="d-flex flex-column gap-3" id="teamsList">
         {% for team in teams %}
         <div class="team-card {{ 'scored' if team.my_score else 'unscored' }}" id="card-{{ team.id }}" data-team-find="{{ ((team.team_name or '') ~ ' ' ~ (team.team_code or '') ~ ' ' ~ (team.lead_name or '')) | lower }}">
           <div class="d-flex align-items-start justify-content-between gap-3">
             <div class="flex-grow-1">
-              <div class="team-name">{{ team.team_name }}</div>{% if team.team_code %}<div class="small text-muted">Team code <code data-team-code>{{ team.team_code }}</code></div>{% endif %}
+              <div class="team-name">{{ team.team_name }}</div>{% if team.team_code %}<div class="small text-muted">{{ 'Team' if word == 'team' else 'Entry' }} code <code data-team-code>{{ team.team_code }}</code></div>{% endif %}
               {% if team.lead_name != team.team_name %}<div class="lead-name">{{ team.lead_name }}</div>{% endif %}
               <div class="room-tag mt-1">
                 <i class="fas fa-door-open me-1"></i>{{ team.assigned_room or 'No room' }}
@@ -101,17 +102,17 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
         {% if submission_round and submission_round.open %}
         <h5 class="fw-bold text-secondary mb-2">Submissions are still open</h5>
         <p class="text-muted mb-0" style="font-size:14px;">
-          You score this round's submissions. Every team that submitted appears here after the submission deadline.
+          You score this round's submissions. Every {{ word }} that submitted appears here after the submission deadline.
         </p>
         {% elif submission_round %}
         <h5 class="fw-bold text-secondary mb-2">No submissions to score</h5>
         <p class="text-muted mb-0" style="font-size:14px;">
-          No team still in this round submitted its work{% if not open_hall %}, or the teams that did are assigned to other judges{% endif %}.
+          No {{ word }} still in this round submitted {{ 'its' if word == 'team' else 'their' }} work{% if not open_hall %}, or the {{ word }}s that did are assigned to other judges{% endif %}.
         </p>
         {% else %}
-        <h5 class="fw-bold text-secondary mb-2">No Teams Assigned</h5>
+        <h5 class="fw-bold text-secondary mb-2">No {{ word }}s assigned yet</h5>
         <p class="text-muted mb-0" style="font-size:14px;">
-          Teams appear here once they check in and are assigned to you.
+          {{ word | capitalize }}s appear here once they check in and are assigned to you.
         </p>
         {% endif %}
       </div>
@@ -143,7 +144,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content" style="border-radius:16px;border:none;">
       <div class="modal-header" style="background:var(--brand-navy);border-radius:16px 16px 0 0;">
-        <h5 class="modal-title text-white" id="scoreModalTitle">Score Team</h5>
+        <h5 class="modal-title text-white" id="scoreModalTitle">Score {{ word }}</h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body p-4" id="scoreModalBody">
@@ -223,7 +224,7 @@ function openScoreModal(regId) {
       <label style="font-size:12px;font-weight:700;color:var(--text-muted);
                     text-transform:uppercase;letter-spacing:.6px;">Remarks (optional)</label>
       <textarea class="form-control mt-1" id="remarksField" rows="2"
-                placeholder="Optional feedback for this team..."
+                placeholder="Optional feedback for this {{ word }}..."
                 style="border-radius:9px;font-size:13px;">${escapeHtml(existing.remarks || '')}</textarea>
     </div>
     <!-- Voice Dictation -->

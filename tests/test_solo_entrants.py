@@ -59,7 +59,9 @@ def solo(real_app):
                 'lead_email': lead, 'student_email': lead, 'lead_phone': '9812345670', 'status': 'confirmed',
                 'members': [{'role': 'Lead', 'name': name, 'email': lead}], 'attendance': 'Present',
                 'current_round': 1, 'assigned_judge_email': who['judge'], 'assigned_room': 'Hall A',
-                'scores': {who['judge']: {'raw_total': 90 - i, 'total': 90 - i}, who['judge2']: {'raw_total': 41, 'total': 41}},
+                # the first judge still has Chitra to mark
+                'scores': {**({who['judge']: {'raw_total': 90 - i, 'total': 90 - i}} if i < 2 else {}),
+                           who['judge2']: {'raw_total': 41, 'total': 41}},
                 'registered_at': f'2026-12-01T10:0{i}:00'}, **({'final_rank': i + 1, 'final_score': 90 - i} if over else {})))
             db.collection('project_submissions').document(str(uuid.uuid4())).set({
                 'event_id': event_id, 'registration_id': reg_id, 'team_name': 'Individual',
@@ -160,3 +162,31 @@ def test_a_judges_page_holds_no_phone_and_no_other_judges_marks(solo):
     assert 'Asha Rao' in html and '"raw_total": 90' in html          # their own mark, to change it
     for private in ('9812345670', solo['who']['judge2'], '"raw_total": 41'):
         assert private not in html, private
+
+
+# ── UPG-666 ─────────────────────────────────────────────────────────────────
+
+def test_the_judges_pages_speak_of_participants_on_a_solo_event_and_teams_on_a_team_event(solo):
+    event_id, _regs = solo['make']('coding', False)
+    events, judge = solo['db'].collection('events').document(event_id), solo['c']['judge']
+    page = judge.get(f'/judge/event/{event_id}').get_data(as_text=True)
+    assert 'Score participants' in page and '>Participants</h2>' in page and 'Find a participant by name' in page
+    assert 'Score teams' not in page and '>Teams</h2>' not in page
+    assert 'Score participants' in judge.get('/judge/dashboard').get_data(as_text=True)
+
+    events.update({'is_team_event': True})
+    page = judge.get(f'/judge/event/{event_id}').get_data(as_text=True)
+    assert 'Score teams' in page and '>Teams</h2>' in page and 'participant by name' not in page
+    assert 'Score teams' in judge.get('/judge/dashboard').get_data(as_text=True)
+
+
+def test_a_judges_dashboard_puts_the_events_with_somebody_waiting_first(solo):
+    quiet, _ = solo['make']('coding', False)
+    busy, _ = solo['make']('coding', False)
+    events = solo['db'].collection('events')
+    events.document(quiet).update({'title': 'Nobody here yet', 'date': '2026-01-05'})
+    events.document(busy).update({'title': 'One left to mark', 'date': '2026-01-09'})
+    for d in solo['db'].collection('registrations').where('event_id', '==', quiet).stream():
+        d.reference.update({'attendance': 'Pending'})
+    page = solo['c']['judge'].get('/judge/dashboard').get_data(as_text=True)
+    assert 0 < page.index('One left to mark') < page.index('Nobody here yet')

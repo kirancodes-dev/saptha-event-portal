@@ -328,6 +328,7 @@ app.jinja_env.filters['prize'] = registration_state.prize_text   # UPG-367
 app.jinja_env.filters['team'] = registration_state.team_label   # UPG-377
 app.jinja_env.filters['own_team'] = registration_state.own_team   # UPG-303
 app.jinja_env.filters['entrant'] = registration_state.entrant     # UPG-662
+app.jinja_env.filters['entry_word'] = registration_state.entry_word   # UPG-666
 import services_payment_state as _payment_state                 # noqa: E402
 app.jinja_env.filters['payment'] = _payment_state.label       # UPG-642
 app.jinja_env.tests['paid'] = _payment_state.is_paid

@@ -25,7 +25,7 @@
     {% if staff and session.get('role') in ['ClubSPOC', 'Admin', 'SuperAdmin'] %}
     <div class="mt-2 pt-2 border-top d-flex justify-content-between align-items-center">
         <span class="small text-muted">Move Stage:</span>
-        <select aria-label="Stage of {{ p.project_title }}" class="form-select form-select-sm py-0 px-2 w-auto" 
+        <select aria-label="Stage of {{ p.project_title }}" class="form-select form-select-sm py-0 ps-2 w-auto"
                 data-h-change="hackathon/kanban_pipeline:1" data-h-a0="{{ p.id }}">
             <option value="Ideation" {{ 'selected' if p.milestone_stage == 'Ideation' }}>Ideation</option>
             <option value="Prototype" {{ 'selected' if p.milestone_stage == 'Prototype' }}>Prototype</option>
@@ -83,7 +83,7 @@
         <!-- PROTOTYPE STAGE -->
         <div class="col-lg-3 col-md-6">
             <div class="card h-100 shadow-sm">
-                <div class="card-header bg-warning bg-opacity-20 d-flex justify-content-between align-items-center">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center">
                     <span class="fw-bold text-warning"><i class="fas fa-cogs me-2"></i>2. Prototype</span>
                     <span class="badge bg-warning text-dark fw-bold">{{ pipeline.Prototype|length }}</span>
                 </div>
@@ -100,7 +100,7 @@
         <!-- FINALIST STAGE -->
         <div class="col-lg-3 col-md-6">
             <div class="card h-100 shadow-sm">
-                <div class="card-header bg-primary bg-opacity-20 d-flex justify-content-between align-items-center">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center">
                     <span class="fw-bold text-primary"><i class="fas fa-award me-2"></i>3. Finalist</span>
                     <span class="badge bg-primary fw-bold">{{ pipeline.Finalist|length }}</span>
                 </div>
@@ -117,7 +117,7 @@
         <!-- WINNER STAGE -->
         <div class="col-lg-3 col-md-6">
             <div class="card h-100 shadow-sm">
-                <div class="card-header bg-success bg-opacity-20 d-flex justify-content-between align-items-center">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center">
                     <span class="fw-bold text-success"><i class="fas fa-trophy me-2"></i>4. Winners</span>
                     <span class="badge bg-success fw-bold">{{ pipeline.Winner|length }}</span>
                 </div>

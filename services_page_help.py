@@ -7,7 +7,8 @@ title; it opens by itself the first time someone sees that page
 (static/js/page-help.js remembers it in the browser).
 
 `help_for(path, role)` returns {'key', 'purpose', 'steps'} or None. Students and
-signed-out visitors get none: these are organiser pages.
+signed-out visitors get none: these are organiser pages. A page made for the
+audience or a performer has its own text, never the organiser's (UPG-668).
 """
 import re
 
@@ -142,11 +143,23 @@ PAGES = [
      'Score this match as it is played.',
      ['Add points as they are scored.',
       'End the match when it is over, so the next round can use the result.']),
-    ('tournament', rf'/(tournament|sports)/(fixtures/)?{_EID}',
+    ('fixtures', rf'/(tournament|sports)/fixtures/{_EID}',
+     'The fixtures, results and points table that everyone can see.',
+     ['Share this page with the teams. Nobody needs to sign in to see it.',
+      'To change a match or a score, open the event\'s tournament page.']),
+    ('tournament', rf'/(tournament|sports)/{_EID}',
      'Teams, fixtures and scores for this sports event.',
      ['Check the team rosters first, then put the fixtures live.',
       'Open a match to score it.']),
-    ('cultural', rf'/cultural/(lineup/)?{_EID}(/.*)?',
+    ('lineup', rf'/cultural/lineup/{_EID}',
+     'The running order that everyone can see: who is on now and who is next.',
+     ['Share this page or put it on a screen. Nobody needs to sign in to see it.',
+      'To change the order, open the event\'s stage manager.']),
+    ('performance', rf'/cultural/{_EID}/entry/{_EID}',
+     'One performance: what it is, when its turn comes and how it did.',
+     ['Fill in the details before the turn comes. They can\'t change after that.',
+      'The turn, the place and the certificate show here by themselves.']),
+    ('cultural', rf'/cultural/{_EID}(/score-sheet)?',
      'Entries, the running order and scores for this cultural event.',
      ['Check the entries, set the running order, then open the score sheet on the day.']),
     ('tech', rf'/tech/{_EID}/(challenges/manage|test/manage|stage|tools)',

@@ -164,3 +164,23 @@ def test_page_help_is_for_organisers_only():
     for key, _, purpose, steps in services_page_help.PAGES:
         assert purpose.endswith('.') and 1 <= len(steps) <= 3, key
         assert all(len(s) <= 140 for s in steps), key
+
+
+def test_pages_for_performers_and_the_audience_never_show_the_organisers_steps():
+    """UPG-668: a student who also coordinates an event was told to "set the
+    running order" on their own performance page."""
+    def told(path):
+        found = services_page_help.help_for(path, 'EventCoordinator')
+        return found['key'], ' '.join([found['purpose']] + found['steps'])
+    for path, key, own in (('/cultural/x1/entry/r1', 'performance', 'before the turn comes'),
+                           ('/cultural/lineup/x1', 'lineup', 'who is next'),
+                           ('/tournament/fixtures/x1', 'fixtures', 'points table'),
+                           ('/sports/fixtures/x1', 'fixtures', 'points table')):
+        got, text = told(path)
+        assert got == key and own in text, path
+        assert 'set the running order' not in text and 'put the fixtures live' not in text, path
+    # the organiser's own pages keep theirs
+    assert 'set the running order' in told('/cultural/x1')[1]
+    assert 'set the running order' in told('/cultural/x1/score-sheet')[1]
+    assert 'put the fixtures live' in told('/tournament/x1')[1]
+    assert told('/tournament/x1/match/m1/live')[0] == told('/tournament/x1/match/m1/score')[0] == 'tournament-match'

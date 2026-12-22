@@ -302,6 +302,20 @@ gcloud iam service-accounts add-iam-policy-binding "$SA" \
   --member="serviceAccount:$SA" --role=roles/iam.serviceAccountTokenCreator
 ```
 
+## Registration limits
+
+A whole campus usually shares one Wi-Fi
+address, so the limits per address are high and one person is held by their email:
+
+| Setting | What it limits |
+|---|---|
+| `REGISTRATION_ADDRESS_LIMIT` | Forms sent from one address (default `3000 per hour`) |
+| `REGISTRATION_EMAIL_LIMIT` | Forms sent for one email (default `5 per minute`) |
+| `REGISTRATION_PAGE_LIMIT` | Times the form is opened from one address (default `10000 per hour`) |
+
+Without `REDIS_URL` each server worker counts on its own, so the real limit is
+the setting times the workers and instances running.
+
 ## Certificates
 
 Certificates are PDFs stored **privately** (in the bucket above, never under a
@@ -541,8 +555,9 @@ period is a good second guard.
 **Storage settings the app shares** (UPG-17, folded in here, D-5):
 `STORAGE_TYPE=s3` with `AWS_*` and, for Supabase Storage,
 `S3_ENDPOINT_URL=https://<project>.supabase.co/storage/v1/s3`. Exports are
-uploaded as private objects and handed out through links that expire after
-15 minutes. In production a storage error is an error: nothing is written to
+made when someone downloads them and aren't kept in storage; the private
+files that are (certificate PDFs, submitted files) are sent by the app after
+it has checked who asks, never through a public link. In production a storage error is an error: nothing is written to
 the container's disk.
 
 ## Restore drill

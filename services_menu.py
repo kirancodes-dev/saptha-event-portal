@@ -175,7 +175,7 @@ def _admin():
 
 
 def _helping(staff_roles):
-    """What a student on an event's staff gets beside their own pages (UPG-630)."""
+    """What someone on an event's staff gets beside their own pages (UPG-630, UPG-632)."""
     items = []
     if 'EventCoordinator' in staff_roles:
         items.append(_i('/coordinator/dashboard', 'fa-clipboard-check', 'Coordinator desk',
@@ -188,13 +188,9 @@ def _helping(staff_roles):
     return [{'title': 'Events you help run', 'items': items}] if items else []
 
 
-def menu_for(role, signed_in, staff_roles=()):
-    """The side menu for a role. Signed out: the public pages and Log in."""
-    if not signed_in:
-        return _guest()
+def _own(role):
     if role in STUDENT_ROLES:
-        sections = _student()
-        return sections[:1] + _helping(staff_roles or ()) + sections[1:]
+        return _student()
     if role in SPOC_ROLES:
         return _spoc()
     if role in COORD_ROLES:
@@ -209,6 +205,18 @@ def menu_for(role, signed_in, staff_roles=()):
         return _admin()
     return [{'title': 'Menu', 'items': [_i('/dashboard', 'fa-th-large', 'Dashboard', 'Your home page')]},
             _DISCOVER, _ACCOUNT]
+
+
+def menu_for(role, signed_in, staff_roles=()):
+    """The side menu for a role, with what this person helps with at events
+    after their own first section. Signed out: the public pages and Log in."""
+    if not signed_in:
+        return _guest()
+    sections = _own(role)
+    own = {item['href'] for section in sections for item in section['items']}
+    extra = [dict(section, items=[i for i in section['items'] if i['href'] not in own])
+             for section in _helping(staff_roles or ())]
+    return sections[:1] + [section for section in extra if section['items']] + sections[1:]
 
 
 def with_events(sections, events):

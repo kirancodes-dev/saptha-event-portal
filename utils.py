@@ -69,9 +69,9 @@ def role_required(roles):
                 for alias in ROLE_ALIASES.get(r, []):
                     valid_roles.add(alias)
 
-            # Check if user's role or any of its aliases match. A student on an
-            # event's staff also opens that role's pages (UPG-630); the page
-            # itself still checks the event.
+            # Check if user's role or any of its aliases match. Someone on
+            # an event's staff also opens that role's pages (UPG-630, UPG-632);
+            # the page itself still checks the event.
             from services_staff import of_session
             user_roles_to_test = set()
             for held in [user_role] + of_session(session):

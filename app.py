@@ -554,7 +554,7 @@ def _side_menu(role, signed_in, path=None):
     except Exception:
         locale = 'en'
     staff_roles = []
-    if signed_in and role in _services_menu.STUDENT_ROLES:   # a student on an event's staff (UPG-630)
+    if signed_in:   # what they help with at events (UPG-630, UPG-632)
         import services_staff
         from flask import session
         staff_roles = services_staff.of_session(session)
@@ -578,9 +578,10 @@ def _page_help(role, path):
         import services_page_help
         import services_staff
         from flask import session
-        if 'EventCoordinator' in services_staff.of_session(session):   # a student who coordinates (UPG-630)
-            role = 'EventCoordinator'
-        return services_page_help.help_for(path, role)
+        found = services_page_help.help_for(path, role)
+        if not found and 'EventCoordinator' in services_staff.of_session(session):   # they coordinate an event (UPG-630)
+            found = services_page_help.help_for(path, 'EventCoordinator')
+        return found
     except Exception:
         return None
 
@@ -1604,9 +1605,9 @@ def end_sessions_of_deactivated_accounts():
         reason, code, message = ("SESSION_ENDED_ROLE_CHANGED", 'role_changed',
                                  'Your role on this account was changed. Please log in again.')
     else:
-        if isinstance(user, dict) and user:   # a student's roles on events' staff (UPG-630)
+        if isinstance(user, dict) and user:   # their roles on events' staff (UPG-630, UPG-632)
             import services_staff
-            services_staff.remember(session, user)
+            services_staff.remember(session, user, db)
         return None
     session.clear()
     log_action(db, reason, f"Open session of {email} ended ({code})")

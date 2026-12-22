@@ -194,6 +194,18 @@ def can(user, permission: str, target=None, db=None) -> bool:
             target_event_data = dict(target)
             target_unit_id = target.get('org_unit_id') or target.get('orgUnitId') or target.get('unit_id')
 
+    # The event's own staff list says who helps there, and with what: a student,
+    # or a SPOC, coordinator or judge named in another role than their own
+    # (UPG-630, UPG-632). A shift volunteer only during the shift (UPG-167).
+    import services_staff
+    if services_staff.may_help(user_role):
+        if target_event_data and services_staff.allows(permission, target_event_data, user_id):
+            return True
+        # The page itself, before any event is chosen
+        if target is None and hasattr(user, 'get') and any(
+                permission in ROLE_PERMISSIONS.get(r, set()) for r in user.get('staff_roles') or []):
+            return True
+
     # 3. Check explicit RoleAssignment table
     if db_client:
         try:
@@ -301,7 +313,8 @@ def can(user, permission: str, target=None, db=None) -> bool:
         if target_event_data:
             assigned = (
                 user_id in target_event_data.get('coordinators', []) or
-                any(s.get('email') == user_id for s in target_event_data.get('staff', [])) or
+                # named judge or volunteer there, they have only that (UPG-632)
+                services_staff.on_staff(target_event_data, user_id, except_as=('Judge', 'Volunteer')) or
                 target_event_data.get('created_by_email') == user_id or
                 target_event_data.get('created_by') == user_id or
                 user_cat == 'All'
@@ -334,18 +347,8 @@ def can(user, permission: str, target=None, db=None) -> bool:
                 return services_volunteer.in_shift(target_event_data, user_id)
             # Only at events they're staff on (BLK-18)
             return (user_id in target_event_data.get('coordinators', []) or
-                    any(s.get('email') == user_id for s in target_event_data.get('staff', [])))
+                    services_staff.on_staff(target_event_data, user_id, except_as=('Judge',)))
         return True
-
-    elif norm_session_role in ('Student', 'Participant'):
-        # A student keeps their role while they help at an event (UPG-630): that
-        # event's staff list says what they may do there, and nowhere else. A
-        # shift volunteer only during the shift (UPG-167).
-        import services_staff
-        if target_event_data:
-            return services_staff.allows(permission, target_event_data, user_id)
-        if target is None:   # the page itself, before any event is chosen
-            return any(permission in ROLE_PERMISSIONS.get(r, set()) for r in user.get('staff_roles') or [])
 
     return False
 

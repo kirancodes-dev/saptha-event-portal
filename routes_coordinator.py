@@ -1615,7 +1615,7 @@ def scanner_selector():
     events = []
     for e in db.collection('events').where(filter=_ff('status', 'in', list(EVENT_DAY_STATUSES))).stream():
         d = e.to_dict()
-        in_staff  = any(s.get('email') == user_email for s in d.get('staff', []))
+        in_staff  = services_staff.on_staff(d, user_email, except_as=('Judge',))   # a judge doesn't scan (UPG-632)
         in_coords = user_email in d.get('coordinators', [])
         if not (is_super or in_staff or in_coords):
             continue
@@ -1660,7 +1660,7 @@ def scan_page(event_id):
     d = doc.to_dict()
     user_email = session.get('user_id', '')
     is_super   = session.get('role', '') in ('SuperAdmin', 'Super Admin')
-    in_staff  = any(s.get('email') == user_email for s in d.get('staff', []))
+    in_staff  = services_staff.on_staff(d, user_email, except_as=('Judge',))   # a judge doesn't scan (UPG-632)
     in_coords = user_email in d.get('coordinators', [])
     if not is_super and not in_staff and not in_coords:
         flash("You are not assigned to scan for this event.", "danger")

@@ -335,7 +335,7 @@ def test_an_account_that_was_never_a_student_is_unchanged(campus, role):
     c = campus
     email = c['person'](role)
     c['owner'].post(f"/coordinator/assign_staff/{c['mine']}", data={'name': 'S', 'email': email, 'role': 'Volunteer'})
-    assert _account(c, email) == (role, [])
+    assert _account(c, email) == (role, ['Volunteer'])   # beside their own (UPG-632)
     c['owner'].post(f"/spoc/remove_staff/{c['mine']}", data={'email': email})
     assert _account(c, email) == (role, [])
     assert not any('student account' in m['html'] for m in c['sent'] if m['to'] == email)
@@ -382,7 +382,7 @@ def test_a_shift_opens_check_in_only_while_it_runs():
 
 def test_the_extra_menu_is_translated_and_only_what_they_help_with():
     assert menu_for('Student', True, []) == menu_for('Student', True)
-    assert menu_for('ClubSPOC', True, ['Judge']) == menu_for('ClubSPOC', True)
+    assert menu_for('ClubSPOC', True, []) == menu_for('ClubSPOC', True)
     section = menu_for('Student', True, ['Volunteer'])[1]
     assert section['title'] == 'Events you help run' and [i['href'] for i in section['items']] == ['/coordinator/scanner']
     en = menu_for('Student', True, list(STAFF))

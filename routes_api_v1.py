@@ -92,9 +92,10 @@ def api_login():
     user_role = getattr(user_role, "value", user_role)
     # Accounts touched by the old role migration log in with their old roles (BLK-07)
     user_role = {"UniversityAdmin": "SuperAdmin", "UnitAdmin": "ClubSPOC"}.get(user_role, user_role)
-    # A student on an event's staff may sign in with that role; the token stays a
-    # student's, and each event's staff list decides (UPG-630)
+    # Someone on an event's staff may sign in with that role; the token keeps the
+    # account's own, and each event's staff list decides (UPG-630, UPG-632)
     import services_staff
+    user = services_staff.looked_up(db, email, user)
     if role != user_role and user_role != "SuperAdmin" and role not in services_staff.of_account(user):
         return api_error("role_mismatch", f"Account role is {user_role}, not {role}", status=403)
     # QA Q-13 (UPG-509): like the web login, a deactivated account gets no token.
@@ -136,7 +137,7 @@ def _login_result(email, user, user_role):
             "email": email,
             "name": user.get("name", ""),
             "role": user_role,
-            "staff_roles": services_staff.of_account(user),   # a student's roles on events' staff (UPG-630)
+            "staff_roles": services_staff.of_account(user),   # roles held at events (UPG-630)
             "phone": user.get("phone", ""),
             "college": user.get("college", ""),
             "department": user.get("department", ""),

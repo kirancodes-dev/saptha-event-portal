@@ -134,12 +134,6 @@ def login():
             # account picks, it gets its own, and only with the right password
             if db_role and db_role not in LOGIN_MENU_ROLES:
                 role = db_role
-            # A student on an event's staff may pick that role too (UPG-630):
-            # they sign in as the student they are, and land on its page
-            home = role
-            if role in services_staff.of_account(user):
-                role = db_role
-
             # Password verification — hashed only.
             stored_pw = user.get('password') or user.get('password_hash') or ''
             if isinstance(stored_pw, (int, float)):
@@ -154,6 +148,13 @@ def login():
                     "Admin must trigger password reset.", email)
                 log_action("LOGIN_BLOCKED_LEGACY_HASH",
                            f"Unhashed password on account {email}")
+
+            # Someone on an event's staff may pick that role too (UPG-630,
+            # UPG-632): they sign in as who they are, and land on its page
+            home = role
+            if valid and role != db_role and role in services_staff.of_account(
+                    services_staff.looked_up(db, email, user)):
+                role = db_role
 
             if not valid or db_role != role:
                 throttle.record_failure(throttle.LOGIN, request.remote_addr, email)

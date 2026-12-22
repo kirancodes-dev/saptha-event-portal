@@ -2055,9 +2055,12 @@ def add_judge(event_id):
     # Always ensure judge is in the event's staff list so they can see it
     event_data = doc.to_dict() or {}
     staff = event_data.get('staff', [])
-    if not any(s.get('email') == email for s in staff):
+    # Someone already on the staff in another role becomes a judge as well (UPG-632)
+    if not any(s.get('email') == email and s.get('role') == 'Judge' for s in staff):
         staff.append({'name': name, 'email': email, 'role': 'Judge'})
         db.collection('events').document(event_id).update({'staff': staff})
+        import services_staff
+        services_staff.refresh(db, email)   # their judge panel opens beside their own pages (UPG-632)
 
     return redirect(f'/spoc/dashboard#event-{event_id}')
 

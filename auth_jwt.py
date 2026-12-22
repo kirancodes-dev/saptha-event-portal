@@ -319,16 +319,16 @@ def jwt_required(f):
     return decorated
 
 
-def _student_on_staff(roles, staff_roles, view_args) -> bool:
-    """A student helping at an event may call the staff's addresses for one
-    event or registration; those check the event's own staff list (UPG-630)."""
+def _on_event_staff(roles, staff_roles, view_args) -> bool:
+    """Someone helping at an event may call the staff's addresses for one event
+    or registration; those check the event's own staff list (UPG-630, UPG-632)."""
     return bool(set(roles) & set(staff_roles)) and any(k in (view_args or {}) for k in ("event_id", "reg_id"))
 
 
 def _account_staff_roles(payload) -> list:
     import services_staff
     db = _store()
-    if db is None or not services_staff.is_student(payload.get("role")):
+    if db is None or not services_staff.may_help(payload.get("role")):
         return []
     try:
         doc = db.collection("users").document(str(payload.get("sub") or "").strip().lower()).get()
@@ -360,7 +360,7 @@ def jwt_roles_required(roles):
                 s_role = session.get("role")
                 if session.get("user_id") and s_role and (
                         s_role in roles or "SuperAdmin" in roles and s_role == "SuperAdmin"
-                        or _student_on_staff(roles, services_staff.of_session(session), kwargs)):
+                        or _on_event_staff(roles, services_staff.of_session(session), kwargs)):
                     failure = _session_csrf_failure()
                     if failure:
                         return failure
@@ -387,7 +387,7 @@ def jwt_roles_required(roles):
                 g.jwt_user = payload
                 return f(*args, **kwargs)
 
-            if user_role not in roles and not _student_on_staff(roles, _account_staff_roles(payload), kwargs):
+            if user_role not in roles and not _on_event_staff(roles, _account_staff_roles(payload), kwargs):
                 return jsonify({
                     "error": "insufficient_permissions",
                     "message": f"Requires one of: {roles}. You have: {user_role}",

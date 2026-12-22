@@ -179,6 +179,9 @@ def project_detail(submission_id):
 
     # Fetch event title
     event = _event_of(sub_data)
+    from services_event_visibility import hidden_from
+    if event and hidden_from(db, event.get('id'), session, event):   # UPG-638
+        abort(404)
     event_title = event.get('title') or 'Hackathon'
 
     return render_template('hackathon/project_detail.html',

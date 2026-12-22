@@ -9,7 +9,7 @@ except ImportError:
     firebase_admin = None
     credentials = None
     firestore = None
-from flask import Flask, render_template, session, redirect, request, jsonify, Response, g, flash, send_from_directory
+from flask import Flask, abort, render_template, session, redirect, request, jsonify, Response, g, flash, send_from_directory
 try:
     from flask_mail import Mail
 except ImportError:
@@ -1670,6 +1670,15 @@ def site_feedback_gate():
     from urllib.parse import quote
     full = request.full_path.rstrip('?') if request.query_string else request.path
     return redirect('/website-feedback?next=' + quote(full, safe='/'))
+
+
+@app.before_request
+def hide_unpublished_events():
+    """An unpublished event's pages are "not found" to anyone but its staff
+    (UPG-638)."""
+    import services_event_visibility as visibility
+    if request.endpoint in visibility.PAGES and visibility.hidden_from(db, request.view_args['event_id'], session):
+        abort(404)
 
 
 @app.before_request

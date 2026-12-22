@@ -52,7 +52,7 @@ Status: WORKING · PARTLY BUILT (says where it breaks) · NOT CONNECTED (code ex
 
 | Feature | Status | Evidence | Notes |
 |---|---|---|---|
-| Home / event discovery / catalogue | WORKING [T, R at UPG-92] | `app.py:564-735`, `app.py:875-1030`, `templates/index.html`, `templates/public/_event_content.html`, `static/js/pages/index.js:72`, `university_info.py` | The home page shows live events (a "Coming up" list of the next open ones) and the university's real details from `university_info.py` (schools and programmes, highlights, official social accounts, contacts, links checked to open real pages); nothing invented. The old fake fallback hackathon is gone (re-verified at UPG-86). Clicking an event opens the event page's own content in a scrollable popup (UPG-92); registration's Back returns to the page the visitor came from. No AI chat widget since UPG-205 (owner, 2026-11-06); `/chatbot/ask` remains but nothing on the home page calls it [T]. Since 2026-11-15: every listing shows the one registration state with its reason (UPG-266) and the catalogue and event page follow changes while open (UPG-267); each page says who can register (UPG-270); `/about` is linked from the footer and the home page (UPG-275). Until it's published, every page of an event is "not found" to all but its staff (UPG-638 [T]). |
+| Home / event discovery / catalogue | WORKING [T, R at UPG-92] | `app.py:564-735`, `app.py:875-1030`, `templates/index.html`, `templates/public/_event_content.html`, `static/js/pages/index.js:72`, `university_info.py` | The home page shows live events (a "Coming up" list of the next open ones) and the university's real details from `university_info.py` (schools and programmes, highlights, official social accounts, contacts, links checked to open real pages); nothing invented. The old fake fallback hackathon is gone (re-verified at UPG-86). Clicking an event opens the event page's own content in a scrollable popup (UPG-92); registration's Back returns to the page the visitor came from. No AI chat widget since UPG-205 (owner, 2026-11-06); `/chatbot/ask` remains but nothing on the home page calls it [T]. Since 2026-11-15: every listing shows the one registration state with its reason (UPG-266) and the catalogue and event page follow changes while open (UPG-267); each page says who can register (UPG-270); `/about` is linked from the footer and the home page (UPG-275). Until it's published, every page of an event is "not found" to all but its staff (UPG-638 [T]). The events list shows the event's own day and time, also with a booked room (UPG-648 [T]). |
 | University calendar + event `.ics` | WORKING [R] | `app.py:1093`, `app.py:794` | Department-only visibility filter at `app.py:1011-1014`. 2026-11-15: the event file doesn't check the event's visibility (UPG-276); no feed of every public event (UPG-292). |
 | Personal calendar feed | WORKING [R at BLK-04b] | `app.py:1135-1210`, `services_accounts.py:143,149` | Own events when logged in; calendar apps use a signed, resettable per-user token; `?user=` is ignored (BLK-04). |
 | Student sign-up / login | WORKING [R at UPG-35] | `routes_auth.py:272`, `routes_auth.py:66` | USN now persists (document shadow, `db_adapter.py` `extra_json`) [R at `1f4cdc8`]; it wasn't stored at `694c729`. Failed logins and reset requests answer the same for every email (UPG-35); sign-up still tells an existing email to log in. The role menu is Admin, SPOC, Event coordinator, Judge and Student only (UPG-197, UPG-204); Volunteer, IQAC coordinator and Department admin accounts can't choose their role on the page for now (the server still accepts it) [T]. |
@@ -8662,3 +8662,76 @@ the tests. Commit messages before that date on `claude/portal-refresh` still say
 - **Acceptance criteria:**
   1. ✅ Test: `/sw.js` changes when the version or commit changes, and is the same between two requests of one deploy. (`tests/test_build_stamp.py:26`)
   2. ✅ Browser test: after the version changes, the first page load uses the new file. (`tests/test_build_stamp.py:52`; with the old worker the same test fails)
+
+#### UPG-644 — The admin's console opens halfway down the page
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on `1577f56` [T, SQLite and PostgreSQL 17]
+- **Problem:** `static/js/global.js:260` puts the cursor in the first empty box of the first form on every page, and the browser scrolls to it. On the super admin's dashboard that box is the event table's search, 961px down, so the page opens past its own title and figures; a long form page moves too.
+- **What to build:** the cursor goes to the first box only when that box is already on the screen, and the page never moves by itself.
+- **What was built:** the cursor goes to the first empty box only when that box is on the screen, and never moves the page (`static/js/global.js:270`); the create steps no longer scroll when they first open (`static/js/pages/spoc__create_event.js:49`).
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Browser test: the super admin's dashboard and the create steps open at the top; the login page still has the cursor in its first box. (`tests/test_consoles_open_well.py:53`)
+
+#### UPG-645 — The console's first tour opens out of sight for a SPOC with many events
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on `1577f56` [T, SQLite and PostgreSQL 17]
+- **Problem:** the tour's first step points at the whole list of events and scrolls to the middle of it. With 22 events the list is taller than the screen, so its message sits above the top: a new SPOC sees a dark page with nothing to press. On a phone it is 1,187px out of view.
+- **What to build:** the message is always inside the screen, whatever the size of what it points at.
+- **What was built:** the message is placed inside the screen whatever it points at (`static/js/pages/spoc__dashboard__5.js:151`).
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Browser test: with 25 events, at 1440px and 390px, every step's message and its buttons are inside the screen. (`tests/test_consoles_open_well.py:75`, at 1440px and 390px)
+
+#### UPG-646 — Every event's venue is drawn on top of the admin table's heading
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on `1577f56` [T, SQLite and PostgreSQL 17]
+- **Problem:** the venue line in the super admin's event table shares a class name (`ev-cat`) with the label on an event card's picture, which is placed over the picture; so all the venues pile up over the "Event" heading.
+- **What to build:** the venue is under its own event's title.
+- **What was built:** the venue line has a class of its own (`templates/admin/dashboard.html:181`).
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Browser test: each venue sits inside its own row, under the title. (`tests/test_consoles_open_well.py:65`)
+
+#### UPG-647 — Dates like 2026-12-22 and fees like ₹300.0 on many pages
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on `1577f56` [T, SQLite and PostgreSQL 17]
+- **Problem:** about 35 pages print the stored date (the results of an event, checkout, ticket, certificate, clubs, on-duty letter, review page), and a fee kept as a decimal shows as "₹300.0" on the event page and its Register bar.
+- **What to build:** one filter for a date and one for money, used wherever people read them.
+- **What was built:** one filter each for a date and an amount (`app.py:321`, `services_payment_state.py:36`, `services_registration_state.py:196`), used in about 146 places in the templates, and in the emails, WhatsApp messages, briefings, reminders and the printed score sheet.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: no page's template prints a stored date or fee without its filter (the machine-readable places are listed). (`tests/test_dates_and_fees_read_well.py:32`; messages: `tests/test_dates_and_fees_read_well.py:44`)
+  2. ✅ Test: the event page, the registration form, checkout and the ticket show "22 Dec 2026" and "₹300". (`tests/test_dates_and_fees_read_well.py:63`, `tests/test_dates_and_fees_read_well.py:92`, `tests/test_dates_and_fees_read_well.py:57`)
+
+#### UPG-648 — An event with a booked room starts 5½ hours early in some places, and its first edit tells everyone the schedule changed
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on `1577f56` [T, SQLite and PostgreSQL 17]
+- **Problem:** choosing a room rewrites the event's `start_datetime` in UTC (`services_venue.py:239`), while the form saves it in India time. The events list prints it as it is (04:00 for a 09:30 workshop), the ticket-transfer cut-off is counted from it as if it were India time (`services_transfer.py:36`), the reminder prints it raw (`services_automation.py:317`), and the change notice compares the two spellings as text (`services_venue.py:523`), so saving such an event with nothing changed sends every registered person "important schedule change".
+- **What to build:** a stored time that says its zone is shown and counted in India time everywhere, and a change notice goes out only when the day, time or place really changed.
+- **What was built:** a time that says its zone is read in India time (`services_registration_state.py:174`); the events list and the reminder use the event's own day and time (`services_registration_state.py:187`, `templates/events/catalog.html:80`); the transfer cut-off counts from it (`services_transfer.py:40`); the change notice compares moments, not spellings (`services_venue.py:524`).
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: an event at 09:30 with a booked room shows 09:30 on the events list and in the reminder, and its transfer cut-off counts from 09:30. (`tests/test_start_times_in_india_time.py:38`)
+  2. ✅ Test: saving that event unchanged sends nobody anything; moving it to 11:00 sends one notice that reads "23 Dec 2026, 11:00". (`tests/test_start_times_in_india_time.py:66`)
+
+#### UPG-649 — The live leaderboard: the Back link covers the logo, a phone cuts off the podium, and a finished event says LIVE
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on `1577f56` [T, SQLite and PostgreSQL 17]
+- **Problem:** `templates/live/leaderboard.html`: the floating Back link sits on the university's logo at every width; on a phone the title runs over the brand name and the first three places are cut off at both sides; the red LIVE badge shows on an event that ended weeks ago.
+- **What to build:** the header leaves room for the Back link, the page fits a phone, and LIVE shows only until the event is over; then it says Final.
+- **What was built:** the header leaves room for the Back link and the page has its own phone layout (`templates/live/leaderboard.html:180`); the badge follows the event (`routes_live.py:53`).
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Browser test: at 1440px and 390px nothing in the header overlaps and the three places are fully on the screen. (`tests/test_live_board_fits.py:60`)
+  2. ✅ Test: a running event's board says LIVE, a finished one says Final. (`tests/test_live_board_fits.py:48`)
+
+#### UPG-650 — The hackathon page cuts off its email choice
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on `1577f56` [T, SQLite and PostgreSQL 17]
+- **Problem:** `templates/hackathon/manage.html:49`: "Portal only: registration, password and the final result" is wider than its box, so the end is hidden under the arrow.
+- **What to build:** the box is as wide as its longest choice.
+- **What was built:** the box is as wide as its choice and never wider than the page (`templates/hackathon/manage.html:47`).
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Browser test: at 1440px the chosen text fits its box; at 390px the box stays inside the page. (`tests/test_live_board_fits.py:78`)

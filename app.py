@@ -317,6 +317,8 @@ from models import db, DATABASE_TYPE
 app.jinja_env.globals.update(reg_state_of=lambda ev: registration_state.of(db, ev))
 # Dates and organisers' statuses in plain words (UPG-294)
 app.jinja_env.filters['day'] = registration_state.day_text
+app.jinja_env.filters['event_when'] = registration_state.event_when  # UPG-648
+app.jinja_env.filters['rupees'] = __import__('services_payment_state').rupees  # UPG-647
 app.jinja_env.filters['prize'] = registration_state.prize_text   # UPG-367
 app.jinja_env.filters['team'] = registration_state.team_label   # UPG-377
 import services_payment_state as _payment_state                 # noqa: E402

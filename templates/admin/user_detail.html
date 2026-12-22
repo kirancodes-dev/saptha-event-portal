@@ -64,7 +64,7 @@
     <section class="panel">
       <h2 class="h6 fw-bold mb-2">Events they own <span class="se-badge se-badge--neutral ms-1">{{ owned|length }}</span></h2>
       <ul class="list-unstyled mb-0">{% for e in owned %}
-        <li class="py-1"><a href="/spoc/event/{{ e.id }}/review">{{ e.title }}</a> <span class="text-muted small">· {{ e.date }} · {{ (e.status or '')|replace('_', ' ') }}</span></li>
+        <li class="py-1"><a href="/spoc/event/{{ e.id }}/review">{{ e.title }}</a> <span class="text-muted small">· {{ e.date|day }} · {{ (e.status or '')|replace('_', ' ') }}</span></li>
       {% endfor %}</ul>
     </section>
     {% endif %}

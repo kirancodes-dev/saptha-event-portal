@@ -25,7 +25,7 @@ body{
 /* ── HEADER ─────────────────────────────────────────────────── */
 .hdr{
   display:flex;align-items:center;justify-content:space-between;
-  padding:14px 32px;
+  padding:14px 32px 14px 116px;   /* room for the Back link (UPG-649) */
   background:#00185e;
   border-bottom:3px solid #c69d67;
   flex-shrink:0;
@@ -176,6 +176,36 @@ body{
 }
 .empty-state i{font-size:56px;opacity:.3;}
 
+/* A phone (UPG-649): the title under the logo, three places side by side, and the whole page scrolls */
+.live-badge.is-final{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.3);color:#e2e8f0;}
+.live-badge.is-final .live-dot{display:none;}
+@media (max-width:760px){
+  html,body{height:auto;overflow:visible;}
+  body{min-height:100dvh;}
+  .hdr{flex-wrap:wrap;gap:10px;padding:14px 16px 12px;}
+  .hdr-left{margin-left:88px;}
+  .hdr-logo{height:28px;}
+  .hdr-brand,.fullscreen-btn{display:none;}
+  .hdr-title{order:3;width:100%;}
+  .hdr-right{gap:8px;}
+  .round-pill,.live-badge{padding:4px 10px;font-size:11px;white-space:nowrap;}
+  .podium-row{gap:8px;padding:16px 12px 10px;}
+  .podium-card{min-width:0;padding:12px 6px;border-radius:14px;overflow-wrap:anywhere;}
+  .podium-card.rank-1{transform:none;}
+  .podium-medal{font-size:28px;}
+  .podium-rank{font-size:10px;letter-spacing:.3px;margin-bottom:4px;}
+  .podium-team{font-size:13.5px;}
+  .podium-lead{margin-bottom:8px;}
+  .podium-score{font-size:20px;}
+  .podium-score span{font-size:11px;}
+  .board-wrap{overflow:visible;padding:0 12px 16px;}
+  .board-row td,.board-table th{padding-left:6px;padding-right:6px;}
+  .td-score{width:92px;}
+  .score-bar-wrap{width:auto;}
+  .td-judges{width:34px;}
+  .ftr{flex-wrap:wrap;gap:6px 16px;padding:10px 16px;}
+}
+
 /* ── SCROLL STYLING ─────────────────────────────────────────── */
 ::-webkit-scrollbar{width:4px;}
 ::-webkit-scrollbar-track{background:transparent;}
@@ -194,7 +224,7 @@ body{
     <span class="hdr-brand">SapthaEvent</span>
   </div>
 
-  <div style="text-align:center;">
+  <div class="hdr-title" style="text-align:center;">
     <div class="hdr-event" role="heading" aria-level="1">
       {{ event.title }}
       <small>Sapthagiri NPS University &nbsp;·&nbsp; {{ venue_label(event) }}</small>
@@ -203,7 +233,7 @@ body{
 
   <div class="hdr-right">
     <span class="round-pill" id="roundPill">Round 1</span>
-    <span class="live-badge"><span class="live-dot"></span>LIVE</span>
+    <span class="live-badge{% if over %} is-final{% endif %}" id="liveBadge"><span class="live-dot"></span><span id="liveWord">{{ 'Final' if over else 'LIVE' }}</span></span>
     <button class="fullscreen-btn" data-h-click="live/leaderboard:2" title="Fullscreen">
       <i class="fas fa-expand"></i>
     </button>
@@ -294,6 +324,8 @@ function render(data) {
 
   document.getElementById('roundPill').textContent  = data.round_label || `Round ${data.cur_round}`;
   document.getElementById('totalCount').textContent = data.total || 0;
+  document.getElementById('liveBadge').classList.toggle('is-final', !!data.over);
+  document.getElementById('liveWord').textContent   = data.over ? 'Final' : 'LIVE';
   document.getElementById('lastTs').textContent     = new Date().toLocaleTimeString('en-IN',
     { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 

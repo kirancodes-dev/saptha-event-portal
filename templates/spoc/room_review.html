@@ -79,7 +79,7 @@
 <div class="card" data-review-unallocated>
   <div class="section-title">No room ({{ summary.unallocated | length }})</div>
   <table class="list"><tbody>
-  {% for t in summary.unallocated %}<tr><td>{{ t.team_name if t.team_name and t.team_name != 'Individual' else t.lead_name }}</td><td>{{ t.lead_name }}</td><td>{{ size(t) }} people</td><td style="color:#94a3b8;font-size:12px;">registered {{ t.registered_at or '—' }}{% if t in summary.late %} · after the draft{% endif %}</td></tr>{% endfor %}
+  {% for t in summary.unallocated %}<tr><td>{{ t.team_name if t.team_name and t.team_name != 'Individual' else t.lead_name }}</td><td>{{ t.lead_name }}</td><td>{{ size(t) }} people</td><td style="color:#94a3b8;font-size:12px;">registered {{ (t.registered_at or '—')|day }}{% if t in summary.late %} · after the draft{% endif %}</td></tr>{% endfor %}
   </tbody></table>
 </div>
 {% endif %}

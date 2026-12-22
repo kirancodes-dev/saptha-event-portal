@@ -139,27 +139,31 @@ function showTourStep(back) {
   document.getElementById('tour-btn-prev').style.visibility = currentTourStep === 0 ? 'hidden' : 'visible';
   document.getElementById('tour-btn-next').textContent = currentTourStep === tourSteps.length - 1 ? 'Finish' : 'Next';
   
-  // Position tooltip
-  const rect = el.getBoundingClientRect();
+  // What it points at first: the middle of it, or the top of something long
   const tooltip = document.getElementById('tour-tooltip');
-  
-  let top = rect.bottom + window.scrollY + 12;
-  let left = rect.left + window.scrollX;
-  
-  if (left + 320 > window.innerWidth) {
-    left = window.innerWidth - 340;
-  }
-  if (left < 10) left = 10;
-  
-  if (rect.bottom + 180 > window.innerHeight) {
-    top = rect.top + window.scrollY - tooltip.offsetHeight - 12;
-  }
-  
-  tooltip.style.top = top + 'px';
-  tooltip.style.left = left + 'px';
-  
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const long = el.offsetHeight + tooltip.offsetHeight + 24 > window.innerHeight;
+  el.scrollIntoView({ behavior: 'instant', block: long ? 'start' : 'center' });
+  placeTourStep(el);
 }
+
+// The step's message, below what it points at, above it, or over the end of a
+// long list: always inside the screen, buttons and all (UPG-645).
+function placeTourStep(el) {
+  const tooltip = document.getElementById('tour-tooltip');
+  const rect = el.getBoundingClientRect();
+  const height = tooltip.offsetHeight;
+  const most = window.innerHeight - height - 24;
+  let top = rect.bottom + 12;
+  if (top > most) top = rect.top - height - 12;
+  if (top < 12) top = most;
+  tooltip.style.top = Math.max(12, top) + 'px';
+  tooltip.style.left = Math.max(10, Math.min(rect.left, document.documentElement.clientWidth - tooltip.offsetWidth - 10)) + 'px';
+}
+
+window.addEventListener('resize', () => {
+  const el = document.querySelector('.tour-highlight');
+  if (el) placeTourStep(el);
+});
 
 function nextTourStep() {
   if (currentTourStep < tourSteps.length - 1) {

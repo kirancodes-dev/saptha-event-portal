@@ -17,7 +17,7 @@
             {% if event.event_mode in ('online', 'hybrid') %}<span class="ev-hero__chip"><i class="fas fa-video" aria-hidden="true"></i> {{ 'Online' if event.event_mode == 'online' else 'In person and online' }}</span>{% endif %}
             {% if parent_fest %}<a class="ev-hero__chip" href="/event/{{ parent_fest.id }}"><i class="fas fa-flag" aria-hidden="true"></i> Part of {{ parent_fest.title }}</a>{% endif %}
             {% if event.fees and event.fees.regular and event.fees.regular|int > 0 %}
-            <span class="ev-hero__chip ev-hero__chip--fee"><i class="fas fa-rupee-sign" aria-hidden="true"></i> ₹{{ event.fees.regular }}</span>
+            <span class="ev-hero__chip ev-hero__chip--fee"><i class="fas fa-rupee-sign" aria-hidden="true"></i> {{ event.fees.regular|rupees }}</span>
             {% else %}
             <span class="ev-hero__chip ev-hero__chip--fee"><i class="fas fa-ticket-alt" aria-hidden="true"></i> Free entry</span>
             {% endif %}
@@ -123,7 +123,7 @@
             <ul class="list-unstyled mb-0">
                 {% for g, label in [('student', 'Students'), ('faculty', 'Faculty'), ('external', 'External participants')] %}
                 {% set amount = gfees.get(g) if gfees.get(g) is not none else gfees.get('regular', 0) %}
-                <li class="py-1">{{ label }}: <strong>{{ '₹' ~ (amount|int) if amount|float > 0 else 'Free' }}</strong></li>
+                <li class="py-1">{{ label }}: <strong>{{ amount|rupees if amount|float > 0 else 'Free' }}</strong></li>
                 {% endfor %}
             </ul>
         </section>

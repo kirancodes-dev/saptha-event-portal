@@ -20,7 +20,7 @@
   {% if event_date %}
   <div class="detail-row">
     <div class="detail-icon" aria-hidden="true"><i class="fas fa-calendar-alt"></i></div>
-    <div><div class="detail-label">Event date</div><div class="detail-val">{{ event_date }}</div></div>
+    <div><div class="detail-label">Event date</div><div class="detail-val">{{ event_date|day }}</div></div>
   </div>
   {% endif %}
   {% if venue %}

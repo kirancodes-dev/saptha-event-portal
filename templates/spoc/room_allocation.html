@@ -48,7 +48,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
   {% if plan.legacy %}
   These rooms were given before the draft step and are shown to teams.
   {% else %}
-  <strong>Allocated final</strong>{% if plan.final_at %} on {{ plan.final_at }}{% endif %}{% if plan.final_by %} by {{ plan.final_by }}{% endif %}:
+  <strong>Allocated final</strong>{% if plan.final_at %} on {{ plan.final_at|day }}{% endif %}{% if plan.final_by %} by {{ plan.final_by }}{% endif %}:
   {% if plan.email and plan.website %}emailed to team leads and shown on the website{% elif plan.email %}emailed to team leads only (not shown on the website){% else %}shown on the website (no email){% endif %}.
   {% endif %}
   {% if summary.changes %}
@@ -160,7 +160,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
             <div style="font-size:11.5px;color:#94a3b8;">{{ reg.lead_name or '' }} · {{ reg.lead_email or '' }}{% if reg.status == 'pending_payment' %} · waiting for payment{% endif %}</div>
           </td>
           <td>{{ size(reg) }}</td>
-          <td style="font-size:12px;color:#94a3b8;white-space:nowrap;">{{ reg.registered_at or '—' }}</td>
+          <td style="font-size:12px;color:#94a3b8;white-space:nowrap;">{{ (reg.registered_at or '—')|day }}</td>
           <td>
             <select aria-label="Draft room for {{ reg.team_name or reg.lead_name }}" class="room-select" data-reg="{{ reg.id }}" data-event="{{ event.id }}"
                     data-orig="{{ draft_room }}" data-h-change="spoc/room_allocation:6">

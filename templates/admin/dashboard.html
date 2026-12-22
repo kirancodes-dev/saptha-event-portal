@@ -178,7 +178,7 @@
       color: var(--ink-900);
       font-size: 14px;
     }
-.ev-cat {
+.ev-venue {
       font-size: 11.5px;
       color: var(--ink-500);
       font-weight: 500;
@@ -381,7 +381,7 @@
       </div>
       <div class="stat-card">
         <div class="stat-icon si-orange"><i class="fas fa-rupee-sign"></i></div>
-        <div class="stat-val">₹{{ "{:,.0f}".format(total_revenue) }}</div>
+        <div class="stat-val">{{ total_revenue|rupees }}</div>
         <div class="stat-label">Revenue</div>
         <div class="stat-sub">fees actually paid</div>
       </div>
@@ -486,7 +486,7 @@
             <tr data-title="{{ event.title|lower }}" data-status="{{ event.status }}">
               <td>
                 <div class="ev-title">{{ event.title }}</div>
-                <div class="ev-cat"><i class="fas fa-map-marker-alt me-1"></i>{{ event.venue|default('TBA') }}</div>
+                <div class="ev-venue"><i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i>{{ event.venue|default('TBA', true) }}</div>{#- not "ev-cat", the label on a card's picture (UPG-646) #}
               </td>
               <td style="white-space:nowrap;font-size:12.5px;">{{ event.date|default('TBA', true)|day }}</td>
               <td><span class="status-pill" style="background:rgba(124,58,237,.08);color:var(--purple);">{{ event.category|default('General') }}</span></td>
@@ -497,7 +497,7 @@
               <td><strong style="color: var(--brand-ink);">{{ event.registration_count|default(0) }}</strong></td>
               <td style="font-size:12.5px;">
                 {% set fee = (event.fees or {}).get('regular', 0) or event.entry_fee or 0 %}
-                {% if fee %}₹{{ fee }}{% else %}<span class="text-success fw-bold">Free</span>{% endif %}
+                {% if fee %}{{ fee|rupees }}{% else %}<span class="text-success fw-bold">Free</span>{% endif %}
               </td>
               <td style="font-size:12.5px;">{{ event.staff|default([])|length }}</td>
               <td>

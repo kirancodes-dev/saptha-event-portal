@@ -4,16 +4,16 @@
 {% block page_sub %}Plan the budget, record what you spend with the bill number, and record money that came in.{% endblock %}
 {% block content %}
 <div class="row g-3 mb-3" id="budget-totals">
-  <div class="col-6 col-md-3"><div class="panel"><div class="small text-muted">Budget</div><div class="h4 mb-0">₹{{ '{:,.0f}'.format(s.budget) }}</div></div></div>
-  <div class="col-6 col-md-3"><div class="panel"><div class="small text-muted">Spent</div><div class="h4 mb-0 {{ 'text-danger' if s.over_budget }}">₹{{ '{:,.0f}'.format(s.actual) }}</div></div></div>
-  <div class="col-6 col-md-3"><div class="panel"><div class="small text-muted">Money in{% if s.tickets %} (₹{{ '{:,.0f}'.format(s.tickets) }} tickets){% endif %}</div><div class="h4 mb-0">₹{{ '{:,.0f}'.format(s.money_in) }}</div></div></div>
-  <div class="col-6 col-md-3"><div class="panel"><div class="small text-muted">Balance</div><div class="h4 mb-0 {{ 'text-danger' if s.balance < 0 }}">₹{{ '{:,.0f}'.format(s.balance) }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="panel"><div class="small text-muted">Budget</div><div class="h4 mb-0">{{ s.budget|rupees }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="panel"><div class="small text-muted">Spent</div><div class="h4 mb-0 {{ 'text-danger' if s.over_budget }}">{{ s.actual|rupees }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="panel"><div class="small text-muted">Money in{% if s.tickets %} ({{ s.tickets|rupees }} tickets){% endif %}</div><div class="h4 mb-0">{{ s.money_in|rupees }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="panel"><div class="small text-muted">Balance</div><div class="h4 mb-0 {{ 'text-danger' if s.balance < 0 }}">{{ s.balance|rupees }}</div></div></div>
 </div>
 {% if s.categories %}
 <section class="panel mb-3">
   <h2 class="h6">Budget against spent</h2>
   <table class="table table-sm mb-0"><thead><tr><th scope="col">Category</th><th scope="col" class="text-end">Budget</th><th scope="col" class="text-end">Spent</th><th scope="col" class="text-end">Left</th></tr></thead>
-  <tbody>{% for name, c in s.categories.items() %}<tr class="{{ 'table-danger' if c.over }}"><td>{{ name }}</td><td class="text-end">₹{{ '{:,.0f}'.format(c.budget) }}</td><td class="text-end">₹{{ '{:,.0f}'.format(c.actual) }}</td><td class="text-end">₹{{ '{:,.0f}'.format(c.left) }}</td></tr>{% endfor %}</tbody></table>
+  <tbody>{% for name, c in s.categories.items() %}<tr class="{{ 'table-danger' if c.over }}"><td>{{ name }}</td><td class="text-end">{{ c.budget|rupees }}</td><td class="text-end">{{ c.actual|rupees }}</td><td class="text-end">{{ c.left|rupees }}</td></tr>{% endfor %}</tbody></table>
 </section>
 {% endif %}
 <section class="panel mb-3">
@@ -44,7 +44,7 @@
           <label class="visually-hidden" for="bill-{{ l.id }}">Bill file for {{ l.label }}</label>
           <input class="form-control form-control-sm" type="file" id="bill-{{ l.id }}" name="bill_file" accept="application/pdf,image/jpeg,image/png" required>
           <button class="btn btn-sm btn-outline-secondary" type="submit">Attach bill</button></form>{% endif %}</span>
-      <span class="d-flex gap-2 align-items-center"><strong>₹{{ '{:,.2f}'.format(l.amount) }}</strong>
+      <span class="d-flex gap-2 align-items-center"><strong>{{ l.amount|rupees }}</strong>
         <form method="POST" action="/budgets/item/{{ l.id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-link text-danger" type="submit" aria-label="Remove {{ l.label }}"><i class="fas fa-trash" aria-hidden="true"></i></button></form></span>
     </li>
   {% endfor %}

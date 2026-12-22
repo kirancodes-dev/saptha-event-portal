@@ -43,9 +43,9 @@
   <h2 id="emailsHead"><i class="fas fa-envelope" aria-hidden="true"></i> Participant emails</h2>
   <form method="POST" action="/spoc/hackathon/{{ event.id }}/emails" class="d-flex flex-wrap gap-3 align-items-end">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div>
+    <div class="mw-100">
       <label class="form-label fw-semibold" for="emailMode">What participants get by email</label>
-      <select class="form-select" id="emailMode" name="mode">
+      <select class="form-select text-truncate" id="emailMode" name="mode">
         <option value="portal" {% if email_mode == 'portal' %}selected{% endif %}>Portal only: registration, password and the final result</option>
         <option value="all" {% if email_mode == 'all' %}selected{% endif %}>Every notice by email</option>
       </select>

@@ -152,7 +152,7 @@ h1,h2,h3,h4,h5{font-family: var(--font-heading);}
     <img src="/static/img/snpsu-logo-reversed.png" alt="SNPSU" class="brand-logo d-none d-md-block">
     <div>
     <h1><i class="fas fa-rectangle-list me-2" aria-hidden="true"></i>Form builder</h1>
-    <div class="event-sub">{{ event.title }} &nbsp;·&nbsp; {{ event.get('date','') }}</div>
+    <div class="event-sub">{{ event.title }} &nbsp;·&nbsp; {{ event.get('date','')|day }}</div>
     </div>
   </div>
   <div class="d-flex align-items-center gap-3">

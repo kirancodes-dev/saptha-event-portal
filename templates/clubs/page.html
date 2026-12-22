@@ -30,12 +30,12 @@
 </section>
 <section class="panel mb-3" id="upcoming">
   <h2 class="h6">Upcoming events</h2>
-  {% for e in upcoming %}<div class="border-bottom py-1"><a href="/event/{{ e.id }}">{{ e.title }}</a> <span class="text-muted small">· {{ e.date }}{% if e.visibility in ('Members', 'members') %} · members only{% endif %}</span></div>
+  {% for e in upcoming %}<div class="border-bottom py-1"><a href="/event/{{ e.id }}">{{ e.title }}</a> <span class="text-muted small">· {{ e.date|day }}{% if e.visibility in ('Members', 'members') %} · members only{% endif %}</span></div>
   {% else %}<p class="text-muted mb-0">Nothing coming up.</p>{% endfor %}
 </section>
 <section class="panel" id="past">
   <h2 class="h6">Past events</h2>
-  {% for e in past %}<div class="border-bottom py-1"><a href="/event/{{ e.id }}">{{ e.title }}</a> <span class="text-muted small">· {{ e.date }}</span></div>
+  {% for e in past %}<div class="border-bottom py-1"><a href="/event/{{ e.id }}">{{ e.title }}</a> <span class="text-muted small">· {{ e.date|day }}</span></div>
   {% else %}<p class="text-muted mb-0">None yet.</p>{% endfor %}
 </section>
 {% endblock %}

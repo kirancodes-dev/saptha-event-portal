@@ -9,7 +9,7 @@
 <button class="btn btn-outline-primary" type="button" data-h-click="page:print"><i class="fas fa-print" aria-hidden="true"></i> Print</button>
 {% endblock %}
 {% block content %}
-<p>{{ ev.title }} · {{ ev.date or '' }}{% if ev.time %} · {{ ev.time }}{% endif %}{% if ev.venue %} · {{ ev.venue }}{% endif %}</p>
+<p>{{ ev.title }} · {{ (ev.date or '')|day }}{% if ev.time %} · {{ ev.time }}{% endif %}{% if ev.venue %} · {{ ev.venue }}{% endif %}</p>
 {% if rows %}
 <div class="table-responsive"><table class="table table-sm">
   <thead><tr><th scope="col">#</th><th scope="col">Roll number</th><th scope="col">Name</th><th scope="col">Team</th><th scope="col">Attendance</th></tr></thead>

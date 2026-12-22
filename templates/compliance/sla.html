@@ -22,7 +22,7 @@
             <i class="fas {{ 'fa-check-circle' if db_ok else 'fa-exclamation-triangle' }} me-2" aria-hidden="true"></i>
             {{ 'SapthaEvent is running' if db_ok else 'SapthaEvent can\'t reach its database' }}
         </h2>
-        <p class="mb-0 small">Checked {{ checked_at }}. This page shows the state at the moment you opened it; it doesn't keep a history.</p>
+        <p class="mb-0 small">Checked {{ checked_at|day }}. This page shows the state at the moment you opened it; it doesn't keep a history.</p>
     </div>
 
     <h2 class="h5 mb-3"><i class="fas fa-server me-2 text-gold" aria-hidden="true"></i>Services</h2>

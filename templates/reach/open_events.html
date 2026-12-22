@@ -24,7 +24,7 @@
 {% for e in page.items %}
     <div class="col-12 col-md-6 col-lg-4"><div class="card h-100"><div class="card-body">
         <h2 class="h6"><a href="/event/{{ e.id }}">{{ e.title }}</a></h2>
-        <p class="small text-muted mb-1">{{ e.date }} · {{ venue_label(e) }}</p>
+        <p class="small text-muted mb-1">{{ e.date|day }} · {{ venue_label(e) }}</p>
         {% if e.category %}<p class="small mb-2">{{ e.category }}{% if e.event_type %} · {{ e.event_type }}{% endif %}</p>{% endif %}
         <p class="small mb-2" data-eligibility="{{ eligibility(e).mode }}">{{ eligibility(e).line }}</p>{#- UPG-270 -#}
         {% set rs = reg_state_of(e) %}{#- UPG-266 -#}

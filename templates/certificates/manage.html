@@ -110,7 +110,7 @@
         {% for r in runs %}
             <li class="mb-2">
                 <strong>{{ r.status|capitalize }}</strong> · {{ r.done }} of {{ r.total }} done, {{ r.failed }} failed
-                <span class="text-muted">({{ r.reason }}, {{ r.started_at[:16]|replace('T', ' ') }} UTC)</span>
+                <span class="text-muted">({{ r.reason }}, {{ r.started_at|day }} UTC)</span>
                 {% if r.failed and can_issue and r.status not in ('queued', 'running') %}
                 <form method="POST" action="/certificates/events/{{ event.id }}/runs/{{ r.id }}/retry" class="d-inline">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -353,7 +353,7 @@
             <div>
                 <label class="form-label" for="copy-source">Copy signatories from one of your events</label>
                 <select class="form-select" id="copy-source" name="source_event_id">
-                    {% for e in copy_sources %}<option value="{{ e.id }}">{{ e.title }} ({{ e.date }}, {{ e.count }})</option>{% endfor %}
+                    {% for e in copy_sources %}<option value="{{ e.id }}">{{ e.title }} ({{ e.date|day }}, {{ e.count }})</option>{% endfor %}
                 </select>
             </div>
             <button type="submit" class="btn btn-outline-primary">Copy</button>

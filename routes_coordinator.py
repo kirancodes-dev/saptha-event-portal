@@ -26,6 +26,7 @@ from utils import (login_required, role_required, log_action, safe_int, create_r
 from utils_email import (send_appointment_email, send_broadcast_email,
                          send_ticket_email, send_result_email)
 from services_accounts import create_unverified_account, send_set_password_link
+from services_registration_state import day_text
 import services_staff
 import services_payment_state as payment_state
 try:
@@ -539,7 +540,7 @@ def accepted_message(event: dict, promoted: dict, how: str = 'accepted') -> tupl
             + f"{seat_step(promoted)}\n"
             f"Registration ID: {promoted['reg_id']}\n"
             + (f"Team: {team}\n" if team else '')
-            + f"Date: {event.get('date') or 'to be announced'}\n"
+            + f"Date: {day_text(event.get('date')) or 'to be announced'}\n"
             f"Venue: {venue_label(event) or 'to be announced'}\n\n"
             "See you there!")
     return subject, text

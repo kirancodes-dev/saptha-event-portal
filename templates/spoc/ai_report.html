@@ -48,10 +48,10 @@
     <div class="eyebrow">AI event report</div>
     <h1 id="page-title">{{ event.title }}</h1>
     <div class="meta">
-      <span><i class="fas fa-calendar-alt"></i> {{ event.date or 'TBD' }}</span>
+      <span><i class="fas fa-calendar-alt"></i> {{ (event.date or 'TBD')|day }}</span>
       <span><i class="fas fa-map-marker-alt"></i> {{ venue_label(event) }}</span>
       <span><i class="fas fa-tag"></i> {{ event.category or 'General' }}</span>
-      <span><i class="fas fa-clock"></i> Generated {{ generated_at }}</span>
+      <span><i class="fas fa-clock"></i> Generated {{ generated_at|day }}</span>
     </div>
     <div class="ai-badge"><i class="fas fa-robot" aria-hidden="true"></i> Written with Gemini AI</div>
   </div>

@@ -12,6 +12,8 @@ import os
 import services_live_match as live
 import services_sports
 
+from services_registration_state import day_text
+
 logger = logging.getLogger(__name__)
 
 SIGNATURES = ('Scorer', 'Umpire 1', 'Umpire 2', 'Referee')
@@ -153,7 +155,7 @@ def render(data: dict) -> bytes:
     logo = Image(io.BytesIO(college[0]), width=52 * mm, height=52 * mm * college[1]) if college else ''
     pool = f"Pool {data['pool']}" if data['pool'] else ''
     where = ' · '.join(x for x in (data['match_no'], data['stage'], '' if pool and pool in data['stage'] else pool,
-                                   f"{data['date']} {data['time']}".strip(), data['venue']) if x)
+                                   day_text(f"{data['date']} {data['time']}"), data['venue']) if x)
     top = Table([[logo, [Paragraph(f"{_x(data['event'])}", event_style),
                          Paragraph('<b>Score sheet</b>', ParagraphStyle('ss', parent=sub_style, fontSize=11,
                                                                        leading=14, textColor=navy)),

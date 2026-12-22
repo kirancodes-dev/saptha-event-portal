@@ -79,7 +79,7 @@
 
                 <h3 class="h6 mb-1">{{ r.event_title }}</h3>
                 <div class="text-muted small mb-2">
-                  <i class="fas fa-calendar-alt me-1" aria-hidden="true"></i> {{ r.event_date or 'TBA' }}
+                  <i class="fas fa-calendar-alt me-1" aria-hidden="true"></i> {{ (r.event_date or 'TBA')|day }}
                   &nbsp;·&nbsp;
                   <i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i> {{ r.event_venue }}
                 </div>

@@ -60,7 +60,7 @@
         {% for sub in submissions %}
         <tr>
           <td class="resp-num">{{ page.first_index + loop.index0 }}</td>
-          <td class="resp-time">{{ sub.get('submitted_at','')[:16] | replace('T',' ') }}</td>
+          <td class="resp-time">{{ sub.get('submitted_at','')|day }}</td>
           <td class="fw-semibold">{{ sub.get('name','—') }}</td>
           <td>{{ sub.get('email','—') }}</td>
           {% for field in schema.fields %}

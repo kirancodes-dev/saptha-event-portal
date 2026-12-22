@@ -131,14 +131,14 @@
                 {{ ev.get('title','Event') }}
               </a>
               <div class="ev-list-meta">
-                <i class="fas fa-calendar-alt me-1" aria-hidden="true"></i>{{ ev.get('date','TBD') }}
+                <i class="fas fa-calendar-alt me-1" aria-hidden="true"></i>{{ ev.get('date','TBD')|day }}
                 &nbsp;·&nbsp;
                 <i class="fas fa-map-marker-alt me-1"></i>{{ venue_label(ev) }}
               </div>
               <div class="d-flex align-items-center justify-content-between mt-2 flex-wrap gap-1">
                 <div>
                   <span class="se-badge se-badge--neutral se-badge--plain me-1">{{ ev.get('category','General') }}</span>
-                  <span class="ev-list-fee">{{ '₹' ~ ev.fee if ev.get('fee') and ev.fee|float > 0 else 'Free' }}</span>
+                  <span class="ev-list-fee">{{ ev.fee|rupees if ev.get('fee') and ev.fee|float > 0 else 'Free' }}</span>
                 </div>
                 <div class="d-flex gap-1">
                   {% if ev.get('google_calendar_url') %}

@@ -31,7 +31,7 @@
                 <tr>
                     <td><code>{{ p.utr }}</code></td>
                     <td>{{ p.email }}<br><small><code>{{ p.reg_id }}</code></small></td>
-                    <td>₹{{ p.amount_inr }}</td>
+                    <td>{{ p.amount_inr|rupees }}</td>
                     <td>{{ {'submitted': 'Waiting', 'verified': 'Verified', 'rejected': 'Not received'}.get(p.status, p.status) }}
                         {% if p.flag %}<br><small class="text-danger">{{ p.flag }}</small>{% endif %}
                         {% if p.method %}<br><small>{{ p.method }}{% if p.decided_by %} · {{ p.decided_by }}{% endif %}</small>{% endif %}</td>

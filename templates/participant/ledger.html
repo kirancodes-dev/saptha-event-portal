@@ -61,7 +61,7 @@
                             <div class="small text-muted">ID: {{ entry.reg_id }}</div>
                         </td>
                         <td><span class="badge bg-light text-dark border">{{ entry.category }}</span></td>
-                        <td><small>{{ entry.date[:10] }}</small></td>
+                        <td><small>{{ entry.date[:10]|day }}</small></td>
                         <td>
                             {% if entry.is_present %}
                                 <span class="badge bg-success"><i class="fas fa-check me-1"></i>Present</span>
@@ -106,7 +106,7 @@
         <h2 class="h6">Volunteer shifts</h2>
         <ul class="list-unstyled mb-0">
         {% for v in volunteer_rows %}
-            <li class="d-flex justify-content-between border-bottom py-2"><span>{{ v.role }} · {{ v.event_title }} <span class="text-muted small">· {{ v.date }}</span></span><strong>{{ v.hours }} h</strong></li>
+            <li class="d-flex justify-content-between border-bottom py-2"><span>{{ v.role }} · {{ v.event_title }} <span class="text-muted small">· {{ v.date|day }}</span></span><strong>{{ v.hours }} h</strong></li>
         {% endfor %}
         </ul>
     </section>

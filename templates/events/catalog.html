@@ -77,12 +77,12 @@
             <h2 class="ev-title">{{ ev.name or ev.title }}</h2>
             <p class="ev-desc ev-desc--clamp">{{ ev.short_description or ev.description or 'No description provided.' }}</p>
             <div class="ev-meta">
-              <span><i class="far fa-calendar-alt" aria-hidden="true"></i>{{ (ev.start_datetime or ev.date or 'Date to be announced')|day }}</span>
+              <span><i class="far fa-calendar-alt" aria-hidden="true"></i>{{ ev|event_when or 'Date to be announced' }}</span>
               <span><i class="fas fa-map-marker-alt" aria-hidden="true"></i>{{ ev.venue or 'Main campus / online' }}</span>
             </div>
             <div class="ev-footer">
               {% if ev.fee or ev.entry_fee %}
-                <div class="ev-fee-paid">₹{{ ev.fee or ev.entry_fee }}</div>
+                <div class="ev-fee-paid">{{ (ev.fee or ev.entry_fee)|rupees }}</div>
               {% else %}
                 <div class="ev-fee-free">Free entry</div>
               {% endif %}

@@ -12,7 +12,7 @@
     <div class="d-flex flex-wrap justify-content-between gap-2 align-items-start">
       <div>
         <h2 class="h5 mb-1">{{ ev.title or 'Untitled event' }}</h2>
-        <p class="mb-1 text-muted small">{{ ev.date or 'No date' }}{% if ev.venue %} · {{ ev.venue }}{% endif %}{% if ev.department %} · {{ ev.department }}{% endif %}</p>
+        <p class="mb-1 text-muted small">{{ (ev.date or 'No date')|day }}{% if ev.venue %} · {{ ev.venue }}{% endif %}{% if ev.department %} · {{ ev.department }}{% endif %}</p>
         <span class="badge bg-warning text-dark">{{ ev.step_label }}</span>
       </div>
       <form method="POST" action="/approvals/{{ ev.id }}/approve">

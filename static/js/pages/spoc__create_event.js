@@ -46,7 +46,7 @@
   nav.hidden = false;
   pager.hidden = false;
 
-  function show(n) {
+  function show(n, opening) {
     current = Math.max(1, Math.min(steps.length, n));
     steps.forEach(function (s) { s.classList.toggle('is-active', +s.dataset.step === current); });
     var saved = document.getElementById('templates');   // a way to start, so only on step 1 (UPG-586)
@@ -59,6 +59,7 @@
     back.disabled = current === 1;
     next.hidden = current === steps.length;
     if (current === steps.length) buildSummary();
+    if (opening) return;                    // the page opens at its own top (UPG-644)
     var h = steps[current - 1].querySelector('h2');
     if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
     window.scrollTo({ top: Math.max(0, root.getBoundingClientRect().top + window.scrollY - 90), behavior: 'smooth' });
@@ -529,7 +530,8 @@
   drawCrit(); drawSponsors(); drawFields(); drawStages(); previewBanner();
   applyType(true);
   if (!hadErrors && !$('#f-team-min').value) applyType(false);
-  show(hadErrors ? 2 : (selectedType() && selectedType() !== 'custom' && /[?&]type=/.test(location.search) ? 2 : 1));
+  var firstStep = hadErrors ? 2 : (selectedType() && selectedType() !== 'custom' && /[?&]type=/.test(location.search) ? 2 : 1);
+  show(firstStep, firstStep === 1);
   // The console's links open a step: /spoc/event/<id>/setup#step-3
   var asked = /^#step-([1-7])$/.exec(location.hash);
   if (asked && !hadErrors) show(+asked[1]);

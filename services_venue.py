@@ -520,8 +520,10 @@ def notify_event_details_changed(
     new_date = str(new_data.get("date") or "").strip()
     prev_time = str(previous_data.get("time") or "").strip()
     new_time = str(new_data.get("time") or "").strip()
-    prev_start = str(previous_data.get("start_datetime") or previous_data.get("startDatetime") or "").strip()
-    new_start = str(new_data.get("start_datetime") or new_data.get("startDatetime") or "").strip()
+    from services_registration_state import event_when, india_time
+    # The same moment in another spelling (a booking keeps it in UTC) is no change (UPG-648)
+    prev_start = india_time(previous_data.get("start_datetime") or previous_data.get("startDatetime"))[:16]
+    new_start = india_time(new_data.get("start_datetime") or new_data.get("startDatetime"))[:16]
 
     venue_changed = (new_venue and new_venue != prev_venue) or (new_room and new_room != prev_room)
     time_changed = (new_date and new_date != prev_date) or (new_time and new_time != prev_time) or (new_start and new_start != prev_start)
@@ -532,7 +534,7 @@ def notify_event_details_changed(
     # Determine display info
     event_title = new_data.get("title") or previous_data.get("title") or "Event"
     display_venue = new_data.get("room_name") or new_data.get("venue") or prev_venue or "Campus"
-    display_time = new_data.get("date") or new_data.get("start_datetime") or prev_date or "Scheduled Date"
+    display_time = event_when(new_data) or prev_date or "Scheduled Date"
 
     changes = []
     if venue_changed:

@@ -2,7 +2,7 @@
 {#- One event's results (UPG-501) -#}
 {% set app_back = ('/results', 'All results') %}
 {% block title %}Results: {{ ev.title }}{% endblock %}
-{% block page_sub %}{{ ev.category }}{% if ev.category and (ev.end_date or ev.date) %} · {% endif %}{{ ev.end_date or ev.date }}{% endblock %}
+{% block page_sub %}{{ ev.category }}{% if ev.category and (ev.end_date or ev.date) %} · {% endif %}{{ (ev.end_date or ev.date)|day }}{% endblock %}
 {% block page_actions %}<a class="btn btn-outline-primary" href="/event/{{ ev.id }}"><i class="fas fa-circle-info" aria-hidden="true"></i> Event page</a>{% endblock %}
 {% block content %}
 <section class="panel">

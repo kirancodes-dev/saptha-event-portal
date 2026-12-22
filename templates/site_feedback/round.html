@@ -97,7 +97,7 @@
       <div class="mt-2 ms-4">
         <p class="small text-muted mb-1">The events (for "Only the participants of the events I choose"): events that haven't ended.</p>
         {% for e in events %}
-        <div class="form-check"><input class="form-check-input" type="checkbox" name="event_ids" id="ev-{{ e.id }}" value="{{ e.id }}"{% if e.id in (values.event_ids or []) %} checked{% endif %}><label class="form-check-label small" for="ev-{{ e.id }}">{{ e.title }}{% if e.date %} <span class="text-muted">({{ e.date[:10] }})</span>{% endif %}</label></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" name="event_ids" id="ev-{{ e.id }}" value="{{ e.id }}"{% if e.id in (values.event_ids or []) %} checked{% endif %}><label class="form-check-label small" for="ev-{{ e.id }}">{{ e.title }}{% if e.date %} <span class="text-muted">({{ e.date[:10]|day }})</span>{% endif %}</label></div>
         {% else %}<p class="small text-muted mb-0">No events that haven't ended.</p>{% endfor %}
       </div>
     </fieldset>

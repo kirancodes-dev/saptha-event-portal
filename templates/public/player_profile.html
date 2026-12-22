@@ -55,7 +55,7 @@
   <div class="d-flex justify-content-between flex-wrap gap-2 align-items-start">
     <div>
       <h2 class="h5 mb-0"><a href="{{ e.url }}">{{ e.event }}</a></h2>
-      <div class="small text-muted">{{ e.team }}{% if e.jersey %} · #{{ e.jersey }}{% endif %}{% if e.position %} · {{ e.position }}{% endif %}{% if e.date %} · {{ e.date }}{% endif %}</div>
+      <div class="small text-muted">{{ e.team }}{% if e.jersey %} · #{{ e.jersey }}{% endif %}{% if e.position %} · {{ e.position }}{% endif %}{% if e.date %} · {{ e.date|day }}{% endif %}</div>
     </div>
     {% if e.logo %}<img src="{{ e.logo }}" alt="" class="team-logo" width="40" height="40">{% endif %}
   </div>

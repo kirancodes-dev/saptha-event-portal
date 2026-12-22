@@ -7,7 +7,7 @@
     <div class="card-body">
         <p class="lead">Your seat for {{ event.title }} is held while the organiser matches your payment.</p>
         <ul>
-            <li>Amount: ₹{{ amount }}</li>
+            <li>Amount: {{ amount|rupees }}</li>
             <li>UTR ending: {{ last4 }}</li>
             <li>Registration: <code>{{ reg_id }}</code></li>
         </ul>

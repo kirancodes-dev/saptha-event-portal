@@ -81,7 +81,7 @@
               <a href="/coordinator/registrations/{{ r.id }}">{{ r.title }}</a>
               <div class="small text-subtle">{{ r.category }}{% if r.status %} · {{ r.status | replace('_', ' ') }}{% endif %}</div>
             </th>
-            <td>{{ r.date or '—' }}</td>
+            <td>{{ (r.date or '—')|day }}</td>
             <td class="text-end" data-k="registrations">{{ r.registrations }}</td>
             <td class="text-end" data-k="confirmed">{{ r.confirmed }}</td>
             <td class="text-end" data-k="waitlisted">{{ r.waitlisted }}</td>

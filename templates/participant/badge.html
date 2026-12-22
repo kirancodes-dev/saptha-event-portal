@@ -138,7 +138,7 @@ body{background:var(--surface-page);display:flex;flex-direction:column;align-ite
     <div class="badge-event-name" role="heading" aria-level="1">{{ event.get('title', 'Event') }}</div>
     <div class="badge-meta">
       {% if event.get('date') %}
-      <div class="badge-meta-item"><i class="fas fa-calendar-alt"></i>{{ event.date }}</div>
+      <div class="badge-meta-item"><i class="fas fa-calendar-alt"></i>{{ event.date|day }}</div>
       {% endif %}
       {% if event.get('venue') %}
       <div class="badge-meta-item"><i class="fas fa-map-marker-alt"></i>{{ event.venue }}</div>

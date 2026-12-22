@@ -23,9 +23,9 @@
     <div class="te-kind"><i class="fas {{ e.icon }}" aria-hidden="true"></i> {{ e.kind }}</div>
     <h2 class="te-title">{{ e.title }}</h2>
     <div class="te-meta">
-      {% if e.date %}<i class="far fa-calendar" aria-hidden="true"></i> {{ e.date }}{% endif %}
+      {% if e.date %}<i class="far fa-calendar" aria-hidden="true"></i> {{ e.date|day }}{% endif %}
       {% if e.venue %} · <i class="fas fa-location-dot" aria-hidden="true"></i> {{ e.venue }}{% endif %}
-      {% if e.fee %} · ₹{{ e.fee }}{% else %} · Free{% endif %}
+      {% if e.fee %} · {{ e.fee|rupees }}{% else %} · Free{% endif %}
     </div>
     <div class="te-actions">
       <a class="btn btn-sm btn-primary" href="/event/{{ e.id }}">Details and registration</a>

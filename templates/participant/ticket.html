@@ -359,7 +359,7 @@
                         <div class="org">Sapthagiri NPS University</div>
                         <div class="event-name" role="heading" aria-level="1">{{ event.get('title', 'Event') }}</div>
                         <div class="event-meta">
-                            <i class="fas fa-calendar-alt me-1"></i>{{ event.get('date') or 'Date to be announced' }}
+                            <i class="fas fa-calendar-alt me-1"></i>{{ (event.get('date') or 'Date to be announced')|day }}
                             &nbsp;·&nbsp;
                             <i class="fas fa-map-marker-alt me-1"></i>{{ venue_label(event) }}
                         </div>
@@ -424,7 +424,7 @@
                                     {% if reg|payment == 'Free' %}
                                         Free Event
                                     {% elif reg is paid %}
-                                        ₹{{ reg.get('amount_paid', 0) }} Paid
+                                        {{ reg.get('amount_paid', 0)|rupees }} Paid
                                     {% else %}
                                         {{ reg|payment }}
                                     {% endif %}
@@ -432,7 +432,7 @@
                             </div>
                             <div class="info-item">
                                 <div class="label">Registered</div>
-                                <div class="value">{{ reg.get('registered_at', '')[:10] if reg.get('registered_at') else '—' }}</div>
+                                <div class="value">{{ (reg.get('registered_at', '')[:10] if reg.get('registered_at') else '—')|day }}</div>
                             </div>
                         </div>
 
@@ -500,7 +500,7 @@
                             <div style="font-size:13px;color:#64748b;margin-top:8px;line-height:1.6;">
                                 Your QR entry ticket will be emailed and<br>
                                 unlocked here <strong>1 day before the event</strong>
-                                {% if event_date %} ({{ event_date }}){% endif %}.
+                                {% if event_date %} ({{ event_date|day }}){% endif %}.
                             </div>
                         </div>
                         {% endif %}

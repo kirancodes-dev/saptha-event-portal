@@ -2,7 +2,7 @@
 {#- My agenda (UPG-159): the sessions this person starred, with a calendar file. -#}
 {% block title %}My agenda — {{ event.title }}{% endblock %}
 {% block page_title %}My agenda{% endblock %}
-{% block page_sub %}{{ event.title }}{% if event.date %} · {{ event.date[:10] }}{% endif %}{% endblock %}
+{% block page_sub %}{{ event.title }}{% if event.date %} · {{ event.date[:10]|day }}{% endif %}{% endblock %}
 {% block page_actions %}
   {% if mine %}<a href="/participant/agenda/{{ event.id }}.ics" class="btn btn-primary"><i class="fas fa-calendar-plus" aria-hidden="true"></i> Add to calendar (.ics)</a>{% endif %}
   <a href="/event/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Event page</a>

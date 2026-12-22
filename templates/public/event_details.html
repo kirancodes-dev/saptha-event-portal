@@ -31,7 +31,7 @@
             <div class="reg-bar__label">{{ _t('ev_reg_fee') }}</div>
             <div class="reg-bar__fee">
                 {% if event.fees and event.fees.regular and event.fees.regular|int > 0 %}
-                ₹{{ event.fees.regular }}
+                {{ event.fees.regular|rupees }}
                 {% else %}
                 <span class="free">{{ _t('fee_free') }}</span>
                 {% endif %}

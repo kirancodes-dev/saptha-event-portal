@@ -459,7 +459,7 @@
               {% endif %}
               <tr class="info-row">
                 <td class="info-cell-label">Issue Date</td>
-                <td class="info-cell-value">{{ cert.issued_at[:10] }}</td>
+                <td class="info-cell-value">{{ cert.issued_at[:10]|day }}</td>
               </tr>
               <tr class="info-row">
                 <td class="info-cell-label">Cryptographic Hash</td>

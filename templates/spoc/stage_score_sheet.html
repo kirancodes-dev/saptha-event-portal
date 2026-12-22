@@ -8,7 +8,7 @@
 {% block body %}
 <header class="sheet-head">
   <h1>{{ event.title }}</h1>
-  <p>Judge's score sheet{% if discipline %} · {{ discipline }}{% endif %}{% if event.date %} · {{ event.date }}{% endif %}{% if limit %} · Time on stage {{ limit // 60 }}:{{ '%02d'|format(limit % 60) }}{% endif %}</p>
+  <p>Judge's score sheet{% if discipline %} · {{ discipline }}{% endif %}{% if event.date %} · {{ event.date|day }}{% endif %}{% if limit %} · Time on stage {{ limit // 60 }}:{{ '%02d'|format(limit % 60) }}{% endif %}</p>
   <p class="judge-line">Judge: ______________________________ &nbsp; Signature: ______________________</p>
 </header>
 <table>

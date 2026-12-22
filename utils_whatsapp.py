@@ -32,6 +32,9 @@ GRACEFUL DEGRADATION:
 import os
 import logging
 
+from services_payment_state import rupees
+from services_registration_state import day_text
+
 
 def _public_base_url() -> str:
     # BASE_URL, never a request host or a hard-coded deploy URL (BLK-16)
@@ -166,7 +169,7 @@ def send_ticket_whatsapp(phone: str, name: str, event_title: str,
                          event_date: str = '', venue: str = '') -> bool:
     """Sent when a participant registers for a free or paid event."""
     base = base_url or _public_base_url()
-    date_line = f"📅 *Date:* {event_date}\n" if event_date else ""
+    date_line = f"📅 *Date:* {day_text(event_date)}\n" if event_date else ""
     venue_line = f"📍 *Venue:* {venue}\n" if venue else ""
     body = (
         f"🎟️ *Registration Confirmed!*\n\n"
@@ -185,7 +188,7 @@ def send_event_reminder_whatsapp(phone: str, name: str, event_title: str,
                                  event_date: str = '', venue: str = '', reg_id: str = '') -> bool:
     """The day-before reminder (tasks/scheduled_tasks.send_24h_reminders)."""
     base = _public_base_url()
-    date_line = f"📅 *Date:* {event_date}\n" if event_date else ""
+    date_line = f"📅 *Date:* {day_text(event_date)}\n" if event_date else ""
     venue_line = f"📍 *Venue:* {venue}\n" if venue else ""
     body = (
         f"⏰ *Tomorrow: {event_title}*\n\n"
@@ -207,7 +210,7 @@ def send_payment_receipt_whatsapp(phone: str, name: str, event_title: str,
     body = (
         f"✅ *Payment Received!*\n\n"
         f"Hi {name},\n"
-        f"Your payment of *₹{amount}* for *{event_title}* is confirmed.\n\n"
+        f"Your payment of *{rupees(amount)}* for *{event_title}* is confirmed.\n\n"
         f"🧾 *Payment ID:* `{payment_id}`\n\n"
         f"Keep this for your records. Your ticket will arrive by email."
     )

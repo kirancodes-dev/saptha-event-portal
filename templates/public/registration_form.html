@@ -243,14 +243,14 @@
       <h1>{{ event.title }}</h1>
       <ul class="reg-facts">
         {% if event.get('date') %}
-        <li><i class="fas fa-calendar-alt" aria-hidden="true"></i><span><span class="k">{{ _t('reg_date') }}</span><span class="v">{{ event.date }}{% if event.get('time') %} · {{ event.time }}{% endif %}</span></span></li>
+        <li><i class="fas fa-calendar-alt" aria-hidden="true"></i><span><span class="k">{{ _t('reg_date') }}</span><span class="v">{{ event.date|day }}{% if event.get('time') %} · {{ event.time }}{% endif %}</span></span></li>
         {% endif %}
         {% if event.get('venue') %}
         <li><i class="fas fa-map-marker-alt" aria-hidden="true"></i><span><span class="k">{{ _t('reg_venue') }}</span><span class="v">{{ event.venue }}</span></span></li>
         {% endif %}
         {% set who = eligibility(event) %}{#- UPG-270 -#}
         <li data-eligibility="{{ who.mode }}"><i class="fas fa-user-check" aria-hidden="true"></i><span><span class="k">Who can register</span><span class="v">{{ who.line }}</span></span></li>
-        <li><i class="fas fa-rupee-sign" aria-hidden="true"></i><span><span class="k">{{ _t('reg_entry_fee') }}</span><span class="v">{% if paid %}₹{{ event.entry_fee }}{% else %}{{ _t('fee_free') }}{% endif %}</span></span></li>
+        <li><i class="fas fa-rupee-sign" aria-hidden="true"></i><span><span class="k">{{ _t('reg_entry_fee') }}</span><span class="v">{% if paid %}{{ event.entry_fee|rupees }}{% else %}{{ _t('fee_free') }}{% endif %}</span></span></li>
         {% if team_size and team_size[1] > 1 %}
         <li><i class="fas fa-users" aria-hidden="true"></i><span><span class="k">{{ _t('reg_team_size') }}</span><span class="v">{{ team_size[0] }}–{{ team_size[1] }} {{ _t('reg_people') }}</span></span></li>
         {% endif %}
@@ -258,7 +258,7 @@
         <li><i class="fas fa-layer-group" aria-hidden="true"></i><span><span class="k">Format</span><span class="v">{{ event.total_rounds|int }} rounds</span></span></li>
         {% endif %}
         {% if event.get('reg_deadline') %}
-        <li><i class="fas fa-hourglass-half" aria-hidden="true"></i><span><span class="k">{{ _t('reg_register_by') }}</span><span class="v">{{ event.reg_deadline }}</span></span></li>
+        <li><i class="fas fa-hourglass-half" aria-hidden="true"></i><span><span class="k">{{ _t('reg_register_by') }}</span><span class="v">{{ event.reg_deadline|day }}</span></span></li>
         {% endif %}
       </ul>
       <p class="note"><i class="fas fa-lock" aria-hidden="true"></i><span>{{ _t('reg_privacy_note') }}</span></p>
@@ -363,7 +363,7 @@
                        {% if unavailable %}disabled{% elif picked == t.id %}checked{% endif %}>
                 <span>
                   <strong>{{ t.name }}</strong> —
-                  {% if t.price > 0 %}₹{{ '%g'|format(t.price) }}{% if t.per == 'person' %} per person{% elif sections.team %} per team{% endif %}{% else %}Free{% endif %}
+                  {% if t.price > 0 %}{{ t.price|rupees }}{% if t.per == 'person' %} per person{% elif sections.team %} per team{% endif %}{% else %}Free{% endif %}
                   <small class="text-muted d-block">
                     {% if t.sold_out %}Sold out
                     {% elif not t.on_sale and t.sale_start %}On sale from {{ t.sale_start }}
@@ -462,7 +462,7 @@
             {% elif is_waitlist %}
               {{ _t('reg_submit_waitlist') }}
             {% elif paid %}
-              {{ _t('reg_submit_pay') }} — ₹{{ event.entry_fee }}
+              {{ _t('reg_submit_pay') }} — {{ event.entry_fee|rupees }}
             {% else %}
               {{ _t('reg_submit_free') }}
             {% endif %}

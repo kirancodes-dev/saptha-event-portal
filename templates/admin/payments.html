@@ -22,14 +22,14 @@
                     <tr>
                         <td>{{ o.event_title }}</td>
                         <td>{{ o.email }}</td>
-                        <td>₹{{ '%g' % o.amount }}</td>
-                        <td><code>{{ o.payment_id }}</code><br><small>{{ o.paid_at }}</small></td>
+                        <td>{{ o.amount|rupees }}</td>
+                        <td><code>{{ o.payment_id }}</code><br><small>{{ o.paid_at|day }}</small></td>
                         <td>{{ o.failure_reason or '—' }}</td>
                         <td>
                             <form method="POST" action="/admin/payments/{{ o.id }}/refund">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <label class="small"><input type="checkbox" name="confirm" value="yes" required>
-                                    Refund ₹{{ '%g' % o.amount }} to {{ o.email }}</label>
+                                    Refund {{ o.amount|rupees }} to {{ o.email }}</label>
                                 <button type="submit" class="btn btn-sm btn-danger">Refund through Razorpay</button>
                             </form>
                         </td>
@@ -65,7 +65,7 @@
                         <td><code>{{ r.reg_id or r.doc_id }}</code></td>
                         <td>{{ r.event_title }}</td>
                         <td>{{ r.lead_name }}<br><small>{{ r.lead_email }}</small></td>
-                        <td>{{ r.payment_status }} · ₹{{ r.amount_paid or 0 }}</td>
+                        <td>{{ r.payment_status }} · {{ (r.amount_paid or 0)|rupees }}</td>
                         <td>{{ r.status }}</td>
                         <td>
                             {% if (r.status or '')|lower != 'cancelled' %}

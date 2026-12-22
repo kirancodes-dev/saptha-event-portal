@@ -15,6 +15,7 @@ import pytest
 import routes_forms
 import utils_email
 import utils_whatsapp
+from services_registration_state import day_text
 from tests.test_integration_flow import _create_event, _login, _unique, _user
 
 REAL_SEND = utils_email._send                      # real_app replaces it with a stub
@@ -116,7 +117,7 @@ def test_a_registration_sends_one_confirmation_through_brevo(site, brevo):
     [mail] = _to(brevo, email, 'Registration Confirmed')
     assert mail['subject'] == f'Registration Confirmed — {title}'
     assert mail['sender'] == {'name': 'SapthaEvent', 'email': 'events@test.edu'}
-    assert title in mail['htmlContent'] and _day(10) in mail['htmlContent'] and 'Hall A' in mail['htmlContent']
+    assert title in mail['htmlContent'] and day_text(_day(10)) in mail['htmlContent'] and 'Hall A' in mail['htmlContent']
     assert [a['name'] for a in mail['attachment']] == ['invite.ics']
 
     # Registering again is refused, and sends nothing more
@@ -173,7 +174,7 @@ def test_a_venue_change_and_a_cancellation_each_notify_every_registrant_once(sit
     d['owner'].post(f'/coordinator/edit_event/{event_id}', data={
         'title': title, 'date': _day(12), 'venue': 'Hall B', 'overview': 'desc'})
     assert sorted(m['to'][0]['email'] for m in brevo) == sorted(people)
-    assert all(_day(12) in m['htmlContent'] for m in brevo)
+    assert all(day_text(_day(12)) in m['htmlContent'] for m in brevo)
 
     brevo.clear()
     for target in ('cancelled', 'cancelled', 'draft', 'cancelled'):  # cancelled again after a restore

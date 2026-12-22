@@ -25,7 +25,7 @@
     <section class="panel mb-3" id="details" aria-labelledby="details-h">
       <h2 class="h6 fw-bold mb-1" id="details-h">The institution's details</h2>
       <p class="small text-muted">Used in the page footer, as the help address, and on certificates issued from now on.
-        {% if values.updated_at %}Last saved {{ values.updated_at[:10] }} by {{ values.updated_by }}.{% else %}Not saved yet: these are the built-in defaults.{% endif %}</p>
+        {% if values.updated_at %}Last saved {{ values.updated_at[:10]|day }} by {{ values.updated_by }}.{% else %}Not saved yet: these are the built-in defaults.{% endif %}</p>
       <form method="post" action="/admin/institution" novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {% macro field(name, label, help, type='text') %}

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 from celery_app import celery
+from services_registration_state import day_text
 
 logger = logging.getLogger(__name__)
 
@@ -163,7 +164,7 @@ def _reminder_html(name, event_title, event_date, venue, reg_id, ticket_url):
         </tr>
         <tr>
           <td style="padding: 8px 0; color: #94a3b8; text-transform: uppercase; font-size: 11px; font-weight: 700;">Date</td>
-          <td style="padding: 8px 0; color: #0f172a; font-weight: 600; text-align: right;">📅 {event_date}</td>
+          <td style="padding: 8px 0; color: #0f172a; font-weight: 600; text-align: right;">📅 {day_text(event_date)}</td>
         </tr>
         <tr>
           <td style="padding: 8px 0; color: #94a3b8; text-transform: uppercase; font-size: 11px; font-weight: 700;">Venue</td>

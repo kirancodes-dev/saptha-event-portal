@@ -171,11 +171,33 @@ def public(view: dict) -> dict:
 
 # ── How pages word and order events (UPG-294) ───────────────────────────────
 
+def india_time(value) -> str:
+    """A stored time as India's clocks have it: '2026-12-23T04:00:00+00:00', as a
+    room booking keeps it, is '2026-12-23T09:30:00' (UPG-648). A time without a
+    zone is India time already, and any other text comes back as it is."""
+    text = str(value or '').strip()
+    if not re.search(r'\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$', text):
+        return text
+    try:
+        return datetime.datetime.fromisoformat(text).astimezone(IST).strftime('%Y-%m-%dT%H:%M:%S')
+    except ValueError:
+        return text
+
+
+def event_when(event: dict) -> str:
+    """When an event starts, as people read it: '23 Dec 2026, 09:30', or the
+    day alone when it has no time (UPG-648)."""
+    day, clock = str(event.get('date') or '')[:10], str(event.get('time') or '')[:5]
+    if not day:
+        return day_text(event.get('start_datetime'))
+    return day_text(f'{day}T{clock}' if re.fullmatch(r'\d{2}:\d{2}', clock) else day)
+
+
 def day_text(value) -> str:
     """A stored date as people read it: '2026-11-25' is '25 Nov 2026', and
     '2026-11-25T10:00' is '25 Nov 2026, 10:00'. Text that isn't a date ('TBA')
-    comes back as it is."""
-    text = str(value or '').strip()
+    comes back as it is. A time that says its zone is shown in India time (UPG-648)."""
+    text = india_time(value)
     day = _day(text) if re.match(r'\d{4}-\d{2}-\d{2}', text) else None
     if not day:
         return text

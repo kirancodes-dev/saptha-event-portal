@@ -9,6 +9,7 @@ Queued on: 'email'  (shared with email — both are low-throughput I/O)
 
 import logging
 from celery_app import celery
+from services_registration_state import day_text
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +59,7 @@ def send_reminder_whatsapp_task(self, phone: str, name: str, event_title: str,
         from utils_email import _base_url
         if wa.provider() == 'meta':
             result = wa.notify(db, 'event_reminder', phone, {
-                'name': name, 'event': event_title, 'date': event_date, 'venue': venue,
+                'name': name, 'event': event_title, 'date': day_text(event_date), 'venue': venue,
                 'ticket_link': f"{_base_url().rstrip('/')}/ticket/{reg_id}"}, key=f"{reg_id}:{event_date}")
         elif not wa.claim_once(db, 'event_reminder', f"{reg_id}:{event_date}", phone):
             result = 'already'

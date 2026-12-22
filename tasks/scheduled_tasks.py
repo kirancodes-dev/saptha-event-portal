@@ -21,6 +21,7 @@ from models import db
 from services_workflow import EVENT_DAY_STATUSES as RUNNING, REGISTRATION_OPEN_STATUSES as REGISTRATION_OPEN
 from utils import venue_label  # never an invented place (UPG-111)
 import services_entry
+from services_registration_state import day_text
 
 logger = logging.getLogger(__name__)
 
@@ -156,7 +157,7 @@ def send_24h_reminders(self):
                 continue
 
             title    = event.get('title', 'Event')
-            date_str = event.get('date', tomorrow_str)
+            date_str = day_text(event.get('date', tomorrow_str))
             time_str = event.get('time', 'TBD')
             venue    = venue_label(event)
             reg_count = int(event.get('registration_count', 0) or 0)
@@ -316,7 +317,7 @@ def send_3day_reminders(self):
                 if not services_hackathon.email_allowed(event, 'reminder'):
                     # A portal-only event: a portal notice, no email (UPG-195)
                     services_hackathon.notify(db, event, reg, f"In 3 days: {event_title}",
-                                              f"{event_title} is on {event_date} at {venue}.",
+                                              f"{event_title} is on {day_text(event_date)} at {venue}.",
                                               link=f"/event/{event_id}", kind='event_reminder')
                     db.collection('registrations').document(reg_id).update({'early_reminder_sent': True})
                     continue
@@ -328,7 +329,7 @@ def send_3day_reminders(self):
                     body_text = (
                         f"Hello {name},\n\n"
                         f"{event_title} is just 3 days away!\n\n"
-                        f"Date: {event_date}\nVenue: {venue}\n\n"
+                        f"Date: {day_text(event_date)}\nVenue: {venue}\n\n"
                         f"Your entry QR ticket will arrive in your inbox 1 day before the event.\n\n"
                         f"— SapthaEvent, Sapthagiri NPS University"
                     )
@@ -348,7 +349,7 @@ def send_3day_reminders(self):
         <table width="100%" style="background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:24px;">
           <tr><td style="padding:14px 20px;border-bottom:1px solid #e2e8f0;">
             <span style="font-size:11px;text-transform:uppercase;color:#94a3b8;">Date</span><br>
-            <strong style="color:#1a2557;">📅 {_e(event_date)}</strong>
+            <strong style="color:#1a2557;">📅 {_e(day_text(event_date))}</strong>
           </td></tr>
           <tr><td style="padding:14px 20px;">
             <span style="font-size:11px;text-transform:uppercase;color:#94a3b8;">Venue</span><br>
@@ -464,10 +465,10 @@ def check_registration_velocity(self):
             subject = f"⚡ Low registrations alert: {title} — deadline in 3 days"
             body_text = (
                 f"Hello,\n\n"
-                f"Your event '{title}' has its registration deadline in 3 days ({reg_deadline}), "
+                f"Your event '{title}' has its registration deadline in 3 days ({day_text(reg_deadline)}), "
                 f"but registrations are lower than expected.\n\n"
                 f"Current registrations: {fill_display}\n"
-                f"Event date: {event_date}  |  Venue: {venue}\n\n"
+                f"Event date: {day_text(event_date)}  |  Venue: {venue}\n\n"
                 f"Share this registration link with your network now:\n{reg_link}\n\n"
                 f"— SapthaEvent, Sapthagiri NPS University"
             )
@@ -484,7 +485,7 @@ def check_registration_velocity(self):
     <p style="font-size:15px;color:#1e293b;">Hello,</p>
     <p style="font-size:14px;color:#475569;line-height:1.6;">
       Your event <strong style="color:#1a2557;">{_e(title)}</strong> has its registration deadline
-      on <strong>{_e(reg_deadline)}</strong>, but registrations are below the expected threshold.
+      on <strong>{_e(day_text(reg_deadline))}</strong>, but registrations are below the expected threshold.
     </p>
     <table width="100%" style="background:#fff8f0;border-radius:10px;border:1px solid #fde68a;
            margin:20px 0;border-left:4px solid #c9a45e;">
@@ -498,11 +499,11 @@ def check_registration_velocity(self):
     <table width="100%" style="background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:24px;">
       <tr><td style="padding:12px 20px;border-bottom:1px solid #e2e8f0;">
         <span style="font-size:11px;text-transform:uppercase;color:#94a3b8;">Reg Deadline</span><br>
-        <strong style="color:#1a2557;">📅 {_e(reg_deadline)}</strong>
+        <strong style="color:#1a2557;">📅 {_e(day_text(reg_deadline))}</strong>
       </td></tr>
       <tr><td style="padding:12px 20px;border-bottom:1px solid #e2e8f0;">
         <span style="font-size:11px;text-transform:uppercase;color:#94a3b8;">Event Date</span><br>
-        <strong style="color:#1a2557;">🗓 {_e(event_date)}</strong>
+        <strong style="color:#1a2557;">🗓 {_e(day_text(event_date))}</strong>
       </td></tr>
       <tr><td style="padding:12px 20px;">
         <span style="font-size:11px;text-transform:uppercase;color:#94a3b8;">Venue</span><br>

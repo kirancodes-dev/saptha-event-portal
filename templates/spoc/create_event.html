@@ -9,7 +9,7 @@
 {% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
 {% block title %}{% if editing %}Edit {{ editing.title }}{% elif parent %}Add an event to {{ parent.title }}{% else %}Create an event{% endif %}{% endblock %}
 {% block page_title %}{% if editing %}Edit event{% elif parent %}Add an event to {{ parent.title }}{% else %}Create an event{% endif %}{% endblock %}
-{% block page_sub %}{% if editing %}{{ editing.title }}. Changes are saved straight away; people already registered are told about date, time or venue changes.{% elif parent %}It must take place during the fest ({{ parent.date }}{% if parent.end_date and parent.end_date != parent.date %} to {{ parent.end_date }}{% endif %}).{% else %}Pick the kind of event, fill in the steps, and you'll get a draft to check before it goes live.{% endif %}{% endblock %}
+{% block page_sub %}{% if editing %}{{ editing.title }}. Changes are saved straight away; people already registered are told about date, time or venue changes.{% elif parent %}It must take place during the fest ({{ parent.date|day }}{% if parent.end_date and parent.end_date != parent.date %} to {{ parent.end_date|day }}{% endif %}).{% else %}Pick the kind of event, fill in the steps, and you'll get a draft to check before it goes live.{% endif %}{% endblock %}
 {% block page_actions %}{% if editing %}<a href="/spoc/event/{{ editing.id }}/review" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to review</a>{% else %}<a href="{{ '/spoc/event/' ~ parent.id ~ '/review' if parent else '/spoc/dashboard' }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> {{ 'Back to the fest' if parent else 'Console' }}</a>{% endif %}{% endblock %}
 
 {%- set v = values or {} -%}
@@ -160,7 +160,7 @@
           <label class="form-label" for="parent-pick">Part of a fest?</label>
           <select class="form-select" id="parent-pick" name="parent_event_id" style="max-width:420px">
             <option value="">No, a standalone event</option>
-            {% for f in fests %}<option value="{{ f.id }}" {{ 'selected' if v.get('parent_event_id') == f.id }}>{{ f.title }} ({{ f.date }})</option>{% endfor %}
+            {% for f in fests %}<option value="{{ f.id }}" {{ 'selected' if v.get('parent_event_id') == f.id }}>{{ f.title }} ({{ f.date|day }})</option>{% endfor %}
           </select>
           <div class="wz-hint">Events inside a fest appear on the fest's page and must fall within its dates.</div>
         </div>

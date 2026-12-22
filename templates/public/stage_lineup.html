@@ -13,7 +13,7 @@
 </ol>
 {% endblock %}
 {% block page_title %}{{ event.title }}{% endblock %}
-{% block page_sub %}{% if discipline %}{{ discipline }} · {% endif %}<i class="fas fa-calendar me-1" aria-hidden="true"></i> {{ stage.date or event.date or 'Date to be announced' }}{% if event.venue %} · <i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i> {{ event.venue }}{% endif %}{% endblock %}
+{% block page_sub %}{% if discipline %}{{ discipline }} · {% endif %}<i class="fas fa-calendar me-1" aria-hidden="true"></i> {{ (stage.date or event.date or 'Date to be announced')|day }}{% if event.venue %} · <i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i> {{ event.venue }}{% endif %}{% endblock %}
 {% block page_actions %}<a href="/event/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Event details</a>{% endblock %}
 {% block content %}
 {% set acts = stage.acts or [] %}

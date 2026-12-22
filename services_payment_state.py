@@ -31,3 +31,20 @@ def label(reg) -> str:
     if text.lower() == 'completed':
         return 'Paid'
     return (text[:1].upper() + text[1:]) if text else 'Free'
+
+
+def rupees(value) -> str:
+    """An amount as people read it (UPG-647): 300.0 is "₹300", 1234.5 is
+    "₹1,234.50", 150000 is "₹1,50,000". Text that isn't an amount comes back
+    as it is, and nothing is "₹0"."""
+    text = str(value if value is not None else '').strip().replace(',', '').lstrip('₹').strip()
+    try:
+        paise = round(float(text or 0) * 100)
+    except (ValueError, OverflowError):
+        return str(value)
+    whole, part = divmod(abs(paise), 100)
+    digits = str(whole)
+    head, tail = digits[:-3], digits[-3:]
+    while head:                                   # lakhs and crores: 12,34,567
+        head, tail = head[:-2], f'{head[-2:]},{tail}'
+    return ('-' if paise < 0 else '') + '₹' + tail + (f'.{part:02d}' if part else '')

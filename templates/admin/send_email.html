@@ -107,7 +107,7 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
                     <select aria-label="Select Event" name="event_id" class="form-select">
                         <option value="">— choose an event —</option>
                         {% for ev in events %}
-                        <option value="{{ ev.id }}">{{ ev.get('title','(untitled)') }} — {{ ev.get('date','') }}</option>
+                        <option value="{{ ev.id }}">{{ ev.get('title','(untitled)') }} — {{ ev.get('date','')|day }}</option>
                         {% endfor %}
                     </select>
                 </div>

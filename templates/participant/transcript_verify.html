@@ -29,7 +29,7 @@
     <dt>Hours</dt><dd data-total="hours">{{ '%g' % record.totals.hours }}</dd>
     <dt>Activity points</dt><dd data-total="points">{{ '%g' % record.totals.points }}</dd>
     <dt>Certificates</dt><dd data-total="certificates">{{ record.totals.certificates }}</dd>
-    <dt>Issued on</dt><dd>{{ record.issued_at[:10] }}</dd>
+    <dt>Issued on</dt><dd>{{ record.issued_at[:10]|day }}</dd>
     <dt>Number</dt><dd class="verify-number">{{ record.number }}</dd>
   </dl>
 {% endif %}

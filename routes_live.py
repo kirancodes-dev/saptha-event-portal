@@ -50,6 +50,12 @@ def _public_row(row: dict, event_id: str) -> dict:
         {'reg_id': key}
 
 
+def _over(event: dict) -> bool:
+    """The event has ended, so its board is final and no longer live (UPG-649)."""
+    from services_registration_state import ENDED, state
+    return state(event)['key'] == ENDED
+
+
 def _compute_leaderboard(event_id: str, staff: bool = False) -> "dict | None":
     """Read Firestore and return a ranked snapshot. Until the organiser makes
     the leaderboard public, anyone but the event's staff gets a snapshot with
@@ -70,7 +76,7 @@ def _compute_leaderboard(event_id: str, staff: bool = False) -> "dict | None":
     public = services_leaderboard.is_public(event)
     if not public and not staff:
         return {'event_id': event_id, 'event_title': event.get('title', 'Event'), 'hidden': True,
-                'message': services_leaderboard.HIDDEN_MESSAGE, 'cur_round': cur_round,
+                'message': services_leaderboard.HIDDEN_MESSAGE, 'cur_round': cur_round, 'over': _over(event),
                 'round_label': _ROUND_LABEL.get(cur_round, f'Round {cur_round}'),
                 'board': [], 'total': len(services_leaderboard.for_event(db, event_id, include_unscored=True)),
                 'ts': int(time.time())}   # the total is a count, not names (QA Q-46)
@@ -95,6 +101,7 @@ def _compute_leaderboard(event_id: str, staff: bool = False) -> "dict | None":
         'round_label':  _ROUND_LABEL.get(cur_round, f'Round {cur_round}'),
         'total_rounds': total_rounds,
         'status':       event.get('status', 'active'),
+        'over':         _over(event),
         'board':        entries[:25],
         'total':        total,
         'ts':           int(time.time()),
@@ -114,7 +121,7 @@ def leaderboard_page(event_id):
             or str(event.get('visibility') or '').strip().lower() == 'private') and not _staff_of(event_id):
         return "Event not found", 404
     event['id'] = event_id
-    return render_template('live/leaderboard.html', event=event, event_id=event_id)
+    return render_template('live/leaderboard.html', event=event, event_id=event_id, over=_over(event))
 
 
 # ── 2. SSE stream ─────────────────────────────────────────────────────────

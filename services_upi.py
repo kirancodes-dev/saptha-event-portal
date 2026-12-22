@@ -30,6 +30,7 @@ from typing import Dict, List, Optional
 from urllib.parse import quote
 
 import services_crypto as crypto
+from services_payment_state import rupees
 
 COLLECTION = 'upi_payments'
 VPA = re.compile(r'^[A-Za-z0-9.\-_]{2,256}@[A-Za-z][A-Za-z0-9.\-]{1,64}$')
@@ -188,7 +189,7 @@ def _release(db, record: dict) -> None:
         utils_email.send_email_notification(
             record.get('email', ''), f"We couldn't find your payment for {title}",
             f"The organiser couldn't find a UPI payment with the UTR ending {record.get('utr_last4')} "
-            f"for ₹{record.get('amount_inr')}.{reason} Your seat is still held. If you paid, reply to the "
+            f"for {rupees(record.get('amount_inr'))}.{reason} Your seat is still held. If you paid, reply to the "
             f"organiser with a screenshot of the payment; if not, pay here: "
             f"{utils_email._base_url()}/payment/pay/{record['reg_id']}", event_name=title)
     except Exception:   # the decision stands even if the email can't go

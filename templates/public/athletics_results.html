@@ -12,7 +12,7 @@
 </ol>
 {% endblock %}
 {% block page_title %}{{ event.title }}{% endblock %}
-{% block page_sub %}<i class="fas fa-person-running me-1" aria-hidden="true"></i> Athletics results{% if event.date %} · {{ event.date }}{% endif %}{% endblock %}
+{% block page_sub %}<i class="fas fa-person-running me-1" aria-hidden="true"></i> Athletics results{% if event.date %} · {{ event.date|day }}{% endif %}{% endblock %}
 {% block page_actions %}<a href="/event/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Event details</a>{% endblock %}
 {% block content %}
 <div class="panel">

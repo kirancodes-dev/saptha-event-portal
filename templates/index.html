@@ -656,7 +656,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
             {% elif rs.key == 'programme' %}
             <span class="ev-deadline" data-reg-state="{{ rs.key }}"><i class="fas fa-list" aria-hidden="true"></i> <span data-live-label-on-change>{{ rs.label }}</span></span>
             {% elif rs.deadline %}
-            <span class="ev-deadline" data-reg-state="{{ rs.key }}"><i class="fas fa-clock" aria-hidden="true"></i> <span data-live-label-on-change>Register by {{ rs.deadline }}</span></span>
+            <span class="ev-deadline" data-reg-state="{{ rs.key }}"><i class="fas fa-clock" aria-hidden="true"></i> <span data-live-label-on-change>Register by {{ rs.deadline|day }}</span></span>
             {% endif %}
           </div>
           <div class="ev-body">
@@ -680,7 +680,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
             <div class="ev-footer">
               <div>
                 {% if event.get('entry_fee') and event.entry_fee|int > 0 %}
-                  <div class="ev-fee-paid" data-info="fee">₹{{ event.entry_fee }}</div>
+                  <div class="ev-fee-paid" data-info="fee">{{ event.entry_fee|rupees }}</div>
                 {% else %}
                   <div class="ev-fee-free" data-info="fee">Free Entry</div>
                 {% endif %}

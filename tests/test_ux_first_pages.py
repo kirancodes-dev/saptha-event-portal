@@ -107,7 +107,7 @@ def test_the_first_pages_show_the_date_in_words(d):
     ('templates/coordinator/scanner_selector.html', "'Tomorrow · ' ~ ev.date|day"),
     ('templates/coordinator/scanner_selector.html', "ev.category ~ ' · ' ~ ev.date|day"),
     ('templates/coordinator/dashboard.html', '{{ event.date|day }}'),
-    ('templates/events/catalog.html', "(ev.start_datetime or ev.date or 'Date to be announced')|day"),
+    ('templates/events/catalog.html', "ev|event_when or 'Date to be announced'"),
     ('templates/participant/dashboard.html', '{{ evt.date|day }}'),
     ('templates/participant/dashboard.html', '{{ reg.event_date|day }}'),
 ])

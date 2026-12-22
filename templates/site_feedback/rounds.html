@@ -46,7 +46,7 @@
           <td>{% if r.status == 'on' %}<span class="badge text-bg-success">{{ status_names[r.status] }}</span>{% else %}<span class="badge text-bg-light border">{{ status_names.get(r.status, r.status) }}</span>{% endif %}</td>
           <td class="small">{% if r.audience == 'events' %}{{ r.event_ids|length }} chosen event{{ 's' if r.event_ids|length != 1 }}{% else %}Everyone registered{% endif %}</td>
           <td>{{ r.answers }}</td>
-          <td class="small text-muted">{{ (r.created_at or '')[:10] }}</td>
+          <td class="small text-muted">{{ ((r.created_at or '')[:10])|day }}</td>
         </tr>
         {% endfor %}
       </tbody>

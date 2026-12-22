@@ -109,7 +109,7 @@ def ask():
 
             context += (
                 f"\n• {evt.get('title')} (ID: {e.id})\n"
-                f"  Date: {evt.get('date')} | {registration_state.organiser_status(evt)['label']} | Venue: {evt.get('venue')} | Fee: ₹{evt.get('entry_fee', 0)}\n"
+                f"  Date: {registration_state.day_text(evt.get('date'))} | {registration_state.organiser_status(evt)['label']} | Venue: {evt.get('venue')} | Fee: ₹{evt.get('entry_fee', 0)}\n"
                 f"  Details: {evt.get('overview', 'No details provided.')}\n"
                 f"  Judges: {judges_str}\n"
                 f"  Rooms: {rooms_str}\n"

@@ -1506,7 +1506,7 @@ def _generate_ai_narrative(event: dict, stats: dict, top10: list) -> str:
             f"Do not use headings or bullet points.\n\n"
             f"Event: {event.get('title','')}\n"
             f"Category: {event.get('category','')}\n"
-            f"Date: {event.get('date','')}\nVenue: {event.get('venue','')}\n"
+            f"Date: {registration_state.day_text(event.get('date'))}\nVenue: {event.get('venue','')}\n"
             f"Registered: {stats['registered']}, Attended: {stats['attended']} "
             f"({stats['attendance_pct']}%)\n"
             f"Scores — Average: {stats['avg_score']}, Top: {stats['top_score']}, "

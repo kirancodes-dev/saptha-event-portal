@@ -41,7 +41,7 @@
           <div class="ar-meta">{% if r.lead_email %}<a href="/admin/users/{{ r.lead_email }}">{{ r.lead_email }}</a>{% endif %}{% if r.usn %} · {{ r.usn }}{% endif %}{% if r.team_name %} · team {{ r.team_name }}{% endif %}</div>
           <div class="ar-meta">{{ r.id }}</div>
         </td>
-        <td><a href="/spoc/event/{{ r.event_id }}/review">{{ r.event_title }}</a><div class="ar-meta">{{ (r.registered_at or '')[:10] }}</div></td>
+        <td><a href="/spoc/event/{{ r.event_id }}/review">{{ r.event_title }}</a><div class="ar-meta">{{ ((r.registered_at or '')[:10])|day }}</div></td>
         <td>{{ ui.status_badge(r.status) }}{% if r.payment_status and r.payment_status not in ('Free', 'N/A') %}<div class="ar-meta">Payment: {{ r.payment_status }}</div>{% endif %}</td>
         <td>
           <form method="POST" action="/admin/registrations/{{ r.id }}/attendance" class="d-flex gap-1 ar-att">

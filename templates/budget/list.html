@@ -12,13 +12,13 @@
   <tbody>
   {% for r in rows %}
     <tr>
-      <td><strong>{{ r.ev.title or 'Untitled' }}</strong><br><span class="small text-muted">{{ r.ev.date or '' }}</span>
+      <td><strong>{{ r.ev.title or 'Untitled' }}</strong><br><span class="small text-muted">{{ (r.ev.date or '')|day }}</span>
         {% if r.s.over_budget %}<span class="badge bg-danger ms-1">Over budget</span>{% endif %}
         {% if r.s.missing_bills %}<span class="badge bg-warning text-dark ms-1">{{ r.s.missing_bills }} without a bill</span>{% endif %}</td>
-      <td class="text-end">₹{{ '{:,.0f}'.format(r.s.budget) }}</td>
-      <td class="text-end">₹{{ '{:,.0f}'.format(r.s.actual) }}</td>
-      <td class="text-end">₹{{ '{:,.0f}'.format(r.s.money_in) }}</td>
-      <td class="text-end {{ 'text-danger' if r.s.balance < 0 }}">₹{{ '{:,.0f}'.format(r.s.balance) }}</td>
+      <td class="text-end">{{ r.s.budget|rupees }}</td>
+      <td class="text-end">{{ r.s.actual|rupees }}</td>
+      <td class="text-end">{{ r.s.money_in|rupees }}</td>
+      <td class="text-end {{ 'text-danger' if r.s.balance < 0 }}">{{ r.s.balance|rupees }}</td>
       <td><a class="btn btn-sm btn-outline-primary" href="/budgets/{{ r.ev.id }}">Open</a></td>
     </tr>
   {% endfor %}

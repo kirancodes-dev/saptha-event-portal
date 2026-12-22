@@ -18,7 +18,7 @@
     <div>
       <a href="/coordinator/dashboard" class="text-decoration-none small"><i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Back to dashboard</a>
       <h2 class="h4 fw-bold mb-0 mt-1">{{ event.title }}</h2>
-      <div class="text-muted small">{{ event.date }}{% if event.venue %} · {{ event.venue }}{% endif %}</div>
+      <div class="text-muted small">{{ event.date|day }}{% if event.venue %} · {{ event.venue }}{% endif %}</div>
     </div>
     <div class="d-flex flex-wrap align-items-center gap-2">
       {% if may_accept %}<a href="/forms/register/{{ event.id }}?add=team" class="btn btn-sm btn-primary" data-add-team><i class="fas fa-user-plus me-1" aria-hidden="true"></i>Add a team</a>{% endif %}
@@ -253,7 +253,7 @@
               <div class="text-break">{{ w.reg.lead_email or '—' }}</div>
               {% if w.reg.lead_phone %}<div class="text-muted">{{ w.reg.lead_phone }}</div>{% endif %}
             </td>
-            <td class="text-muted">{{ w.joined_at[:16]|replace('T', ' ') }}</td>
+            <td class="text-muted">{{ w.joined_at|day }}</td>
             <td><span class="badge text-bg-light border" data-waitlist-fee>{{ 'Pays to confirm' if w.paid else 'Free' }}</span></td>
             <td class="text-end">
               <div class="d-inline-flex flex-column align-items-stretch gap-1" style="min-width:6.5rem">

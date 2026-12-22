@@ -7,7 +7,7 @@
 
 {% macro when(m) -%}
 {%- if m.date or m.time or m.venue -%}
-<i class="fas fa-clock me-1" aria-hidden="true"></i>{{ m.date }}{% if m.time %} {{ m.time }}{% endif %}{% if m.venue %} · {{ m.venue }}{% endif %}
+<i class="fas fa-clock me-1" aria-hidden="true"></i>{{ m.date|day }}{% if m.time %} {{ m.time }}{% endif %}{% if m.venue %} · {{ m.venue }}{% endif %}
 {%- endif -%}
 {%- endmacro %}
 

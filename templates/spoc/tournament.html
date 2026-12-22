@@ -806,7 +806,7 @@
                         {% if m.venue or m.date or m.time %}
                         <div class="small text-muted mt-1">
                             <i class="fas fa-map-marker-alt me-1"></i> {{ m.venue or 'Venue TBA' }}
-                            {% if m.date %} · <i class="fas fa-calendar me-1"></i> {{ m.date }}{% endif %}
+                            {% if m.date %} · <i class="fas fa-calendar me-1"></i> {{ m.date|day }}{% endif %}
                             {% if m.time %} {{ m.time }}{% endif %}
                         </div>
                         {% endif %}

@@ -112,7 +112,7 @@
   <a href="/admin/dashboard" class="btn btn-back"><span aria-hidden="true">&#8592;</span> Admin</a>
   <button type="button" class="btn btn-print" data-h-click="admin/report:1">Print / save PDF</button>
   <a href="/admin/analytics" class="btn btn-orange">Full analytics</a>
-  <span class="controls-meta">A4 · Generated {{ generated_at }}</span>
+  <span class="controls-meta">A4 · Generated {{ generated_at|day }}</span>
 </div>
 
 <!-- A4 PAGE -->
@@ -131,7 +131,7 @@
     </div>
     <div class="header-right">
       <div class="report-badge">Official Report</div>
-      <div class="report-date">Generated: {{ generated_at }}</div>
+      <div class="report-date">Generated: {{ generated_at|day }}</div>
       <div class="report-date">Report Date: {{ today }}</div>
     </div>
   </div>
@@ -151,7 +151,7 @@
         <div class="sum-sub">{{ user_stats.students|default(0) }} student accounts</div>
       </div>
       <div class="sum-card accent-green">
-        <div class="sum-val">₹{{ "{:,}".format(total_revenue) }}</div>
+        <div class="sum-val">{{ total_revenue|rupees }}</div>
         <div class="sum-label">Total Revenue</div>
         <div class="sum-sub">from paid event registrations</div>
       </div>
@@ -216,15 +216,15 @@
             <div style="font-size:10px;color:#94a3b8;">{{ event.venue | default('') }}</div>
           </td>
           <td><span class="pill" style="background:#eff6ff;color:#1d4ed8;">{{ event.category | default('') }}</span></td>
-          <td style="font-size:10.5px;">{{ event.date | default('TBA') }}</td>
+          <td style="font-size:10.5px;">{{ event.date | default('TBA')|day }}</td>
           <td><span class="pill {{ 'pill-active' if event_live(event) else 'pill-done' }}">{{ event.status | replace('_', ' ') | capitalize }}</span></td>
           <td class="text-right fw-bold">{{ rc }}</td>
           <td class="text-right">
-            {% if fee %}<span class="pill pill-paid">₹{{ fee }}</span>
+            {% if fee %}<span class="pill pill-paid">{{ fee|rupees }}</span>
             {% else %}<span class="pill pill-free">Free</span>{% endif %}
           </td>
           <td class="text-right fw-bold" style="color:#16a34a;">
-            {% if fee %}₹{{ "{:,}".format(fee * rc) }}{% else %}—{% endif %}
+            {% if fee %}{{ (fee * rc)|rupees }}{% else %}—{% endif %}
           </td>
           <td class="text-center">{{ event.staff | default([]) | length }}</td>
           <td class="text-center">{{ event.active_round | default(1) }}</td>
@@ -239,7 +239,7 @@
           <td colspan="5" class="fw-bold text-blue" style="padding:8px 10px;font-size:11px;text-transform:uppercase;">Total</td>
           <td class="text-right fw-bold" style="padding:8px 10px;color:#00185e;">{{ total_regs }}</td>
           <td></td>
-          <td class="text-right fw-bold" style="padding:8px 10px;color:#16a34a;">₹{{ "{:,}".format(total_revenue) }}</td>
+          <td class="text-right fw-bold" style="padding:8px 10px;color:#16a34a;">{{ total_revenue|rupees }}</td>
           <td colspan="2"></td>
         </tr>
       </tfoot>
@@ -298,7 +298,7 @@
               <span class="role-badge" style="background:#f1f5f9;color:#64748b;">{{ role }}</span>
             {% endif %}
           </td>
-          <td style="font-size:10.5px;color:#94a3b8;">{{ user.created_at | default('—') }}</td>
+          <td style="font-size:10.5px;color:#94a3b8;">{{ user.created_at | default('—')|day }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -315,7 +315,7 @@
       <div class="footer-text">SapthaEvent Portal · Official Operations Report</div>
     </div>
     <div class="footer-text" style="text-align:right;">
-      Generated on {{ generated_at }}<br>
+      Generated on {{ generated_at|day }}<br>
       This is a system-generated report. No signature required.
     </div>
   </div>

@@ -264,7 +264,11 @@
       const inp = document.querySelector(
         'form:not([data-no-autofocus]) input:not([type=hidden]):not([type=submit]):not([disabled])'
       );
-      if (inp && !inp.value) inp.focus();
+      // Only a box that is already on the screen: the page never moves by itself (UPG-644)
+      const box = inp && inp.getBoundingClientRect();
+      if (box && !inp.value && box.width && box.top >= 0 && box.bottom <= window.innerHeight) {
+        inp.focus({ preventScroll: true });
+      }
     }
   });
 

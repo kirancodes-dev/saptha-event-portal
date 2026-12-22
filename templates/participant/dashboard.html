@@ -425,7 +425,7 @@
           </div>
           <div class="d-flex justify-content-between align-items-center pt-2 border-top">
             <span class="fw-bold text-strong">
-              {% if evt.get('entry_fee') and evt.entry_fee|int > 0 %}₹{{ evt.entry_fee }}{% else %}Free{% endif %}
+              {% if evt.get('entry_fee') and evt.entry_fee|int > 0 %}{{ evt.entry_fee|rupees }}{% else %}Free{% endif %}
             </span>
             {% set rs = evt.reg_state or reg_state_of(evt) %}{#- UPG-266 -#}
             {% if rs.action %}<a href="{{ rs.action_url }}" class="btn btn-sm btn-primary" data-reg-action="{{ rs.action }}"><i class="fas {{ 'fa-user-clock' if rs.action == 'waitlist' else 'fa-plus' }}" aria-hidden="true"></i> {{ rs.action_label }}</a>

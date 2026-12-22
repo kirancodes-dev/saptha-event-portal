@@ -65,7 +65,7 @@
                             <td class="fw-bold">{{ pe.title }}</td>
                             <td><span class="badge bg-secondary">{{ pe.org_unit_id or pe.orgUnitId or 'Unassigned' }}</span></td>
                             <td class="small">{{ pe.created_by_email or pe.created_by or pe.spoc_id }}</td>
-                            <td>{{ pe.date or 'TBD' }}</td>
+                            <td>{{ (pe.date or 'TBD')|day }}</td>
                             <td><span class="badge bg-warning text-dark">pending_approval</span></td>
                             <td>
                                 <form action="/admin/events/approve/{{ pe.id }}" method="POST" class="d-inline">

@@ -682,7 +682,7 @@ def test_the_score_sheet_has_the_match_the_line_ups_and_the_points(league):  # n
     _ok(d['coord'], event_id, m, op='phase', action='full_time')
     text = _sheet(d, event_id, m)
     title = d['db'].collection('events').document(event_id).get().to_dict()['title']
-    for needle in (title, 'Score sheet', 'M-01', 'Pool A', '2026-11-24 10:00', 'Main Ground', 'Garuda Sena', 'Vajra',
+    for needle in (title, 'Score sheet', 'M-01', 'Pool A', '24 Nov 2026, 10:00', 'Main Ground', 'Garuda Sena', 'Vajra',
                    'Raided first: Vajra', 'Result: Garuda Sena won', 'Points by half', 'Raid points', 'Tackle points',
                    'All outs and extras', 'All outs (times)', 'Time-outs', 'Reviews (upheld)', 'Total',
                    'Line-ups', 'Starting seven: #7 Arjun, #1 Bharat', 'Substitutes: #22 Lakshman, #33 Mahesh',

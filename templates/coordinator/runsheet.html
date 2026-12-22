@@ -2,7 +2,7 @@
 {#- The run sheet (UPG-272): the day's schedule for the event's staff. -#}
 {% block title %}Run sheet — {{ event.title }}{% endblock %}
 {% block page_title %}Run sheet{% endblock %}
-{% block page_sub %}{{ event.title }} · {{ event.date }}{% if event.venue %} · {{ event.venue }}{% endif %}{% endblock %}
+{% block page_sub %}{{ event.title }} · {{ event.date|day }}{% if event.venue %} · {{ event.venue }}{% endif %}{% endblock %}
 {% block page_actions %}
   {% if may_edit %}<a href="/spoc/agenda/{{ event.id }}" class="btn btn-secondary" data-edit-schedule><i class="fas fa-pen" aria-hidden="true"></i> Edit the schedule</a>{% endif %}
   <a href="/coordinator/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Dashboard</a>

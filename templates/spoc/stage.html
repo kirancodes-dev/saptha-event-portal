@@ -66,7 +66,7 @@
   <div class="card-body">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
       <h2 class="h5 mb-0">Running order</h2>
-      <div class="small text-muted">{{ sc.ORDER_METHODS.get(stage.order_method, '') }}{% if stage.seed %} · draw number <strong>{{ stage.seed }}</strong>{% endif %}{% if stage.date %} · {{ stage.date }}{% endif %}</div>
+      <div class="small text-muted">{{ sc.ORDER_METHODS.get(stage.order_method, '') }}{% if stage.seed %} · draw number <strong>{{ stage.seed }}</strong>{% endif %}{% if stage.date %} · {{ stage.date|day }}{% endif %}</div>
     </div>
     {% if not_in_order or missing %}
     <div class="alert alert-warning py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">

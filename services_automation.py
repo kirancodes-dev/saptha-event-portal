@@ -305,6 +305,7 @@ class NotificationAutomationEngine:
             docs = db.collection("registrations").where("event_id", "==", event_id).stream()
 
         import services_entry
+        from services_registration_state import event_when
         results = []
         for d in docs:
             r = d.to_dict()
@@ -314,7 +315,7 @@ class NotificationAutomationEngine:
                 "event_id": event_id,
                 "event_title": event_data.get("title", ""),
                 "venue_name": event_data.get("venue", {}).get("name") if isinstance(event_data.get("venue"), dict) else str(event_data.get("venue", "")),
-                "start_time": event_data.get("start_datetime") or event_data.get("date", ""),
+                "start_time": event_when(event_data),
                 "recipient_name": r.get("lead_name") or r.get("name") or "Participant",
                 "recipient_email": r.get("lead_email") or r.get("email"),
                 "ticket_code": r.get("ticket_code") or f"REG-{d.id[:8]}",

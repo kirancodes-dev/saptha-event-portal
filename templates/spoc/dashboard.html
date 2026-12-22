@@ -556,7 +556,7 @@ h1, h2, h3, h4, h5, h6 {
   pointer-events: none;
 }
 #tour-tooltip {
-  position: absolute;
+  position: fixed;
   background: var(--bg-card);
   border: 1px solid var(--ink-300);
   border-radius: var(--radius-lg);
@@ -1395,7 +1395,7 @@ h1, h2, h3, h4, h5, h6 {
                 </div>
                 <div>
                   <div class="stat-label">Revenue</div>
-                  <div class="stat-val" style="font-size:20px;">₹{{ "{:,.0f}".format((stats.total_revenue | default(0)) | float) }}</div>
+                  <div class="stat-val" style="font-size:20px;">{{ stats.total_revenue | default(0)|rupees }}</div>
                 </div>
               </div>
               <div class="stat-card">
@@ -1702,7 +1702,7 @@ h1, h2, h3, h4, h5, h6 {
                 <div class="event-stat-icon si-orange"><i class="fas fa-wallet"></i></div>
                 <div>
                   <div class="event-stat-label">Received</div>
-                  <div class="event-stat-val">₹{{ "{:,.0f}".format(event.paid_total | default(0) | float) }}</div>
+                  <div class="event-stat-val">{{ event.paid_total | default(0) | float|rupees }}</div>
                 </div>
               </div>
               {% endif %}

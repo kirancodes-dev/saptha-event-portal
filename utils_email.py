@@ -30,6 +30,9 @@ import os
 import logging
 import base64
 
+from services_payment_state import rupees
+from services_registration_state import day_text
+
 logger = logging.getLogger(__name__)
 
 # Last outbound send error — populated by _send_via_* on failure, read by /diag/email
@@ -657,7 +660,7 @@ def send_registration_confirmed_email(to_email: str, name: str, event_title: str
         </div>"""
     details = ""
     if event_date:
-        details += f"<tr><td style='color:#64748b;padding:4px 0;width:30%;'>Date</td><td style='font-weight:600;color:#1a2557;'>📅 {_e(event_date)}</td></tr>"
+        details += f"<tr><td style='color:#64748b;padding:4px 0;width:30%;'>Date</td><td style='font-weight:600;color:#1a2557;'>📅 {_e(day_text(event_date))}</td></tr>"
     if venue:
         details += f"<tr><td style='color:#64748b;padding:4px 0;'>Venue</td><td style='font-weight:600;color:#1a2557;'>📍 {_e(venue)}</td></tr>"
     # A portal-only hackathon's next steps replace the ticket line (UPG-195)
@@ -885,7 +888,7 @@ def _registration_block(registration: dict) -> str:
                        ('Team', 'team_name'), ('Registration ID', 'reg_id')):
         if registration.get(key):
             rows += (f"<tr><td style='color:#64748b;padding:4px 0;width:35%;'>{label}</td>"
-                     f"<td style='font-weight:600;color:#1a2557;'>{_e(registration[key])}</td></tr>")
+                     f"<td style='font-weight:600;color:#1a2557;'>{_e(day_text(registration[key]) if key == 'event_date' else registration[key])}</td></tr>")
     heading = registration.get('heading') or 'Registration confirmed'
     return f"""
         <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:16px;margin:16px 0;">
@@ -1004,7 +1007,7 @@ def send_payment_receipt_email(to_email: str, name: str, event_title: str, amoun
     """The receipt after a verified payment (UPG-30)."""
     import html as _html
     e = lambda v: _html.escape(str(v or ''))  # noqa: E731
-    rows = [('Event', event_title), ('Amount paid', f"₹{amount}"), ('Registration', reg_id),
+    rows = [('Event', event_title), ('Amount paid', rupees(amount)), ('Registration', reg_id),
             ('Payment ID', payment_id), ('Paid on', paid_on or __import__('datetime').date.today().isoformat())]
     table = ''.join(
         f'<tr><td style="padding:6px 0;color:#64748b;">{e(label)}</td>'
@@ -1027,7 +1030,7 @@ def send_refund_email(to_email: str, name: str, event_title: str, amount, reg_id
     body = _html_wrapper(f"""
         <p style="color:#475569;">Dear <strong>{e(name) or 'Participant'}</strong>,</p>
         <p style="color:#475569;"><strong>{e(event_title)}</strong> was cancelled, so we have refunded
-           your payment of <strong>₹{e(amount)}</strong> (registration {e(reg_id)}).</p>
+           your payment of <strong>{e(rupees(amount))}</strong> (registration {e(reg_id)}).</p>
         <p style="color:#475569;">Razorpay refund reference: <strong>{e(refund_id) or '—'}</strong>.
            Refunds usually reach your account in 5–7 working days.</p>
     """, "Refund")
@@ -1239,7 +1242,7 @@ def send_room_assignment_email(to_email: str, name: str, event_title: str,
     details = ''
     if event_date:
         details += (f"<tr><td style='color:#64748b;padding:6px 0;width:30%;'>Date</td>"
-                    f"<td style='font-weight:600;color:#1a2557;'>📅 {_e(event_date)}</td></tr>")
+                    f"<td style='font-weight:600;color:#1a2557;'>📅 {_e(day_text(event_date))}</td></tr>")
     if event_time:
         details += (f"<tr><td style='color:#64748b;padding:6px 0;'>Time</td>"
                     f"<td style='font-weight:600;color:#1a2557;'>🕐 {_e(event_time)}</td></tr>")

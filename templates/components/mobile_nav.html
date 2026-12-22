@@ -87,7 +87,7 @@
 </nav>
 
 <!-- PWA install sheet — Android prompt or iOS / Chrome steps -->
-<div id="pwaInstallModal" class="pwa-sheet-backdrop" data-h-click="components/mobile_nav:2">
+<div id="pwaInstallModal"{% if not session.get('user_id') or mn_role in ('Student', 'Participant') %} data-offer{% endif %} class="pwa-sheet-backdrop" data-h-click="components/mobile_nav:2">
   <div id="pwaModalSheet" class="pwa-sheet" role="dialog" aria-modal="true" aria-labelledby="pwaSheetTitle">
     <div class="pwa-sheet__handle" aria-hidden="true"></div>
 

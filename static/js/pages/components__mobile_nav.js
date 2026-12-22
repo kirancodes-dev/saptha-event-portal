@@ -106,13 +106,21 @@
     }
   });
 
-  // ── Auto-show modal once after 3 page visits ──────────────
-  if (!isInstalled && localStorage.getItem('pwa_banner_dismissed') !== '1') {
+  // ── Offer to install once, on the third visit to a page people browse (UPG-621):
+  // home, the events and an event's own page. Never to staff (the template leaves
+  // data-offer out), nor over a form someone is filling in.
+  var offer = document.getElementById('pwaInstallModal');
+  var browsing = /^\/(events|event\/[^/]+)?\/?$/.test(path);
+  if (!isInstalled && browsing && offer && offer.hasAttribute('data-offer')
+      && localStorage.getItem('pwa_banner_dismissed') !== '1') {
     var visits = parseInt(localStorage.getItem('pwa_visit_count') || '0', 10) + 1;
     localStorage.setItem('pwa_visit_count', String(visits));
     if (visits === 3) {
-      // Show on 3rd visit to avoid being annoying on first load
-      setTimeout(function() { window.showPwaInstallModal(); }, 3000);
+      setTimeout(function() {
+        var on = document.activeElement;
+        if (on && /^(INPUT|SELECT|TEXTAREA)$/.test(on.tagName)) return;
+        window.showPwaInstallModal();
+      }, 3000);
     }
   }
 })();

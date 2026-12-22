@@ -8298,3 +8298,45 @@ the tests. Commit messages before that date on `claude/portal-refresh` still say
 - **Effort:** S · **Depends on:** none · **Risk:** low.
 - **Acceptance criteria:**
   1. ✅ `ruff check .` reports nothing for the repository's committed files, and the 11 problem-selection tests still pass. `ruff check .` reports nothing; the 11 tests pass on SQLite and PostgreSQL.
+
+#### UPG-623 — A team's members can come back in another order on PostgreSQL
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on `40e0d8e` [T, SQLite and PostgreSQL 17, Chromium]
+- **Problem:** `db_adapter.py` reads `record.members` with no order, and PostgreSQL returns rows as they lie on disk, which changes after a save. The gate marks attendance by each member's place in the list (UPG-440), so between reading the list and saving it the ticks can land on the wrong person. Seen once in a full PostgreSQL run (`tests/test_scanner_team_members.py`); the live site runs PostgreSQL.
+- **What to build:** members always come back in the order they were saved, also for teams saved before this, with no migration: each member row's ID is already made from its place in the list.
+- **What was built:** `db_adapter.py` `member_row_id` and `members_in_order`: each row's ID is made from the registration and the place, so the order is worked out on reading, with no migration; `routes_teams.py` `_add_member` gives someone who joins the next place.
+- **Effort:** S · **Depends on:** none · **Risk:** medium (every registration read).
+- **Acceptance criteria:**
+  1. ✅ Test: rows stored in the reverse order come back in the saved order, one registration at a time and in a list, on both databases. `tests/test_member_order.py` (all five fail when the ordering is taken out).
+  2. ✅ Test: rows with other IDs (older imports) are still returned, after the ones whose place is known. Same file.
+
+#### UPG-622 — On SQLite some IDs are stored as numbers and break every read
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on `40e0d8e` [T, SQLite and PostgreSQL 17, Chromium]
+- **Problem:** Columns of type `UUID` get SQLite's numeric affinity, so an ID that reads as a number, such as `12345678e12345678901234567890123`, is stored as infinity, and every later read of that table fails ("'float' object has no attribute 'replace'"). About one ID in a million: a full run hit it once and 79 tests fell with it. Only the tests and the local SQLite database; PostgreSQL has a real UUID type.
+- **What to build:** `UUID` columns are created as `CHAR(32)` on SQLite.
+- **What was built:** `models_pg.py` `_uuid_on_sqlite`. A local SQLite file made before this keeps its old columns; delete it to get the new ones.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: a row with such an ID is saved and read back on SQLite; PostgreSQL's column type is unchanged. `tests/test_sqlite_ids.py`.
+
+#### UPG-621 — The "Install" window opens by itself over the page
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on `40e0d8e` [T, SQLite and PostgreSQL 17, Chromium]
+- **Problem:** `static/js/pages/components__mobile_nav.js:108-116` opens the install window 3 seconds after the third page visit, on every page. It covers an organiser's form or a judge's marks, and fails `tests/test_hackathon_browser.py` on a slow machine.
+- **What to build:** it opens by itself only on pages people browse (home, events, an event's page), never for staff and never while a form is in use. The menu's "Install app" still opens it anywhere.
+- **What was built:** `static/js/pages/components__mobile_nav.js` counts visits to home, the events and an event's page only, and not while a field is in use; `templates/components/mobile_nav.html` marks who may be offered it.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Browser test: after three visits it opens on the home page for a visitor, and not on the SPOC console, a judge's page or a registration form. `tests/test_install_offer.py`.
+  2. ✅ `tests/test_hackathon_browser.py` passes unchanged. It passes unchanged; its other failure was UPG-624.
+
+#### UPG-624 — A phone with a wrong clock reloads the team's page over and over
+- **Status:** DONE
+- **Last verified:** 2026-12-22, on `40e0d8e` [T, SQLite and PostgreSQL 17, Chromium]
+- **Problem:** Found closing UPG-621. `static/js/pages/hackathon__portal.js` counts down by the phone's own clock until the first answer from the server, and reloads the page 1.5 seconds after a countdown runs out. On a phone whose clock is past the deadline the page reloads for ever, so a team can't fill in its submission. The challenge board and the online test already guard against this.
+- **What to build:** the countdown waits for the server's time and goes by it; without an answer it shows the phone's time and never reloads.
+- **What was built:** `static/js/pages/hackathon__portal.js` `tick`, `start`.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Browser test: with the phone's clock months ahead the page stays put and the countdown is right. `tests/test_team_page_clock.py` (fails with the old script).

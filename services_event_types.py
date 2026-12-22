@@ -35,7 +35,6 @@ GROUPS: List[Tuple[str, str, str]] = [
 CATEGORIES = ('Technical', 'Cultural', 'Sports', 'Management', 'Academic', 'NSS', 'NCC', 'Social')
 MODES = ('offline', 'online', 'hybrid')
 PARTICIPATION = ('Individual', 'Team', 'Both')
-SUBMISSION_TYPES = ('none', 'github', 'drive', 'file')
 
 SPORTS = ('Cricket', 'Football', 'Basketball', 'Volleyball', 'Kabaddi', 'Kho-Kho', 'Throwball',
           'Hockey', 'Handball', 'Badminton', 'Table tennis', 'Tennis', 'Chess', 'Carrom',
@@ -141,7 +140,7 @@ TYPES: Dict[str, Dict[str, Any]] = {
     # Competitions
     'hackathon':      dict(name='Hackathon', group='competition', icon='fa-code', category='Technical',
                            blurb='Team build sprint with submissions and judging.', preset='hackathon',
-                           competitive=True, participation='Team', team=(2, 4), submission='github',
+                           competitive=True, participation='Team', team=(2, 4),
                            details=[_f('duration_hours', 'Duration (hours)', 'number', placeholder='e.g. 24'),
                                     _f('themes', 'Problem themes or tracks', 'textarea', placeholder='One per line')]),
     'coding_contest': dict(name='Coding contest', group='competition', icon='fa-terminal', category='Technical',
@@ -160,7 +159,7 @@ TYPES: Dict[str, Dict[str, Any]] = {
                                     _f('topic', 'Topic', placeholder='e.g. General, Tech, Business')]),
     'paper_presentation': dict(name='Paper presentation', group='competition', icon='fa-file-lines',
                            category='Technical', blurb='Abstract submission, then presentations to judges.',
-                           competitive=True, participation='Team', team=(1, 3), submission='drive',
+                           competitive=True, participation='Team', team=(1, 3),
                            details=[_f('abstract_deadline', 'Abstract deadline', 'date'),
                                     _f('domains', 'Domains', placeholder='e.g. AI, IoT, Renewable energy')]),
     'project_expo':   dict(name='Project expo', group='competition', icon='fa-diagram-project', category='Technical',
@@ -176,7 +175,7 @@ TYPES: Dict[str, Dict[str, Any]] = {
                                     _f('language', 'Language', placeholder='e.g. English, Kannada')]),
     'case_competition': dict(name='Case / business plan', group='competition', icon='fa-chart-line',
                            category='Management', blurb='Case study, business plan or marketing challenge.',
-                           competitive=True, participation='Team', team=(2, 4), submission='drive',
+                           competitive=True, participation='Team', team=(2, 4),
                            details=[_f('kind', 'Kind', 'select',
                                        ('Case study', 'Business plan', 'Marketing', 'Finance', 'HR', 'Other'),
                                        required=True)]),
@@ -198,13 +197,13 @@ TYPES: Dict[str, Dict[str, Any]] = {
                                     _f('platform', 'Platform', placeholder='e.g. CTFd (link shared later)')]),
     'ideathon':       dict(name='Ideathon / pitch', group='competition', icon='fa-lightbulb', category='Technical',
                            blurb='Teams pitch ideas or startups to a jury.', competitive=True,
-                           participation='Team', team=(1, 4), submission='drive',
+                           participation='Team', team=(1, 4),
                            details=[_f('themes', 'Themes or problem statements', 'textarea',
                                        placeholder='One per line'),
                                     _f('pitch_minutes', 'Pitch time (minutes)', 'number', placeholder='e.g. 5')]),
     'design_challenge': dict(name='Design challenge', group='competition', icon='fa-pen-ruler',
                            category='Technical', blurb='UI/UX, poster, logo or CAD design contest.',
-                           competitive=True, participation='Individual', submission='drive',
+                           competitive=True, participation='Individual',
                            details=[_f('design_kind', 'Kind', 'select',
                                        ('UI/UX', 'Poster', 'Logo', 'CAD / 3D', 'Video', 'Other'), required=True),
                                     _f('tools', 'Tools allowed', placeholder='e.g. Figma, Canva, any')]),
@@ -334,7 +333,6 @@ for _key, _spec in TYPES.items():
     _spec.setdefault('audience', ['student'])
     _spec.setdefault('preset', None)
     _spec.setdefault('details', [])
-    _spec.setdefault('submission', 'none')
     _spec.setdefault('placement', False)
     _spec.setdefault('fest', False)
 TYPES['cultural_competition']['rubrics_by_discipline'] = CULTURAL_RUBRICS
@@ -666,9 +664,6 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
             value = _clean(form.get(f"prize_{place[0]}"), 120)
             if value:
                 prizes[place] = value
-    submission = _clean(form.get('submission_type'), 10) or spec['submission']
-    if submission not in SUBMISSION_TYPES or not asked('submissions'):
-        submission = 'none'
 
     # Extras
     sponsors = []
@@ -768,8 +763,6 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
         'total_rounds': rounds,
         'prizes': prizes,
         'prize_pool': _clean(form.get('prize_pool'), 120),
-        # What registrants are asked is the registration form's (step 6 or the builder, UPG-219)
-        'form_schema': {'submission_type': submission},
         'sponsors': sponsors,
         'coordinators': coordinators,
         'contact': {'phone': contact_phone, 'group_link': group_link},
@@ -882,7 +875,6 @@ def form_values(event: dict) -> Dict[str, Any]:
         'max_teams': str(limits.get('max_teams') or ''),
         'reg_fee': str(int(fees['regular']) if float(fees.get('regular') or 0).is_integer() else fees.get('regular', 0)),
         'total_rounds': str(ev.get('total_rounds') or 1),
-        'submission_type': (ev.get('form_schema') or {}).get('submission_type', spec['submission']),
         'judging_criteria_json': json.dumps(ev.get('judging_criteria') or []),
         'prize_1': prizes.get('1st', ''), 'prize_2': prizes.get('2nd', ''), 'prize_3': prizes.get('3rd', ''),
         'prize_pool': ev.get('prize_pool', ''),

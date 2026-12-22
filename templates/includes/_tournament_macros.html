@@ -14,7 +14,7 @@
 {#- `diff`: what the difference is called (table_key); `through`: how many go on, marked #}
 {% macro standings(rows, kind, caption='', logos={}, diff='GD', through=0) -%}
 <div class="table-responsive">
-  <table class="table table-striped align-middle mb-0 table-tight">
+  <table class="table table-striped align-middle mb-0 table-tight points-table">
     {% if caption %}<caption class="visually-hidden">{{ caption }}</caption>{% endif %}
     <thead>
       <tr>

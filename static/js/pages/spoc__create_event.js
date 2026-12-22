@@ -144,7 +144,6 @@
       setIf('#f-participation', s.participation, true);
       setIf('#f-team-min', (s.team || [1, 1])[0], true);
       setIf('#f-team-max', (s.team || [1, 1])[1], true);
-      setIf('#f-submission', s.submission || 'none', true);
       var mode = $('#mode-' + (s.mode || 'offline'));
       if (mode) mode.checked = true;
       $$('input[name="allowed_participants"]').forEach(function (c) {

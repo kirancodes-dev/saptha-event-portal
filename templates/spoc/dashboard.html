@@ -1961,9 +1961,9 @@ h1, h2, h3, h4, h5, h6 {
                       <i class="fas fa-award"></i> Certificates
                     </a>
 <details class="more-tools" data-more-tools><summary>More tools</summary><div class="d-flex flex-column gap-2 mt-2">
-                    <button class="action-btn btn-purple-outline justify-content-start" data-h-click="spoc/dashboard:29" data-h-a7="{{ event.id }}">
-                      <i class="fas fa-certificate"></i> Old certificate templates
-                    </button>
+                    <a href="/certificates/events/{{ event.id }}#design" class="action-btn btn-purple-outline justify-content-start">
+                      <i class="fas fa-certificate"></i> Certificate design
+                    </a>
                     <form method="POST" action="/spoc/bulk_certs/{{ event.id }}" style="display:contents;"
                           data-h-submit="spoc/dashboard:30" data-h-a8="{{ event.title | e }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -2179,59 +2179,6 @@ h1, h2, h3, h4, h5, h6 {
                     <i class="fas fa-magic me-1"></i> Save &amp; make a draft
                   </button>
                 </div>
-              </form>
-            </div>
-          </div>
-        </div>
-
-        <!-- ── CERT TEMPLATES MODAL ── -->
-        <div id="certModal-{{ event.id }}" class="spoc-modal" style="display:none;">
-          <div class="spoc-modal-box" style="max-width:560px;">
-            <div class="spoc-modal-hdr" style="background:var(--brand-navy);">
-              <span><i class="fas fa-certificate me-2"></i>Old certificate templates — {{ event.title }}</span>
-              <button data-h-click="spoc/dashboard:41" data-h-a19="{{ event.id }}" class="spoc-modal-close">×</button>
-            </div>
-            <div style="padding:24px;">
-              <p style="font-size:13px;color:var(--ink-600);margin-bottom:16px;">
-                Upload PNG/JPG certificate templates. Participant names will be automatically overlaid
-                in the centre and emailed when you click <strong>End Event</strong>.
-                Max file size: 800 KB each.
-              </p>
-              <form method="POST" action="/spoc/upload_cert_templates/{{ event.id }}" enctype="multipart/form-data">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                {% set ctypes = [('participation','Participation (all attendees)','participation'),
-                                 ('winner_1','1st Place Winner','winner1'),
-                                 ('winner_2','2nd Place Winner','winner2'),
-                                 ('winner_3','3rd Place Winner','winner3')] %}
-                {% for ckey, clabel, ccls in ctypes %}
-                <div style="margin-bottom:16px;">
-                  <label class="ct-{{ ccls }}" style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;margin-bottom:6px;">
-                    {% if loop.index == 1 %}<i class="fas fa-users"></i>{% else %}<i class="fas fa-trophy"></i>{% endif %}
-                    {{ clabel }}
-                    {% if event.get('cert_templates', {}).get(ckey) %}
-                    <span style="font-size:10px;background:rgba(16, 185, 129, 0.15);color:var(--success);padding:2px 7px;border-radius:100px;font-weight:600;">Uploaded</span>
-                    {% endif %}
-                  </label>
-                  <input aria-label="File" type="file" name="{{ ckey }}" accept="image/png,image/jpeg"
-                         class="ct-{{ ccls }}-border form-control">
-                </div>
-                {% endfor %}
-                <div style="margin-bottom:14px;padding:12px;background:var(--bg-soft);border-radius:8px;border:1px solid var(--ink-200);">
-                  <label style="font-size:12px;font-weight:700;color: var(--brand-ink);display:block;margin-bottom:6px;">Name Position (% from top of certificate)</label>
-                  <div class="modal-row-grid">
-                    <div>
-                      <label style="font-size:11px;color:var(--ink-500);">Horizontal % (50 = centre)</label>
-                      <input aria-label="Horizontal % (50 = centre)" type="number" name="name_x_pct" value="{{ event.get('cert_name_pos',{}).get('x',50) }}" min="10" max="90" class="form-control">
-                    </div>
-                    <div>
-                      <label style="font-size:11px;color:var(--ink-500);">Vertical % (42 = middle-ish)</label>
-                      <input aria-label="Vertical % (42 = middle-ish)" type="number" name="name_y_pct" value="{{ event.get('cert_name_pos',{}).get('y',42) }}" min="10" max="90" class="form-control">
-                    </div>
-                  </div>
-                </div>
-                <button type="submit" class="modal-btn-primary w-100">
-                  <i class="fas fa-upload me-1"></i> Upload Templates &amp; Save Position
-                </button>
               </form>
             </div>
           </div>

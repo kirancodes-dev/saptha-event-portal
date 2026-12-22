@@ -139,7 +139,6 @@ def make_event(title, category, spoc, date_str, deadline_str,
             'require_member_usn':      is_team,
             'require_member_email':    False,
             'require_member_whatsapp': False,
-            'submission_type':         'none',
         },
         'limits': {
             'team_min':        team_min,

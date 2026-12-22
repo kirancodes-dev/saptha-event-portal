@@ -38,8 +38,11 @@
       <div class="live-board__halves" data-halves="home">{% if state %}{{ state.home.halves[0] }} · {{ state.home.halves[1] }}{% endif %}</div>
     </div>
     <div class="live-board__middle">
-      <span class="live-dot" data-live-dot {% if not (state and state.phase in ('first_half', 'half_time', 'second_half', 'tiebreak')) %}hidden{% endif %}>LIVE</span>
+      {% set on_now = state and state.phase in ('first_half', 'half_time', 'second_half', 'tiebreak') %}
+      <span class="live-dot" data-live-dot {% if not on_now %}hidden{% endif %}>LIVE</span>
       <div class="live-board__phase" data-phase-name>{{ state.phase_name if state else ('Full time' if match.status == 'played' else 'Not started') }}</div>
+      {% set starts = match|match_when if match.status != 'played' else '' %}
+      {% if starts %}<div class="live-board__starts" data-starts {% if state and state.phase != 'not_started' %}hidden{% endif %}>Starts {{ starts }}</div>{% endif %}
       <div class="live-board__clock" data-clock-text>{% if state %}{{ '%02d:%02d' % (state.clock // 60, state.clock % 60) }}{% endif %}</div>
       {% include "includes/live_clock_left.html" %}
     </div>
@@ -54,7 +57,7 @@
   {% set result_said = state.result_text if state else (match|match_result(names, event.tournament)) %}
   <p class="live-result" data-result-line {% if not result_said %}hidden{% endif %}><i class="fas fa-trophy" aria-hidden="true"></i> <span data-result-text>{{ result_said }}</span></p>
   {#- How many watch (UPG-440): each phone or computer once, never going down; short like a streaming app #}
-  {% if watched %}<p class="live-views" data-views title="Each phone or computer that opened this match, once"><span class="live-views__live">LIVE</span> <i class="fas fa-eye" aria-hidden="true"></i> <strong data-watch-count>{{ watching }}</strong> watching</p>{% endif %}
+  {% if watched %}<p class="live-views" data-views title="Each phone or computer that opened this match, once"><span class="live-views__live" data-live-dot {% if not on_now %}hidden{% endif %}>LIVE</span> <i class="fas fa-eye" aria-hidden="true"></i> <strong data-watch-count>{{ watching }}</strong> watching</p>{% endif %}
   {#- The toss, before the start (UPG-438) #}
   {% set toss = state.toss if state else none %}
   <p class="live-toss" data-toss-line {% if not (toss and state.phase == 'not_started') %}hidden{% endif %}><span aria-hidden="true">🪙</span> <span data-toss-text>{{ toss.text if toss else '' }}</span></p>

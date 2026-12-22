@@ -1891,70 +1891,17 @@ def remove_staff(event_id):
 
 
 # =========================================================
-# 19. CERTIFICATE TEMPLATE UPLOAD
+# 19. CERTIFICATE TEMPLATE UPLOAD (moved to the certificate design page)
 # =========================================================
 @spoc_bp.route('/upload_cert_templates/<event_id>', methods=['POST'])
 @login_required
 @role_required('ClubSPOC')
 def upload_cert_templates(event_id):
     _event_or_abort(event_id, 'issue_certificates')  # BLK-17
-    import base64
-    MAX_BYTES = 800 * 1024  # 800 KB
-
-    doc = db.collection('events').document(event_id).get()
-    if not doc.exists:
-        flash("Event not found.", "danger")
-        return redirect('/spoc/dashboard')
-
-    cert_types = ['participation', 'winner_1', 'winner_2', 'winner_3']
-    existing = doc.to_dict().get('cert_templates', {})
-    updates = dict(existing)
-    saved = []
-    errors = []
-
-    for ctype in cert_types:
-        f = request.files.get(ctype)
-        if not f or f.filename == '':
-            continue
-        raw = f.read()
-        if len(raw) > MAX_BYTES:
-            errors.append(f"{ctype}: file too large (max 800 KB)")
-            continue
-        content_type = f.content_type or 'image/png'
-        encoded = base64.b64encode(raw).decode('utf-8')
-        # Store in a sub-collection to keep event doc small
-        db.collection('cert_templates').document(f'{event_id}_{ctype}').set({
-            'event_id':     event_id,
-            'cert_type':    ctype,
-            'data':         encoded,
-            'content_type': content_type,
-            'uploaded_at':  datetime.datetime.now().isoformat(),
-            'uploaded_by':  session.get('user_id'),
-        })
-        updates[ctype] = True  # flag that template exists
-        saved.append(ctype)
-
-    # Save name position
-    try:
-        x_pct = max(10, min(90, int(request.form.get('name_x_pct', 50))))
-        y_pct = max(10, min(90, int(request.form.get('name_y_pct', 42))))
-    except (TypeError, ValueError):
-        x_pct, y_pct = 50, 42
-
-    db.collection('events').document(event_id).update({
-        'cert_templates':  updates,
-        'cert_name_pos':   {'x': x_pct, 'y': y_pct},
-    })
-
-    if saved:
-        flash(f"✅ Certificate templates saved: {', '.join(saved)}.", "success")
-    if errors:
-        for e in errors:
-            flash(f"⚠️ {e}", "warning")
-    if not saved and not errors:
-        # Only position was changed
-        flash("Name position saved.", "success")
-    return redirect(f'/spoc/dashboard#event-{event_id}')
+    # What was sent here was never printed (UPG-628). An open page or an old link
+    # still arrives, and is shown the page that does the job.
+    flash("Nothing was saved: a certificate's background and the place of the name are set on this page now.", "info")
+    return redirect(f'/certificates/events/{event_id}#design')
 
 
 # =========================================================

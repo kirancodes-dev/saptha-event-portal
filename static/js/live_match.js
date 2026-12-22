@@ -111,8 +111,12 @@
     });
     var phase = root.querySelector('[data-phase-name]');
     if (phase) { phase.textContent = state.phase_name; }
-    var dot = root.querySelector('[data-live-dot]');
-    if (dot) { dot.hidden = ['first_half', 'half_time', 'second_half', 'tiebreak'].indexOf(state.phase) < 0; }
+    // "LIVE" by the clock and by the number watching, only while it's being played (UPG-620)
+    root.querySelectorAll('[data-live-dot]').forEach(function (dot) {
+      dot.hidden = ['first_half', 'half_time', 'second_half', 'tiebreak'].indexOf(state.phase) < 0;
+    });
+    var starts = root.querySelector('[data-starts]');
+    if (starts) { starts.hidden = state.phase !== 'not_started'; }
     // PKL mode: who raids, do-or-die, the mat; and the tie-breaker (UPG-396, UPG-397)
     [['[data-mat-line]', state.mat_text], ['[data-shootout-line]', state.shootout_text],
      ['[data-stop-line]', state.stopped_for]].forEach(function (x) {

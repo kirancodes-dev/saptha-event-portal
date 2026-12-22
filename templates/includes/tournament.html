@@ -75,7 +75,7 @@
         {{ standings(rows, rules.kind, ('Pool ' ~ pool) if pool else 'Points table', logos, key.diff, 2 if pool and t.format == 'league_knockout' else 0) }}
         {% else %}
         <div class="table-responsive">
-            <table class="table table-striped align-middle mb-0">
+            <table class="table table-striped align-middle mb-0 points-table">
                 <thead>
                     <tr>
                         <th style="width:40px;">#</th>

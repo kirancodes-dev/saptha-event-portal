@@ -18,7 +18,7 @@
     <article class="card h-100">
       <div class="card-body">
         <h2 class="h6 mb-1"><a href="/results/{{ ev.id }}">{{ ev.title }}</a></h2>
-        <p class="text-muted small mb-2">{{ ev.category }}{% if ev.category and ev.date %} · {% endif %}{{ ev.date }}</p>
+        <p class="text-muted small mb-2">{{ ev.category }}{% if ev.category and ev.date %} · {% endif %}{% if ev.date %}{{ ev.date|nice_date }}{% endif %}</p>
         {% if ev.top %}
         <ol class="list-unstyled mb-0 results-top">
           {% for w in ev.top %}

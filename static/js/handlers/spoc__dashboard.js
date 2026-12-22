@@ -83,9 +83,6 @@ Object.assign(window.SE_H = window.SE_H || {}, {
   "spoc/dashboard:28": function (event) { with (document) { with (this.form || {}) { with (this) {
     openModal('judgeModal-' + this.dataset.hA6 + '')
   } } } },
-  "spoc/dashboard:29": function (event) { with (document) { with (this.form || {}) { with (this) {
-    openModal('certModal-' + this.dataset.hA7 + '')
-  } } } },
   "spoc/dashboard:30": function (event) { with (document) { with (this.form || {}) { with (this) {
     return confirm('Send participation certificates to all checked-in attendees of \'' + this.dataset.hA8 + '\'?')
   } } } },
@@ -118,9 +115,6 @@ Object.assign(window.SE_H = window.SE_H || {}, {
   } } } },
   "spoc/dashboard:40": function (event) { with (document) { with (this.form || {}) { with (this) {
     addRoomRow('' + this.dataset.hA18 + '')
-  } } } },
-  "spoc/dashboard:41": function (event) { with (document) { with (this.form || {}) { with (this) {
-    closeModal('certModal-' + this.dataset.hA19 + '')
   } } } },
   "spoc/dashboard:42": function (event) { with (document) { with (this.form || {}) { with (this) {
     closeModal('endEventModal')

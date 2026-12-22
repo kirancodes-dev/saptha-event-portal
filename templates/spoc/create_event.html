@@ -418,12 +418,7 @@
           <h3>Competition setup</h3>
           <div class="wz-row">
             <div {{ part('rounds') }}><label class="form-label" for="f-rounds">Number of rounds</label><input class="form-control" type="number" min="1" max="10" id="f-rounds" name="total_rounds" value="{{ val('total_rounds', '1') }}"></div>
-            <div {{ part('submissions') }}>
-              <label class="form-label" for="f-submission">Participants submit</label>
-              <select class="form-select" id="f-submission" name="submission_type">
-                {% for s, label in [('none', 'Nothing'), ('github', 'A GitHub link'), ('drive', 'A Drive / document link'), ('file', 'A file')] %}<option value="{{ s }}" {{ 'selected' if val('submission_type') == s }}>{{ label }}</option>{% endfor %}
-              </select>
-            </div>
+            <p class="form-text mb-0" {{ part('submissions') }} data-submissions-note>You choose what teams send, and until when, on the event's Submissions page once it's created.</p>
           </div>
           <div class="mb-3" id="judging-block" {{ part('judging') }}>
             <span class="form-label d-block">Judging criteria <span class="text-muted fw-normal">(judges score each one)</span></span>

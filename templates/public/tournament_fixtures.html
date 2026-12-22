@@ -11,7 +11,7 @@
 </ol>
 {% endblock %}
 {% block page_title %}{{ event.title }}{% endblock %}
-{% block page_sub %}<i class="fas fa-calendar me-1" aria-hidden="true"></i> {{ event.date or 'Date to be announced' }}{% if event.venue %} · <i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i> {{ event.venue }}{% endif %}{% endblock %}
+{% block page_sub %}<i class="fas fa-calendar me-1" aria-hidden="true"></i> {{ event.date|nice_date if event.date else 'Date to be announced' }}{% if event.venue %} · <i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i> {{ event.venue }}{% endif %}{% endblock %}
 {% block page_actions %}
   {% if champion %}
   <span class="se-badge se-badge--gold se-badge--plain fs-6"><i class="fas fa-trophy" aria-hidden="true"></i> Champion: {{ names.get(champion, champion) if names else champion }}</span>

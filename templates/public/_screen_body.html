@@ -87,7 +87,7 @@
         {% endif %}
       </div>
     {% endif %}
-    <div class="tv-panel tv-bracket">{% include "includes/bracket.html" %}</div>
+    {% if bracket and bracket.columns %}<div class="tv-panel tv-bracket">{% include "includes/bracket.html" %}</div>{% endif %}{#- no empty strip in a plain league (UPG-620) #}
   </section>
 
   <aside class="tv-right">

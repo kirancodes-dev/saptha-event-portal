@@ -2791,3 +2791,10 @@ form.list-search.is-live .list-search__go { display: none; }
 .ev-line__more { font-size: var(--fs-sm); font-weight: 600; color: var(--brand-ink); text-decoration: underline; }
 .ev-line[open] .ev-line__more { visibility: hidden; }
 .ev-line[open] > .ev-stages { margin-top: 6px; }
+/* The points table fits a phone, so the points are seen without a swipe (UPG-620) */
+@media (max-width: 575.98px) {
+  .points-table th, .points-table td { padding: 10px 5px; width: auto !important; }
+  .points-table th:first-child, .points-table td:first-child { padding-left: 12px; }
+  .points-table th:last-child, .points-table td:last-child { padding-right: 12px; }
+  .points-table td:nth-child(2) { overflow-wrap: anywhere; }
+}

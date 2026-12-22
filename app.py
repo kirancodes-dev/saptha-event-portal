@@ -691,9 +691,9 @@ def cdn_cgi_suppress(subpath):
 # =========================================================
 @app.route('/sw.js')
 def service_worker():
-    from flask import send_from_directory, make_response
-    resp = make_response(send_from_directory(
-        os.path.join(app.root_path, 'static'), 'sw.js', mimetype='application/javascript'))
+    import services_build   # each deploy's worker keeps its own copy of the files (UPG-631)
+    with open(os.path.join(app.root_path, 'static', 'sw.js'), encoding='utf-8') as f:
+        resp = Response(services_build.worker(f.read()), mimetype='application/javascript')
     # Service worker needs to be controlled at the root — never cache it long.
     resp.headers['Service-Worker-Allowed'] = '/'
     resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
@@ -1717,6 +1717,8 @@ def apply_security_headers(response):
         response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
         response.headers['Pragma']        = 'no-cache'
         response.headers['Expires']       = '0'
+        import services_build   # tells the service worker which files belong to this page (UPG-631)
+        response.headers[services_build.HEADER] = services_build.stamp()
     return response
 
 

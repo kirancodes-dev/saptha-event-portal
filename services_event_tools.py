@@ -162,8 +162,6 @@ def drop_unasked(fields: Dict[str, Any]) -> Dict[str, Any]:
         unasked.add('judging_criteria')
     if 'rounds' not in tools:
         unasked.add('total_rounds')
-    if 'submissions' not in tools:
-        unasked.add('form_schema')
     if not competing(tools):
         unasked |= {'prizes', 'prize_pool'}
     return {k: v for k, v in fields.items() if k not in unasked}

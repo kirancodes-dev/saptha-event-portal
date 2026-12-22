@@ -608,10 +608,10 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-625 | The home page slides sideways on a phone when two or more matches are live | DONE | Only the strip of live matches scrolls; the page stays as wide as the phone. |
 | UPG-626 | Every live event counts as live, and "Open it again" is no way round approval | DONE | An event keeps its tools, its sitemap entry and its place in the assistant from publishing to its end; only a running event is finished and only a finished one opened again. |
 | UPG-627 | The first-visit tour changes the tab under a SPOC's hands | DONE | The tour never starts over an event someone has opened, and its event steps point into the open event. |
-| UPG-628 | "Participants submit" and the old certificate upload are saved but never used | TODO | Two settings in the SPOC's pages change nothing. |
+| UPG-628 | "Participants submit" and the old certificate upload are saved but never used | DONE | "Participants submit" and the old certificate upload are saved but never used |
 | UPG-629 | The timetable page shows invented clashes | DONE | The timetable page counts real clashes: rooms needed twice, rooms another event uses, students in two events at once; each with a free time. |
 | UPG-630 | A student added to an event's staff stops being a student | DONE | A student who helps at an event stays a student: their own pages as before, and that event's staff pages beside them. |
-| UPG-631 | Returning visitors get the last version's styles on their first visit after a deploy | TODO | The service worker answers `/static/` from its own copy first; its version number is changed by hand. |
+| UPG-631 | Returning visitors get the last version's styles on their first visit after a deploy | DONE | Returning visitors get the last version's styles on their first visit after a deploy |
 | UPG-632 | Staff who hold a different role at another event can't open its pages | DONE | Staff named in another role at an event open its pages beside their own |
 | UPG-633 | A judge can score their own entry | DONE | Nobody marks an entry they are in |
 | UPG-634 | The project page's rubric scoring checks no event | DONE | A project's marks and stage are decided by its own event |
@@ -657,7 +657,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-617 | Volunteer is back on the login menu | DONE | Volunteers had no role to pick, so every sign-in failed the role check. |
 | UPG-618 | Keep only the roles the portal needs | DONE | Five roles can be given; an account with an older role signs in and keeps exactly what it had; a page in the admin menu says who can do what. |
 | UPG-619 | Pages show their shape while they load, and stay fast | DONE | A page that takes longer than a moment shows its shape; panels do too, or say why they can't; the busiest pages ask the same number of queries however many events there are. |
-| UPG-620 | Small flaws on the tournament's public screens | TODO | An empty strip, "LIVE" before the start, raw dates, a cut table on a phone. |
+| UPG-620 | Small flaws on the tournament's public screens | DONE | Small flaws on the tournament's public screens |
 | UPG-621 | The "Install" window opens by itself over the page | DONE | It opens by itself only for visitors and students, on pages people browse. |
 | UPG-622 | On SQLite some IDs are stored as numbers and break every read | DONE | IDs are text on SQLite. |
 | UPG-623 | A team's members can come back in another order on PostgreSQL | DONE | Members come back in the order they were saved, older teams too. |
@@ -2174,16 +2174,6 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 
 ### One flow per kind of event, and a custom one (owner, 2026-12-22)
 
-#### UPG-620 — Small flaws on the tournament's public screens
-- **Status:** TODO
-- **Last verified:** 2026-12-22, on the merge of `be308b9` into `77a82cf` [C]
-- **Problem:** Found looking at the joined pages. `templates/public/_screen_body.html` shows an empty blue strip under "Last result" when there is none; `templates/public/live_match.html:57` shows a red "LIVE" before the match starts; `templates/public/tournament_fixtures.html:14` and `templates/results/index.html:21` print dates as `2026-12-22`; the points table is cut at 390px.
-- **What to build:** hide the empty strip, show "LIVE" only while the match is on, print dates like the rest of the site, let the table scroll inside its box.
-- **Effort:** S · **Depends on:** none · **Risk:** low.
-- **Acceptance criteria:**
-  1. Test: no last result, no strip; a match not started says when it starts, not "LIVE".
-  2. Test: both pages show "22 Dec 2026"; at 390px the page doesn't scroll sideways and every column can be reached.
-
 ## Open decisions
 
 | ID | Decision | Blocks | Status |
@@ -2210,32 +2200,10 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 
 ### Found building event templates (2026-12-22)
 
-#### UPG-628 — "Participants submit" and the old certificate upload are saved but never used
-- **Status:** TODO
-- **Last verified:** 2026-12-22, on `b544918` [C]
-- **Problem:** the wizard's "Participants submit" (`submission_type`) is read only to fill the wizard again, and the console's certificate template upload (`/spoc/upload_cert_templates`, `cert_templates`) is not read when certificates are made (the design page's own upload is). A SPOC who sets either sees nothing change.
-- **What to build:** decide per setting: use it or take it away. The certificate design page already does the second one's job.
-- **Effort:** S · **Depends on:** none · **Risk:** low.
-- **Acceptance criteria:**
-  1. Test: no setting on the SPOC's pages is saved without something reading it, for these two.
-
-#### UPG-631 — Returning visitors get the last version's styles on their first visit after a deploy
-- **Status:** TODO
-- **Last verified:** 2026-12-22, on `70d9115` [C]
-- **Problem:** the service worker answers every `/static/` file from its own copy and refreshes the copy behind it (`static/sw.js`, `cacheFirstWithUpdate`), so the first page after a deploy is new HTML with old styles and scripts. The copy is thrown away only when `CACHE_VERSION` changes, and that is done by hand: it was `v6` from `6a132b9` until UPG-619 made it `v7`.
-- **What to build:** `/sw.js` carries the deployed version by itself (the release and commit the footer shows), so each deploy starts a fresh copy.
-- **Effort:** S · **Depends on:** none · **Risk:** low.
-- **Acceptance criteria:**
-  1. Test: `/sw.js` changes when the version or commit changes, and is the same between two requests of one deploy.
-  2. Browser test: after the version changes, the first page load uses the new file.
-
 ## Changelog (last 20)
 
 | Date | Commit | Item ID | What changed |
 |---|---|---|---|
-| 2026-12-22 | (on `5280d1f`) | UPG-625 | **The home page no longer slides sideways on a phone on match days:** with two or more live matches, hidden labels in the live strip made the page wider than the screen; the strip now keeps them. **Tests changed:** none; one new browser test. Not deployed. |
-| 2026-12-22 | (on `b544918`) | UPG-586, UPG-301 | **Start from last time (owner: "one custom … use it how they want … fit for official use"):** Save as template on any event, a list above the create steps with the SPOC's own and the college-approved ones, and Event templates in the admin menu to publish them. A copy or a template's event is a draft with the set-up only: no people, dates, scores, payments or staff, and it goes through approval like any other. It can't go out until it has a date. A copied hackathon starts on round 1 with its problem statements unreleased. **Changed:** "Make a copy" used to give a live event at once. Tests: `tests/test_event_templates.py` (20), no existing test changed. New: UPG-626, UPG-627, UPG-628. Not deployed. |
-| 2026-12-22 | (on `a796a5e`) | UPG-626, UPG-627 | **An event published the normal way keeps all its tools.** Many places still asked for the old status `active`, so a properly published event had no self check-in switch, no "Mark as finished", no coordinator tools, and was missing from the sitemap and the chat assistant. One rule for "live" now covers them all. "Open it again" works only on a finished event, so it no longer makes a draft public without approval. The console's first-visit tour stays out of an event someone has opened. Tests: `tests/test_running_statuses.py`, `tests/test_spoc_tour_browser.py`; no existing test changed. New: UPG-629. Not deployed. |
 | 2026-12-22 | (on `ec0bc4e`) | UPG-629 | **The timetable page tells the truth.** It showed 18 clashes and a made-up schedule for every event, and its button only changed the numbers. It now shows rooms needed twice, rooms another event uses, and students registered for two events at the same time, with a free time for each room clash. Tests: `tests/test_timetable_clashes.py` (7); no existing test changed. Not deployed. |
 | 2026-12-22 | (on `8fa7b9f`) | UPG-618 | **Five roles only (owner: "analyse all the roles, only the keep the required"):** super admin, SPOC, event coordinator, judge and student are the only roles an admin can give. A new page in the admin menu, "Who can do what", says what each one opens, read from the portal's own rules. Accounts holding an older role (IQAC, department admin, event organiser) can sign in from the menu again and keep exactly what they had; the page lists them so they can be moved. Volunteers are added to an event by its SPOC, as before. **Test changed:** `tests/test_naac.py` gave the two reporting roles through the admin's form; it now checks that the form refuses them and that accounts holding them still land on the reports. Tests: `tests/test_five_roles.py` (22). New: UPG-630. Not deployed. |
 | 2026-12-22 | (on `70d9115`) | UPG-619 | **No lag, and the page's shape while it loads (owner: "without any lags, without any loading, and loading skeleton also is important"):** a page that takes longer than a moment shows a grey outline of itself instead of nothing; lists inside pages do the same, and say so if they can't load. A quarter-second wait that was put on the home, sign-in and register pages on purpose is removed. The student's dashboard, My events, the SPOC console, the coordinator's and admin's pages read all events in one go: with 15 events, 12 to 16 queries instead of up to 82. Tests: `tests/test_page_loading.py` (14). New: UPG-631. Not deployed. |
@@ -2253,3 +2221,6 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 | 2026-12-22 | (on `f99de5b`) | UPG-641 | The assistant answered nobody while any listed event had a judge without a name. A full run on PostgreSQL showed it: 9 tests failed there because of an event another test had left. Not deployed. |
 | 2026-12-22 | (on `f99de5b`) | UPG-642 | A student who paid by UPI saw "Pending" on their ticket and was missing from the Paid filter and the daily numbers; the analytics page counted unpaid as paid; the attendance form let in people whose payment was still being checked. One rule now decides it everywhere. 8 new tests on both databases, 2,083 related tests on SQLite. Not deployed. |
 | 2026-12-22 | (on `f99de5b`) | UPG-643 | The certificate's Print button no longer covers a signature, the tour's Back button goes back, an empty list says so once, and someone who came alone isn't "Team Individual". 5 new tests. Not deployed. |
+| 2026-12-22 | (on `3397f5b`) | UPG-620 | The big screen had an empty strip in a plain league, the match page said "LIVE" before the start, two pages printed 2026-12-22, and the points were cut off on a phone. All put right; 4 new tests. Not deployed. |
+| 2026-12-22 | (on `3397f5b`) | UPG-628 | Two settings that changed nothing are gone: "Participants submit" in the create steps and the console's old certificate upload. 4 new tests. Not deployed. |
+| 2026-12-22 | (on `3397f5b`) | UPG-631 | After a deploy, returning visitors saw new pages with the old styles until their second visit. The service worker now knows the build by itself. Visitors who still hold the live site's present worker get this from the deploy after the next. 3 new tests. Not deployed. |

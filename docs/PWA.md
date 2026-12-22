@@ -15,7 +15,7 @@ web deployment.
 
 | Request | Rule |
 |---|---|
-| `/static/*` | Answered from the cache, refreshed in the background. |
+| `/static/*` | Answered from this build's cache, refreshed in the background. A page from a newer build (its `X-App-Build` header, `services_build.py`) starts a new cache. |
 | Pages (`GET`) | The network first; if it fails, the copy from the last visit, if there is one; otherwise the offline page. |
 | `/offline` | From the cache: "You're offline". |
 | `/live/state.json`, `/live/ops.json` | Never cached: a registration state must be current or absent. |
@@ -56,7 +56,7 @@ registration.
 |---|---|---|
 | Scans waiting to be sent: the ticket token, the event, the time, and a short account marker | IndexedDB | When the server has answered; at sign-out (after a warning if any are unsent) |
 | The entry list for the event being scanned (which tickets may enter) | `localStorage` | At sign-out |
-| Pages and static files already visited | Cache Storage | When the cache version changes; by clearing site data |
+| Pages and static files already visited | Cache Storage | With each deploy that changes the build; by clearing site data |
 
 The queue is per account: a second person signing in on the same device
 cannot see or send the first person's scans. No names, phone numbers, signing

@@ -527,3 +527,5 @@ html.live-focus-on .mobile-nav-bar, html.live-focus-on .chat-fab { display: none
   .pkl-col__head .pkl-timeouts__half { gap: 2px; font-size: .7rem; }
   .pkl-col__head .pkl-to-box { width: 26px; height: 26px; }
 }
+.live-board__starts { font-size: 13px; }
+.live-board__starts[hidden], .live-views__live[hidden] { display: none; }

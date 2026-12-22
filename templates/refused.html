@@ -1,0 +1,16 @@
+{# A request the portal turned down: 400, 403, 405, 410, 413 (app.refused, UPG-653) #}
+{% extends "layouts/status.html" %}
+{% set status_tone = 'warning' if code != 403 else 'info' %}
+{% set status_icon = 'fa-lock' if code == 403 else 'fa-triangle-exclamation' %}
+{% block title %}{{ heading }}{% endblock %}
+{% block status %}
+  <p class="eyebrow mb-1">Error {{ code }}</p>
+  <h1>{{ heading }}</h1>
+  <p>{{ text }}</p>
+  <div class="status-actions">
+    <a href="/" class="btn btn-primary"><i class="fas fa-home" aria-hidden="true"></i> Portal home</a>
+    <a href="/" data-h-click="se:back" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Go back</a>
+  </div>
+{% endblock %}
+{% block extra_js %}<script src="/static/js/global.js"></script>{% endblock %}
+{% block handler_scripts %}{{ super() }}<script src="/static/js/handlers/404.js"></script>{% endblock %}

@@ -140,6 +140,9 @@ Also set: `SUPPORT_EMAIL` (shown on the privacy, terms and payment-failed pages)
 certificate settings (see "Certificates"), and the optional features in
 `.env.example` (all off by default).
 
+**Time zone (UPG-657).** Nothing to set: the app and the worker keep India's time themselves
+(`india_clock.py`), whatever the server is set to.
+
 **Daily email limit (UPG-152).** `EMAIL_DAILY_LIMIT` (default 450) caps the emails the
 app sends in a UTC day, every kind and every instance together, one per recipient;
 at the limit it sends nothing and tells people to contact the organizer. Set it below

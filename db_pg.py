@@ -246,10 +246,18 @@ def init_db():
             # And indexes added to the models later, such as UPG-115's one active
             # registration per person. One that existing rows break is logged, not
             # forced: production gets it from its migration, which says what to fix.
+            # SQLite is asked for the names itself: the inspector leaves out an index on
+            # an expression, which was then added again, and logged as failed, at every
+            # start (UPG-659).
+            sqlite_names = None
+            if engine.dialect.name == 'sqlite':
+                with engine.connect() as conn:
+                    sqlite_names = {r[0] for r in conn.execute(text("SELECT name FROM sqlite_master WHERE type = 'index'"))}
             for table_name, table in Base.metadata.tables.items():
                 if table_name not in existing_tables:
                     continue
-                present = {ix['name'] for ix in inspect(engine).get_indexes(table_name)}
+                present = (sqlite_names if sqlite_names is not None
+                           else {ix['name'] for ix in inspect(engine).get_indexes(table_name)})
                 for index in table.indexes:
                     if index.name in present:
                         continue

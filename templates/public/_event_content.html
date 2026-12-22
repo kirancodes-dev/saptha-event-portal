@@ -64,7 +64,7 @@
             <h2 class="ev-section-title"><i class="fas fa-flag" aria-hidden="true"></i>Programme</h2>
             {% if fest_events %}
             {% for day, items in fest_events|groupby('date') %}
-            <h3 class="h6 fw-bold mt-3 mb-2">{{ day }}</h3>
+            <h3 class="h6 fw-bold mt-3 mb-2">{{ day|nice_date if day else 'Date to be announced' }}</h3>
             <ul class="list-unstyled mb-0">
                 {% for e in items %}
                 <li class="d-flex flex-wrap justify-content-between gap-2 py-2 border-bottom">

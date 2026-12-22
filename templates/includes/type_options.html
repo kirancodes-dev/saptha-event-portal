@@ -1,0 +1,14 @@
+{# The kinds of event a Type filter offers, under the wizard's headings (UPG-654): `kinds` from kinds_in_use(), `chosen` from the address. #}
+{% macro type_options(kinds, chosen) %}
+{% set chosen = (chosen or '')|lower %}
+{% set known = namespace(keys=[]) %}{% for g in kinds or [] %}{% set known.keys = known.keys + [g.key] + g.types|map(attribute='key')|list %}{% endfor %}
+<option value="">All types</option>
+{% for g in kinds or [] %}
+<optgroup label="{{ g.label }}">
+  {% if g.types|length > 1 %}<option value="{{ g.key }}" {% if chosen == g.key %}selected{% endif %}>All {{ g.label|lower }}</option>{% endif %}
+  {% for t in g.types %}<option value="{{ t.key }}" {% if chosen == t.key or (chosen == g.key and g.types|length == 1) %}selected{% endif %}>{{ t.name }}</option>
+  {% endfor %}
+</optgroup>
+{% endfor %}
+{% if chosen and chosen not in known.keys %}<option value="{{ chosen }}" selected>{{ chosen|replace('_', ' ')|capitalize }}</option>{% endif %}
+{% endmacro %}

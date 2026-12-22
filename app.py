@@ -1,3 +1,4 @@
+import india_clock  # noqa: F401  first: the server's clock is India's (UPG-657)
 import os
 import json
 import datetime
@@ -9,7 +10,7 @@ except ImportError:
     firebase_admin = None
     credentials = None
     firestore = None
-from flask import Flask, abort, render_template, session, redirect, request, jsonify, Response, g, flash, send_from_directory
+from flask import Flask, abort, make_response, render_template, session, redirect, request, jsonify, Response, g, flash, send_from_directory
 try:
     from flask_mail import Mail
 except ImportError:
@@ -193,6 +194,7 @@ def _eligibility(event):
 app.jinja_env.globals.update(eligibility=_eligibility)
 
 # What a kind of event is called, and a custom event's own stages (UPG-584)
+from services_event_visibility import public_facts  # noqa: E402  (BLK-20)
 from services_event_types import own_name as _own_name, shown_kind as _shown_kind  # noqa: E402
 from services_event_stages import stages as _event_stages  # noqa: E402
 from services_hackathon import page_name as _team_page_name  # noqa: E402
@@ -869,8 +871,8 @@ def home():
 
                 # Event type filter
                 if filter_type and filter_type != 'all':
-                    ev_type_val = str(d.get('event_type') or d.get('category') or '').lower()
-                    if filter_type not in ev_type_val:
+                    from services_event_types import matches_kind
+                    if not matches_kind(d, filter_type):   # UPG-654
                         continue
 
                 # Mode filter
@@ -905,7 +907,7 @@ def home():
     if request.args.get('format') == 'json' or request.headers.get('Accept') == 'application/json':
         return jsonify({
             'total_events': len(events),
-            'events': events,
+            'events': [public_facts(ev) for ev in events],
             'count': len(events),
         })
 
@@ -1003,8 +1005,9 @@ def events_catalog():
     selected_type = request.args.get('type', '').strip()
     selected_mode = request.args.get('mode', '').strip()
 
-    events = []
-    categories = set(['Technical', 'Cultural', 'Sports', 'Workshop', 'Conference', 'Hackathon'])
+    from services_event_types import kinds_in_use, matches_kind
+    events, listed = [], []
+    categories = set()   # what the listed events have, so no choice comes up empty (UPG-654)
 
     try:
         if db is not None:
@@ -1019,6 +1022,7 @@ def events_catalog():
                 cat = ev.get('category')
                 if cat:
                     categories.add(cat)
+                listed.append(ev)
 
                 # Apply filters
                 if query_search:
@@ -1027,7 +1031,7 @@ def events_catalog():
                         continue
                 if selected_category and ev.get('category', '').lower() != selected_category.lower():
                     continue
-                if selected_type and ev.get('event_type', '').lower() != selected_type.lower():
+                if not matches_kind(ev, selected_type):
                     continue
                 if selected_mode and ev.get('event_mode', ev.get('mode', 'offline')).lower() != selected_mode.lower():
                     continue
@@ -1040,12 +1044,13 @@ def events_catalog():
         logger.error("Error loading events catalog: %s", exc)
 
     if request.headers.get('Accept') == 'application/json' or request.args.get('format') == 'json':
-        return jsonify({'events': events, 'count': len(events)})
+        return jsonify({'events': [public_facts(ev) for ev in events], 'count': len(events)})
 
     return render_template(
         'events/catalog.html',
         events=events,
-        categories=sorted(list(categories)),
+        categories=sorted(categories | ({selected_category} if selected_category else set())),
+        kinds=kinds_in_use(listed),
         query_search=query_search,
         selected_category=selected_category,
         selected_type=selected_type,
@@ -1300,7 +1305,15 @@ def registration_confirmed():
     return render_template('participant/registration_confirmed.html', **data)
 
 
-def _filter_calendar_events(events_stream, args, session_dict, db_client):
+def _events_of(db_client, email):
+    """The events a student is in, as the one who registered or as a team member (UPG-656)."""
+    from routes_participant import member_registrations
+    own = [r.to_dict() or {} for r in db_client.collection('registrations').where('lead_email', '==', email).stream()]
+    return list(dict.fromkeys(str(r['event_id']) for r in own + [data for _, data in member_registrations(email)]
+                              if r.get('event_id') and str(r.get('status') or '').strip().lower() != 'cancelled'))
+
+
+def _filter_calendar_events(events_stream, args, session_dict, db_client, listed=None):
     """
     Applies filters and visibility rules to events for the university calendar and public discovery.
     Respects visibility: department-only events are hidden from other departments.
@@ -1328,11 +1341,7 @@ def _filter_calendar_events(events_stream, args, session_dict, db_client):
 
     user_registered_event_ids = set()
     if my_events_only and viewer_email and db_client:
-        regs = db_client.collection('registrations').where('lead_email', '==', viewer_email).stream()
-        for r in regs:
-            rd = r.to_dict()
-            if (rd.get('status') or '').strip().lower() != 'cancelled':
-                user_registered_event_ids.add(str(rd.get('event_id')))
+        user_registered_event_ids = set(_events_of(db_client, viewer_email))
 
     filtered_events = []
     for doc in events_stream:
@@ -1344,6 +1353,8 @@ def _filter_calendar_events(events_stream, args, session_dict, db_client):
         from services_event_types import is_listed
         if not is_listed(ev, viewer_dept=(viewer_dept or '') if viewer_email else '', is_admin=is_admin):
             continue
+        if listed is not None:
+            listed.append(ev)
         ev_dept = str(ev.get('department') or ev.get('org_unit_id') or '').strip().lower()
 
         # "My events" filter
@@ -1358,8 +1369,8 @@ def _filter_calendar_events(events_stream, args, session_dict, db_client):
 
         # Event type filter
         if filter_type and filter_type != 'all':
-            ev_type_val = str(ev.get('event_type') or ev.get('category') or '').lower()
-            if filter_type not in ev_type_val:
+            from services_event_types import matches_kind
+            if not matches_kind(ev, filter_type):   # UPG-654
                 continue
 
         # Online / Offline mode filter
@@ -1438,7 +1449,9 @@ def events_calendar():
                  'Sports':'#10b981','Management':'#0891b2'}
     try:
         all_docs = list(db.collection('events').stream())
-        filtered_events = _filter_calendar_events(all_docs, request.args, session, db)
+        listed = []   # every event the viewer may see, so the Type list has their kinds (UPG-654)
+        filtered_events = _filter_calendar_events(all_docs, request.args, session, db, listed)
+        from services_event_types import kinds_in_use
         org_units = [u.to_dict() for u in db.collection('org_units').stream()] if db else []
 
         cal_events = []
@@ -1463,6 +1476,7 @@ def events_calendar():
             events=filtered_events,
             calendar_events=cal_events,
             org_units=org_units,
+            kinds=kinds_in_use(listed),
             filters=request.args,
         )
     except Exception as exc:
@@ -1532,20 +1546,13 @@ def personal_calendar_feed():
         return Response(empty_ics, mimetype="text/calendar", headers={"Content-Disposition": "inline; filename=events_feed.ics"})
 
     clean_email = user_email.strip().lower()
-    regs = list(db.collection('registrations').where('lead_email', '==', clean_email).stream())
-
     events_list = []
-    for r in regs:
-        rd = r.to_dict()
-        if (rd.get('status') or '').strip().lower() == 'cancelled':
-            continue
-        ev_id = rd.get('event_id')
-        if ev_id:
-            ev_doc = db.collection('events').document(str(ev_id)).get()
-            if ev_doc.exists:
-                ev_data = ev_doc.to_dict()
-                ev_data['id'] = ev_doc.id
-                events_list.append(ev_data)
+    for ev_id in _events_of(db, clean_email):
+        ev_doc = db.collection('events').document(ev_id).get()
+        if ev_doc.exists:
+            ev_data = ev_doc.to_dict()
+            ev_data['id'] = ev_doc.id
+            events_list.append(ev_data)
 
     feed_ics = generate_calendar_feed_ics(events_list, calendar_name=f"{clean_email} Events")
     return Response(
@@ -1731,6 +1738,32 @@ def apply_security_headers(response):
 def not_found(e):
     logger.warning(f"404 Not Found: {redact(request.path)}")
     return render_template('404.html'), 404
+
+# What a refused request says (UPG-653). A 403 says nothing about the page's
+# own content, so it gives away no event's name.
+REFUSED = {
+    400: ('That didn\'t work', 'Something in the request was missing or out of date. Go back, reload the page and try again.'),
+    403: ('You can\'t open this page', 'Your account doesn\'t have access to it. If you help run this event, ask its SPOC to add you to it.'),
+    405: ('That address opens from a button', 'Go back to the page you came from and use its button.'),
+    410: ('This link has ended', 'It worked once, or its time is over. Ask for a new one.'),
+    413: ('That file is too big', 'Choose a smaller file and try again.'),
+}
+
+
+def refused(e):
+    heading, text = REFUSED[e.code]
+    logger.warning(f"{e.code} on {redact(request.path)}")
+    if request.path.startswith('/api/') or request.is_json or request.accept_mimetypes.best == 'application/json':
+        return jsonify({'status': 'error', 'error': e.name.lower().replace(' ', '_'), 'message': f'{heading}. {text}'}), e.code
+    page = make_response(render_template('refused.html', code=e.code, heading=heading, text=text), e.code)
+    if e.code == 405 and getattr(e, 'valid_methods', None):
+        page.headers['Allow'] = ', '.join(sorted(e.valid_methods))
+    return page
+
+
+for _code in REFUSED:
+    app.register_error_handler(_code, refused)
+
 
 @app.errorhandler(429)
 def rate_limited(e):

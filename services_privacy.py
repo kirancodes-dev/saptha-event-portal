@@ -67,14 +67,19 @@ _MEMBER_VIEW_KEYS = ('reg_id', 'event_id', 'event_title', 'team_name', 'status',
                      'registered_at', 'current_round', 'checkin_time', 'ticket_id', 'certificate_id')
 
 
+# Left out of the lead's own copy too: who judged the team and what each judge
+# gave, which a team never sees (UPG-336), and the codes in confirmation links (BLK-20)
+_NOT_THEIRS = ('scores', 'final_score', 'assigned_judge_email', 'ai_summary')
+
+
 def _own_view(reg: dict, email: str) -> dict:
     """A registration as one person may see it: their own entry only."""
     members = [m for m in reg.get('members') or [] if _member_email(m) == email]
     if (reg.get('lead_email') or '').lower() == email:
-        out = dict(reg)
+        out = {k: v for k, v in reg.items() if k not in _NOT_THEIRS}
     else:
         out = {k: reg[k] for k in _MEMBER_VIEW_KEYS if k in reg}
-    out['members'] = members
+    out['members'] = [{k: v for k, v in m.items() if k != 'confirm_nonce'} if isinstance(m, dict) else m for m in members]
     return out
 
 

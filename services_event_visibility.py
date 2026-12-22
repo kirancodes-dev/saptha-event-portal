@@ -24,6 +24,50 @@ PAGES = frozenset((
 ))
 
 
+# What anyone may read of a published event as data (BLK-20): what its own page
+# shows. The stored record also holds the staff's addresses, the meeting link,
+# problem statements before their release, challenge answers and notes, so a
+# public answer is built from this list, never by leaving fields out.
+PUBLIC_FIELDS = (
+    'id', 'slug', 'title', 'name', 'description', 'short_description', 'overview', 'category', 'event_type',
+    'kind_name', 'status', 'visibility', 'department', 'date', 'end_date', 'time', 'end_time', 'start_datetime',
+    'end_datetime', 'timezone', 'deadline', 'reg_deadline', 'reg_opens', 'venue', 'room_name', 'map_link',
+    'event_mode', 'mode', 'participation_type', 'is_team_event', 'team_min', 'team_max', 'capacity',
+    'max_participants', 'registration_count', 'entry_fee', 'fee', 'fees', 'currency', 'pricing_type', 'rules',
+    'prizes', 'prize_pool', 'details', 'agenda', 'sponsors', 'banner_url', 'poster_url', 'is_fest', 'parent_event_id',
+    'results_published', 'reg_state', 'is_closed',
+)
+
+
+def public_facts(event: dict) -> dict:
+    """The event as anyone may read it."""
+    return {k: event[k] for k in PUBLIC_FIELDS if k in (event or {})}
+
+
+# What a student may read of their own registration as data (BLK-20). The record
+# also holds the judges' names and marks, which a team never sees (UPG-336).
+OWN_FIELDS = (
+    'id', 'registration_id', 'event_id', 'event_title', 'event_date', 'event_start', 'event_venue', 'event_category',
+    'event_status', 'banner_url', 'slug', 'status', 'registered_at', 'created_at', 'updated_at', 'team_name',
+    'lead_name', 'lead_email', 'student_name', 'student_email', 'participant_type', 'attendance', 'checked_in',
+    'is_checked_in', 'checkin_time', 'payment_status', 'amount_paid', 'amount', 'fee', 'ticket_type', 'ticket_id',
+    'ticket_code', 'ticket', 'signed_token', 'has_certificate', 'certificate_issued', 'certificate_url',
+    'certificate_id', 'google_calendar_url', 'ics_url', 'waitlist_position', 'cancel_reason',
+)
+MEMBER_FIELDS = ('name', 'email', 'usn', 'role', 'attendance', 'confirmed_at')
+
+
+def own_facts(reg: dict, event: dict, email: str) -> dict:
+    """A registration as the student who is in it may read it: the place once
+    the results are out, and the form's answers only for the lead who gave them."""
+    out = {k: reg[k] for k in OWN_FIELDS if k in reg}
+    out['members'] = [{k: m[k] for k in MEMBER_FIELDS if k in m} for m in reg.get('members') or [] if isinstance(m, dict)]
+    out['final_rank'] = reg.get('final_rank') if (event or {}).get('results_published') else None
+    if str(reg.get('lead_email') or '').strip().lower() == str(email or '').strip().lower():
+        out['form_answers'] = reg.get('form_answers') or {}
+    return out
+
+
 def is_hidden(event: dict) -> bool:
     return str((event or {}).get('status') or '').strip().lower() in HIDDEN_STATUSES
 

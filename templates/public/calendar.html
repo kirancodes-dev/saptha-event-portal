@@ -44,7 +44,7 @@
         <div class="col-6 col-md-3">
           <label class="form-label" for="filter-dept">Department / club</label>
           <select name="dept" id="filter-dept" class="form-select">
-            <option value="">All Departments &amp; Clubs</option>
+            <option value="">All</option>
             {% for u in org_units %}
             <option value="{{ u.slug or u.id }}" {% if filters.get('dept') in (u.slug, u.id) %}selected{% endif %}>
               {{ u.name }} ({{ u.type }})
@@ -57,13 +57,7 @@
         <div class="col-6 col-md-2">
           <label class="form-label" for="filter-type">Event type</label>
           <select name="event_type" id="filter-type" class="form-select">
-            <option value="">All Types</option>
-            <option value="Technical" {% if filters.get('event_type') == 'Technical' %}selected{% endif %}>Technical</option>
-            <option value="Cultural" {% if filters.get('event_type') == 'Cultural' %}selected{% endif %}>Cultural</option>
-            <option value="Sports" {% if filters.get('event_type') == 'Sports' %}selected{% endif %}>Sports</option>
-            <option value="Management" {% if filters.get('event_type') == 'Management' %}selected{% endif %}>Management</option>
-            <option value="Workshop" {% if filters.get('event_type') == 'Workshop' %}selected{% endif %}>Workshop</option>
-            <option value="Hackathon" {% if filters.get('event_type') == 'Hackathon' %}selected{% endif %}>Hackathon</option>
+            {% from "includes/type_options.html" import type_options %}{{ type_options(kinds, filters.get('event_type')) }}
           </select>
         </div>
 
@@ -89,6 +83,7 @@
 
         <!-- My Events Toggle & Submit -->
         <div class="col-12 col-md-3 d-flex align-items-center justify-content-between gap-2">
+          {% if session.get('user_id') %}{# a visitor has none (UPG-656) #}
           <div class="form-check form-switch mb-0">
             <input class="form-check-input" type="checkbox" name="my_events" value="1" id="filter-my-events"
                    {% if filters.get('my_events') in ('1', 'true', 'yes') %}checked{% endif %}
@@ -97,6 +92,7 @@
               <i class="fas fa-user-check me-1" aria-hidden="true"></i>My events only
             </label>
           </div>
+          {% endif %}
           <button type="submit" class="btn btn-primary">
             <i class="fas fa-filter" aria-hidden="true"></i> Filter
           </button>

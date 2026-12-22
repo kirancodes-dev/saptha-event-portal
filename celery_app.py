@@ -22,6 +22,7 @@ Usage
          --schedule /tmp/celerybeat-schedule
 """
 
+import india_clock  # noqa: F401  first: the worker's clock is India's (UPG-657)
 import os
 from celery import Celery, Task
 from celery.schedules import crontab

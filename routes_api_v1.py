@@ -333,6 +333,11 @@ def api_get_event(event_id):
     if not _may_see_unpublished(ev):
         return api_error("not_found", "Event not found", status=404)   # QA Q-25
     ev["id"] = event_id
+    from services_event_visibility import public_facts
+    from services_permission import can
+    email, role = _caller()
+    if not (email and can({"user_id": email, "role": role}, "edit_event", ev, db=db)):
+        ev = public_facts(ev)   # the whole record is for those who may change the event (BLK-20)
     return api_success(ev)
 
 
@@ -549,6 +554,7 @@ def api_register_event(event_id):
 @jwt_required
 def api_my_registrations():
     """Get current user's registrations."""
+    from services_event_visibility import own_facts
     db = _db()
     user_email = g.jwt_user["sub"]
 
@@ -562,12 +568,12 @@ def api_my_registrations():
         r["id"] = doc.id
         # Attach event title
         ev_doc = db.collection("events").document(r.get("event_id", "")).get()
-        if ev_doc.exists:
-            ev = ev_doc.to_dict()
+        ev = (ev_doc.to_dict() or {}) if ev_doc.exists else {}
+        if ev:
             r["event_title"] = ev.get("title", "")
             r["event_date"] = ev.get("date", "")
             r["event_venue"] = ev.get("venue", "")
-        regs.append(r)
+        regs.append(own_facts(r, ev, user_email))   # never the judges' marks (BLK-20)
 
     return api_success(regs)
 
@@ -575,6 +581,13 @@ def api_my_registrations():
 # ═══════════════════════════════════════════════════════════════════════════
 # USER PROFILE
 # ═══════════════════════════════════════════════════════════════════════════
+
+PROFILE_FIELDS = (
+    "name", "role", "staff_roles", "category", "status", "phone", "college", "department", "usn", "year", "semester",
+    "section", "gender", "participant_type", "avatar", "bio", "skills", "interests", "org_unit_id", "whatsapp_opt_in",
+    "created_at", "updated_at", "last_login",
+)
+
 
 @api_v1_bp.route("/users/me", methods=["GET"])
 @jwt_required
@@ -587,10 +600,9 @@ def api_get_profile():
     if not doc.exists:
         return api_error("not_found", "User not found", status=404)
 
-    user = doc.to_dict()
-    # Remove sensitive fields
-    user.pop("password_hash", None)
-    user.pop("password", None)
+    # A list of what the profile is, so no sign-in secret can come along (BLK-20)
+    stored = doc.to_dict() or {}
+    user = {k: stored[k] for k in PROFILE_FIELDS if k in stored}
     user["email"] = email
 
     return api_success(user)
@@ -730,6 +742,7 @@ def api_notifications():
     ):
         n = doc.to_dict()
         n["id"] = doc.id
+        n.pop("metadata", None)   # who sent it, for the record only (BLK-20)
         notifs.append(n)
 
     return api_success(notifs)

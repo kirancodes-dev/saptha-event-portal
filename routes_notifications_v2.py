@@ -121,6 +121,7 @@ def api_list_notifications():
     for doc in query.order_by("created_at", direction="DESCENDING").stream():
         n = doc.to_dict()
         n["id"] = doc.id
+        n.pop("metadata", None)   # who sent it, for the record only (BLK-20)
         if filter_type and n.get("type") != filter_type:
             continue
         type_info = NOTIFICATION_TYPES.get(n.get("type", ""), {})
@@ -294,6 +295,7 @@ def feed():
         for d in docs:
             n = d.to_dict()
             n["id"] = d.id
+            n.pop("metadata", None)   # who sent it, for the record only (BLK-20)
             type_info = NOTIFICATION_TYPES.get(n.get("type", ""), {})
             if "icon" not in n or not n["icon"]:
                 n["icon"] = type_info.get("icon", "bell")

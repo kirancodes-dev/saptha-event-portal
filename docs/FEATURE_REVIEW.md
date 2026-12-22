@@ -71,6 +71,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | BLK-17 | Any SPOC can end, publish, staff and edit other SPOCs' events | DONE | Found while starting UPG-33 [C at a417e88, AST scan of routes_spoc.py plus reading each route]. These… |
 | BLK-18 | Any Volunteer can mark attendance and open tickets at any event | DONE | Found while starting UPG-02 . services_permission.can gave the Volunteer session role check_in on every… |
 | BLK-19 | Registrant names run as HTML on staff pages (stored XSS) | DONE | Found while building UPG-02 . Registration stores the lead's name, the team name and member names exactly as… |
+| BLK-20 | Public answers in data form give away whole event records | DONE | Every data answer gives a list of what its reader may see; the whole event record only to whoever may edit it. |
 | UPG-33 | Account emails: walk-in passwords by email, reusable reset links | DONE | Found while building BLK-02 . |
 | UPG-34 | The legacy public registration route skips the "registration closed" check | DONE | Found while building BLK-02 . POST /participant/public_register/<event_id> (routes_participant.py:355), still… |
 | UPG-35 | Login and password-reset messages reveal whether an account exists | DONE | Found while building BLK-13 . BLK-13's throttle answers the same for known and unknown accounts, but other… |
@@ -316,7 +317,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-275 | An About page a university buyer can read, and a demo that says it is a demo | DONE | `/about`; `DEMO_ENVIRONMENT=1` puts a Demo banner on every page; the invented platform pages are gone. |
 | UPG-276 | The event's calendar file checks who may see the event | TODO | `/events/<slug>/calendar.ics` answers for any event, whatever its status or visibility (`app.py:893`). |
 | UPG-277 | The check-in time is written in IST, like the attendance day | TODO | `routes_ticket._now()` is the server's clock; the attendance day is IST. |
-| UPG-278 | The public API's event answer holds only public fields, and only for listed events | TODO | `GET /api/v1/events/<id>` needs no login and returns the whole document, staff emails and drafts included. Privacy: propose doing first. |
+| UPG-278 | The public API's event answer holds only public fields, and only for listed events | DONE | Built with BLK-20 (public facts only) and UPG-509 (drafts not found). |
 | UPG-279 | The event popup, the open-events page and the student dashboard follow changes too | TODO | These three show the state when loaded but don't refresh (left by UPG-267). |
 | UPG-280 | "This institution only" checks that the person is from the institution | TODO | The mode refuses outside participant types but doesn't check a campus domain or the roster. Needs D-17. |
 | UPG-281 | Microsoft sign-in: verify it or take its routes out | TODO | `auth_oauth.py` has Microsoft routes, never run against a tenant and not offered. |
@@ -609,6 +610,13 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-650 | The hackathon page cuts off its email choice | DONE | The hackathon page cuts off its email choice |
 | UPG-651 | Moving an event leaves its room booked on the old day | DONE | Moving an event leaves its room booked on the old day |
 | UPG-652 | A submission field's type is cut off in its list | DONE | A submission field's type is cut off in its list |
+| UPG-653 | A refused request shows the browser's bare "Forbidden" page | DONE | Refused requests have the portal's own page and, for scripts, JSON. |
+| UPG-654 | The events filter offers types nothing matches and leaves most kinds out | DONE | Type and Category offer what the listed events are; group, category and old names work; two columns on a phone. |
+| UPG-655 | A fest's programme heads its days with the stored date | DONE | The day is in words. |
+| UPG-656 | A team member's calendar leaves out the events their team is in | DONE | The calendar and its feed count team members too. |
+| UPG-657 | On a server set to UTC, the portal's clock is 5½ hours behind | DONE | The app and the worker keep India's time on any server. |
+| UPG-658 | A line-ups test passes only while the list of players is out of date | DONE | The test starts from a fresh list and checks the link. |
+| UPG-659 | Every start on a SQLite file says it couldn't add an index | DONE | On SQLite, `init_db` reads the index names from the database itself. |
 | UPG-582 | The tools ticked decide every page: console, student pages and emails | DONE | The console, the student pages, the emails and the placement rules all read the saved ticks; an event with no saved list goes by its kind. |
 | UPG-583 | A tick for every tool, and a create form that asks only what is ticked | DONE | Eleven ticks, one per tool; the form asks only what is ticked, and tools can be changed from the console later. |
 | UPG-584 | A custom event the SPOC names and shapes | DONE | Its own kind name and dated stages, shown on every page; no tools ticked at first. |
@@ -1301,17 +1309,6 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 - **Effort:** S · **Depends on:** none · **Risk:** low (existing rows keep their old times).
 - **Acceptance criteria:**
   1. Test: with the server's clock on UTC, a check-in at 10:00 IST is saved as 10:00.
-
-#### UPG-278 — The public API's event answer holds only public fields, and only for listed events
-- **Status:** TODO
-- **Last verified:** 2026-11-15, uncommitted on `a4809a8` [C]
-- **Problem:** Found in UPG-271 and seen in the browser check. `GET /api/v1/events/<id>` (`routes_api_v1.py:254-267`) needs no login and returns the whole event document, for any event whatever its status: the `staff` list with each person's email, and drafts. The run sheet's owner and note are not in it (UPG-272 keeps them apart).
-- **Who benefits:** the event's staff (their emails), and organisers of unpublished events.
-- **What to build:** answer with an allow-list of public fields, and 404 for an event the public pages wouldn't list; the full document only to a signed-in person who manages the event. Privacy: propose doing this before other UPG work.
-- **Effort:** S · **Depends on:** none · **Risk:** medium (a client reading other fields would lose them; none is known).
-- **Acceptance criteria:**
-  1. Test: a visitor's answer has no `staff`, no email address and none of the organiser-only fields; a draft answers 404.
-  2. Test: the event's SPOC still gets the full document.
 
 #### UPG-279 — The event popup, the open-events page and the student dashboard follow changes too
 - **Status:** TODO
@@ -2213,15 +2210,6 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 
 | Date | Commit | Item ID | What changed |
 |---|---|---|---|
-| 2026-12-22 | (on `e2d78f1`) | UPG-637 | Following every link of every role (about 700 pages, at computer and phone width) found one page that crashed, five that slid sideways on a phone and five without a main heading. All are fixed: AI results open for criteria with a maximum mark, and wide tables scroll inside their box. 3 new tests in `tests/test_pages_fit_and_have_headings.py` pass on both databases. Not deployed. |
-| 2026-12-22 | (on `d53321b`) | UPG-638 | Anyone with a draft's address could open 9 pages around it and read its name; a rejected event's own page opened too. One rule now covers every page of an event: "not found" to all but its staff until it's published. The test asks every address of the app, so a new page can't slip through. 6 new tests in `tests/test_unpublished_events_stay_hidden.py` pass on both databases, and 555 related tests on SQLite. New open decision D-25 (who sees teams' projects before the results). Not deployed. |
-| 2026-12-22 | (on `f99de5b`) | UPG-329 | 14 AI calls asked for a Gemini model new keys can't use, so the chatbot, form writer, matching and copilot failed with the new key. One setting now names the model for all of them. 6 new tests; no live call to Gemini was made. Not deployed. |
-| 2026-12-22 | (on `f99de5b`) | UPG-639 | Any SPOC could write anyone's expertise, or make an account for any email, through the AI matching page. It's now one event's own SPOC, for that event's judges. Not deployed. |
-| 2026-12-22 | (on `f99de5b`) | UPG-640 | Saving a project again sent it back to Ideation, and "submitted at" held a session id. Both are set once, on the first submission. Not deployed. |
-| 2026-12-22 | (on `f99de5b`) | UPG-641 | The assistant answered nobody while any listed event had a judge without a name. A full run on PostgreSQL showed it: 9 tests failed there because of an event another test had left. Not deployed. |
-| 2026-12-22 | (on `f99de5b`) | UPG-642 | A student who paid by UPI saw "Pending" on their ticket and was missing from the Paid filter and the daily numbers; the analytics page counted unpaid as paid; the attendance form let in people whose payment was still being checked. One rule now decides it everywhere. 8 new tests on both databases, 2,083 related tests on SQLite. Not deployed. |
-| 2026-12-22 | (on `f99de5b`) | UPG-643 | The certificate's Print button no longer covers a signature, the tour's Back button goes back, an empty list says so once, and someone who came alone isn't "Team Individual". 5 new tests. Not deployed. |
-| 2026-12-22 | (on `3397f5b`) | UPG-620 | The big screen had an empty strip in a plain league, the match page said "LIVE" before the start, two pages printed 2026-12-22, and the points were cut off on a phone. All put right; 4 new tests. Not deployed. |
 | 2026-12-22 | (on `3397f5b`) | UPG-628 | Two settings that changed nothing are gone: "Participants submit" in the create steps and the console's old certificate upload. 4 new tests. Not deployed. |
 | 2026-12-22 | (on `3397f5b`) | UPG-631 | After a deploy, returning visitors saw new pages with the old styles until their second visit. The service worker now knows the build by itself. Visitors who still hold the live site's present worker get this from the deploy after the next. 3 new tests. Not deployed. |
 | 2026-12-22 | (on `1577f56`) | UPG-644 | The super admin's dashboard opened 961px down, past its own title, and the create steps opened part-way too. Both open at the top. 1 new browser test. Not deployed. |
@@ -2233,3 +2221,12 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 | 2026-12-22 | (on `1577f56`) | UPG-650 | The hackathon page's email choice was cut off under its arrow. The cause was one shared padding, so every drop-down on the portal has room for its arrow again (177 looked at on 20 pages). Corrected on `360365b`: the first fix missed the arrow, and so did its test. 1 new browser test. Not deployed. |
 | 2026-12-22 | (on `e5ab5da`) | UPG-651 | Moving an event to another day left its room booked on the old one and free on the new, so two events could end up in it. The booking now moves with the event from every edit form; a taken room saves nothing and names who has it. 6 new tests; 1,096 related tests on SQLite and 87 on PostgreSQL pass. Not deployed. |
 | 2026-12-22 | (on `7bb4658`) | UPG-652 | "Link (GitHub, deployed app, video…)" didn't fit its list on the submission form; it's now "Link (code, app or video)". Not deployed. |
+| 2026-12-22 | (on `f40d679`) | BLK-20 | anyone could read events' whole stored records (staff addresses, meeting links, unreleased problem statements, challenge answers) from the data form of public pages, and a student's own data carried the judges' marks; every such answer is now a list of what its reader may see. **The live site has this until the next deploy.** Not deployed. |
+| 2026-12-22 | (on `f40d679`) | UPG-653 | a refused request showed the bare word "Forbidden"; it now has a page that says why and offers a way on. Not deployed. |
+| 2026-12-22 | (on `f40d679`) | UPG-654 | the events page and the calendar offered types that matched nothing and left out most kinds; both now list the kinds in use, by group. Not deployed. |
+| 2026-12-22 | (on `f40d679`) | UPG-655 | a fest's programme headed its days "2027-01-09"; now "Sat, 9 Jan 2027". Not deployed. |
+| 2026-12-22 | (on `f40d679`) | UPG-656 | a team member's calendar left out their team's events; the lead and the members now have them. Not deployed. |
+| 2026-12-22 | (on `f40d679`) | UPG-278 | the API's event answer holds public facts only, and a draft is "not found" to all but its own SPOC; done by BLK-20 and UPG-509, one test added. Not deployed. |
+| 2026-12-22 | (on `f40d679`) | UPG-657 | on a server set to UTC (Cloud Run) check-ins were recorded 5½ hours early, a volunteer's shift opened 5½ hours late and "today" changed at 5:30 am; the app now keeps India's time itself. **The live site has this until the next deploy**; times it already stored stay as written. Not deployed. |
+| 2026-12-22 | (on `f40d679`) | UPG-658 | a line-ups test passed only while the list of players was a minute old; it now starts fresh and also checks the link to the player's page. Not deployed. |
+| 2026-12-22 | (on `f40d679`) | UPG-659 | from the second start on a SQLite file the log showed a database error about an index that was already there; it no longer does. Not deployed. |

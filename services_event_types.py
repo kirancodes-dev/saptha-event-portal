@@ -411,6 +411,24 @@ def grouped() -> List[Dict[str, Any]]:
             for g, label, icon in GROUPS]
 
 
+def kinds_in_use(events) -> List[Dict[str, Any]]:
+    """The type picker cut to the kinds these events are of: what a filter offers (UPG-654)."""
+    used = {get_type(str((ev or {}).get('event_type') or ''))['key'] for ev in events}
+    groups = [dict(g, types=[t for t in g['types'] if t['key'] in used]) for g in grouped()]
+    return [g for g in groups if g['types']]
+
+
+def matches_kind(event: dict, wanted: str) -> bool:
+    """Is the event what a filter asks for: a kind, a group of kinds ("sports")
+    or a category, in any older spelling (UPG-654)."""
+    wanted = str(wanted or '').strip().lower()
+    if wanted in ('', 'all'):
+        return True
+    stored, category = (str((event or {}).get(k) or '').strip().lower() for k in ('event_type', 'category'))
+    spec = get_type(stored)
+    return wanted in (spec['key'], spec['group'], category) or wanted in (stored or category)
+
+
 def is_custom(event: Optional[dict]) -> bool:
     """An event of the custom kind, which its SPOC names and shapes (UPG-584)."""
     return get_type(str((event or {}).get('event_type') or '')) is TYPES['custom']

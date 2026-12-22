@@ -38,6 +38,7 @@ class DynamicDBProxy:
 
 db = DynamicDBProxy()
 import services_gemini
+from services_activity import when_text
 from utils import (login_required, role_required, log_action, venue_label)
 
 participant_bp = Blueprint('participant', __name__, url_prefix='/participant')
@@ -304,7 +305,7 @@ def dashboard():
         'sports': sum(1 for r in all_regs if r.get('event_cat') == 'Sports'),
         'other': sum(1 for r in all_regs if r.get('event_cat') not in ('Technical', 'Cultural', 'Sports')),
     }
-    last_updated = datetime.datetime.now().strftime('%d/%m/%Y  %I:%M %p')
+    last_updated = when_text(datetime.datetime.now(datetime.timezone.utc))
 
     # The tabs come from the student's own registrations, with counts (UPG-104)
     by_cat = {}
@@ -876,6 +877,7 @@ def my_events():
             r['event_status'] = evt.get('status') or 'active'
             r['banner_url'] = evt.get('banner_url') or evt.get('poster_url') or ''
             r['slug'] = evt.get('slug') or ev_id
+            r['_event'] = evt
 
             # Fetch ticket if any
             ticket = own_tickets.get(str(r.get('ticket_id') or ''))
@@ -966,13 +968,18 @@ def my_events():
         request.headers.get('Accept') == 'application/json'
     )
     if is_json:
+        from services_event_visibility import own_facts   # BLK-20
+        certs = [own_facts(c, c.get('_event'), user_email) if '_event' in c else c for c in certificates]
+        upcoming, registered, waitlisted, attended, cancelled = (
+            [own_facts(r, r.get('_event'), user_email) for r in tab]
+            for tab in (upcoming, registered, waitlisted, attended, cancelled))
         return jsonify({
             'upcoming': upcoming,
             'registered': registered,
             'waitlisted': waitlisted,
             'waitlist': my_waitlist,
             'attended': attended,
-            'certificates': certificates,
+            'certificates': certs,
             'cancelled': cancelled,
         })
 

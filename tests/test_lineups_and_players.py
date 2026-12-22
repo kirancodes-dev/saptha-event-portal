@@ -492,13 +492,15 @@ def test_below_the_score_the_split_the_players_the_line_ups_and_the_tables(leagu
     m = _match(d, event_id, ids)
     _started(d, event_id, m)
     _raid(d, event_id, m, team='home', outcome='touch', raider='Arjun', touched=['Ganesh'])
+    import services_players
+    services_players._cache.clear()      # kept a minute: a list from an earlier test lacks this event (UPG-658)
     page = _public(d, f"/tournament/live/{event_id}/{m['id']}")
     order = [page.index(x) for x in ('data-mat-boxes-host', 'data-split>', 'data-match-players', 'data-lineups',
                                       'data-tables-link')]
     assert order == sorted(order)
     lineups = re.search(r'<section class="live-lineups" data-lineups>.*?</section>', page, re.S).group(0)
     start = re.search(r'data-lineup-start="home">(.*?)</ul>', lineups, re.S).group(1)
-    assert start.count('<li>') == 7 and '#7</span> Arjun' in start
+    assert start.count('<li>') == 7 and re.search(r'#7</span> <a href="/players/\w+"[^>]*>Arjun</a>', start)
     subs = re.search(r'data-lineup-subs="away">(.*?)</ul>', lineups, re.S).group(1)
     assert '#22</span> Lakshman' in subs and '#33</span> Mahesh' in subs
     assert f'href="/tournament/fixtures/{event_id}#tables"' in page

@@ -13,7 +13,6 @@
   .ev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--grid-gap); }
   .ev-desc--clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   @media (max-width: 991.98px) { .filter-bar { grid-template-columns: 1fr 1fr; } .filter-bar .search-box { grid-column: 1 / -1; } }
-  @media (max-width: 479.98px) { .filter-bar { grid-template-columns: 1fr; } }
 </style>
 {% endblock %}
 
@@ -39,13 +38,7 @@
       <div>
         <label for="ev-type" class="form-label">Type</label>
         <select id="ev-type" name="type" class="form-select" data-h-change="events/catalog:2">
-          <option value="">All types</option>
-          <option value="hackathon" {% if selected_type == 'hackathon' %}selected{% endif %}>Hackathon</option>
-          <option value="conference" {% if selected_type == 'conference' %}selected{% endif %}>Conference</option>
-          <option value="workshop" {% if selected_type == 'workshop' %}selected{% endif %}>Workshop</option>
-          <option value="sports" {% if selected_type == 'sports' %}selected{% endif %}>Sports</option>
-          <option value="cultural" {% if selected_type == 'cultural' %}selected{% endif %}>Cultural</option>
-          <option value="general" {% if selected_type == 'general' %}selected{% endif %}>General</option>
+          {% from "includes/type_options.html" import type_options %}{{ type_options(kinds, selected_type) }}
         </select>
       </div>
       <div>

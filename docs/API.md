@@ -69,7 +69,7 @@ exist and answer, and were not re-checked when this page was last rewritten
 | PUT | `/api/v1/users/me` | signed in | yes | Update the caller's profile |
 | GET | `/api/v1/achievements` | signed in | no | The caller's points and badges |
 | GET | `/api/v1/notifications` | signed in | no | The caller's notifications |
-| GET | `/api/v1/registrations` | signed in | no | The caller's registrations |
+| GET | `/api/v1/registrations` | signed in | no | The caller's registrations: their own answers, ticket and, once the results are out, their place. Never the judges' marks |
 
 ### Events
 
@@ -77,7 +77,7 @@ exist and answer, and were not re-checked when this page was last rewritten
 |---|---|---|---|---|
 | GET | `/api/v1/` | anyone | no | Name, version and a summary of endpoints |
 | GET | `/api/v1/events` | anyone | yes | Listed events, paged; filters `q`, `category`, `type`, `mode`, `page`, `per_page` |
-| GET | `/api/v1/events/<event_id>` | anyone | yes | One event |
+| GET | `/api/v1/events/<event_id>` | anyone | yes | One event: its public facts. Whoever may edit it gets the whole record |
 | POST | `/api/v1/events` | ClubSPOC, Admin, Coordinator | yes | Create a draft event, with the web wizard's checks |
 | PUT | `/api/v1/events/<event_id>` | ClubSPOC, Admin, Coordinator | no | Update an event |
 | POST | `/api/v1/events/<event_id>/register` | signed in | no | Register the caller |

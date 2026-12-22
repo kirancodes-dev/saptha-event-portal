@@ -328,6 +328,9 @@ def lineup(event_id):
     event = _event(event_id)
     if str(event.get('status') or '').lower() in ('draft', 'pending_approval', 'rejected'):
         abort(404)
+    from services_event_tools import unticked
+    if unticked(event, 'running_order'):   # unticked by the SPOC; the order stays saved (UPG-583)
+        abort(404)
     stage = event.get('stage') or {}
     nn = sc.now_next(stage)
     return render_template('public/stage_lineup.html', event=event, stage=stage, nn=nn, sc=sc,

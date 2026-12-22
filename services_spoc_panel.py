@@ -154,8 +154,14 @@ def stage(event: dict) -> str:
 def kinds(event: dict) -> dict:
     """Which kind-specific tools the panel shows. An event of no known type
     (made before types, or "custom") shows them all, as before."""
+    import services_event_tools
     import services_tech
     from services_event_types import TYPES, get_type
+    ticks = services_event_tools.chosen(event)
+    if ticks is not None:   # UPG-583: a tick for each tool
+        old = services_event_tools.old_ticks(ticks)
+        return dict({k: k in old for k in services_event_tools.OLD_TICKS},
+                    tech=any(t != 'submissions' for t in services_tech.tools(event)))
     spec = get_type(str(event.get('event_type') or ''))
     unknown = spec is TYPES['custom']
     tech = services_tech.tools(event)   # UPG-611: tech tools, and the submission portal for every type that takes one
@@ -237,6 +243,9 @@ def panel(db, event_id: str, event: dict, regs: list) -> dict:
     """Everything the template needs for one event."""
     current = stage(event)
     badge, tone = status_badge(event, current)
-    return {'stage': current, 'stage_title': STAGE_TITLE[current], 'steps': next_steps(event_id, event, current),
+    import services_event_tools as event_tools
+    ev = dict(event, id=event_id)
+    return {'links': event_tools.console_links(ev), 'judged': not event_tools.unticked(ev, 'judging'),   # UPG-583
+            'stage': current, 'stage_title': STAGE_TITLE[current], 'steps': next_steps(event_id, event, current),
             'badge': badge, 'tone': tone, 'line': stage_line(current),
             'kinds': kinds(event), **numbers(db, event_id, event, regs)}

@@ -97,8 +97,9 @@
         {% if ev.is_placement and ev.placement %}
         <dt>Company</dt><dd>{{ ev.placement.company }}{% if ev.placement.role %} · {{ ev.placement.role }}{% endif %}{% if ev.placement.package %} · {{ ev.placement.package }}{% endif %}</dd>
         {% endif %}
-        {% if ev.prizes %}<dt>Prizes</dt><dd>{% for k, p in ev.prizes.items() %}{{ k }}: {{ p }}{{ ' · ' if not loop.last }}{% endfor %}{% if ev.prize_pool %} (pool {{ ev.prize_pool }}){% endif %}</dd>{% endif %}
-        {% if ev.judging_criteria %}<dt>Judging</dt><dd>{% for c in ev.judging_criteria %}{{ c.name }} (/{{ c.max_score }}){{ ', ' if not loop.last }}{% endfor %}{% if ev.total_rounds and ev.total_rounds > 1 %} · {{ ev.total_rounds }} rounds{% endif %}</dd>{% endif %}
+        {% if tools %}<dt>Tools</dt><dd data-review-tools>{{ tools | join(', ') }}</dd>{% endif %}
+        {% if ev.prizes and has_prizes(ev) %}<dt>Prizes</dt><dd>{% for k, p in ev.prizes.items() %}{{ k }}: {{ p }}{{ ' · ' if not loop.last }}{% endfor %}{% if ev.prize_pool %} (pool {{ ev.prize_pool }}){% endif %}</dd>{% endif %}
+        {% if ev.judging_criteria and not tool_off(ev, 'judging') %}<dt>Judging</dt><dd>{% for c in ev.judging_criteria %}{{ c.name }} (/{{ c.max_score }}){{ ', ' if not loop.last }}{% endfor %}{% if ev.total_rounds and ev.total_rounds > 1 and not tool_off(ev, 'rounds') %} · {{ ev.total_rounds }} rounds{% endif %}</dd>{% endif %}
         {% if ev.organizer %}<dt>Contact</dt><dd>{{ ev.organizer.name }} · {{ ev.organizer.email }}{% if ev.organizer.phone %} · {{ ev.organizer.phone }}{% endif %}</dd>{% endif %}
       </dl>
       {% if ev.description %}<h3 class="rv-h">About</h3><div class="rv-text">{{ ev.description }}</div>{% endif %}

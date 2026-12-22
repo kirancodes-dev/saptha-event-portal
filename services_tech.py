@@ -108,9 +108,14 @@ def is_tech(event: dict) -> bool:
 
 
 def tools(event: dict) -> Tuple[str, ...]:
-    """The tech tools this event has. Submissions follow the SPOC's tick
-    (UPG-582); the others have no tick yet and go by the kind (UPG-583)."""
+    """The tech tools this event has: the ones the SPOC ticked (UPG-583). An
+    event made before those ticks goes by its kind, its submissions by the
+    older tick (UPG-582)."""
+    from services_event_tools import chosen
     from services_event_types import ticked
+    saved = chosen(event)
+    if saved is not None:
+        return tuple(t for t in ALL_TOOLS if t in saved)
     key = type_key(event)
     if key == 'custom':
         by_kind = ALL_TOOLS if is_tech(event) else ()
@@ -124,7 +129,18 @@ def tools(event: dict) -> Tuple[str, ...]:
 
 
 def has_tool(event: dict, tool: str) -> bool:
+    from services_event_tools import chosen
+    if chosen(event) is not None:   # the ticks decide (UPG-583)
+        return tool in tools(event)
     return tool in tools(event) or tool in (data(event).get('enabled') or ())
+
+
+def hidden(event: dict, tool: str) -> bool:
+    """The SPOC has ticks saved and this tool isn't one of them: its page is off
+    for participants and the public, and what it holds stays saved (UPG-583)."""
+    from services_event_tools import chosen
+    saved = chosen(event)
+    return saved is not None and tool not in saved
 
 
 def data(event: dict) -> dict:
@@ -278,8 +294,8 @@ def listing(db, *, viewer_dept: str = '', is_admin: bool = False) -> List[dict]:
         out.append({'id': doc.id, 'title': ev.get('title') or 'Event', 'date': str(ev.get('date') or ''),
                     'venue': ev.get('venue') or '', 'kind': spec['name'], 'icon': spec.get('icon') or 'fa-code',
                     'mode': ev.get('mode') or '', 'fee': ev.get('entry_fee') or 0,
-                    'challenges_live': bool(part(ev, 'challenges').get('items')),
-                    'stage_live': bool(part(ev, 'quizmaster').get('teams')),
+                    'challenges_live': bool(part(ev, 'challenges').get('items')) and not hidden(ev, 'challenges'),
+                    'stage_live': bool(part(ev, 'quizmaster').get('teams')) and not hidden(ev, 'quizmaster'),
                     'event': dict(ev, id=doc.id)})
     out.sort(key=lambda e: (e['date'] or '9999', e['title'].lower()))
     return out
@@ -289,10 +305,13 @@ def listing(db, *, viewer_dept: str = '', is_admin: bool = False) -> List[dict]:
 
 def participant_links(event: dict, is_lead: bool = True) -> List[dict]:
     """The tech pages a registered participant can open now: [{label, href, icon}]."""
+    from services_event_types import ticked
     eid = str(event.get('id') or '')
     links = []
     if has_tool(event, 'submissions') and is_lead:
         links.append({'label': 'Submission page', 'href': f'/hackathon/{eid}', 'icon': 'fa-upload'})
+    elif is_lead and ticked(event, 'problems'):   # problems to read and pick, nothing to send in (UPG-583)
+        links.append({'label': 'Problem statements', 'href': f'/hackathon/{eid}', 'icon': 'fa-lightbulb'})
     test = part(event, 'test')
     if has_tool(event, 'test') and (test.get('settings') or {}).get('published'):
         links.append({'label': 'Online test', 'href': f'/tech/{eid}/test', 'icon': 'fa-list-check'})
@@ -308,9 +327,9 @@ def public_links(event: dict) -> List[dict]:
     links = []
     board = part(event, 'challenges')
     settings = board.get('settings') or {}
-    if board.get('items') and settings.get('scoreboard_public', True):
+    if board.get('items') and settings.get('scoreboard_public', True) and not hidden(event, 'challenges'):
         links.append({'label': 'Live scoreboard', 'href': f'/tech/{eid}/scoreboard', 'icon': 'fa-ranking-star'})
-    if part(event, 'quizmaster').get('teams'):
+    if part(event, 'quizmaster').get('teams') and not hidden(event, 'quizmaster'):
         links.append({'label': 'Stage scoreboard', 'href': f'/tech/{eid}/stage/board', 'icon': 'fa-tv'})
     return links
 

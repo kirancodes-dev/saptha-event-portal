@@ -4,6 +4,7 @@
     steps show one at a time. Nothing here publishes: the event is saved as a draft
     and checked on the review page. -#}
 {% set app_active = 'dashboard' %}
+{% from "spoc/_tool_ticks.html" import tool_ticks %}
 {% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
 {% block title %}{% if editing %}Edit {{ editing.title }}{% elif parent %}Add an event to {{ parent.title }}{% else %}Create an event{% endif %}{% endblock %}
 {% block page_title %}{% if editing %}Edit event{% elif parent %}Add an event to {{ parent.title }}{% else %}Create an event{% endif %}{% endblock %}
@@ -70,9 +71,12 @@
 .banner-preview { max-width: 360px; aspect-ratio: 2 / 1; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); display: block; margin-top: 8px; }
 .only-when-hidden { display: none !important; }
 </style>
+<noscript><style>[data-tool-part][hidden] { display: block !important; }</style></noscript>
 {% endblock %}
 
 {% block content %}
+{#- Whether step 5 shows a part: one of its tools is ticked (UPG-583) -#}
+{% macro part(keys) %}data-tool-part="{{ keys }}"{% if is_fest or not (keys.split() | select('in', on_tools) | list) %} hidden{% endif %}{% endmacro %}
 <div class="wz">
   {% if errors %}
   <div class="alert alert-danger" role="alert" id="wz-errors" tabindex="-1">
@@ -118,24 +122,14 @@
           {% endif %}
         {% endfor %}
 
-        {#- UPG-531: the type is only a preset. The SPOC picks the tools the event uses. -#}
-        {% set _picked = v.get('features') if v.get('features') is iterable and v.get('features') is not string else none %}
-        {% if _picked is none and v.get('features_set') %}{% set _picked = [] %}{% endif %}
-        {% set _defaults = feature_defaults.get(chosen) or [] %}
+        {#- UPG-531, UPG-583: the kind is only a preset. The SPOC picks the tools
+            the event uses, one tick each; step 5 asks only what they need. -#}
         <fieldset class="wz-sub" data-features data-hide-for-fest>
           <legend class="form-label">Tools this event uses <span class="text-muted fw-normal">(ticked from the kind you picked; change any)</span></legend>
           <input type="hidden" name="features_set" value="1">
-          <div class="d-flex flex-wrap gap-3">
-            {% for key, label, hint in features %}
-            <div class="form-check">
-              <input class="form-check-input" type="checkbox" name="features" value="{{ key }}" id="feat-{{ key }}"
-                     data-on-for="{% for tk, on in feature_defaults.items() if key in on %}{{ tk }} {% endfor %}"
-                     {{ 'checked' if key in (_picked if _picked is not none else _defaults) }}>
-              <label class="form-check-label" for="feat-{{ key }}">{{ label }}<br><small class="text-muted">{{ hint }}</small></label>
-            </div>
-            {% endfor %}
-          </div>
-          <div class="wz-hint">Everything else (registration, check-in, certificates, payments) is there for every event.</div>
+          <input type="hidden" name="tools_set" value="1">
+          {{ tool_ticks(tools, on_tools, tool_defaults) }}
+          <div class="wz-hint">Registration, tickets, check-in, messages, payments and certificates are there for every event. Leave every box empty if that is all you need. You can add or remove tools later from the event's panel.</div>
         </fieldset>
 
         {% if not parent and fests %}
@@ -389,25 +383,25 @@
           </div>
         </fieldset>
 
-        <div id="competition-block" class="wz-sub">
+        <div id="competition-block" class="wz-sub" {{ part(prize_tools ~ ' submissions') }}>
           <h3>Competition setup</h3>
           <div class="wz-row">
-            <div><label class="form-label" for="f-rounds">Number of rounds</label><input class="form-control" type="number" min="1" max="10" id="f-rounds" name="total_rounds" value="{{ val('total_rounds', '1') }}"></div>
-            <div>
+            <div {{ part('rounds') }}><label class="form-label" for="f-rounds">Number of rounds</label><input class="form-control" type="number" min="1" max="10" id="f-rounds" name="total_rounds" value="{{ val('total_rounds', '1') }}"></div>
+            <div {{ part('submissions') }}>
               <label class="form-label" for="f-submission">Participants submit</label>
               <select class="form-select" id="f-submission" name="submission_type">
                 {% for s, label in [('none', 'Nothing'), ('github', 'A GitHub link'), ('drive', 'A Drive / document link'), ('file', 'A file')] %}<option value="{{ s }}" {{ 'selected' if val('submission_type') == s }}>{{ label }}</option>{% endfor %}
               </select>
             </div>
           </div>
-          <div class="mb-3" id="judging-block">
+          <div class="mb-3" id="judging-block" {{ part('judging') }}>
             <span class="form-label d-block">Judging criteria <span class="text-muted fw-normal">(judges score each one)</span></span>
             <div id="crit-rows"></div>
             <button type="button" class="btn btn-outline-primary btn-sm" id="crit-add"><i class="fas fa-plus" aria-hidden="true"></i> Add a criterion</button>
             <button type="button" class="btn btn-link btn-sm" id="crit-defaults">Use a standard rubric</button>
             <input type="hidden" name="judging_criteria_json" id="crit-json" value="{{ val('judging_criteria_json', '[]') }}">
           </div>
-          <div class="wz-row">
+          <div class="wz-row" id="prizes-block" {{ part(prize_tools) }}>
             <div><label class="form-label" for="f-prize1">1st prize</label><input class="form-control" id="f-prize1" name="prize_1" value="{{ val('prize_1') }}" placeholder="e.g. ₹10,000 + trophy"></div>
             <div><label class="form-label" for="f-prize2">2nd prize</label><input class="form-control" id="f-prize2" name="prize_2" value="{{ val('prize_2') }}"></div>
             <div><label class="form-label" for="f-prize3">3rd prize</label><input class="form-control" id="f-prize3" name="prize_3" value="{{ val('prize_3') }}"></div>

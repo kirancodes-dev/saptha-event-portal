@@ -254,7 +254,7 @@
         {% if team_size and team_size[1] > 1 %}
         <li><i class="fas fa-users" aria-hidden="true"></i><span><span class="k">{{ _t('reg_team_size') }}</span><span class="v">{{ team_size[0] }}–{{ team_size[1] }} {{ _t('reg_people') }}</span></span></li>
         {% endif %}
-        {% if (event.get('total_rounds') or 1)|int > 1 %}
+        {% if (event.get('total_rounds') or 1)|int > 1 and not tool_off(event, 'rounds') %}
         <li><i class="fas fa-layer-group" aria-hidden="true"></i><span><span class="k">Format</span><span class="v">{{ event.total_rounds|int }} rounds</span></span></li>
         {% endif %}
         {% if event.get('reg_deadline') %}

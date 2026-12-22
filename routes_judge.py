@@ -94,6 +94,15 @@ def normalize_criteria(raw_criteria):
     }]
 
 
+NOT_JUDGED = "The organisers have switched judging off for this event."
+
+
+def _judged(event: dict) -> bool:
+    """Judges score this event: always, unless the SPOC unticked judging (UPG-583)."""
+    from services_event_tools import unticked
+    return not unticked(event, 'judging')
+
+
 def submission_round(event: dict) -> dict | None:
     """When judges score the hackathon's submission round (UPG-298):
     {'open': True while teams can still submit}. Otherwise None."""
@@ -195,7 +204,7 @@ def dashboard():
         data  = e.to_dict() or {}
         data['id'] = e.id
         status = str(data.get('status') or '').lower()
-        if status in JUDGING_STATUSES and can(session, 'score', data, db=db):
+        if status in JUDGING_STATUSES and _judged(data) and can(session, 'score', data, db=db):
             # Count scored / total teams for progress bar: the teams this
             # judge scores now (UPG-298: a judged submission round counts
             # the teams that submitted)
@@ -233,6 +242,9 @@ def event_teams(event_id):
     event['id'] = event_id
     if not can(session, 'score', event, db=db):
         abort(403)
+    if not _judged(event):
+        flash(NOT_JUDGED, "info")
+        return redirect('/judge/dashboard')
     event['judging_criteria_normalized'] = normalize_criteria(event.get('judging_criteria'))
     judge_email = session.get('user_id')
     open_hall   = event.get('open_hall_mode', False)
@@ -273,6 +285,11 @@ def submit_score(reg_id):
         from services_permission import can
         if not can(session, 'score', event_doc, db=db):
             abort(403)
+        if not _judged(event_doc):
+            if request.is_json or 'json' in request.headers.get('Accept', ''):
+                return jsonify({'status': 'error', 'message': NOT_JUDGED}), 409
+            flash(NOT_JUDGED, "info")
+            return redirect('/judge/dashboard')
         if event_doc.get('scoring_locked'):
             flash("Scoring is locked by the SPOC for this round.", "danger")
             if request.is_json or 'json' in request.headers.get('Accept', ''):
@@ -388,6 +405,8 @@ def score_inline(reg_id):
         from services_permission import can
         if not can(session, 'score', event_doc, db=db):
             return jsonify({'status': 'error', 'message': 'Forbidden'}), 403
+        if not _judged(event_doc):
+            return jsonify({'status': 'error', 'message': NOT_JUDGED}), 409
         if event_doc.get('scoring_locked'):
             return jsonify({'status': 'locked',
                             'message': 'Scoring is locked by the SPOC for this round.'}), 403

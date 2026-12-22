@@ -58,7 +58,8 @@ def _manage(event_id, anchor=''):
 
 
 def _offered(event) -> bool:
-    return services_tech.has_tool(event, 'challenges') or bool(ch.items(event))
+    return services_tech.has_tool(event, 'challenges') or (
+        bool(ch.items(event)) and not services_tech.hidden(event, 'challenges'))   # unticked: off (UPG-583)
 
 
 def _show(event):
@@ -198,6 +199,8 @@ def submit(event_id, cid):
     reg_id, _reg = services_tech.registration_for(db, event_id, _me())
     if not reg_id:
         abort(403)
+    if not _offered(event):
+        abort(404)
     ok, message = ch.submit(db, event_id, event, reg_id, cid, request.form.get('flag', ''), actor=_me())
     flash(message, 'success' if ok else 'danger')
     return redirect(url_for('tech_challenges.team_board', event_id=event_id) + f'#c-{cid}')

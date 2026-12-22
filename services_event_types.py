@@ -370,11 +370,23 @@ FEATURE_KEYS = tuple(k for k, _, _ in FEATURES)
 
 
 def ticked(event: dict, key: str) -> Optional[bool]:
-    """Whether the SPOC ticked this tool. None for an event with no saved list
-    (made before UPG-531): the caller then goes by the event's kind. Every page
-    and email that depends on a tool asks here first (UPG-582)."""
-    chosen = (event or {}).get('features')
-    return key in chosen if isinstance(chosen, list) else None
+    """Whether the SPOC ticked this tool: one of services_event_tools.TOOLS, or
+    one of the five older ticks above. None when nothing saved answers it (an
+    event made before UPG-531, or a tool that had no tick of its own before
+    UPG-583): the caller then goes by the event's kind. Every page and email
+    that depends on a tool asks here first (UPG-582)."""
+    from services_event_tools import OLD_TICKS, chosen, from_old
+    tools = chosen(event)
+    if tools is not None:
+        return any(t in tools for t in OLD_TICKS.get(key, (key,)))
+    features = (event or {}).get('features')
+    if not isinstance(features, list):
+        return None
+    if key in OLD_TICKS:
+        return key in features
+    if any(key in covered for covered in OLD_TICKS.values()):
+        return key in from_old(features)
+    return None
 
 
 def default_features(spec: Dict[str, Any]) -> List[str]:
@@ -591,8 +603,15 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
             details[field['name']] = value
     if key == 'sports_tournament' and details.get('sport') == 'Other' and not details.get('sport_other'):
         errors.append('Name the sport.')
-    # The ticks decide (UPG-582); a form without them goes by the kind
+    # The ticks decide (UPG-582), one for each tool (UPG-583). A form with the
+    # five older ticks still works; one with neither goes by the kind.
+    import services_event_tools
+    tools = services_event_tools.clean(getlist('tools')) if form.get('tools_set') else None
+    if tools is not None and spec['fest']:   # a fest's events have the tools, not the fest
+        tools = []
     features = [k for k in FEATURE_KEYS if k in getlist('features')] if form.get('features_set') else None
+    if tools is not None:
+        features = services_event_tools.old_ticks(tools)
     if features is not None and spec['fest']:   # the form hides the ticks for a fest
         features = [k for k in features if k != 'placement']
     placement = bool(spec['placement']) if features is None else 'placement' in features
@@ -607,15 +626,21 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
     competitive = (spec['competitive'] or form.get('competitive') == 'yes'
                    or bool((form.get('judging_criteria_json') or '').strip('[] '))
                    or any(form.get(f'prize_{n}') for n in (1, 2, 3)))
+    if tools is not None:
+        competitive = services_event_tools.competing(tools)
+
+    def asked(tool):   # with a tick for each tool, only the ticked tools' questions count
+        return tools is None or tool in tools
+
     if competitive:
         try:
-            judging = json.loads(form.get('judging_criteria_json') or '[]')
+            judging = json.loads((form.get('judging_criteria_json') if asked('judging') else '') or '[]')
         except (TypeError, ValueError):
             judging = []
         judging = [{'name': _clean(c.get('name'), 80), 'description': _clean(c.get('description'), 300),
                     'max_score': max(1, min(_int(c.get('max_score'), 10) or 10, 1000))}
                    for c in judging if isinstance(c, dict) and _clean(c.get('name'))][:20]
-        rounds = _int(form.get('total_rounds'), 1)
+        rounds = _int(form.get('total_rounds'), 1) if asked('rounds') else 1
         if rounds is None or not 1 <= rounds <= 10:
             errors.append('Rounds must be between 1 and 10.')
             rounds = 1
@@ -624,7 +649,7 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
             if value:
                 prizes[place] = value
     submission = _clean(form.get('submission_type'), 10) or spec['submission']
-    if submission not in SUBMISSION_TYPES:
+    if submission not in SUBMISSION_TYPES or not asked('submissions'):
         submission = 'none'
 
     # Extras
@@ -736,6 +761,8 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
         warnings.append('Registration has already closed (the last date to register has passed).')
     if features is not None:   # the wizard sent its tool checkboxes (UPG-531)
         data['features'] = features
+    if tools is not None:      # one tick for each tool (UPG-583)
+        data.update(services_event_tools.updates(tools))
     return data, errors, warnings
 
 
@@ -793,6 +820,7 @@ def is_listed(event: dict, *, viewer_dept: str = '', is_admin: bool = False, vie
 
 def form_values(event: dict) -> Dict[str, Any]:
     """The wizard's field values for a saved event, so the same wizard edits it."""
+    from services_event_tools import form_tools
     from services_spoc_panel import kinds
     ev = event or {}
     spec = get_type(ev.get('event_type'))
@@ -806,6 +834,7 @@ def form_values(event: dict) -> Dict[str, Any]:
         'event_type': spec['key'],
         # The saved ticks (UPG-531); an older event ticks the tools it shows now (UPG-582)
         'features': [k for k in FEATURE_KEYS if kinds(ev).get(k)],
+        'tools': form_tools(ev),   # one tick for each tool (UPG-583)
         'title': ev.get('title', ''), 'category': ev.get('category', spec['category']),
         'visibility': ev.get('visibility', 'Public'), 'description': ev.get('description', ''),
         'rules': ev.get('rules', ''), 'banner_url': ev.get('banner_url', ''),

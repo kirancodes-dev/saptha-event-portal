@@ -1731,9 +1731,8 @@ h1, h2, h3, h4, h5, h6 {
             </div>
           </div>
           
-          {#- UPG-253: every tool kept, grouped by what the SPOC is doing; the
-              hackathon, round, placement and sports tools only on those events -#}
-          {% set kinds = pn.kinds or {'hackathon': true, 'rounds': true, 'placement': event.is_placement, 'sports': event.category == 'Sports' or event.tournament} %}
+          {#- UPG-253: every tool kept, grouped by what the SPOC is doing; an event's
+              own tools are the ones its SPOC ticked (UPG-583) -#}
           <!-- TAB: REGISTRATIONS & DATA -->
           <div class="tab-pane" data-tab-pane="people">
             <h6 class="fw-bold mb-3" style="font-size:14px;"><i class="fas fa-users me-2 text-primary"></i>Registrations &amp; data</h6>
@@ -1886,6 +1885,7 @@ h1, h2, h3, h4, h5, h6 {
                 <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
                   <h5 class="tool-group-title">Judging and results</h5>
                   <div class="d-flex flex-column gap-2">
+                    {% if pn.judged is not defined or pn.judged %}
                     <button class="action-btn btn-sky-outline justify-content-start" data-h-click="spoc/dashboard:28" data-h-a6="{{ event.id }}">
                       <i class="fas fa-users-cog"></i> Add judges
                     </button>
@@ -1896,66 +1896,37 @@ h1, h2, h3, h4, h5, h6 {
                         Every judge scores every entry: {% if event.get('open_hall_mode') %}<strong>ON</strong>{% else %}OFF{% endif %}
                       </button>
                     </form>
+                    {% endif %}
                     <a href="/spoc/results/{{ event.id }}" class="action-btn btn-outline justify-content-start">
                       <i class="fas fa-trophy"></i> Scores and leaderboard
                     </a>
+                    {% if pn.judged is not defined or pn.judged %}
                     <a href="/spoc/judging/audit/{{ event.id }}" class="action-btn btn-purple-outline justify-content-start">
                       <i class="fas fa-scale-balanced"></i> Check judges' scores
                     </a>
+                    {% endif %}
                   </div>
                 </div>
               </div>
-              {% if kinds.hackathon or kinds.rounds or kinds.placement or kinds.sports or kinds.tech or kinds.cultural %}
               <div class="col-md-6">
                 <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
-                  <h5 class="tool-group-title">For this kind of event</h5>
+                  <h5 class="tool-group-title">{{ 'For this kind of event' if pn.links else 'More tools for this event' }}</h5>
                   <div class="d-flex flex-column gap-2">
-                    {% if kinds.hackathon %}
-                    <a href="/spoc/hackathon/{{ event.id }}" class="action-btn btn-blue-outline justify-content-start">
-                      <i class="fas fa-code"></i> Submissions: problems, form, deadline
+                    {% for link in pn.links %}
+                    <a href="{{ link.href }}" class="action-btn {{ 'btn-blue-outline' if link.key in ('submissions', 'problems', 'tech', 'rounds') else 'btn-outline' }} justify-content-start"{% if link.key == 'tech' %} data-tech-tools{% endif %}>
+                      <i class="fas {{ link.icon }}" aria-hidden="true"></i> {{ link.label }}
                     </a>
-                    {% endif %}
-                    {% if kinds.tech %}
-                    <a href="/tech/{{ event.id }}/tools" class="action-btn btn-blue-outline justify-content-start" data-tech-tools>
-                      <i class="fas fa-microchip"></i> Tech tools: online test, challenges, stage scoring
-                    </a>
-                    {% endif %}
-                    {% if kinds.rounds %}
-                    <a href="/spoc/round_panel/{{ event.id }}" class="action-btn btn-blue-outline justify-content-start">
-                      <i class="fas fa-layer-group"></i> Rounds and who goes through
-                    </a>
-                    {% endif %}
-                    {% if kinds.placement %}
-                    <a href="/placement/{{ event.id }}" class="action-btn btn-outline justify-content-start">
-                      <i class="fas fa-briefcase"></i> Placement drive: who can apply, and rounds
-                    </a>
-                    {% endif %}
-                    {% if kinds.sports %}
-                    {% if event.event_type != 'athletics' %}
-                    <a href="/tournament/{{ event.id }}" class="action-btn btn-outline justify-content-start">
-                      <i class="fas fa-medal"></i> Fixtures and standings
-                    </a>
-                    {% endif %}
-                    {% if event.event_type in ('athletics', 'run_ride') or event.athletics %}
-                    <a href="/athletics/{{ event.id }}" class="action-btn btn-outline justify-content-start">
-                      <i class="fas fa-person-running"></i> Athletics: heats, finals and medals
-                    </a>
-                    {% endif %}
-                    {% if (event.details or {}).sport == 'Chess' or event.chess %}
-                    <a href="/chess/{{ event.id }}" class="action-btn btn-outline justify-content-start">
-                      <i class="fas fa-chess"></i> Chess: rounds and standings
-                    </a>
-                    {% endif %}
-                    {% endif %}
-                    {% if kinds.cultural %}
-                    <a href="/cultural/{{ event.id }}" class="action-btn btn-outline justify-content-start">
-                      <i class="fas fa-masks-theater"></i> Stage Manager: running order, timing and awards
+                    {% else %}
+                    <p class="text-muted small mb-1">This event uses registration, check-in and certificates only.</p>
+                    {% endfor %}
+                    {% if not event.get('is_fest') %}
+                    <a href="/spoc/event/{{ event.id }}/tools" class="action-btn btn-outline justify-content-start" data-event-tools>
+                      <i class="fas fa-sliders" aria-hidden="true"></i> Add or remove tools
                     </a>
                     {% endif %}
                   </div>
                 </div>
               </div>
-              {% endif %}
               <div class="col-md-6">
                 <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
                   <h5 class="tool-group-title">Certificates</h5>

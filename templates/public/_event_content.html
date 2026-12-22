@@ -133,7 +133,7 @@
         {% endif %}
 
         <!-- Tournament fixtures & standings (UPG-13) -->
-        {% if event.get('tournament') %}
+        {% if event.get('tournament') and not tool_off(event, 'fixtures') %}
         <section class="panel" id="tournament">
             {% include "includes/tournament.html" %}
         </section>
@@ -141,7 +141,7 @@
 
         <!-- Cultural running order (UPG-599) -->
         {% set _stage = event.get('stage') or {} %}
-        {% if _stage.get('acts') %}
+        {% if _stage.get('acts') and not tool_off(event, 'running_order') %}
         <section class="panel" id="lineup">
             <h2 class="ev-section-title"><i class="fas fa-masks-theater" aria-hidden="true"></i>Line-up</h2>
             <p class="mb-2">{{ _stage.get('acts')|length }} acts{% if _stage.get('start') %}, from {{ _stage.get('start') }}{% endif %}.
@@ -151,7 +151,7 @@
         {% endif %}
 
         {#- UPG-615, UPG-616: athletics results and chess standings have their own public pages -#}
-        {% if event.get('athletics') or event.get('chess') %}
+        {% if (event.get('athletics') or event.get('chess')) and not tool_off(event, 'fixtures') %}
         <section class="panel" id="sport-results">
             {% if event.get('athletics') %}<a href="/athletics/results/{{ event.id }}" class="btn btn-outline-primary me-2 mb-1"><i class="fas fa-person-running" aria-hidden="true"></i> Athletics start lists, results &amp; medals</a>{% endif %}
             {% if event.get('chess') %}<a href="/chess/standings/{{ event.id }}" class="btn btn-outline-primary mb-1"><i class="fas fa-chess" aria-hidden="true"></i> Chess pairings &amp; standings</a>{% endif %}
@@ -188,7 +188,7 @@
         </section>
         {% endif %}
 
-        {% if event.prizes %}
+        {% if event.prizes and has_prizes(event) %}
         <section class="panel">
             <h2 class="ev-section-title"><i class="fas fa-trophy" aria-hidden="true"></i>Prizes &amp; rewards</h2>
             <div class="prizes-grid">

@@ -215,6 +215,14 @@ def results_csv(event_id):
 
 # ── The participant ─────────────────────────────────────────────────────────
 
+def _open_event(event_id):
+    """The event, for a participant: not found when its test was unticked (UPG-583)."""
+    event = _event(event_id)
+    if services_tech.hidden(event, 'test'):
+        abort(404)
+    return event
+
+
 def _team(event_id):
     return services_tech.registration_for(db, event_id, _me())
 
@@ -228,7 +236,7 @@ def _not_registered(event):
 @tech_test_bp.route('/tech/<event_id>/test')
 @login_required
 def take(event_id):
-    event = _event(event_id)
+    event = _open_event(event_id)
     reg_id, reg = _team(event_id)
     if not reg_id:
         if _is_staff(event):
@@ -251,7 +259,7 @@ def take(event_id):
 @tech_test_bp.route('/tech/<event_id>/test/start', methods=['POST'])
 @login_required
 def start(event_id):
-    event = _event(event_id)
+    event = _open_event(event_id)
     reg_id, _reg = _team(event_id)
     if not reg_id:
         abort(403)
@@ -263,7 +271,7 @@ def start(event_id):
 @tech_test_bp.route('/tech/<event_id>/test/save', methods=['POST'])
 @login_required
 def save(event_id):
-    event = _event(event_id)
+    event = _open_event(event_id)
     reg_id, _reg = _team(event_id)
     if not reg_id:
         return jsonify({'ok': False, 'message': 'Not registered for this event.'}), 403
@@ -276,7 +284,7 @@ def save(event_id):
 @tech_test_bp.route('/tech/<event_id>/test/submit', methods=['POST'])
 @login_required
 def submit(event_id):
-    event = _event(event_id)
+    event = _open_event(event_id)
     reg_id, _reg = _team(event_id)
     if not reg_id:
         abort(403)

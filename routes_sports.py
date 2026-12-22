@@ -41,6 +41,16 @@ def _event(event_id):
     return dict(doc.to_dict() or {}, id=event_id)
 
 
+def _public_event(event_id):
+    """The event, for a page anyone can open: not found when the SPOC unticked
+    fixtures (UPG-583). The fixtures stay saved."""
+    from services_event_tools import unticked
+    event = _event(event_id)
+    if unticked(event, 'fixtures'):
+        abort(404)
+    return event
+
+
 def _allowed(event, *permissions):
     from services_permission import can
     return any(can(session, p, event, db=db) for p in permissions)
@@ -925,7 +935,7 @@ def live_board(event_id, match_id):
     """The public live scoreboard for one match — no login (UPG-351)."""
     import services_live_match as live
     import services_sports
-    event = _event(event_id)
+    event = _public_event(event_id)
     t = event.get('tournament') or {}
     try:
         m = live._match(t, match_id)
@@ -975,7 +985,7 @@ def score_sheet(event_id, match_id):
     import services_live_match as live
     import services_score_sheet
     import services_sports
-    event = _event(event_id)
+    event = _public_event(event_id)
     t = event.get('tournament') or {}
     try:
         m = live._match(t, match_id)
@@ -1009,7 +1019,7 @@ def live_state(event_id, match_id):
 def fixtures(event_id):
     """Public fixtures, results and standings page — no login required (UPG-13)."""
     import services_sports
-    event = _event(event_id)
+    event = _public_event(event_id)
     t = event.get('tournament') or {}
     # The audience picks a pool: its teams, table and matches (UPG-407)
     pools = list(t.get('pools') or [])
@@ -1069,7 +1079,7 @@ def screen(event_id):
     """The big screen for a monitor or projector (UPG-392): no login; it
     follows the match being played, the pool tables, the bracket and the top
     players, and refreshes by itself."""
-    event = _event(event_id)
+    event = _public_event(event_id)
     return render_template('public/tournament_screen.html', event=event, **_screen(event),
                            fixtures_url=f"{public_base()}/tournament/fixtures/{event_id}")
 
@@ -1086,7 +1096,7 @@ def screen_body(event_id):
     key = ('screen', event_id)
     hit = live._cache.get(key)
     if not hit or hit[0] <= live._now():
-        event = _event(event_id)
+        event = _public_event(event_id)
         html = render_template('public/_screen_body.html', event=event, **_screen(event))
         tag = '"' + hashlib.sha1(html.encode('utf-8'), usedforsecurity=False).hexdigest()[:20] + '"'
         hit = (live._now() + SCREEN_SECONDS, tag, html)
@@ -1144,7 +1154,7 @@ def screen_qr(event_id):
     import io
     import qrcode
     import qrcode.image.svg
-    _event(event_id)                                  # 404 for an unknown event
+    _public_event(event_id)                                  # 404 for an unknown event
     target = f"{public_base()}/tournament/fixtures/{event_id}"
     svg = _qr_cache.get(target)
     if svg is None:

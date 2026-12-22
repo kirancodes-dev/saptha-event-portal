@@ -1,0 +1,28 @@
+{#- One card per tool an event can use (UPG-583): the same ticks on the create
+    form and on "Add or remove tools". `defaults` says which kinds tick a tool
+    to begin with; the create form's script reads it. -#}
+{% macro tool_ticks(tools, on, defaults={}) %}
+<style>
+.tool-ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 8px; margin-top: 6px; }
+.tool-tick { position: relative; }
+.tool-tick > input { position: absolute; top: 13px; left: 12px; width: 18px; height: 18px; margin: 0; cursor: pointer; }
+.tool-tick > label { display: flex; gap: 10px; align-items: flex-start; height: 100%; min-height: 44px; padding: 10px 12px 10px 40px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+.tool-tick > label i { width: 18px; margin-top: 3px; text-align: center; color: var(--text-muted); }
+.tool-tick > label strong { display: block; font-size: var(--fs-sm); color: var(--text-strong); }
+.tool-tick > label small { display: block; color: var(--text-muted); line-height: 1.35; }
+.tool-tick > input:checked + label { border-color: var(--brand, #1a2557); background: var(--surface-2, #f4f5f8); }
+.tool-tick > input:checked + label i { color: var(--brand, #1a2557); }
+.tool-tick > input:focus-visible + label { outline: 2px solid var(--brand, #1a2557); outline-offset: 2px; }
+</style>
+<div class="tool-ticks">
+  {% for key, label, hint, icon in tools %}
+  {% set tid = 'feat-' ~ {'fixtures': 'sports', 'running_order': 'cultural'}.get(key, key) %}
+  <div class="tool-tick">
+    <input class="form-check-input" type="checkbox" name="tools" value="{{ key }}" id="{{ tid }}"
+           data-on-for="{% for tk, keys in defaults.items() if key in keys %}{{ tk }} {% endfor %}"
+           {{ 'checked' if key in on }}>
+    <label for="{{ tid }}"><i class="fas {{ icon }}" aria-hidden="true"></i><span><strong>{{ label }}</strong><small>{{ hint }}</small></span></label>
+  </div>
+  {% endfor %}
+</div>
+{% endmacro %}

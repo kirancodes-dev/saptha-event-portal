@@ -116,6 +116,7 @@
         {% endfor %}
       </section>
 
+      {% if has_problems %}
       <section class="hk-card" id="problems" aria-labelledby="problemsHead">
         <h2 id="problemsHead"><i class="fas fa-lightbulb" aria-hidden="true"></i> Problem statements</h2>
         {% set sel = selection %}
@@ -156,6 +157,9 @@
         {% endfor %}
       </section>
 
+      {% endif %}
+
+      {% if has_submissions %}
       <section class="hk-card" id="submission" aria-labelledby="subHead">
         <h2 id="subHead"><i class="fas fa-upload" aria-hidden="true"></i> Submission</h2>
         {% if reg.is_eliminated and window != 'closed' %}
@@ -216,6 +220,7 @@
         </dl>
         {% endif %}
       </section>
+      {% endif %}
     </div>
   </div>
 </div>

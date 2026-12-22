@@ -323,6 +323,9 @@ def _organiser_status(event):
 
 
 app.jinja_env.globals.update(organiser_status=_organiser_status)
+app.jinja_env.globals.update(tool_off=__import__('services_event_tools').unticked,          # UPG-583
+                             has_prizes=__import__('services_event_tools').has_prizes,
+                             public_pages=__import__('services_event_tools').public_pages)
 def _checkin_staff_key():
     """A key for the signed-in account that says nothing about it: the offline
     check-in queue on a shared phone belongs to the account that scanned (UPG-269)."""

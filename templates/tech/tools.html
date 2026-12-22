@@ -17,7 +17,7 @@
 {% endblock %}
 {% block content %}
 {% if not tools %}
-<div class="alert alert-info">This kind of event has no tech tools. Judging, rounds, results and certificates are on the event console.</div>
+<div class="alert alert-info">{% if event.get('tools') is iterable %}None of these tools is ticked for this event. <a href="/spoc/event/{{ event.id }}/tools">Add or remove tools</a>.{% else %}This kind of event has no tech tools. Judging, rounds, results and certificates are on the event console.{% endif %}</div>
 {% endif %}
 <div class="tt-grid">
   {% if 'submissions' in tools %}{% set s = summary.submissions %}

@@ -22,15 +22,21 @@
 {% block content %}
 <nav class="hk-nav" aria-label="Sections">
   <a class="btn btn-sm btn-outline-secondary" href="#emails">Emails</a>
+  {% if has_problems %}
   <a class="btn btn-sm btn-outline-secondary" href="#problems">Problem statements</a>
   <a class="btn btn-sm btn-outline-secondary" href="#selection">Problem selection</a>
+  {% endif %}
+  {% if has_submissions %}
   <a class="btn btn-sm btn-outline-secondary" href="#form">Submission form</a>
   <a class="btn btn-sm btn-outline-secondary" href="#deadline">Deadline</a>
+  {% endif %}
   <a class="btn btn-sm btn-outline-secondary" href="#updates">Updates</a>
+  {% if has_submissions %}
   <a class="btn btn-sm btn-outline-secondary" href="#submissions">Submissions</a>
   <a class="btn btn-sm btn-outline-secondary" href="#evaluation">Who scores</a>
   {% if eval_mode == 'file' and not shortlist %}<a class="btn btn-sm btn-outline-primary" href="#marks-upload" data-marks-nav>Upload marks</a>{% endif %}
   <a class="btn btn-sm btn-outline-secondary" href="#ranking">Ranking &amp; shortlist</a>
+  {% endif %}
 </nav>
 
 <section class="hk-card" id="emails" aria-labelledby="emailsHead">
@@ -50,6 +56,7 @@
     {% if not group_link %}<br><strong>No WhatsApp group link is set.</strong> Add it in the event's details (Contact) so the registration email and the hackathon page show it.{% endif %}</p>
 </section>
 
+{% if has_problems %}
 <section class="hk-card" id="problems" aria-labelledby="problemsHead">
   <h2 id="problemsHead"><i class="fas fa-lightbulb" aria-hidden="true"></i> Problem statements</h2>
   {% if problems %}
@@ -165,6 +172,8 @@
   {% endif %}
 </section>
 
+{% endif %}
+{% if has_submissions %}
 <section class="hk-card" id="form" aria-labelledby="formHead">
   <h2 id="formHead"><i class="fas fa-list-check" aria-hidden="true"></i> Submission form</h2>
   <form method="POST" action="/spoc/hackathon/{{ event.id }}/form" id="hkFormBuilder">
@@ -175,12 +184,13 @@
     </div>
     <div id="hkFields">
       {% set rows = fields if fields else [{'id': '', 'label': 'Project title', 'kind': 'text', 'required': true}, {'id': '', 'label': 'Problem statement', 'kind': 'problem', 'required': true}, {'id': '', 'label': 'GitHub repository', 'kind': 'link', 'required': true}, {'id': '', 'label': 'Presentation (PDF)', 'kind': 'pdf', 'required': true, 'max_mb': default_pdf}, {'id': '', 'label': 'Deployed app link', 'kind': 'link', 'required': false}] %}
+      {% if not has_problems %}{% set rows = rows | rejectattr('kind', 'equalto', 'problem') | list %}{% endif %}
       {% for f in rows %}{% set n = loop.index0 %}
       <div class="hk-row" data-field-row>
         <input type="hidden" name="field_{{ n }}_id" value="{{ f.id }}">
         <input class="form-control" name="field_{{ n }}_label" value="{{ f.label }}" placeholder="Question" aria-label="Field {{ loop.index }} question" maxlength="120">
         <select class="form-select" name="field_{{ n }}_kind" aria-label="Field {{ loop.index }} type">
-          {% for k, label in kinds.items() %}<option value="{{ k }}" {% if f.kind == k %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          {% for k, label in kinds.items() if has_problems or k != 'problem' %}<option value="{{ k }}" {% if f.kind == k %}selected{% endif %}>{{ label }}</option>{% endfor %}
         </select>
         <input class="form-control" name="field_{{ n }}_help" value="{{ f.help or '' }}" placeholder="Help text (optional)" aria-label="Field {{ loop.index }} help" maxlength="300">
         <label class="small text-nowrap"><input type="checkbox" name="field_{{ n }}_required" {% if f.required %}checked{% endif %}> Required</label>
@@ -219,6 +229,7 @@
   {% else %}<p class="text-muted mb-0">Save the submission form with its open and close times first.</p>{% endif %}
 </section>
 
+{% endif %}
 <section class="hk-card" id="updates" aria-labelledby="updatesHead">
   <h2 id="updatesHead"><i class="fas fa-bullhorn" aria-hidden="true"></i> Updates for teams</h2>
   <form method="POST" action="/spoc/hackathon/{{ event.id }}/update" class="mb-3">
@@ -233,6 +244,7 @@
   {% else %}<p class="text-muted mb-0">No updates yet.</p>{% endfor %}
 </section>
 
+{% if has_submissions %}
 <section class="hk-card" id="submissions" aria-labelledby="subsHead">
   <h2 id="subsHead"><i class="fas fa-inbox" aria-hidden="true"></i> Submissions ({{ submissions | length }})</h2>
   {% if submissions %}
@@ -462,13 +474,14 @@
   {% endif %}
   {% else %}<p class="text-muted mb-0">No teams in round {{ round }}.</p>{% endif %}
 </section>
+{% endif %}
 
 <template id="hkFieldTemplate">
   <div class="hk-row" data-field-row>
     <input type="hidden" data-name="id" value="">
     <input class="form-control" data-name="label" placeholder="Question" aria-label="Question" maxlength="120">
     <select class="form-select" data-name="kind" aria-label="Type">
-      {% for k, label in kinds.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+      {% for k, label in kinds.items() if has_problems or k != 'problem' %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
     </select>
     <input class="form-control" data-name="help" placeholder="Help text (optional)" aria-label="Help text" maxlength="300">
     <label class="small text-nowrap"><input type="checkbox" data-name="required"> Required</label>

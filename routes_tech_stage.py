@@ -29,6 +29,15 @@ def _event(event_id):
     return dict(doc.to_dict() or {}, id=event_id)
 
 
+def _board_event(event_id):
+    """The event, for the public board: not found when stage scoring was unticked (UPG-583)."""
+    from services_tech import hidden
+    event = _event(event_id)
+    if hidden(event, 'quizmaster'):
+        abort(404)
+    return event
+
+
 def _staff_event(event_id):
     """The event, if the signed-in account may run its stage scoring (SPOC or assigned coordinator)."""
     from services_permission import can
@@ -171,7 +180,7 @@ def push(event_id):
 @tech_stage_bp.route('/board')
 def board(event_id):
     """Public, no login: team names and totals only; reloads every 5 seconds."""
-    event = _event(event_id)
+    event = _board_event(event_id)
     data = qm.board(event)
     return render_template('tech/stage_board.html', event=event, board=data,
                            podium=qm.podium(data['rows']) if data['status'] == 'finished' else [])
@@ -179,6 +188,6 @@ def board(event_id):
 
 @tech_stage_bp.route('/board.json')
 def board_json(event_id):
-    data = qm.board(_event(event_id))
+    data = qm.board(_board_event(event_id))
     return jsonify({'status': data['status'], 'round': data['round'], 'title': data['title'],
                     'rows': data['rows']})

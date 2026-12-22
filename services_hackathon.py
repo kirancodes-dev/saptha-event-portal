@@ -64,10 +64,17 @@ def is_hackathon(event: dict) -> bool:
     return get_type(str((event or {}).get('event_type') or '')) is TYPES['hackathon']
 
 
-def submissions_off(event: dict) -> bool:
-    """The SPOC unticked submissions. False for an event with no saved ticks."""
+def has_part(event: dict, tool: str) -> bool:
+    """Whether the team's page has this part: 'problems' or 'submissions', one
+    tick each (UPG-583). True for an event with no saved ticks."""
     from services_event_types import ticked
-    return ticked(event, 'hackathon') is False
+    return ticked(event, tool) is not False
+
+
+def submissions_off(event: dict) -> bool:
+    """The SPOC unticked both parts of the team's page: problem statements and
+    submissions. False for an event with no saved ticks."""
+    return not has_part(event, 'problems') and not has_part(event, 'submissions')
 
 
 def email_mode(event: dict) -> str:
@@ -255,11 +262,15 @@ def is_released(problem: dict, now: datetime.datetime | None = None) -> bool:
 
 
 def released_problems(event: dict, now: datetime.datetime | None = None) -> list:
+    if not has_part(event, 'problems'):
+        return []
     return [p for p in problems(event) if is_released(p, now)]
 
 
 def next_release(event: dict, now: datetime.datetime | None = None):
     """The earliest scheduled release still to come, or None."""
+    if not has_part(event, 'problems'):
+        return None
     now = now or _now()
     times = [parse_iso(p.get('release_at')) for p in problems(event)]
     future = [t for t in times if t and t > now]
@@ -368,7 +379,10 @@ def selection(event: dict) -> dict:
 
 
 def _selection_times(event: dict) -> tuple:
-    """(opens, closes) as datetimes, or (None, None) when either isn't set."""
+    """(opens, closes) as datetimes, or (None, None) when either isn't set or
+    the event has no problem statements to choose."""
+    if not has_part(event, 'problems'):
+        return None, None
     s = selection(event)
     start, end = parse_iso(s.get('opens_at')), parse_iso(s.get('closes_at'))
     return (start, end) if start and end else (None, None)
@@ -657,13 +671,22 @@ def selection_board(db, event_id: str, event: dict) -> dict:
 
 # ── The submission form (UPG-191) ───────────────────────────────────────────
 
-def form(event: dict) -> dict:
+def _saved_form(event: dict) -> dict:
     f = data(event).get('submission_form')
     return dict(f) if isinstance(f, dict) else {}
 
 
+def form(event: dict) -> dict:
+    """The submission form. Its "choose a problem statement" field is left out
+    while problem statements are unticked (UPG-583); it stays saved."""
+    f = _saved_form(event)
+    if f.get('fields') and not has_part(event, 'problems'):
+        f['fields'] = [x for x in f['fields'] if x.get('kind') != 'problem']
+    return f
+
+
 def has_form(event: dict) -> bool:
-    return bool(form(event).get('fields'))
+    return bool(form(event).get('fields')) and has_part(event, 'submissions')
 
 
 def closes_at(event: dict):
@@ -735,7 +758,9 @@ def save_form(db, event_id: str, event: dict, form_data, by: str = '') -> tuple:
     if end <= start:
         return False, "Submissions must close after they open."
     h = data(event)
-    old = form(event)
+    old = _saved_form(event)
+    if not has_part(event, 'problems') and not any(f['kind'] == 'problem' for f in fields):
+        fields += [f for f in old.get('fields') or [] if f.get('kind') == 'problem']   # not shown now, not lost
     h['submission_form'] = {'fields': fields, 'opens_at': _iso(start), 'closes_at': _iso(end),
                             'extensions': list(old.get('extensions') or []),
                             'updated_at': _iso(_now()), 'updated_by': by}
@@ -971,8 +996,16 @@ def stages(event: dict, reg: dict | None = None, submission: dict | None = None,
     if reg_end and now < reg_end:
         out[-1]['note'] = f"Registration closes {show(_iso(reg_end), event)}."
 
+    from services_event_tools import chosen
+    ticks = chosen(event)   # None: made before the ticks, so every stage, as before (UPG-583)
+
+    def used(*tools):
+        return ticks is None or any(t in ticks for t in tools)
+
     released, upcoming = released_problems(event, now), next_release(event, now)
-    if released:
+    if not has_part(event, 'problems'):
+        pass
+    elif released:
         add('problems', 'Problem statements', 'done', f"{len(released)} released.")
     elif upcoming:
         add('problems', 'Problem statements', 'current', f"Released on {show(_iso(upcoming), event)}.", upcoming)
@@ -996,7 +1029,9 @@ def stages(event: dict, reg: dict | None = None, submission: dict | None = None,
 
     state = window(event, now)
     done_note = 'Submitted.' if submission else 'Not submitted.'
-    if state == 'not_set':
+    if not has_part(event, 'submissions'):
+        pass
+    elif state == 'not_set':
         add('submission', 'Submission', 'upcoming', "The submission form isn't open yet.")
     elif state == 'not_open':
         add('submission', 'Submission', 'upcoming', f"Opens {show(form(event)['opens_at'], event)}.", opens_at(event))
@@ -1010,6 +1045,16 @@ def stages(event: dict, reg: dict | None = None, submission: dict | None = None,
     reg = reg or {}
     shortlisted = int(event.get('active_round') or 1) > 1 or bool(event.get('shortlist_published'))
     results = bool(event.get('results_published'))
+    if not used('rounds'):   # nobody is shortlisted: the work is judged, then the results
+        if used('judging'):
+            day = _event_day(event)
+            begun = state == 'closed' or (state == 'not_set' and bool(day) and now >= day)
+            add('judging', 'Judging', 'done' if results else 'current' if begun else 'upcoming',
+                '' if results else "The judges are scoring." if begun else
+                "After the submission deadline." if has_part(event, 'submissions') else "On the event day.")
+        add('results', 'Results', 'done' if results else 'upcoming',
+            "Results are out." if results else "Announced here.")
+        return out
     if reg.get('is_eliminated'):
         add('shortlist', 'Evaluation & shortlist', 'done', "Your team wasn't shortlisted this time.")
     elif shortlisted:

@@ -36,8 +36,8 @@ def submit_project(event_id):
     event_data = event_doc.to_dict()
     event_data['id'] = event_doc.id
 
-    if services_hackathon.submissions_off(event_data):
-        return _no_submissions()
+    if not services_hackathon.has_part(event_data, 'submissions'):
+        return _no_submissions(event_data)
 
     # A hackathon with the SPOC's own form submits on its page (UPG-191)
     if services_hackathon.has_form(event_data):
@@ -229,9 +229,12 @@ def _event(event_id):
     return event
 
 
-def _no_submissions():
-    """Where a student goes when the SPOC unticked submissions (UPG-582)."""
+def _no_submissions(event):
+    """Where a student goes when the SPOC unticked submissions (UPG-582): the
+    problem statements, when the event has those (UPG-583)."""
     flash("This event doesn't take project submissions.", "info")
+    if services_hackathon.has_part(event, 'problems'):
+        return redirect(url_for('hackathon.portal', event_id=event['id']))
     return redirect(url_for('participant.dashboard'))
 
 
@@ -274,6 +277,7 @@ def _portal_context(event, reg_id, reg):
                     if event.get('results_published') else None),
         'certificates': services_hackathon_eval.certificates_for(event['id'], reg),
         'selection': _selection_context(event, reg, now),
+        'has_problems': h.has_part(event, 'problems'), 'has_submissions': h.has_part(event, 'submissions'),
     }
 
 
@@ -303,7 +307,7 @@ def portal(event_id):
               "warning")
         return redirect(url_for('event_details', event_id=event_id))
     if services_hackathon.submissions_off(event):
-        return _no_submissions()
+        return _no_submissions(event)
     errors = session.pop('hackathon_errors', {}) if request.args.get('errors') else {}
     return render_template('hackathon/portal.html', errors=errors, **_portal_context(event, reg_id, reg))
 
@@ -342,8 +346,8 @@ def portal_submit(event_id):
     reg_id, reg = _my_team(event_id)
     if not reg_id:
         abort(403)
-    if services_hackathon.submissions_off(event):
-        return _no_submissions()
+    if not services_hackathon.has_part(event, 'submissions'):
+        return _no_submissions(event)
     ok, message, errors = services_hackathon.submit(db, event_id, event, reg_id, reg, request.form,
                                                     request.files, _me())
     flash(message, 'success' if ok else 'danger')
@@ -374,7 +378,8 @@ def problem_pdf(event_id, pid):
         abort(404)
     if not _staff(event):
         reg_id, _reg = _my_team(event_id)
-        if not reg_id or not services_hackathon.is_released(problem):
+        if (not reg_id or not services_hackathon.is_released(problem)
+                or not services_hackathon.has_part(event, 'problems')):
             abort(403)
     return _pdf(problem['pdf_key'], problem.get('pdf_name'))
 
@@ -442,6 +447,7 @@ def manage(event_id):
         marks_wait=marks.upload_wait(event),
         selection=h.selection(event), sel_window=h.selection_window(event),
         sel_board=h.selection_board(db, event_id, event) if h.selection_on(event) else None,
+        has_problems=h.has_part(event, 'problems'), has_submissions=h.has_part(event, 'submissions'),
         sel_extensions=list(reversed(h.selection(event).get('extensions') or [])))
 
 

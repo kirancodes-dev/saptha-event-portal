@@ -276,8 +276,18 @@ def _form_outline(ev):
     return {'questions': questions, 'members': members}
 
 
+def _posted_tools(data):
+    """The ticks of a form that has to be shown again. None (the kind's own
+    ticks) when it sent none."""
+    from services_event_tools import from_old
+    if isinstance(data.get('tools'), list):
+        return data['tools']
+    return from_old(data['features']) if isinstance(data.get('features'), list) else None
+
+
 def _render_wizard(values=None, errors=None, parent=None, status=200, editing=None):
-    from services_event_types import grouped, suggested_questions, CATEGORIES, TYPES, FEATURES, default_features
+    import services_event_tools as event_tools
+    from services_event_types import get_type, grouped, suggested_questions, CATEGORIES, TYPES
     profile = {}
     try:
         u_doc = db.collection('users').document(session.get('user_id', '')).get()
@@ -285,13 +295,19 @@ def _render_wizard(values=None, errors=None, parent=None, status=200, editing=No
     except Exception:
         pass
     suggestions = {} if editing else {k: q for k, t in TYPES.items() if (q := suggested_questions(t))}
+    # The ticks: what was posted or saved, else the chosen kind's own
+    kind = (values or {}).get('event_type')
+    spec = get_type(kind) if kind or not parent else {'key': '', 'fest': False}
+    picked = (values or {}).get('tools')
+    on_tools = event_tools.clean(picked) if isinstance(picked, list) else event_tools.default_tools(spec)
     return render_template('spoc/create_event.html', rooms=_rooms(), groups=grouped(), types=TYPES,
                            categories=CATEGORIES, values=values or {}, errors=errors or [],
                            parent=parent, fests=[] if editing else _my_fests(), editing=editing,
                            profile_phone=profile.get('phone', ''),
                            suggestions=suggestions,                                   # UPG-219
-                           features=FEATURES,                                         # UPG-531
-                           feature_defaults={k: default_features(t) for k, t in TYPES.items()},
+                           tools=event_tools.TOOLS, on_tools=on_tools,                # UPG-583
+                           tool_defaults={k: event_tools.default_tools(t) for k, t in TYPES.items()},
+                           prize_tools=' '.join(event_tools.COMPETING), is_fest=spec['fest'],
                            form_outline=_form_outline(editing) if editing else None,  # UPG-219
                            today=datetime.date.today().isoformat()), status
 
@@ -319,6 +335,7 @@ def create_event():
     values['allowed_participants'] = request.form.getlist('allowed_participants')
     values['allowed_years'] = request.form.getlist('allowed_years')
     values['ticket_types'] = data.get('ticket_types') or []   # UPG-155
+    values['tools'] = _posted_tools(data)   # UPG-583
 
     # Room conflict check on create (UPG-09)
     room_id = (request.form.get('room_id') or '').strip()
@@ -455,7 +472,10 @@ def _review_checklist(ev, sub_events):
         if not sub_events:
             items.append(('warning', 'This fest has no events yet. Add the competitions and shows it holds.'))
     else:
-        if ev.get('competitive') and not ev.get('judging_criteria') and spec['group'] != 'sports':
+        from services_event_tools import chosen
+        ticks = chosen(ev)
+        judged = (ev.get('competitive') and spec['group'] != 'sports') if ticks is None else 'judging' in ticks
+        if judged and not ev.get('judging_criteria'):
             items.append(('warning', 'No judging criteria yet: judges will score without a rubric.'))
         named = (ev.get('details') or {})
         if spec['group'] == 'learning' and not (named.get('speaker') or named.get('trainer')
@@ -495,6 +515,7 @@ def review_event(event_id):
         parent = dict(p_doc.to_dict() or {}, id=p_doc.id) if p_doc.exists else None
     from services_event_types import type_label
     import services_approval
+    import services_event_tools as event_tools
     import services_reach
     # A list the organiser typed that couldn't be saved comes back to be fixed (UPG-270)
     typed = session.pop('invited_typed', None) or {}
@@ -502,7 +523,8 @@ def review_event(event_id):
                            type_label=type_label, invited_text=services_reach.invited_text(ev),
                            invited_typed=typed.get('text') if typed.get('event_id') == event_id else None,
                            checklist=_review_checklist(ev, sub_events), sub_events=sub_events,
-                           parent=parent, approval_chain=services_approval.get_chain(db))
+                           parent=parent, approval_chain=services_approval.get_chain(db),
+                           tools=[t[1] for t in event_tools.TOOLS if t[0] in (event_tools.chosen(ev) or ())])   # UPG-583
 
 
 @spoc_bp.route('/event/<event_id>/setup', methods=['GET', 'POST'])
@@ -541,6 +563,7 @@ def event_setup(event_id):
         values['allowed_participants'] = request.form.getlist('allowed_participants')
         values['allowed_years'] = request.form.getlist('allowed_years')
         values['ticket_types'] = data.get('ticket_types') or []   # UPG-155
+        values['tools'] = _posted_tools(data)   # UPG-583
         return _render_wizard(values=values, errors=errors, parent=parent, editing=ev, status=400)
 
     contact = data.pop('contact')
@@ -548,7 +571,10 @@ def event_setup(event_id):
     organizer = dict(ev.get('organizer') or {})
     organizer.update(phone=contact.get('phone') or organizer.get('phone', ''),
                      group_link=contact.get('group_link', ''))
-    updates = dict(data, organizer=organizer, warnings=warnings, room_id=room_id or None)
+    from services_event_tools import drop_unasked
+    if 'features' in data and 'tools' not in data:   # a form with the five older ticks: they decide
+        data['tools'] = None
+    updates = drop_unasked(dict(data, organizer=organizer, warnings=warnings, room_id=room_id or None))
     if data['is_placement']:   # the kind, or the SPOC's tick on any kind (UPG-582)
         from services_placement import from_form as placement_from_form, settings as placement_settings
         updates['placement'] = placement_from_form(request.form, placement_settings(ev))
@@ -567,6 +593,42 @@ def event_setup(event_id):
     log_action(db, "EVENT_UPDATED", f"{session.get('user_id')} updated {event_id} in the wizard")
     flash("Changes saved.", "success")
     return redirect(f'/spoc/event/{event_id}/review')
+
+
+@spoc_bp.route('/event/<event_id>/tools', methods=['GET', 'POST'])
+@login_required
+@role_required('ClubSPOC')
+def event_tools_page(event_id):
+    """Add or remove the event's tools at any time, published or not (UPG-583).
+    Only the ticks change: an unticked tool is hidden and keeps what it holds."""
+    import services_event_tools as event_tools
+    event = _event_or_abort(event_id, 'edit_event')
+    if event.get('is_fest'):
+        flash("A fest has no tools of its own. Choose the tools on each of its events.", "info")
+        return redirect(f'/spoc/event/{event_id}/review')
+    on = before = event_tools.form_tools(event)
+    placement = event.get('placement') if isinstance(event.get('placement'), dict) else {}
+    company, errors = str(placement.get('company') or ''), []
+    if request.method == 'POST':
+        on = event_tools.clean(request.form.getlist('tools'))
+        company = (request.form.get('placement_company') or company).strip()[:200]
+        if 'placement' in on and not company:
+            errors.append("Type the company's name for the placement drive.")
+        if not errors:
+            updates = event_tools.updates(on)
+            if 'placement' in on:
+                updates['placement'] = dict(placement, company=company)
+            db.collection('events').document(event_id).update(updates)
+            added = [event_tools.NAMES[k] for k in on if k not in before]
+            removed = [event_tools.NAMES[k] for k in before if k not in on]
+            log_action(db, "EVENT_TOOLS", f"{session.get('user_id')} set the tools of {event_id}: {', '.join(on) or 'none'}")
+            said = [f"Added: {', '.join(added)}." if added else '', f"Hidden: {', '.join(removed)}." if removed else '']
+            flash(' '.join(s for s in said if s) or "Nothing changed.", "success")
+            return redirect(f'/spoc/event/{event_id}/tools')
+    saved = event_tools.event_tools(event)
+    return render_template('spoc/event_tools.html', event=event, tools=event_tools.TOOLS, on=on, errors=errors,
+                           company=company, links=event_tools.console_links(event),
+                           asks_more=event_tools.competing(saved) and not errors), 400 if errors else 200
 
 
 @spoc_bp.route('/event/<event_id>/publish', methods=['POST'])
@@ -1645,7 +1707,12 @@ def edit_event(event_id):
     if request.form.get('placement_sent'):   # the edit form's placement section (UPG-57); rounds are kept
         from services_placement import from_form as placement_from_form, settings as placement_settings
         updates['is_placement'] = request.form.get('is_placement') == 'yes'
-        if isinstance(event.get('features'), list):   # this box and the tool ticks say the same (UPG-582)
+        from services_event_tools import chosen, updates as tick_updates
+        ticks = chosen(event)
+        if ticks is not None:   # one tick for each tool (UPG-583)
+            updates.update(tick_updates([k for k in ticks if k != 'placement']
+                                        + (['placement'] if updates['is_placement'] else [])))
+        elif isinstance(event.get('features'), list):   # this box and the tool ticks say the same (UPG-582)
             updates['features'] = ([k for k in event['features'] if k != 'placement']
                                    + (['placement'] if updates['is_placement'] else []))
         updates['placement'] = placement_from_form(request.form, placement_settings(event))

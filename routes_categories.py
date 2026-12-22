@@ -38,21 +38,8 @@ def category_of(event: dict) -> str:
 
 def public_links(ev: dict) -> List[dict]:
     """The public pages this event has now: [{label, href, icon}]."""
-    eid = str(ev.get('id') or '')
-    links = []
-    t = ev.get('tournament') if isinstance(ev.get('tournament'), dict) else {}
-    if t.get('matches'):
-        links.append({'label': 'Fixtures, scores and table', 'href': f'/tournament/fixtures/{eid}', 'icon': 'fa-trophy'})
-    st = ev.get('stage') if isinstance(ev.get('stage'), dict) else {}
-    if st.get('acts'):
-        links.append({'label': 'Running order', 'href': f'/cultural/lineup/{eid}', 'icon': 'fa-list-ol'})
-    ath = ev.get('athletics') if isinstance(ev.get('athletics'), dict) else {}
-    if ath.get('disciplines'):
-        links.append({'label': 'Heats and results', 'href': f'/athletics/results/{eid}', 'icon': 'fa-stopwatch'})
-    ch = ev.get('chess') if isinstance(ev.get('chess'), dict) else {}
-    if ch.get('players'):
-        links.append({'label': 'Pairings and standings', 'href': f'/chess/standings/{eid}', 'icon': 'fa-chess'})
-    return links
+    from services_event_tools import public_pages
+    return public_pages(ev)
 
 
 def listing(category: str, *, viewer_dept: str = '', is_admin: bool = False) -> List[dict]:

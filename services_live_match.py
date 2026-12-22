@@ -1773,11 +1773,14 @@ def watchable(db, events: list) -> list:
     events with fixtures and a match still to play (or being played), live ones
     first. Each is {id, label, title, live}; the label is the gender category
     ("Men", "Women") when that tells them apart, else the event's title."""
+    from services_event_tools import unticked
     found = []
     for ev in events or []:
         # An event whose fields aren't what a tournament keeps is skipped, not
         # the whole box (UPG-462)
         if not isinstance(ev, dict) or not ev.get('id'):
+            continue
+        if unticked(ev, 'fixtures'):   # UPG-583
             continue
         t = ev.get('tournament') if isinstance(ev.get('tournament'), dict) else {}
         raw = t.get('matches')

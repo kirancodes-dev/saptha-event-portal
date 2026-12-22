@@ -25,6 +25,16 @@ def _event(event_id):
     return dict(doc.to_dict() or {}, id=event_id)
 
 
+def _public_event(event_id):
+    """The event, for a page anyone can open: not found when the SPOC unticked
+    fixtures (UPG-583)."""
+    from services_event_tools import unticked
+    event = _event(event_id)
+    if unticked(event, 'fixtures'):
+        abort(404)
+    return event
+
+
 def _can(event, *permissions):
     from services_permission import can
     return any(can(session, p, event, db=db) for p in permissions)
@@ -147,7 +157,7 @@ def athletics_marks(event_id, disc_id, round_index, heat_no):
 def athletics_results(event_id):
     """Public results, heats, finals and the medal table (no login)."""
     import services_athletics as ath
-    event = _event(event_id)
+    event = _public_event(event_id)
     meet = event.get('athletics') or {}
     live = any(ath.progress(d) in ('Heats', 'Final') for d in meet.get('disciplines') or [])
     return render_template('public/athletics_results.html', event=event, meet=meet, ath=ath,
@@ -242,7 +252,7 @@ def chess_result(event_id):
 def chess_standings(event_id):
     """Public pairings and standings (no login)."""
     import services_chess
-    event = _event(event_id)
+    event = _public_event(event_id)
     c = event.get('chess') or {}
     return render_template('public/chess_standings.html', event=event, c=c, chess=services_chess,
                            names={p['id']: p['name'] for p in c.get('players') or []},

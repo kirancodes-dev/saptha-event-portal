@@ -102,6 +102,8 @@
     if (f && (force || !f.value)) f.value = value;
   }
 
+  var featureBoxes = $$('[data-features] input[name="tools"]');
+
   function applyType(initial) {
     var key = selectedType();
     var s = spec();
@@ -118,10 +120,12 @@
     });
     $$('[data-hide-for-fest]').forEach(function (n) { n.hidden = fest; });
     $$('[data-show-for-fest]').forEach(function (n) { n.hidden = !fest; });
-    var competitive = !!s.competitive || key === 'custom';
-    $('#competition-block').hidden = !competitive || fest;
-    $('#judging-block').hidden = s.group === 'sports';
-    $('#nothing-specific').hidden = hasDetails || competitive;
+    // Rounds, judging, prizes: asked only when one of their tools is ticked (UPG-583)
+    var on = featureBoxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+    $$('[data-tool-part]').forEach(function (n) {
+      n.hidden = fest || !n.dataset.toolPart.split(' ').some(function (k) { return on.indexOf(k) !== -1; });
+    });
+    $('#nothing-specific').hidden = hasDetails || !$('#competition-block').hidden;
     if (!initial) {
       // Defaults for the newly chosen kind; the SPOC can change them
       setIf('#f-category', s.category, true);
@@ -165,8 +169,7 @@
     if (members) members.hidden = p === 'Individual';
   }
 
-  // UPG-531: picking a kind ticks its tools, until the SPOC changes a tick themselves
-  var featureBoxes = $$('[data-features] input[name="features"]');
+  // UPG-531, UPG-583: picking a kind ticks its tools, until the SPOC changes a tick themselves
   var featuresTouched = false;
   featureBoxes.forEach(function (b) { b.addEventListener('change', function () { featuresTouched = true; }); });
   $$('input[name="event_type"]').forEach(function (r) {

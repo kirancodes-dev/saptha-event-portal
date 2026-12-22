@@ -1,23 +1,23 @@
 """
-services_tech.py — what every technical event shares (UPG-290 to UPG-295).
+services_tech.py — what every technical event shares (UPG-607 to UPG-612).
 
 Tech events (hackathon, coding contest, quiz, paper presentation, project
 expo, robotics, CTF, ideathon, design challenge, workshop) get their own tools
 on top of the portal's registration, judging, rounds, results and
 certificates:
 
-- an online test with auto-marking (services_tech_test, UPG-290),
+- an online test with auto-marking (services_tech_test, UPG-607),
 - a challenge board with flags or answers and a live scoreboard
-  (services_tech_challenges, UPG-291),
-- quiz-finals scoring from the stage (services_tech_quizmaster, UPG-292),
+  (services_tech_challenges, UPG-608),
+- quiz-finals scoring from the stage (services_tech_quizmaster, UPG-609),
 - the hackathon's submission portal for every kind of event that takes a
-  submission (UPG-293),
-- a tech-events page that lists them (UPG-294).
+  submission (UPG-610),
+- a tech-events page that lists them (UPG-611).
 
 This module holds what those share: which tools an event of each type gets,
 the event's `tech` field, finding a participant's registration (lead or
 member), and turning a tool's scores into the event's scores so the existing
-round panel, results, leaderboards and certificates use them (UPG-295).
+round panel, results, leaderboards and certificates use them (UPG-612).
 
 Everything lives in the event's `tech` field and in three collections that
 need no migration (the SQL adapter keeps unknown collections in its document
@@ -198,7 +198,7 @@ def team_name(reg: dict) -> str:
             or str(reg.get('lead_email') or '').strip() or 'Team')
 
 
-# ── Scores into the event's results (UPG-295) ───────────────────────────────
+# ── Scores into the event's results (UPG-612) ───────────────────────────────
 
 def push_scores(db, event_id: str, event: dict, tool: str, scores: Dict[str, float],
                 actor: str = '') -> int:
@@ -267,7 +267,7 @@ def rank_rows(rows: List[dict], key=lambda r: (-r['score'],)) -> List[dict]:
 
 
 def listing(db, *, viewer_dept: str = '', is_admin: bool = False) -> List[dict]:
-    """Listed tech events, soonest first, with the tools each one runs (UPG-294)."""
+    """Listed tech events, soonest first, with the tools each one runs (UPG-611)."""
     from services_event_types import get_type, is_listed
     out = []
     for doc in db.collection('events').stream():
@@ -285,7 +285,7 @@ def listing(db, *, viewer_dept: str = '', is_admin: bool = False) -> List[dict]:
     return out
 
 
-# ── Where each person goes (UPG-294) ────────────────────────────────────────
+# ── Where each person goes (UPG-611) ────────────────────────────────────────
 
 def participant_links(event: dict, is_lead: bool = True) -> List[dict]:
     """The tech pages a registered participant can open now: [{label, href, icon}]."""
@@ -315,7 +315,7 @@ def public_links(event: dict) -> List[dict]:
     return links
 
 
-# ── Scores from a contest platform (UPG-295) ────────────────────────────────
+# ── Scores from a contest platform (UPG-612) ────────────────────────────────
 
 def parse_import(text: str, regs: List[Tuple[str, dict]]) -> Tuple[Dict[str, float], List[str]]:
     """Lines of "email or team name, score" (comma, tab or semicolon; a header

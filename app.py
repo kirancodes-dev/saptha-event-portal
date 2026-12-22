@@ -326,9 +326,9 @@ from routes_impact         import impact_bp          # noqa: E402  (UPG-145)
 from routes_reach          import reach_bp           # noqa: E402  (UPG-146)
 from routes_whatsapp       import whatsapp_bp, webhook as whatsapp_webhook  # noqa: E402  (UPG-147)
 from routes_sports         import sports_bp          # noqa: E402  (UPG-13)
-from routes_cultural       import cultural_bp        # noqa: E402  (UPG-275)
-from routes_sports_live    import sports_live_bp     # noqa: E402  (UPG-296, UPG-297)
-from routes_sport_events   import sport_events_bp    # noqa: E402  (UPG-298, UPG-299)
+from routes_cultural       import cultural_bp        # noqa: E402  (UPG-598)
+from routes_sports_live    import sports_live_bp     # noqa: E402  (UPG-613, UPG-614)
+from routes_sport_events   import sport_events_bp    # noqa: E402  (UPG-615, UPG-616)
 from routes_push           import push_bp           # noqa: E402
 from routes_checkin        import checkin_bp        # noqa: E402
 from routes_spoc           import spoc_bp           # noqa: E402
@@ -399,11 +399,11 @@ from routes_onboarding      import onboarding_bp       # noqa: E402
 from routes_gamification    import gamification_bp     # noqa: E402
 from routes_exams           import exams_bp            # noqa: E402
 from routes_hackathon       import hackathon_bp        # noqa: E402
-from routes_tech            import tech_bp             # noqa: E402  (UPG-294)
-from routes_categories      import categories_bp       # noqa: E402  (UPG-283)
-from routes_tech_test       import tech_test_bp        # noqa: E402  (UPG-290)
-from routes_tech_challenges import tech_challenges_bp  # noqa: E402  (UPG-291)
-from routes_tech_stage      import tech_stage_bp       # noqa: E402  (UPG-292)
+from routes_tech            import tech_bp             # noqa: E402  (UPG-611)
+from routes_categories      import categories_bp       # noqa: E402  (UPG-606)
+from routes_tech_test       import tech_test_bp        # noqa: E402  (UPG-607)
+from routes_tech_challenges import tech_challenges_bp  # noqa: E402  (UPG-608)
+from routes_tech_stage      import tech_stage_bp       # noqa: E402  (UPG-609)
 from routes_results         import results_bp          # noqa: E402  (UPG-501)
 from routes_approvals       import approvals_bp        # noqa: E402  (UPG-503)
 from routes_budget          import budget_bp           # noqa: E402  (UPG-504)
@@ -1120,7 +1120,7 @@ def event_details(event_id):
                 t_names = services_sports.names(t)
                 t_table = services_sports.standings(t) if t.get('format') == 'league' else []
                 t_champ = services_sports.champion(t)
-                t_groups = services_sports.group_tables(t) if t.get('format') == 'groups' else []  # UPG-268
+                t_groups = services_sports.group_tables(t) if t.get('format') == 'groups' else []  # UPG-591
                 t_podium = services_sports.podium(t)
             except Exception:
                 pass

@@ -1,5 +1,5 @@
 """
-routes_cultural.py — running a cultural competition (UPG-275 to UPG-279).
+routes_cultural.py — running a cultural competition (UPG-598 to UPG-602).
 
 /cultural/<event_id> is the stage manager. The SPOC (whoever may edit the
 event) makes the running order (a draw of lots, registration order or by

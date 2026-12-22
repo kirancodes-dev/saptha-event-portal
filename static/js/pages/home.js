@@ -1,4 +1,4 @@
-/* Home page refresh (UPG-281).
+/* Home page refresh (UPG-604).
    1. "Coming up" items say how soon each event is: Today, Tomorrow, In 5 days.
    2. While a match is live, the "Live now" strip re-reads the home page every
       30 seconds and swaps in the new scores. No polling when nothing is live,

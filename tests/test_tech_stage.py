@@ -1,5 +1,5 @@
 """
-tests/test_tech_stage.py — UPG-292: stage scoring for quiz finals (and any
+tests/test_tech_stage.py — UPG-609: stage scoring for quiz finals (and any
 on-stage round). The quizmaster picks the finalists from the event's active
 registrations, taps points per team per question with undo, switches rounds,
 finishes, and turns the totals into the event's scores; a public projector

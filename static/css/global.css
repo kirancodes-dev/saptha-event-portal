@@ -2453,7 +2453,7 @@ button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
 .match-card--done { background: var(--surface-sunken); }
 .match-card .text-muted { font-size: var(--fs-xs); }
 .match-score { min-width: 28px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--surface-muted); color: var(--text-strong); border-radius: var(--radius-xs); padding: 1px 6px; }
-/* Tournaments: live scores, sets, podium and the courtside scorer (UPG-266 to UPG-269) */
+/* Tournaments: live scores, sets, podium and the courtside scorer (UPG-589 to UPG-592) */
 .match-card--live { border-color: var(--danger, #c0392b); box-shadow: 0 0 0 1px var(--danger, #c0392b) inset; }
 .match-live { display: inline-flex; align-items: center; gap: 4px; color: var(--danger, #c0392b); font-weight: 700; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; }
 .match-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: matchPulse 1.2s ease-in-out infinite; }

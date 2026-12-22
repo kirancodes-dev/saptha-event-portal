@@ -211,10 +211,10 @@ Traced in code and, where marked, run in the sandbox against three SPOC-created 
 | Seminar | Create from template, approval, free registration (any form, UPG-01), ticket, QR and manual check-in (UPG-02), certificates (UPG-06), attendance export and event report (UPG-03), feedback (UPG-05), calendar; waitlist promotion issues a signed ticket and notification for a newly available free seat (UPG-62); Own type with speaker details (UPG-73) Since 2026-11-02: Live polls and Q&A for checked-in attendees (UPG-160); name badges (UPG-158); share links with sources (UPG-162). | — | — |
 | Workshop | Same as seminar; preset applied (`routes_spoc.py:154`); Own type with trainer, prerequisites, what to bring (UPG-73) | Same; paid workshops: payments are verified safely since BLK-03 and confirmed with Razorpay since UPG-94, not yet run against Razorpay test mode | + UPG-30 |
 | Guest lecture | Same as seminar (no own template); Own type (UPG-73) | Speaker invite and attendance list | Seminar items |
-| Hackathon | Create, judges, project submission page, rubric scoring (UPG-04), leaderboard, QR check-in (UPG-02), winner and participation certificates (UPG-06), team registration with invite codes (UPG-08); Own type: duration, themes, judging criteria, rounds, prizes in the wizard (UPG-73); its own suggested judging criteria; robotics, CTF, ideathon and design challenge types beside it (UPG-272, UPG-273); qualifying rounds with shortlists by top N or cut-off, round history, result emails and the student's round status (UPG-149); one email per new team registration, to the lead, under a daily email limit, with one-time password links (UPG-152); problem statements published after registration, now or at a set time (UPG-190); a submission form the SPOC builds, open between two times, editable until the deadline, with deadline extensions (UPG-191); participants emailed only at registration, for passwords and the final result, the rest on the team's hackathon page with stages, countdowns and updates (UPG-195, UPG-196); each listed member gets one link to confirm and get a login, so they see their own certificate (UPG-207); the college's own certificate design (UPG-206); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | WhatsApp group (link in the registration email) | AI scoring of submissions (UPG-192), the SPOC's ranking and top-N shortlist (UPG-193), the finale and results email (UPG-194); UPG-198, UPG-199 |
-| Quiz, coding contest, CTF, paper presentation, ideathon, design challenge, project expo, robotics | Own types in the wizard (UPG-73, UPG-273); an online test with a window and shortlist (UPG-290); a challenge board with a public scoreboard (UPG-291); stage scoring with a live board (UPG-292); the submission page for papers, pitches, designs and expos (UPG-293); a public tech events page and a tools page per event (UPG-294); score import from outside platforms (UPG-295) | Outside coding platforms (their scores are imported) | A link to `/tech` from the home page and menu |
-| Sports | Create, registration (teams since UPG-08), leaderboard page, fixtures & standings: knockout and league, results by the SPOC or an assigned coordinator, public fixtures page (UPG-13, tested); sport rules, set-by-set results and a courtside live scorer, FIVB tables, team lists, groups then knockout with third place, a live public page and courts scheduled in one step (UPG-266 to UPG-270); 7 more sports and the sport sets the team size (UPG-271, UPG-274); marathon / walkathon / cyclothon type (UPG-273); a live scorer for goals and points sports (UPG-296); cricket with overs, a ball-by-ball scorer and NRR (UPG-297); athletics heats, finals and a medal table (UPG-298); Swiss chess (UPG-299); tournament and fixtures pages on the design system (UPG-63); Tournament (sport, format, gender category), athletics and e-sports types; a sports meet is a fest with sub-events (UPG-73, UPG-74); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | Whiteboard/Excel replaced | — |
-| Cultural | Template exists (`services_templates.py:494`); judging as hackathon; certificates (UPG-06); Cultural competition (discipline, solo/group, time on stage) and show/concert types; judging criteria suggested per discipline (UPG-272); battle of bands, mime, rangoli disciplines and a fun event / treasure hunt type (UPG-273); a cultural fest holds them as sub-events (UPG-73, UPG-74); running order with slots by draw or by hand (UPG-275), public line-up (UPG-276), backstage timing with penalties (UPG-277), printable judges' sheets (UPG-278), performers' details (UPG-279), special awards and their certificates (UPG-280) | — | — (rubric judging done, UPG-04) |
+| Hackathon | Create, judges, project submission page, rubric scoring (UPG-04), leaderboard, QR check-in (UPG-02), winner and participation certificates (UPG-06), team registration with invite codes (UPG-08); Own type: duration, themes, judging criteria, rounds, prizes in the wizard (UPG-73); its own suggested judging criteria; robotics, CTF, ideathon and design challenge types beside it (UPG-595, UPG-596); qualifying rounds with shortlists by top N or cut-off, round history, result emails and the student's round status (UPG-149); one email per new team registration, to the lead, under a daily email limit, with one-time password links (UPG-152); problem statements published after registration, now or at a set time (UPG-190); a submission form the SPOC builds, open between two times, editable until the deadline, with deadline extensions (UPG-191); participants emailed only at registration, for passwords and the final result, the rest on the team's hackathon page with stages, countdowns and updates (UPG-195, UPG-196); each listed member gets one link to confirm and get a login, so they see their own certificate (UPG-207); the college's own certificate design (UPG-206); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | WhatsApp group (link in the registration email) | AI scoring of submissions (UPG-192), the SPOC's ranking and top-N shortlist (UPG-193), the finale and results email (UPG-194); UPG-198, UPG-199 |
+| Quiz, coding contest, CTF, paper presentation, ideathon, design challenge, project expo, robotics | Own types in the wizard (UPG-73, UPG-596); an online test with a window and shortlist (UPG-607); a challenge board with a public scoreboard (UPG-608); stage scoring with a live board (UPG-609); the submission page for papers, pitches, designs and expos (UPG-610); a public tech events page and a tools page per event (UPG-611); score import from outside platforms (UPG-612) | Outside coding platforms (their scores are imported) | A link to `/tech` from the home page and menu |
+| Sports | Create, registration (teams since UPG-08), leaderboard page, fixtures & standings: knockout and league, results by the SPOC or an assigned coordinator, public fixtures page (UPG-13, tested); sport rules, set-by-set results and a courtside live scorer, FIVB tables, team lists, groups then knockout with third place, a live public page and courts scheduled in one step (UPG-589 to UPG-593); 7 more sports and the sport sets the team size (UPG-594, UPG-597); marathon / walkathon / cyclothon type (UPG-596); a live scorer for goals and points sports (UPG-613); cricket with overs, a ball-by-ball scorer and NRR (UPG-614); athletics heats, finals and a medal table (UPG-615); Swiss chess (UPG-616); tournament and fixtures pages on the design system (UPG-63); Tournament (sport, format, gender category), athletics and e-sports types; a sports meet is a fest with sub-events (UPG-73, UPG-74); after the deadline the SPOC lets teams add and remove members for a set time (UPG-250); the SPOC's panel shows this kind's tools only on these events (UPG-253) | Whiteboard/Excel replaced | — |
+| Cultural | Template exists (`services_templates.py:494`); judging as hackathon; certificates (UPG-06); Cultural competition (discipline, solo/group, time on stage) and show/concert types; judging criteria suggested per discipline (UPG-595); battle of bands, mime, rangoli disciplines and a fun event / treasure hunt type (UPG-596); a cultural fest holds them as sub-events (UPG-73, UPG-74); running order with slots by draw or by hand (UPG-598), public line-up (UPG-599), backstage timing with penalties (UPG-600), printable judges' sheets (UPG-601), performers' details (UPG-602), special awards and their certificates (UPG-603) | — | — (rubric judging done, UPG-04) |
 | Club activities | Org units can be clubs (`routes_admin.py:812`); Club activity type (UPG-73) | Membership lists, recurring meetings, attendance across the year | Membership not yet listed (activity points ledger done, UPG-11) |
 | Placement drives | Company details, eligibility from the roster (branch, year, CGPA, backlogs) checked at registration, rounds with shortlist/reject notices and per-round exports (UPG-57, tested); Placement drive type with company and eligibility in the wizard (UPG-73) | Company communication | — |
 | FDPs | Faculty-only events: faculty register with designation and institution (UPG-12, tested); hours credited in the ledger and the department export (UPG-11, tested); FDP type: faculty and external by default, resource persons, multi-day dates (UPG-73) Since 2026-11-02: Session check-in with hours per attended session in the ledger (UPG-159). | Faculty registration, multi-day attendance, hours on certificate | Completion certificates with the hours, designation and institution (UPG-130, UPG-131), issued through the one path (UPG-138) |
@@ -5447,7 +5447,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 
 ### Sports for volleyball first, and more kinds of event (owner, 2026-12-13)
 
-#### UPG-266 — Volleyball and other sets sports: set-by-set results, live scoring from the court, FIVB tables
+#### UPG-589 — Volleyball and other sets sports: set-by-set results, live scoring from the court, FIVB tables
 - **Status:** DONE
 - **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
 - **Problem:** Owner, 2026-12-13: "make it capable of all possible events … in sports also do the best you can, volleyball is main needed now". A tournament (UPG-13) took one home and away score per match; volleyball needs sets to 25 (15 in the decider) won by 2, best of 3 or 5, a live score during the match and a table by points, set ratio and point ratio.
@@ -5460,7 +5460,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   5. ✅ Through the routes: a bad set is refused, sets saved, the coordinator scores live, the public page shows it (`::test_set_scores_through_the_result_form_and_the_courtside_scorer`); only event staff score (`::test_only_event_staff_can_score_draw_or_schedule`); an old tournament still works (`::test_an_old_tournament_without_a_sport_still_works`).
 - **Tests changed:** none (`tests/test_sports_tournament.py` passes unchanged).
 
-#### UPG-267 — Team lists for a tournament: players, jersey numbers, captain and libero, checked against the sport
+#### UPG-590 — Team lists for a tournament: players, jersey numbers, captain and libero, checked against the sport
 - **Status:** DONE
 - **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
 - **Problem:** A team in a tournament was only its registration's name; volleyball scoresheets need each team's players, numbers, captain and liberos.
@@ -5470,7 +5470,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   2. ✅ The SPOC saves a list and sees what's left to fix (`::test_the_spoc_saves_a_team_list_and_sees_what_is_still_wrong`); others get 403 (`::test_only_event_staff_can_score_draw_or_schedule`).
 - **Tests changed:** none.
 
-#### UPG-268 — Groups, then a knockout, with a third-place match and a podium
+#### UPG-591 — Groups, then a knockout, with a third-place match and a podium
 - **Status:** DONE
 - **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
 - **Problem:** "League then knockout" was a wizard choice with nothing behind it; college volleyball usually plays pools, then semis, a final and a third-place match.
@@ -5480,7 +5480,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   2. ✅ Through the routes, with the public page's group tables (`::test_auto_schedule_and_knockout_through_the_routes`, `::test_every_tournament_page_renders_mid_tournament`).
 - **Tests changed:** none.
 
-#### UPG-269 — The public fixtures page shows live scores, sets, groups and the podium, and refreshes during a live match
+#### UPG-592 — The public fixtures page shows live scores, sets, groups and the podium, and refreshes during a live match
 - **Status:** DONE
 - **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
 - **Problem:** Spectators and teams follow the fixtures page; it showed a final score and nothing during a match.
@@ -5489,7 +5489,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   1. ✅ A live match shows and the page refreshes (`tests/test_volleyball_tournament.py::test_set_scores_through_the_result_form_and_the_courtside_scorer`); group tables and set ratio show (`::test_auto_schedule_and_knockout_through_the_routes`); the event page renders mid-tournament (`::test_every_tournament_page_renders_mid_tournament`).
 - **Tests changed:** none.
 
-#### UPG-270 — Every match gets a time and a court in one step
+#### UPG-593 — Every match gets a time and a court in one step
 - **Status:** DONE
 - **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
 - **Problem:** With 20 matches on 2 courts, the SPOC typed each match's date, time and venue.
@@ -5499,7 +5499,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   2. ✅ Feeders first, third place before the final (`::test_auto_schedule_plays_feeders_first_and_third_place_before_the_final`); through the route (`::test_auto_schedule_and_knockout_through_the_routes`).
 - **Tests changed:** none.
 
-#### UPG-271 — More sports in the wizard, each scored by its own rules
+#### UPG-594 — More sports in the wizard, each scored by its own rules
 - **Status:** DONE
 - **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
 - **What was built:** `services_event_types.SPORTS` adds beach volleyball, futsal, ball badminton, squash, pickleball, netball and tug of war; each has a profile in `services_sport_rules.PROFILES` (beach volleyball 21/15, squash best of 5 to 11, pickleball to 11, futsal and netball goals, ball badminton and tug of war points without draws). Ball badminton was an alias of badminton (21 points, cap 30), which is a different game; it now has its own profile.
@@ -5507,7 +5507,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   1. ✅ Every sport in the wizard has rules; the new ones score the right way (`tests/test_event_types_more.py::test_every_sport_in_the_wizard_has_its_own_rules`, `::test_new_sports_score_the_right_way`).
 - **Tests changed:** none.
 
-#### UPG-272 — Each judged kind of event suggests its own judging criteria (and each cultural discipline)
+#### UPG-595 — Each judged kind of event suggests its own judging criteria (and each cultural discipline)
 - **Status:** DONE
 - **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
 - **What was built:** `services_event_types.TYPE_RUBRICS` (hackathon, quiz, paper presentation, project expo, debate, case, robotics, ideathon, design challenge, cultural) and `CULTURAL_RUBRICS` (every discipline but Other: dance, music, drama, fashion show, art, photography, literary, comedy, film, battle of bands, mime, rangoli) with what judges look for; the wizard's button uses the discipline's set, then the type's, then the group's, and fills the descriptions.
@@ -5515,7 +5515,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   1. ✅ The criteria exist and reach the wizard page (`tests/test_event_types_more.py::test_judged_types_suggest_their_own_criteria`, `::test_the_wizard_page_carries_the_criteria_for_the_script`). The button itself is browser-only, not run here.
 - **Tests changed:** none.
 
-#### UPG-273 — More kinds of event: robotics, CTF, ideathon, design challenge, fun events, runs and rides
+#### UPG-596 — More kinds of event: robotics, CTF, ideathon, design challenge, fun events, runs and rides
 - **Status:** DONE
 - **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
 - **What was built:** six types in `services_event_types.TYPES`: robotics competition (robo race, war, line follower, soccer, maze, drones; bot limits, power rules), capture the flag, ideathon / pitch, design challenge (UI/UX, poster, logo, CAD, video), fun event / treasure hunt, marathon / walkathon / cyclothon; and four cultural disciplines (battle of bands, mime / mad ads, rangoli / mehendi).
@@ -5523,7 +5523,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   1. ✅ Each is created end to end with its details (`tests/test_event_creation.py`, which runs over every type) and sits in its group (`tests/test_event_types_more.py::test_new_event_types_are_in_the_wizard`).
 - **Tests changed:** none.
 
-#### UPG-274 — Picking a sport in the wizard sets the team size to that sport's
+#### UPG-597 — Picking a sport in the wizard sets the team size to that sport's
 - **Status:** DONE
 - **Last verified:** 2026-12-13, uncommitted on `ed57b24` [T]
 - **What was built:** `TYPES['sports_tournament']['sport_rosters']` (from the sport profiles) and a change handler in `static/js/pages/spoc__create_event.js` that sets participation and team size (volleyball 6 to 14, beach volleyball 2 to 3) and says so; the SPOC can change it.
@@ -5531,7 +5531,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   1. ✅ The sizes reach the page (`tests/test_event_types_more.py::test_picking_a_sport_can_set_the_team_size`). The handler is browser-only, not run here.
 - **Tests changed:** none.
 
-#### UPG-275 — A cultural competition has a running order with slots
+#### UPG-598 — A cultural competition has a running order with slots
 - **Status:** DONE
 - **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
 - **Why:** Owner, 2026-12-14: "full college event management" with a separate stream for cultural events; the event-type table listed slots as missing.
@@ -5542,7 +5542,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   3. ✅ Moves reslot; new registrations join, cancelled leave (`test_moving_an_act_reslots_the_order_and_new_registrations_join_at_the_end`, `test_new_registrations_are_added_to_the_order_on_request`).
 - **Tests changed:** none.
 
-#### UPG-276 — A public line-up shows who is on stage and who is next
+#### UPG-599 — A public line-up shows who is on stage and who is next
 - **Status:** DONE
 - **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
 - **Why:** Found 2026-12-14: nothing told the audience or the next act what was happening on stage.
@@ -5551,7 +5551,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   1. ✅ On stage and next shown, refresh while live, link on the event page, 404 for a draft (`test_the_public_line_up_shows_who_is_on_and_next_and_awards_only_when_shown`).
 - **Tests changed:** none.
 
-#### UPG-277 — Backstage runs the stage and times each act, with a penalty off the score
+#### UPG-600 — Backstage runs the stage and times each act, with a penalty off the score
 - **Status:** DONE
 - **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
 - **Why:** Found 2026-12-14: the "time on stage" the wizard asks for was never used.
@@ -5563,7 +5563,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   4. ✅ No-show and undo (`test_a_no_show_loses_its_slot_and_can_be_undone`).
 - **Tests changed:** none.
 
-#### UPG-278 — Judges' printable score sheet in running order
+#### UPG-601 — Judges' printable score sheet in running order
 - **Status:** DONE
 - **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
 - **Why:** Found 2026-12-14: the event-type table listed judging sheets as missing.
@@ -5572,7 +5572,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   1. ✅ Criteria and order on the sheet, permissions (`test_judges_and_staff_print_the_score_sheet_in_running_order`, `test_the_score_sheet_uses_the_events_criteria_else_the_disciplines`).
 - **Tests changed:** none.
 
-#### UPG-279 — Performers say what they perform
+#### UPG-602 — Performers say what they perform
 - **Status:** DONE
 - **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
 - **Why:** Found 2026-12-14: the sound desk and stage crew had no way to get tracks, lengths and props.
@@ -5581,7 +5581,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   1. ✅ Checked, saved, shown to staff, locked after performing, strangers refused (`test_a_performer_fills_in_what_they_perform_and_strangers_cannot`, `test_performance_details_are_checked_against_the_time_limit_and_the_link`).
 - **Tests changed:** none.
 
-#### UPG-280 — Special awards with their certificates
+#### UPG-603 — Special awards with their certificates
 - **Status:** DONE
 - **Last verified:** 2026-12-14, branch `claude/cultural-stage` on `7bc2de0` [T]
 - **Why:** Owner, 2026-12-14: results and certificates for cultural events.
@@ -5591,7 +5591,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   2. ✅ Certificates for every member, once (`test_a_special_award_becomes_special_mention_certificates_for_the_act`).
 - **Tests changed:** none.
 
-#### UPG-290 — An online test for tech events: MCQ rounds with a time window, negative marks and a shortlist
+#### UPG-607 — An online test for tech events: MCQ rounds with a time window, negative marks and a shortlist
 - **Status:** DONE
 - **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
 - **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request. A quiz prelim or a coding contest's screening round had no way to run in the app; the SPOC used outside forms.
@@ -5605,10 +5605,10 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 - **Tests:** 21 tests in `tests/test_tech_test.py`.
 - **Tests changed:** none.
 
-#### UPG-291 — A challenge board for coding contests, hackathon side quests and CTFs, with a public scoreboard
+#### UPG-608 — A challenge board for coding contests, hackathon side quests and CTFs, with a public scoreboard
 - **Status:** DONE
 - **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
-- **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request. CTF and coding contests had a type in the wizard (UPG-273) but nothing to answer or score.
+- **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request. CTF and coding contests had a type in the wizard (UPG-596) but nothing to answer or score.
 - **What was built:** `services_tech_challenges.py`, `routes_tech_challenges.py`, `templates/tech/challenges_manage.html`, `challenges_board.html`, `challenges_scoreboard.html`, `static/js/pages/tech__challenges.js`. The SPOC adds challenges (category, points, the answer kept only as an HMAC hash, case rule), releases them, sets the window and a freeze time. Teams answer from their board; wrong answers say nothing about closeness; tries are limited per minute. Public scoreboard (`/tech/<id>/scoreboard`, also JSON) with ties to the earlier last solve and first blood, hidden after the freeze to the public only; scores pushed as `tech-challenges` and the top N go through; CSV.
 - **Acceptance criteria:**
   1. ✅ The answer is stored only as a hash and matched by the case rule (`tests/test_tech_challenges.py::test_the_flag_is_kept_only_as_a_hash`, `::test_case_insensitive_by_default_and_case_sensitive_when_set`).
@@ -5618,7 +5618,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 - **Tests:** 22 tests in `tests/test_tech_challenges.py`.
 - **Tests changed:** none.
 
-#### UPG-292 — Stage scoring for quiz finals and robotics runs: a scoring console and a live public board
+#### UPG-609 — Stage scoring for quiz finals and robotics runs: a scoring console and a live public board
 - **Status:** DONE
 - **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
 - **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request. A quiz final or robo race was scored on paper and typed in later.
@@ -5631,7 +5631,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 - **Tests:** 21 tests in `tests/test_tech_stage.py`.
 - **Tests changed:** none.
 
-#### UPG-293 — Paper presentations, ideathons, design challenges and project expos use the submission page
+#### UPG-610 — Paper presentations, ideathons, design challenges and project expos use the submission page
 - **Status:** DONE
 - **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
 - **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request. The submission page (UPG-190, UPG-191) opened for hackathons only, so a paper presentation had nowhere to upload.
@@ -5641,7 +5641,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 - **Tests:** Covered in `tests/test_tech_events.py`.
 - **Tests changed:** none.
 
-#### UPG-294 — A tech events page, a tools page per event and links from the dashboards
+#### UPG-611 — A tech events page, a tools page per event and links from the dashboards
 - **Status:** DONE
 - **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
 - **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request: a separate place for tech events.
@@ -5651,10 +5651,10 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   2. ✅ `/tech` lists tech events only, without login (`::test_the_tech_events_page_lists_tech_events_only_and_needs_no_login`).
   3. ✅ The tools page is staff-only and links every tool; the console links it (`::test_the_tools_page_is_for_staff_and_links_every_tool`, `::test_the_spoc_console_links_the_tech_tools`).
   4. ✅ A member sees the test once published (`::test_a_member_sees_the_online_test_on_their_dashboard_once_it_is_published`).
-- **Tests:** Covered in `tests/test_tech_events.py`. Not linked yet from the home page or the menu (the home page is being redesigned in UPG-275).
+- **Tests:** Covered in `tests/test_tech_events.py`. Not linked yet from the home page or the menu (the home page is being redesigned in UPG-598).
 - **Tests changed:** none.
 
-#### UPG-295 — Import scores from an outside coding platform, keeping the judges' scores
+#### UPG-612 — Import scores from an outside coding platform, keeping the judges' scores
 - **Status:** DONE
 - **Last verified:** 2026-12-14, on `7bc2de0` (branch `claude/tech-events`) [T]
 - **Why:** Kinnu (owner), 2026-12-14: "3 more seprate for one for tech and one for cultural and one for sports" and "fully function event managemnet system". Owner's request. Coding rounds often run on HackerRank or similar; the scores had to be typed in one by one.
@@ -5665,7 +5665,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   3. ✅ Judges' scores are kept (`::test_push_keeps_the_judges_scores`); a student gets 403 on the import (`::test_the_tools_page_is_for_staff_and_links_every_tool`).
 - **Tests:** Covered in `tests/test_tech_events.py`.
 
-#### UPG-296 — Live scoring for every sport: goals and points with +1/+2/+3 taps, undo and end the match
+#### UPG-613 — Live scoring for every sport: goals and points with +1/+2/+3 taps, undo and end the match
 - **Status:** DONE
 - **Last verified:** 2026-12-14, on branch `claude/sports-all-events` off `7bc2de0` [T]
 - **Problem:** Found 2026-12-14 for the owner's sports request: only sets sports had a live scorer; football, kabaddi, basketball and the rest took a typed score at the end.
@@ -5676,7 +5676,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   3. ✅ Through the pages, staff only (`::test_football_live_scorer_through_the_pages`).
 - **Tests changed:** none.
 
-#### UPG-297 — Cricket: overs and wickets, a ball-by-ball scorer, results in runs or wickets, super over and net run rate
+#### UPG-614 — Cricket: overs and wickets, a ball-by-ball scorer, results in runs or wickets, super over and net run rate
 - **Status:** DONE
 - **Last verified:** 2026-12-14, on branch `claude/sports-all-events` off `7bc2de0` [T]
 - **Problem:** Kinnu (owner), 2026-12-14: "full colllage event management" … "one for tech and one for cultural and one for sports". Cricket was scored like football (one number per side), with no overs, wickets or NRR.
@@ -5689,7 +5689,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   5. ✅ Through the pages, staff only (`::test_cricket_set_up_result_form_and_live_scorer_through_the_pages`).
 - **Tests changed:** none.
 
-#### UPG-298 — Athletics meets: events, heats with lanes, Q and q to the final, marks, medals and a medal table
+#### UPG-615 — Athletics meets: events, heats with lanes, Q and q to the final, marks, medals and a medal table
 - **Status:** DONE
 - **Last verified:** 2026-12-14, on branch `claude/sports-all-events` off `7bc2de0` [T]
 - **Problem:** Kinnu (owner), 2026-12-14: "full colllage event management" … "one for tech and one for cultural and one for sports". An athletics event could only be set up as a bracket.
@@ -5701,7 +5701,7 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
   4. ✅ Through the pages: the coordinator enters marks, only the SPOC draws, another SPOC gets 403, the public page shows medals (`::test_an_athletics_meet_through_the_pages`); the dashboard links (`::test_the_spoc_dashboard_links_each_sport_to_its_own_tools`).
 - **Tests changed:** none.
 
-#### UPG-299 — Chess: a Swiss tournament with pairings, byes, results and Buchholz tie-breaks
+#### UPG-616 — Chess: a Swiss tournament with pairings, byes, results and Buchholz tie-breaks
 - **Status:** DONE
 - **Last verified:** 2026-12-14, on branch `claude/sports-all-events` off `7bc2de0` [T]
 - **Problem:** Kinnu (owner), 2026-12-14: "full colllage event management" … "one for tech and one for cultural and one for sports". Chess could only be a knockout or a round robin, which does not fit 30 players in one day.
@@ -6393,3 +6393,42 @@ Defaults chosen in Phase 1 (each one can be changed; listed in the changelog): "
 - **Effort:** S · **Depends on:** none · **Risk:** low.
 - **Acceptance criteria:**
   1. ✅ Test: that test passes on any day, with none of its checks removed. The test passes on 2026-12-22.
+
+## 10. Item numbers changed when the two branches joined (UPG-567)
+
+`production-ready` and `claude/portal-refresh` split on 2026-11-14 and both used UPG-266 to UPG-300 for
+different work. The live line kept its numbers (they are in its release notes and commits). The items built
+on `claude/portal-refresh` got the new numbers below on 2026-12-22, in the review, this archive, the code and
+the tests. Commit messages before that date on `claude/portal-refresh` still say the old number.
+
+| Old number, on `claude/portal-refresh` only | New number | Item |
+|---|---|---|
+| UPG-266 | UPG-589 | Volleyball and other sets sports: set-by-set results, live scoring from the court, FIVB tables |
+| UPG-267 | UPG-590 | Team lists for a tournament: players, jersey numbers, captain and libero, checked against the sport |
+| UPG-268 | UPG-591 | Groups, then a knockout, with a third-place match and a podium |
+| UPG-269 | UPG-592 | The public fixtures page shows live scores, sets, groups and the podium, and refreshes during a live match |
+| UPG-270 | UPG-593 | Every match gets a time and a court in one step |
+| UPG-271 | UPG-594 | More sports in the wizard, each scored by its own rules |
+| UPG-272 | UPG-595 | Each judged kind of event suggests its own judging criteria (and each cultural discipline) |
+| UPG-273 | UPG-596 | More kinds of event: robotics, CTF, ideathon, design challenge, fun events, runs and rides |
+| UPG-274 | UPG-597 | Picking a sport in the wizard sets the team size to that sport's |
+| UPG-275 | UPG-598 | A cultural competition has a running order with slots |
+| UPG-276 | UPG-599 | A public line-up shows who is on stage and who is next |
+| UPG-277 | UPG-600 | Backstage runs the stage and times each act, with a penalty off the score |
+| UPG-278 | UPG-601 | Judges' printable score sheet in running order |
+| UPG-279 | UPG-602 | Performers say what they perform |
+| UPG-280 | UPG-603 | Special awards with their certificates |
+| UPG-281 | UPG-604 | The home page: live scores strip, category tiles and three steps |
+| UPG-282 | UPG-605 | The home page links each event's own public pages |
+| UPG-283 | UPG-606 | The cultural and sports events pages |
+| UPG-290 | UPG-607 | An online test for tech events: MCQ rounds with a time window, negative marks and a shortlist |
+| UPG-291 | UPG-608 | A challenge board for coding contests, hackathon side quests and CTFs, with a public scoreboard |
+| UPG-292 | UPG-609 | Stage scoring for quiz finals and robotics runs: a scoring console and a live public board |
+| UPG-293 | UPG-610 | Paper presentations, ideathons, design challenges and project expos use the submission page |
+| UPG-294 | UPG-611 | A tech events page, a tools page per event and links from the dashboards |
+| UPG-295 | UPG-612 | Import scores from an outside coding platform, keeping the judges' scores |
+| UPG-296 | UPG-613 | Live scoring for every sport: goals and points with +1/+2/+3 taps, undo and end the match |
+| UPG-297 | UPG-614 | Cricket: overs and wickets, a ball-by-ball scorer, results in runs or wickets, super over and net run rate |
+| UPG-298 | UPG-615 | Athletics meets: events, heats with lanes, Q and q to the final, marks, medals and a medal table |
+| UPG-299 | UPG-616 | Chess: a Swiss tournament with pairings, byes, results and Buchholz tie-breaks |
+| UPG-300 | UPG-617 | Volunteer is back on the login menu |

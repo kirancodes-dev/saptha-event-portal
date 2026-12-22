@@ -11,7 +11,7 @@ from tests.test_integration_flow import PASSWORD, _create_event, _login, _unique
 
 def test_the_login_form_offers_volunteer(real_app):
     # UPG-120 added "Volunteer" to the menu, UPG-204 took it off, and volunteers
-    # then had no role to pick, so every login failed the role check. UPG-300
+    # then had no role to pick, so every login failed the role check. UPG-617
     # puts it back.
     flask_app, _ = real_app
     page = flask_app.test_client().get('/login').get_data(as_text=True)

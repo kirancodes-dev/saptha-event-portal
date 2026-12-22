@@ -39,7 +39,7 @@ SUBMISSION_TYPES = ('none', 'github', 'drive', 'file')
 
 SPORTS = ('Cricket', 'Football', 'Basketball', 'Volleyball', 'Kabaddi', 'Kho-Kho', 'Throwball',
           'Hockey', 'Handball', 'Badminton', 'Table tennis', 'Tennis', 'Chess', 'Carrom',
-          # UPG-271: more college sports, each with its own scoring rules (services_sport_rules)
+          # UPG-594: more college sports, each with its own scoring rules (services_sport_rules)
           'Beach volleyball', 'Futsal', 'Ball badminton', 'Squash', 'Pickleball', 'Netball', 'Tug of war',
           'Other')
 SPORT_FORMATS = ('Knockout', 'League', 'League then knockout')
@@ -48,7 +48,7 @@ CULTURAL_DISCIPLINES = ('Dance', 'Music', 'Drama / theatre', 'Fashion show', 'Ar
                         'Photography', 'Literary', 'Comedy / stand-up', 'Film',
                         'Battle of bands', 'Mime / mad ads', 'Rangoli / mehendi', 'Other')
 
-# UPG-272: a starting set of judging criteria for each judged kind of event,
+# UPG-595: a starting set of judging criteria for each judged kind of event,
 # [name, maximum score, what judges look for]. The wizard's "Suggest criteria"
 # button uses the type's own set (and, for a cultural competition, the
 # discipline's), falling back to its group's.
@@ -180,7 +180,7 @@ TYPES: Dict[str, Dict[str, Any]] = {
                            details=[_f('kind', 'Kind', 'select',
                                        ('Case study', 'Business plan', 'Marketing', 'Finance', 'HR', 'Other'),
                                        required=True)]),
-    # UPG-273: more technical competitions
+    # UPG-596: more technical competitions
     'robotics':       dict(name='Robotics competition', group='competition', icon='fa-robot', category='Technical',
                            blurb='Robo race, robo war, line follower, drones and more.', competitive=True,
                            participation='Team', team=(2, 5),
@@ -300,7 +300,7 @@ TYPES: Dict[str, Dict[str, Any]] = {
                            blurb='Set everything yourself.'),
 }
 
-# UPG-272: judging criteria the wizard suggests for each judged kind of event
+# UPG-595: judging criteria the wizard suggests for each judged kind of event
 TYPE_RUBRICS = {
     'hackathon': _r(('Innovation', 10, 'How new the idea is'), ('Technical execution', 10, 'Does it work, how well built'),
                     ('Impact & usefulness', 10, 'Who it helps and how much'), ('Design & UX', 10, ''),
@@ -341,7 +341,7 @@ TYPES['cultural_competition']['rubrics_by_discipline'] = CULTURAL_RUBRICS
 
 
 def _sport_rosters():
-    """UPG-274: each sport's usual team-list size, so the wizard can set the
+    """UPG-597: each sport's usual team-list size, so the wizard can set the
     team size when the SPOC picks a sport (volleyball: 6 to 14)."""
     import services_sport_rules
     out = {}

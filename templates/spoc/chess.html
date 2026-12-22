@@ -1,6 +1,6 @@
 {% extends "base_classic.html" %}
 {% from "includes/_chess_macros.html" import standings, pairing_row %}
-{#- A Swiss-system chess tournament (UPG-299): seeding, rounds, pairings, results and tie-breaks. -#}
+{#- A Swiss-system chess tournament (UPG-616): seeding, rounds, pairings, results and tie-breaks. -#}
 {% block title %}Chess — {{ event.title }}{% endblock %}
 {% block page_title %}Chess tournament (Swiss){% endblock %}
 {% block page_sub %}{{ event.title }} · Players: <strong>{{ c.players|length if c else registered }}</strong>{% if c %} · Round <strong>{{ c.rounds|length }}</strong> of {{ c.rounds_planned }}{% endif %}{% endblock %}

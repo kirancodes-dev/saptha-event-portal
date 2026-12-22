@@ -1,6 +1,6 @@
 # Running a cultural competition in SapthaEvent
 
-For dance, music, singing, drama, fashion show, battle of bands, mime, art, rangoli, literary and every other cultural contest (UPG-275 to UPG-280).
+For dance, music, singing, drama, fashion show, battle of bands, mime, art, rangoli, literary and every other cultural contest (UPG-598 to UPG-603).
 
 ## 1. Create the event (SPOC)
 

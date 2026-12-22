@@ -245,14 +245,14 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 <script src="/static/js/escape.js"></script>
 {% endblock %}
 {% block body %}
-{#- Home page refresh (UPG-281): live and today's matches from each event's
+{#- Home page refresh (UPG-604): live and today's matches from each event's
     tournament (services_sports), and upcoming counts per category, all from
     the events the route already loaded. Nothing here is invented. -#}
 {%- set live_matches = [] -%}
 {%- set today_matches = [] -%}
 {%- set cat_counts = {'Technical': 0, 'Cultural': 0, 'Sports': 0, 'Management': 0} -%}
 {%- set live_event_ids = [] -%}
-{#- UPG-282: an act on stage right now (services_cultural.now_next) counts as live too. -#}
+{#- UPG-605: an act on stage right now (services_cultural.now_next) counts as live too. -#}
 {%- set on_stage = [] -%}
 {%- for ev in events -%}
   {%- set st = ev.get('stage') -%}
@@ -415,7 +415,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 
 
 {% if live_matches or today_matches or on_stage %}
-<!-- ═══ LIVE SCORES (UPG-281): matches being scored courtside right now, then today's fixtures ═══ -->
+<!-- ═══ LIVE SCORES (UPG-604): matches being scored courtside right now, then today's fixtures ═══ -->
 <section class="live-strip" id="live-now" aria-labelledby="live-now-h" data-live="{{ 'true' if live_matches or on_stage else 'false' }}">
   <div class="container-xl px-3">
     <div class="live-strip__head">
@@ -470,7 +470,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 </section>
 {% endif %}
 
-<!-- ═══ BROWSE BY CATEGORY (UPG-281): upcoming counts from the events above ═══ -->
+<!-- ═══ BROWSE BY CATEGORY (UPG-604): upcoming counts from the events above ═══ -->
 <section class="cat-section" id="categories" aria-labelledby="cat-h">
   <div class="container-xl px-3">
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
@@ -496,7 +496,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
       </button>
       {% endfor %}
     </div>
-    {#- UPG-282: the tech events page (routes_tech.listing); UPG-283: the cultural and sports pages (routes_categories). -#}
+    {#- UPG-605: the tech events page (routes_tech.listing); UPG-606: the cultural and sports pages (routes_categories). -#}
     <p class="cat-more mb-0">
       <a class="cat-more__link" href="/tech"><i class="fas fa-laptop-code me-1" aria-hidden="true"></i>All tech events, with their live scoreboards<i class="fas fa-arrow-right ms-1" aria-hidden="true"></i></a>
       <a class="cat-more__link ms-3" href="/cultural"><i class="fas fa-masks-theater me-1" aria-hidden="true"></i>All cultural events<i class="fas fa-arrow-right ms-1" aria-hidden="true"></i></a>
@@ -646,7 +646,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
               {% endif %}
               <span><i class="fas fa-users"></i>{{ 'Team' if event.get('is_team_event') else 'Individual' }}</span>
             </div>
-            {#- UPG-282: each public page this event has (tournament, stage line-up, athletics, chess, tech boards). -#}
+            {#- UPG-605: each public page this event has (tournament, stage line-up, athletics, chess, tech boards). -#}
             {%- set pub = [] -%}
             {%- if event.get('tournament') is mapping and event.tournament.get('matches') -%}{%- set _ = pub.append(('/tournament/fixtures/' ~ event.id, 'fa-trophy', 'Fixtures, scores and table')) -%}{%- endif -%}
             {%- if event.get('stage') is mapping and event.stage.get('acts') -%}{%- set _ = pub.append(('/cultural/lineup/' ~ event.id, 'fa-list-ol', 'Running order')) -%}{%- endif -%}
@@ -723,7 +723,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
   </div>
 </section>
 
-<!-- ═══ JOIN IN THREE STEPS (UPG-281): what the portal really does, no timings or figures ═══ -->
+<!-- ═══ JOIN IN THREE STEPS (UPG-604): what the portal really does, no timings or figures ═══ -->
 <section class="join-strip" id="join" aria-labelledby="join-h">
   <div class="container-xl px-3">
     <h2 class="visually-hidden" id="join-h">From finding an event to walking in</h2>

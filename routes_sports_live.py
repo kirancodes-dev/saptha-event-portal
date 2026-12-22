@@ -1,7 +1,7 @@
 """
 routes_sports_live.py — live scoring from the ground for every sport that
-isn't scored in sets (UPG-296), and cricket's results and ball-by-ball scorer
-(UPG-297).
+isn't scored in sets (UPG-613), and cricket's results and ball-by-ball scorer
+(UPG-614).
 
 /tournament/<event>/match/<match>/live is the scorer for the SPOC and the
 event's assigned coordinators (whoever may manage its registrations): big

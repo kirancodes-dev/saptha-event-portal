@@ -1,4 +1,4 @@
-// The challenge board (UPG-291): countdowns to the board opening or closing,
+// The challenge board (UPG-608): countdowns to the board opening or closing,
 // from each element's data-countdown (an ISO time). The page reloads when one
 // runs out so the submit boxes appear or go.
 (function () {

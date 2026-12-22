@@ -1,11 +1,11 @@
 """
 services_tech_quizmaster.py — stage scoring for quiz finals, robotics runs or
-any on-stage round (UPG-292).
+any on-stage round (UPG-609).
 
 A quizmaster (the SPOC or an assigned coordinator) picks the finalist teams
 from the event's active registrations, then taps points per team per question
 from a phone or laptop, with undo. A public projector board shows the live
-totals; at the end the totals can become the event's scores (UPG-295).
+totals; at the end the totals can become the event's scores (UPG-612).
 
 Everything lives in event['tech']['quizmaster']:
 
@@ -316,7 +316,7 @@ def board(event: dict) -> dict:
 
 
 def push(db, event_id: str, event: dict, by: str = '') -> int:
-    """Store each finalist's total as its 'tech-stage-score' (UPG-295)."""
+    """Store each finalist's total as its 'tech-stage-score' (UPG-612)."""
     s = state(event)
     if not s['teams'] or s['status'] == 'setup':
         raise StageError("Choose the finalist teams first.")

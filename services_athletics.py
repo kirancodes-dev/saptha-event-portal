@@ -1,6 +1,6 @@
 """
 services_athletics.py — an athletics meet: track and field events with heats,
-finals, marks and medals (UPG-298).
+finals, marks and medals (UPG-615).
 
 The meet is kept on its event as `athletics`:
 

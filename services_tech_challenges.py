@@ -1,5 +1,5 @@
 """
-services_tech_challenges.py — the challenge board (UPG-291).
+services_tech_challenges.py — the challenge board (UPG-608).
 
 A CTF's flags, or a coding contest's expected answers, with a live scoreboard.
 

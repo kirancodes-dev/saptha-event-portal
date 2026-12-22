@@ -1,5 +1,5 @@
 """
-routes_sports.py — running a sports tournament (UPG-13, UPG-266 to UPG-270)
+routes_sports.py — running a sports tournament (UPG-13, UPG-589 to UPG-593)
 
 /tournament/<event_id> is the staff page: the SPOC (whoever may edit the event)
 generates the fixtures from the confirmed teams, for the event's sport, as a
@@ -172,7 +172,7 @@ def scorer(event_id, match_id):
     except services_sports.TournamentError:
         abort(404)
     rules = services_sports.rules_of(t)
-    if rules['kind'] != 'sets':        # every other sport has its own live scorer (UPG-296, UPG-297)
+    if rules['kind'] != 'sets':        # every other sport has its own live scorer (UPG-613, UPG-614)
         return redirect(f'/tournament/{event_id}/match/{match_id}/live')
     sets = m.get('sets') or []
     state = services_sport_rules.live_state(rules, sets)
@@ -292,7 +292,7 @@ def roster(event_id, team_id):
 
 @sports_bp.route('/fixtures/<event_id>')
 def fixtures(event_id):
-    """Public fixtures, live scores, results and tables — no login required (UPG-13, UPG-269)."""
+    """Public fixtures, live scores, results and tables — no login required (UPG-13, UPG-592)."""
     import services_sports
     event = _event(event_id)
     t = event.get('tournament') or {}

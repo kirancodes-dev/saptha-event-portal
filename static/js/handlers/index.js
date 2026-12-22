@@ -164,7 +164,7 @@ Object.assign(window.SE_H = window.SE_H || {}, {
   "index:54": function (event) { with (document) { with (this.form || {}) { with (this) {
     this.parentElement.style.display='none'
   } } } },
-  // UPG-281: the category section's "See all events" shows every event
+  // UPG-604: the category section's "See all events" shows every event
   "index:60": function (event) {
     var all = document.querySelector('.ftab');
     if (all) setCategoryFilter('all', all);

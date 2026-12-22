@@ -256,7 +256,7 @@ def _portal_context(event, reg_id, reg):
     now = h._now()
     released = h.released_problems(event, now)
     upcoming = h.next_release(event, now)
-    from services_event_types import get_type   # a paper presentation, ideathon... uses this page too (UPG-293)
+    from services_event_types import get_type   # a paper presentation, ideathon... uses this page too (UPG-610)
     kind = get_type(str(event.get('event_type') or ''))
     return {
         'kind_name': 'Hackathon' if kind['key'] in ('hackathon', 'custom') else kind['name'],

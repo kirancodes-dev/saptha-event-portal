@@ -1,6 +1,6 @@
 """
 services_sports.py — sports tournaments: fixtures, results, standings (UPG-13,
-UPG-266 to UPG-270).
+UPG-589 to UPG-593).
 
 A tournament is kept on its event as `tournament`:
 
@@ -535,7 +535,7 @@ def standings(tournament: dict, group: str = None) -> list:
         return sorted(rows.values(), key=lambda r: (-r['points'], -r['won'],
                                                     -rules_mod.ratio(r['sets_won'], r['sets_lost']),
                                                     -rules_mod.ratio(r['for'], r['against']), r['name']))
-    if rules_mod.is_cricket(rules):     # UPG-297: points, wins, then net run rate
+    if rules_mod.is_cricket(rules):     # UPG-614: points, wins, then net run rate
         import services_sport_cricket
         return services_sport_cricket.add_nrr(tournament, list(rows.values()), group)
     return sorted(rows.values(), key=lambda r: (-r['points'], -(r['for'] - r['against']), -r['for'], r['name']))

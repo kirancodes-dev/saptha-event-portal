@@ -140,7 +140,7 @@
     drawSuggest();
   }
 
-  // UPG-274: picking a sport sets the team size to that sport's usual list
+  // UPG-597: picking a sport sets the team size to that sport's usual list
   // (volleyball 6 to 14); the SPOC can still change it
   form.addEventListener('change', function (e) {
     var t = e.target;
@@ -253,7 +253,7 @@
   };
   document.getElementById('crit-add').addEventListener('click', function () { crit.push({ name: '', max_score: 10, description: '' }); drawCrit(); critRows.lastChild.querySelector('input').focus(); });
   document.getElementById('crit-defaults').addEventListener('click', function () {
-    // UPG-272: the kind of event's own criteria (a cultural competition's by
+    // UPG-595: the kind of event's own criteria (a cultural competition's by
     // its discipline), then its group's
     var s = spec(), set = null;
     var disc = $('[name="detail_' + selectedType() + '__discipline"]');

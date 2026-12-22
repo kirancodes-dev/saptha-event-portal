@@ -1,5 +1,5 @@
 """
-tests/test_tech_test.py — UPG-290: the online test with auto-marking.
+tests/test_tech_test.py — UPG-607: the online test with auto-marking.
 
 Bulk paste, marking (negative marks, floor at 0), publishing rules, who may
 take the test (lead or member, one attempt per team), the window and each

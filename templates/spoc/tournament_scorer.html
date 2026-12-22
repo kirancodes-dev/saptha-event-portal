@@ -1,5 +1,5 @@
 {% extends "base_classic.html" %}
-{#- The courtside scorer for a sets match (UPG-267): one tap per rally point, works on a phone, no script. -#}
+{#- The courtside scorer for a sets match (UPG-590): one tap per rally point, works on a phone, no script. -#}
 {% block title %}Score {{ m.label or m.id }} — {{ event.title }}{% endblock %}
 {% block page_title %}{{ rules.name }} · {{ m.label or ('Round ' ~ m.round) }}{% endblock %}
 {% block page_sub %}{{ event.title }} · Match {{ m.id|upper }}{% if m.venue %} · {{ m.venue }}{% endif %} · best of {{ rules.best_of }}{% endblock %}

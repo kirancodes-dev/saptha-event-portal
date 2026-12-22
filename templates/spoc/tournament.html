@@ -2,7 +2,7 @@
 {% from "includes/_tournament_macros.html" import standings, team, when %}
 
 {% block title %}Tournament — {{ event.title }}{% endblock %}
-{#- On the app layout and portal design system (UPG-63); sports, sets, live scoring, groups, courts and rosters (UPG-266 to UPG-270). -#}
+{#- On the app layout and portal design system (UPG-63); sports, sets, live scoring, groups, courts and rosters (UPG-589 to UPG-593). -#}
 {% block page_title %}Sports tournament{% endblock %}
 
 {% block page_sub %}{{ event.title }} · {{ rules.name }} · Format: <strong>{{ formats.get(t.format, 'Not generated') if t else 'Not generated' }}</strong> · Confirmed teams: <strong>{{ teams|length }}</strong>{% if champion %} · <span class="se-badge se-badge--gold"><i class="fas fa-trophy" aria-hidden="true"></i> Champion: {{ names.get(champion, champion) }}</span>{% endif %}{% endblock %}

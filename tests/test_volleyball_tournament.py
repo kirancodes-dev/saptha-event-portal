@@ -1,5 +1,5 @@
 """
-tests/test_volleyball_tournament.py — UPG-266..UPG-270: sport rules (volleyball
+tests/test_volleyball_tournament.py — UPG-589..UPG-593: sport rules (volleyball
 sets to 25, decider to 15, win by 2), set-by-set results and courtside live
 scoring, FIVB tables with set and point ratios, groups then a cross-over
 knockout with a third-place match, team lists with captain and libero checks,

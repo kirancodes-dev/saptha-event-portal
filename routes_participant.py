@@ -169,10 +169,10 @@ def dashboard():
         r['is_lead'] = reg_id in led_ids
         r['hackathon_page'] = (services_hackathon.is_hackathon(evt) and r['is_lead']
                                and not services_hackathon.submissions_off(evt))   # UPG-582
-        import services_tech   # online test, challenges, submission page (UPG-294)
+        import services_tech   # online test, challenges, submission page (UPG-611)
         r['tech_links'] = [link for link in services_tech.participant_links(dict(evt, id=r.get('event_id')), r['is_lead'])
                            if not (r['hackathon_page'] and link['href'].startswith('/hackathon/'))]
-        import services_cultural   # what a cultural act performs, and its place in the order (UPG-279)
+        import services_cultural   # what a cultural act performs, and its place in the order (UPG-602)
         r['stage_entry'] = services_cultural.is_cultural(evt)
         # A member's own attendance where the gate recorded it, else the team's
         mine = None if r['is_lead'] else next((m for m in r.get('members') or [] if _mine(m, me)), None)

@@ -1,6 +1,6 @@
 """
 routes_tech.py — the tech-events page and each tech event's tools page
-(UPG-294, UPG-295).
+(UPG-611, UPG-612).
 
 - /tech: every listed technical event (hackathons, coding contests, quizzes,
   paper presentations, CTFs ...), soonest first, with links to live boards.
@@ -94,7 +94,7 @@ def tools(event_id):
 @tech_bp.route('/tech/<event_id>/tools/import', methods=['POST'])
 @login_required
 def import_scores(event_id):
-    """Scores from a contest platform become the event's scores (UPG-295)."""
+    """Scores from a contest platform become the event's scores (UPG-612)."""
     event = _event(event_id)
     if not _staff(event):
         abort(403)

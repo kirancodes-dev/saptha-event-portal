@@ -1,5 +1,5 @@
 """
-routes_tech_test.py — the online test with auto-marking (UPG-290).
+routes_tech_test.py — the online test with auto-marking (UPG-607).
 
 Staff (whoever may edit the event or manage its registrations):
   GET  /tech/<event_id>/test/manage              settings, questions, results

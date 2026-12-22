@@ -1,5 +1,5 @@
 """
-services_sport_rules.py — how each sport is scored (UPG-266, UPG-268).
+services_sport_rules.py — how each sport is scored (UPG-589, UPG-591).
 
 A tournament (services_sports) keeps the sport it was generated for and that
 sport's rules, so a result is checked the way the sport is played:
@@ -45,7 +45,7 @@ PROFILES: Dict[str, Dict[str, Any]] = {
     'table_tennis': dict(name='Table tennis', kind='sets', best_of=5, set_points=11, decider_points=11,
                          win_by=2, cap=None, points_system='wins', roster=(1, 2), on_court=1, liberos=0,
                          unit='points'),
-    # UPG-271
+    # UPG-594
     'beach_volleyball': dict(name='Beach volleyball', kind='sets', best_of=3, set_points=21, decider_points=15,
                          win_by=2, cap=None, points_system='wins', roster=(2, 3), on_court=2, liberos=0,
                          unit='points'),
@@ -63,7 +63,7 @@ PROFILES: Dict[str, Dict[str, Any]] = {
     'kabaddi':      dict(name='Kabaddi', kind='points', draws=True, roster=(7, 12), on_court=7, unit='points'),
     'kho_kho':      dict(name='Kho-Kho', kind='points', draws=False, roster=(9, 15), on_court=9, unit='points'),
     'cricket':      dict(name='Cricket', kind='points', draws=True, roster=(11, 15), on_court=11, unit='runs',
-                         scoring='cricket', overs=10, wickets=10),   # UPG-297: innings, margins, NRR
+                         scoring='cricket', overs=10, wickets=10),   # UPG-614: innings, margins, NRR
     'chess':        dict(name='Chess', kind='points', draws=True, roster=(1, 5), on_court=1, unit='points'),
     'carrom':       dict(name='Carrom', kind='points', draws=False, roster=(1, 2), on_court=1, unit='points'),
     'tennis':       dict(name='Tennis', kind='points', draws=False, roster=(1, 2), on_court=1, unit='games'),
@@ -80,7 +80,7 @@ PROFILES: Dict[str, Dict[str, Any]] = {
 _ALIASES = {'table tennis': 'table_tennis', 'kho-kho': 'kho_kho', 'kho kho': 'kho_kho', 'tt': 'table_tennis',
             'e-sports': 'esports', 'soccer': 'football', 'beach volley': 'beach_volleyball'}
 
-# UPG-296: what one tap adds on the live scorer of a goals or points sport
+# UPG-613: what one tap adds on the live scorer of a goals or points sport
 INCREMENTS = {'basketball': (1, 2, 3), 'kabaddi': (1, 2, 3), 'handball': (1,), 'netball': (1,),
               'kho_kho': (1, 2), 'ball_badminton': (1,), 'tennis': (1,), 'esports': (1,), 'carrom': (1, 2, 3)}
 
@@ -142,7 +142,7 @@ def rules_for(sport: str, overrides: Optional[Dict[str, Any]] = None) -> Dict[st
                      points_system=system)
     elif 'draws' in o:
         rules['draws'] = o['draws'] in (True, 'yes', 'on', '1', 1)
-    if rules.get('scoring') == 'cricket':          # UPG-297: overs a side, wickets that end an innings
+    if rules.get('scoring') == 'cricket':          # UPG-614: overs a side, wickets that end an innings
         overs = _int(o.get('overs'), rules['overs'])
         wickets = _int(o.get('wickets'), rules['wickets'])
         if not overs or not 1 <= overs <= 50:

@@ -1,5 +1,5 @@
 """
-tests/test_cultural_stage.py — UPG-275..UPG-279: cultural competitions on the day.
+tests/test_cultural_stage.py — UPG-598..UPG-602: cultural competitions on the day.
 The running order (a reproducible draw of lots, registration order, by hand)
 with slots; backstage control (on stage, done, no-show, back to waiting) with
 the time on stage and a penalty that comes off the act's score on every

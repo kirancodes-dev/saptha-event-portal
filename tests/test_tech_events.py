@@ -1,5 +1,5 @@
 """
-tests/test_tech_events.py — UPG-293 to UPG-295: which tools each kind of tech
+tests/test_tech_events.py — UPG-610 to UPG-612: which tools each kind of tech
 event gets, the tech-events page, each event's tools page, links on the SPOC
 and participant dashboards, the submission page for a paper presentation, and
 contest-platform scores becoming the event's scores.

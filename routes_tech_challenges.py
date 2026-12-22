@@ -1,5 +1,5 @@
 """
-routes_tech_challenges.py — the challenge board (UPG-291).
+routes_tech_challenges.py — the challenge board (UPG-608).
 
 Staff (whoever may edit the event or manage its registrations):
   GET  /tech/<event_id>/challenges/manage            settings, challenges, solves, scoreboard

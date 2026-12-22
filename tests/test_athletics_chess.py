@@ -1,6 +1,6 @@
 """
-tests/test_athletics_chess.py — UPG-298 (an athletics meet: heats, lanes,
-Q and q qualifiers, finals, marks, medals and a medal table) and UPG-299 (a
+tests/test_athletics_chess.py — UPG-615 (an athletics meet: heats, lanes,
+Q and q qualifiers, finals, marks, medals and a medal table) and UPG-616 (a
 Swiss-system chess tournament: pairings without rematches, byes, results and
 Buchholz tie-breaks).
 """
@@ -18,7 +18,7 @@ def _people(n, teams=('CSE', 'ECE', 'MECH')):
                             for i in range(n)])
 
 
-# ── UPG-298: athletics ─────────────────────────────────────────────────────
+# ── UPG-615: athletics ─────────────────────────────────────────────────────
 
 def test_events_from_the_wizard_box_and_track_or_field_by_name():
     names = ath.parse_disciplines('100 m, Long jump\n4x100 m relay, long jump, Shot put')
@@ -110,7 +110,7 @@ def test_a_heat_set_up_that_cant_fit_the_final_is_refused():
         ath.settings(meet, 'd1', 8, 6, 4)
 
 
-# ── UPG-299: chess ─────────────────────────────────────────────────────────
+# ── UPG-616: chess ─────────────────────────────────────────────────────────
 
 def _players(n):
     return [{'id': f'p{i}', 'name': f'Player {i + 1}', 'team': ''} for i in range(n)]

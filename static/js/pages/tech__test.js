@@ -1,4 +1,4 @@
-// The online test (UPG-290). Staff page: a confirm before removing a question,
+// The online test (UPG-607). Staff page: a confirm before removing a question,
 // using the marks or sending teams through. Test page: the countdown that
 // submits the form at the deadline, and autosave of each answer as it changes.
 (function () {

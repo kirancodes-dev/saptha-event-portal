@@ -1,6 +1,6 @@
 """
-routes_categories.py — the cultural and sports events pages (UPG-283), beside
-the tech events page (/tech, UPG-294).
+routes_categories.py — the cultural and sports events pages (UPG-606), beside
+the tech events page (/tech, UPG-611).
 
 - /cultural: every listed cultural event, soonest first, with its running
   order once the stage has acts.

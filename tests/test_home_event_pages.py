@@ -1,5 +1,5 @@
 """
-tests/test_home_event_pages.py — UPG-282: the home page links each event's own
+tests/test_home_event_pages.py — UPG-605: the home page links each event's own
 public page (stage running order, athletics results, chess standings, tech
 scoreboards), links the tech events page, and shows an act that is on stage
 right now in the live strip, beside any live match.

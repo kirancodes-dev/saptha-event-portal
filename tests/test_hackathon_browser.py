@@ -61,7 +61,7 @@ def test_the_hackathon_pages_work_and_fit_a_phone_and_a_desktop(p2, shots):  # n
             values = page.eval_on_selector_all('#roleSelect option', 'els => els.map(e => e.value)')
             assert values == ['', 'SuperAdmin', 'ClubSPOC', 'EventCoordinator', 'Judge', 'Student', 'Volunteer']
             _check(page, d, 'hk-1-login', problems)
-            # Five roles and Volunteer, nothing to reveal (UPG-204, UPG-300)
+            # Five roles and Volunteer, nothing to reveal (UPG-204, UPG-617)
             assert page.locator('#otherRolesBtn, #otherRoles, #roleSelect optgroup').count() == 0
             page.select_option('#roleSelect', 'Judge')
             assert page.eval_on_selector('#roleSelect', 'el => el.value') == 'Judge'

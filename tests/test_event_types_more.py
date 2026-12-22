@@ -1,5 +1,5 @@
 """
-tests/test_event_types_more.py — UPG-271..UPG-273: more sports with their own
+tests/test_event_types_more.py — UPG-594..UPG-596: more sports with their own
 scoring rules, suggested judging criteria for each judged kind of event (and
 each cultural discipline), and more technical, fun and sports event types.
 The new types are also created end to end by tests/test_event_creation.py,

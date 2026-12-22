@@ -1,6 +1,6 @@
 """
 routes_tech_stage.py — stage scoring for quiz finals and other on-stage
-rounds (UPG-292).
+rounds (UPG-609).
 
 /tech/<event_id>/stage is the quizmaster's page (the SPOC or an assigned
 coordinator): choose the finalists, then tap points per team per question,

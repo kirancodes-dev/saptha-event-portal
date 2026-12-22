@@ -158,7 +158,7 @@ def kinds(event: dict) -> dict:
     from services_event_types import TYPES, get_type
     spec = get_type(str(event.get('event_type') or ''))
     unknown = spec is TYPES['custom']
-    tech = services_tech.tools(event)   # UPG-294: tech tools, and the submission portal for every type that takes one
+    tech = services_tech.tools(event)   # UPG-611: tech tools, and the submission portal for every type that takes one
     chosen = event.get('features')
     if isinstance(chosen, list):   # UPG-531: the SPOC picked the tools; the type was only a preset
         on = set(chosen)
@@ -176,7 +176,7 @@ def kinds(event: dict) -> dict:
         'rounds': unknown or bool(spec.get('competitive')) or spec.get('group') in ('competition', 'cultural'),
         'sports': spec.get('group') == 'sports' or event.get('category') == 'Sports' or bool(event.get('tournament')),
         'placement': bool(spec.get('placement')) or bool(event.get('is_placement')),
-        # The stage manager (UPG-275): a cultural competition, or any event with a running order
+        # The stage manager (UPG-598): a cultural competition, or any event with a running order
         'cultural': spec is TYPES['cultural_competition'] or bool(event.get('stage')),
     }
 

@@ -1,4 +1,4 @@
-"""tests/test_category_pages.py — UPG-283: /cultural and /sports list their
+"""tests/test_category_pages.py — UPG-606: /cultural and /sports list their
 category's events, soonest first, with each event's public pages; the home page
 links them."""
 import datetime

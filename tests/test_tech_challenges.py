@@ -1,5 +1,5 @@
 """
-tests/test_tech_challenges.py — UPG-291: the challenge board (CTF flags and
+tests/test_tech_challenges.py — UPG-608: the challenge board (CTF flags and
 coding-contest answers) with a live scoreboard.
 """
 import csv

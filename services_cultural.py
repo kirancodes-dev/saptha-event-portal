@@ -1,5 +1,5 @@
 """
-services_cultural.py — running a cultural competition on the day (UPG-275 to UPG-279).
+services_cultural.py — running a cultural competition on the day (UPG-598 to UPG-602).
 
 Dance, music, drama, fashion show, battle of bands and every other discipline
 of `cultural_competition` share one stage flow. It is kept on the event as

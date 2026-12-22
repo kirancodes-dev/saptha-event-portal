@@ -170,7 +170,7 @@ def _ist(day, clock):
 def test_the_login_page_offers_the_five_roles_and_volunteer(real_app):
     # UPG-197 hid the older staff roles behind "Other staff role"; the owner
     # then asked for the five only (UPG-204, 2026-11-06). Volunteer came back
-    # (UPG-300) because volunteers couldn't sign in without it; there's still
+    # (UPG-617) because volunteers couldn't sign in without it; there's still
     # no other option, group or button
     flask_app, db = real_app
     page = flask_app.test_client().get('/login').get_data(as_text=True)

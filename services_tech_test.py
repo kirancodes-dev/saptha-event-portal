@@ -1,5 +1,5 @@
 """
-services_tech_test.py — the online test with auto-marking (UPG-290).
+services_tech_test.py — the online test with auto-marking (UPG-607).
 
 For quiz prelims, coding-contest MCQ rounds and workshop assessments. The
 staff set the test up in the event's `tech.test` part:

@@ -1,6 +1,6 @@
 """
 services_chess.py — a Swiss-system chess tournament for individual players
-(UPG-299), the way most college chess events run: every player plays every
+(UPG-616), the way most college chess events run: every player plays every
 round, never the same opponent twice, and meets players on the same score.
 
 Kept on its event as `chess`:

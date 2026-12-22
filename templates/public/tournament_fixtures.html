@@ -2,7 +2,7 @@
 {#- Public fixtures and standings (UPG-63): app layout; it had no stylesheet before. -#}
 {% set app_active = 'events' %}
 {% block robots %}index, follow{% endblock %}
-{#- While a match is live the page reloads itself every 20 seconds (UPG-269): no script, so the CSP is untouched. -#}
+{#- While a match is live the page reloads itself every 20 seconds (UPG-592): no script, so the CSP is untouched. -#}
 {% block extra_css %}{% if live %}<meta http-equiv="refresh" content="20">{% endif %}{% endblock %}
 {% block title %}Fixtures &amp; standings — {{ event.title }}{% endblock %}
 {% block breadcrumbs %}

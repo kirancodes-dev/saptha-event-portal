@@ -1,6 +1,6 @@
 """
-tests/test_sports_live_cricket.py — UPG-296 (live scoring for goals and
-points sports) and UPG-297 (cricket: innings, results the cricket way, a
+tests/test_sports_live_cricket.py — UPG-613 (live scoring for goals and
+points sports) and UPG-614 (cricket: innings, results the cricket way, a
 ball-by-ball scorer, super overs and net run rate).
 """
 import datetime
@@ -22,7 +22,7 @@ def _m(t, mid):
     return sp._find(t['matches'], mid)
 
 
-# ── UPG-296: live scoring for goals and points sports ──────────────────────
+# ── UPG-613: live scoring for goals and points sports ──────────────────────
 
 def test_a_football_goal_is_plus_one_and_undo_takes_back_the_last_tap():
     t = sp.generate(_teams(2), 'league', sport='football')
@@ -83,7 +83,7 @@ def test_a_league_football_draw_is_shared_in_the_table():
     assert [r['points'] for r in rows] == [1, 1] and all(r['drawn'] == 1 for r in rows)
 
 
-# ── UPG-297: cricket ───────────────────────────────────────────────────────
+# ── UPG-614: cricket ───────────────────────────────────────────────────────
 
 CR = rules_mod.rules_for('cricket')
 

@@ -1088,8 +1088,7 @@ def manage_org_units():
             d['id'] = e.id
             all_events.append(d)
 
-        return render_template(
-            'admin/org_units.html',
+        return render_template('admin/org_units.html', roles=ASSIGNABLE_ROLES,
             units=units,
             role_assignments=role_assignments,
             pending_events=pending_events,
@@ -1141,9 +1140,10 @@ def create_org_unit():
     return redirect('/admin/org_units')
 
 
-# Roles an assignment may give: the login roles and the scoped ones they map to
-SCOPED_ASSIGN_ROLES = frozenset(['SuperAdmin', 'Admin', 'UniversityAdmin', 'ClubSPOC', 'UnitAdmin', 'EventOrganizer',
-                              'EventCoordinator', 'Coordinator', 'Judge', 'Volunteer', 'Student', 'Participant'])
+# Older names of the five roles an admin can give (ASSIGNABLE_ROLES, UPG-618):
+# the same role with the same permissions, stored under the name in use now
+OLD_ROLE_NAMES = {'Admin': 'SuperAdmin', 'UniversityAdmin': 'SuperAdmin', 'SPOC': 'ClubSPOC', 'UnitAdmin': 'ClubSPOC',
+                  'Coordinator': 'EventCoordinator', 'Participant': 'Student'}
 
 
 @admin_bp.route('/roles/assign', methods=['POST'])
@@ -1159,7 +1159,8 @@ def assign_role():
         if not user_id or not role:
             flash("User email and role are required.", "warning")
             return redirect('/admin/org_units')
-        if role not in SCOPED_ASSIGN_ROLES:   # QA Q-39: any text was taken as a role
+        role = OLD_ROLE_NAMES.get(role, role)
+        if role not in dict(ASSIGNABLE_ROLES):   # QA Q-39: any text was taken as a role
             flash(f"'{role}' isn't a role here. Pick one from the list.", "warning")
             return redirect('/admin/org_units')
 
@@ -1536,9 +1537,10 @@ def delete_room(room_id):
 # system itself. Access was never the gap (role_required and can() let a
 # Super Admin through everywhere); these pages make it usable.
 # =========================================================
+# The five roles the portal needs (UPG-618). An account with an older role keeps
+# it until an admin changes it; volunteers are added to an event by its SPOC.
 ASSIGNABLE_ROLES = [('Student', 'Student / participant'), ('EventCoordinator', 'Event coordinator'),
-                    ('ClubSPOC', 'Club SPOC'), ('Judge', 'Judge'), ('IQACCoordinator', 'IQAC coordinator'),
-                    ('DepartmentAdmin', 'Department admin'), ('SuperAdmin', 'Super Admin')]
+                    ('ClubSPOC', 'Club SPOC'), ('Judge', 'Judge'), ('SuperAdmin', 'Super Admin')]
 SPOC_CATEGORIES = ('Technical', 'Cultural', 'Sports', 'Management', 'All')
 EVENT_STATUSES = ('draft', 'pending_approval', 'published', 'registration_open', 'registration_closed',
                   'in_progress', 'evaluation', 'active', 'completed', 'certified', 'cancelled', 'archived')

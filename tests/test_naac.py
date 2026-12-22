@@ -75,19 +75,23 @@ def world(real_app, monkeypatch):
 
 
 def _appoint(d, key, role, department=''):
-    """The Super Admin adds the account; the person sets their password; they log in."""
+    """An account given the role before UPG-618 (an admin can no longer give it) logs in."""
     address = f"{_unique(key)}@test.edu"
-    resp = d['admin'].post('/admin/users/add', data={'name': key.title(), 'email': address, 'role': role,
-                                                    'department': department})
-    assert resp.status_code == 302, resp.data[:200]
-    d['db'].collection('users').document(address).update({'password': generate_password_hash(PASSWORD)})
+    d['db'].collection('users').document(address).set({
+        'name': key.title(), 'email': address, 'role': role, 'department': department,
+        'password': generate_password_hash(PASSWORD), 'needs_password_reset': False})
     return _login(d['app'], address, role)
 
 
 # ── Criterion 1 ─────────────────────────────────────────────────────────────
 
-def test_the_super_admin_assigns_the_two_roles_and_they_land_on_naac(world):
+def test_the_two_older_roles_still_land_on_naac_and_are_no_longer_given(world):
     d = world
+    # The owner kept five roles (UPG-618, 2026-12-22): the admin can't give these two any more
+    for role in ('IQACCoordinator', 'DepartmentAdmin'):
+        refused = f"{_unique('no')}@test.edu"
+        d['admin'].post('/admin/users/add', data={'name': 'No', 'email': refused, 'role': role, 'department': CSE})
+        assert not d['db'].collection('users').document(refused).get().exists
     for role in ('IQACCoordinator', 'DepartmentAdmin'):
         client = _appoint(d, role.lower(), role, department=CSE)
         resp = client.get('/', follow_redirects=False)

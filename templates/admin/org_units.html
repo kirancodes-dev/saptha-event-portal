@@ -237,13 +237,7 @@
                         <div class="mb-3">
                             <label class="form-label small fw-bold">Role</label>
                             <select aria-label="Role" name="role" class="form-select fw-bold" required>
-                                <option value="UniversityAdmin">UniversityAdmin</option>
-                                <option value="UnitAdmin">UnitAdmin (Dept/Club Head)</option>
-                                <option value="EventOrganizer">EventOrganizer</option>
-                                <option value="EventCoordinator">EventCoordinator</option>
-                                <option value="Judge">Judge</option>
-                                <option value="Volunteer">Volunteer</option>
-                                <option value="Participant">Participant</option>
+                                {% for value, label in roles|reverse %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
                             </select>
                         </div>
                         <div class="mb-3">

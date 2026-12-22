@@ -641,7 +641,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-615 | Athletics meets: events, heats with lanes, Q and q to the final, marks, medals and a medal table | DONE | Kinnu (owner), 2026-12-14: "full colllage event management" … "one for tech and one for cultural and one for sports". An athletics event could only be set up as a bracket. |
 | UPG-616 | Chess: a Swiss tournament with pairings, byes, results and Buchholz tie-breaks | DONE | Kinnu (owner), 2026-12-14: "full colllage event management" … "one for tech and one for cultural and one for sports". Chess could only be a knockout or a round robin, which does not fit 30 players in one day. |
 | UPG-617 | Volunteer is back on the login menu | DONE | Volunteers had no role to pick, so every sign-in failed the role check. |
-| UPG-618 | Keep only the roles the portal needs | TODO | Admin, SPOC, event coordinator, judge, student; the rest go or fold in. |
+| UPG-618 | Keep only the roles the portal needs | IN PROGRESS | Admin, SPOC, event coordinator, judge, student; the rest go or fold in. |
 | UPG-619 | Pages show their shape while they load, and stay fast | TODO | Loading skeletons on the heavy pages; time limits as tests. |
 | UPG-620 | Small flaws on the tournament's public screens | TODO | An empty strip, "LIVE" before the start, raw dates, a cut table on a phone. |
 | UPG-621 | The "Install" window opens by itself over the page | DONE | It opens by itself only for visitors and students, on pages people browse. |
@@ -2171,8 +2171,10 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 ### One flow per kind of event, and a custom one (owner, 2026-12-22)
 
 #### UPG-618 — Keep only the roles the portal needs
-- **Status:** TODO
-- **Last verified:** 2026-12-22, on the merge of `be308b9` into `77a82cf` [C]
+- **Status:** IN PROGRESS (criterion 1 built 2026-12-22 on `1c228ea`)
+- **Last verified:** 2026-12-22, on `1c228ea` [C]
+- **Built so far:** the add-user form, the account page and "Assign Scoped Role" offer the same five roles (`routes_admin.py` `ASSIGNABLE_ROLES`, `OLD_ROLE_NAMES`) and refuse any other; an older name of a kept role (`UnitAdmin`) is stored under its name now. Accounts holding IQAC, department admin or volunteer sign in and keep exactly what they had. Tests: `tests/test_five_roles.py`. **Test changed:** `tests/test_naac.py` gave the two reporting roles through the admin's form; it now checks the form refuses them, and that accounts already holding them still land on the reports.
+- **Left:** the page that lists who can do what; sign-in for an account stored as `EventOrganizer`; a test that a volunteer a SPOC adds signs in and scans; a full run.
 - **Problem:** Owner, 2026-12-22: "analyse all the roles, only the keep the required", with a list: super admin, SPOC, judge, event coordinator, student. The code knows more (`utils.py` `ROLE_ALIASES`, `services_permission.py` `ROLE_PERMISSIONS`, `routes_admin.py` `ASSIGNABLE_ROLES`): IQAC coordinator, department admin, tenant admin, volunteer, finance and others, some with no page of their own, so whoever assigns a role has to guess what it does.
 - **What to build:** the admin can give only the five roles; an account that holds a dropped role keeps working under the nearest kept one; the pages only a dropped role could open move to the admin. Volunteers scan as before (they are people a SPOC adds to an event, not a role to assign). One page lists who can do what.
 - **Effort:** M · **Depends on:** none · **Risk:** high (permissions).

@@ -371,7 +371,7 @@
         <div class="stat-icon si-blue"><i class="fas fa-calendar-alt"></i></div>
         <div class="stat-val">{{ events|length }}</div>
         <div class="stat-label">Total Events</div>
-        <div class="stat-sub">{{ events|selectattr('status','in',['published','registration_open','registration_closed','in_progress','evaluation','active'])|list|length }} live</div>
+        <div class="stat-sub">{{ events|selectattr('status','in',live_statuses)|list|length }} live</div>
       </div>
       <div class="stat-card">
         <div class="stat-icon si-green"><i class="fas fa-users"></i></div>
@@ -502,7 +502,7 @@
               <td style="font-size:12.5px;">{{ event.staff|default([])|length }}</td>
               <td>
                 <div class="d-flex gap-1 flex-wrap">
-                  {% if event.status == 'active' %}
+                  {% if event_live(event) %}{#- UPG-626 -#}
                   <button class="action-btn" title="Edit Event" data-bs-toggle="modal" data-bs-target="#editEventModal{{ event.id }}"><i class="fas fa-edit"></i></button>
                   <button class="action-btn green" title="Appoint Staff" data-bs-toggle="modal" data-bs-target="#assignStaffModal{{ event.id }}"><i class="fas fa-user-plus"></i></button>
                   <button class="action-btn" title="Allocate Rooms" style="color:#0891b2;border-color:#bae6fd;" data-bs-toggle="modal" data-bs-target="#allocateModal{{ event.id }}"><i class="fas fa-network-wired"></i></button>

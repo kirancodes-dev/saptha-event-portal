@@ -1054,7 +1054,10 @@ def _late_checkin(event_id, event, reg_id, reg, override=False):
 @login_required
 @role_required('ClubSPOC')
 def end_event(event_id):
-    _event_or_abort(event_id, 'edit_event')  # BLK-17
+    ended = _event_or_abort(event_id, 'edit_event')  # BLK-17
+    if str((ended or {}).get('status') or '').lower() in ('draft', 'pending_approval', 'cancelled'):
+        flash("This event hasn't run, so it can't be ended.", "warning")   # UPG-626
+        return redirect(f'/spoc/dashboard#event-{event_id}')
     try:
         template_id = request.form.get('template_id', 1)
         try:
@@ -2317,12 +2320,18 @@ def toggle_status(event_id):
     if data.get('spoc_id') != session.get('user_id'):
         flash("Not authorised.", "danger")
         return redirect('/spoc/dashboard')
-    current    = data.get('status', 'active')
-    new_status = 'completed' if current == 'active' else 'active'
+    from services_workflow import finish_move
+    move = finish_move(data)   # UPG-626: never a way round approval
+    if not move or request.form.get('move', move) != move:
+        flash("This event is already finished." if move == 'reopen' else "This event is already open." if move
+              else "Only an event that is running can be finished, and only a finished one opened again. "
+                   "Use Review to publish it.", "warning")
+        return redirect(f'/spoc/dashboard#event-{event_id}')
+    new_status = 'completed' if move == 'finish' else 'active'
     db.collection('events').document(event_id).update({'status': new_status})
     log_action(db, "STATUS_TOGGLED",
                f"SPOC {session.get('user_id')} set event {event_id} → {new_status}")
-    flash(f"Event marked as {'Completed' if new_status == 'completed' else 'Active'}.", "success")
+    flash("The event is marked as finished." if move == 'finish' else "The event is open again.", "success")
     return redirect(f'/spoc/dashboard#event-{event_id}')
 
 

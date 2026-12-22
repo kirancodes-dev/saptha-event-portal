@@ -1813,7 +1813,7 @@ h1, h2, h3, h4, h5, h6 {
                     <a href="/spoc/scan/{{ event.id }}" class="action-btn btn-green justify-content-start">
                       <i class="fas fa-qrcode"></i> Check people in (QR scanner)
                     </a>
-                    {% if event.status == 'active' %}
+                    {% if event_live(event) %}
                     <form method="POST" action="/checkin/toggle/{{ event.id }}" style="display:contents;">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                       <button type="submit" class="action-btn {{ 'btn-teal-on' if event.get('allow_self_checkin') else 'btn-outline' }} justify-content-start">
@@ -2005,15 +2005,19 @@ h1, h2, h3, h4, h5, h6 {
                   <i class="fas fa-copy"></i> Make a copy
                 </button>
               </form>
+              {% set move = finish_move(event) %}{#- only what the event's stage allows (UPG-626) -#}
+              {% if move %}
               <form method="POST" action="/spoc/toggle_status/{{ event.id }}" style="display:contents;">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="action-btn {{ 'btn-amber' if event.status == 'active' else 'btn-outline' }}"
+                <input type="hidden" name="move" value="{{ move }}">
+                <button type="submit" class="action-btn {{ 'btn-amber' if move == 'finish' else 'btn-outline' }}"
                         data-h-click="spoc/dashboard:32"
-                        data-msg="{{ 'Mark' if event.status == 'active' else 'Open' }} '{{ event.title | e }}' {{ 'as finished' if event.status == 'active' else 'again' }}?">
-                  <i class="fas fa-{{ 'flag-checkered' if event.status == 'active' else 'redo' }}"></i>
-                  {{ 'Mark as finished' if event.status == 'active' else 'Open it again' }}
+                        data-msg="{{ 'Mark' if move == 'finish' else 'Open' }} '{{ event.title | e }}' {{ 'as finished' if move == 'finish' else 'again' }}?">
+                  <i class="fas fa-{{ 'flag-checkered' if move == 'finish' else 'redo' }}" aria-hidden="true"></i>
+                  {{ 'Mark as finished' if move == 'finish' else 'Open it again' }}
                 </button>
               </form>
+              {% endif %}
               {#- UPG-586: its set-up, for the next event of this kind -#}
               <details class="save-template" data-save-template>
                 <summary class="action-btn btn-outline"><i class="fas fa-bookmark" aria-hidden="true"></i> Save as template</summary>
@@ -2035,7 +2039,7 @@ h1, h2, h3, h4, h5, h6 {
               <p class="small text-muted mb-3">Delete removes the event and every registration for good. To stop an event but keep its records, use Cancel event in the ⋮ at the top of the event, when it shows.</p>
               
               <div class="d-flex flex-wrap gap-3 align-items-center">
-                {% if event.status == 'active' %}
+                {% if finish_move(event) == 'finish' %}
                 <button class="action-btn btn-red" data-h-click="spoc/dashboard:33" data-h-a10="{{ event.id }}" data-h-a11="{{ event.title | e }}">
                   <i class="fas fa-flag-checkered"></i> End the event and send certificates…
                 </button>

@@ -96,22 +96,19 @@ function showTourStep() {
     }
   }
   
-  // Handle tab switching for specific steps
-  if (step.element === '.tab-btn[data-tab="logistics"]') {
-    const tabEl = document.querySelector(`#detail-panel-${activeEventId} .tab-btn[data-tab="logistics"]`);
-    if (tabEl) switchTab('logistics', tabEl);
-  } else if (step.element === '.tab-btn[data-tab="certs"]') {
-    const tabEl = document.querySelector(`#detail-panel-${activeEventId} .tab-btn[data-tab="certs"]`);
-    if (tabEl) switchTab('certs', tabEl);
-  }
-  
-  const el = document.querySelector(step.element);
+  // An event's step is looked for inside the open event: every other event's
+  // panel is on the page too, hidden (UPG-627).
+  const scope = step.requiresEvent ? document.getElementById('detail-panel-' + activeEventId) : document;
+  const el = scope && scope.querySelector(step.element);
   if (!el || el.offsetParent === null) {
     currentTourStep++;
     showTourStep();
     return;
   }
   
+  // A tab opens only when its own step is shown
+  if (step.requiresEvent && el.dataset.tab) switchTab(el.dataset.tab, el);
+
   document.querySelectorAll('.tour-highlight').forEach(x => x.classList.remove('tour-highlight'));
   el.classList.add('tour-highlight');
   
@@ -164,6 +161,7 @@ function prevTourStep() {
 
 document.addEventListener('DOMContentLoaded', () => {
   if (!localStorage.getItem('spoc-dashboard-tour-completed')) {
-    setTimeout(startTour, 1500);
+    // Never over an event someone has opened to work on (UPG-627)
+    setTimeout(() => { if (!activeEventId) startTour(); }, 1500);
   }
 });

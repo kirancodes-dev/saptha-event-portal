@@ -330,6 +330,9 @@ def _organiser_status(event):
 
 
 app.jinja_env.globals.update(organiser_status=_organiser_status)
+app.jinja_env.globals.update(event_live=__import__('services_workflow').is_live,            # UPG-626
+                             finish_move=__import__('services_workflow').finish_move,
+                             live_statuses=__import__('services_workflow').LIVE_STATUSES)
 app.jinja_env.globals.update(tool_off=__import__('services_event_tools').unticked,          # UPG-583
                              has_prizes=__import__('services_event_tools').has_prizes,
                              public_pages=__import__('services_event_tools').public_pages)
@@ -1761,10 +1764,12 @@ def sitemap_xml():
     base = app.config.get('BASE_URL', 'https://saptha-event-portal.xyz')
     urls = [base + '/', base + '/calendar', base + '/login', base + '/register']
     try:
+        from services_event_types import LISTED_STATUSES, is_listed
         for doc in db.collection('events').where(
-            filter=FieldFilter('status', '==', 'active')
+            filter=FieldFilter('status', 'in', list(LISTED_STATUSES))
         ).stream():
-            urls.append(f"{base}/event/{doc.id}")
+            if is_listed(doc.to_dict() or {}, viewer_clubs=()):   # what anyone may see (UPG-626)
+                urls.append(f"{base}/event/{doc.id}")
     except Exception:
         pass
     items = ''.join(f'<url><loc>{u}</loc></url>' for u in urls)

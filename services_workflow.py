@@ -66,6 +66,30 @@ EVENT_DAY_STATUSES = ('published', 'registration_open', 'registration_closed', '
 REGISTRATION_OPEN_STATUSES = ('registration_open', 'active')
 
 
+# Published and not over: the event's tools are on. `active` is only the oldest
+# of these; an event published through the workflow never has it (UPG-626).
+LIVE_STATUSES = EVENT_DAY_STATUSES + ('evaluation',)
+
+
+def _status(event: Optional[Dict[str, Any]]) -> str:
+    return str((event or {}).get('status') or '').strip().lower()
+
+
+def is_live(event: Optional[Dict[str, Any]]) -> bool:
+    """True from publishing until the event is finished or cancelled."""
+    return _status(event) in LIVE_STATUSES
+
+
+def finish_move(event: Optional[Dict[str, Any]]) -> str:
+    """'finish' for an event that is running, 'reopen' for one marked finished
+    (by mistake), '' for the rest: a draft or an event waiting for approval goes
+    live only through approval, never through this (UPG-626)."""
+    status = _status(event)
+    if status in LIVE_STATUSES and status != 'published':
+        return 'finish'
+    return 'reopen' if status in ('completed', 'certified', 'inactive') else ''
+
+
 def is_event_day_status(event: Optional[Dict[str, Any]]) -> bool:
     """True when the event's status lets it run on its day."""
     return str((event or {}).get('status') or '').lower() in EVENT_DAY_STATUSES

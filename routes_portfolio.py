@@ -10,6 +10,8 @@ try:
 except ImportError:
     FieldFilter = None
 
+import services_registration_state as registration_state
+import services_workflow
 from models import db
 from utils import venue_label  # never an invented place (UPG-111)
 
@@ -59,16 +61,19 @@ def public_portfolio(usn):
         d['event_cat']    = evt.get('category', 'General')
         d['event_venue']  = venue_label(evt)   # UPG-111
         d['event_status'] = evt.get('status', 'active')
+        d['event_end']    = str(evt.get('end_date') or evt.get('date') or '')[:10]
         regs.append(d)
 
     # Sort: most recent first by event_date
     regs.sort(key=lambda x: x.get('event_date', ''), reverse=True)
 
+    today = registration_state.today().isoformat()
     # Buckets
     attended   = [r for r in regs if r.get('attendance') == 'Present']
     winners    = [r for r in regs if r.get('final_rank') in (1, 2, 3, '1', '2', '3')]
     upcoming   = [r for r in regs
-                  if r.get('event_status') == 'active'
+                  if services_workflow.is_live({'status': r.get('event_status')})
+                  and str(r.get('event_end') or '9999') >= today
                   and r.get('status') == 'Confirmed']
     total      = len(regs)
 

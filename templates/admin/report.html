@@ -143,7 +143,7 @@
       <div class="sum-card accent">
         <div class="sum-val">{{ events|length }}</div>
         <div class="sum-label">Total Events</div>
-        <div class="sum-sub">{{ events|selectattr('status','equalto','active')|list|length }} active &nbsp;·&nbsp; {{ events|selectattr('status','equalto','completed')|list|length }} completed</div>
+        <div class="sum-sub">{{ events|selectattr('status','in',live_statuses)|list|length }} active &nbsp;·&nbsp; {{ events|selectattr('status','equalto','completed')|list|length }} completed</div>
       </div>
       <div class="sum-card accent-gold">
         <div class="sum-val">{{ total_regs }}</div>
@@ -217,7 +217,7 @@
           </td>
           <td><span class="pill" style="background:#eff6ff;color:#1d4ed8;">{{ event.category | default('') }}</span></td>
           <td style="font-size:10.5px;">{{ event.date | default('TBA') }}</td>
-          <td><span class="pill {{ 'pill-active' if event.status == 'active' else 'pill-done' }}">{{ event.status | capitalize }}</span></td>
+          <td><span class="pill {{ 'pill-active' if event_live(event) else 'pill-done' }}">{{ event.status | replace('_', ' ') | capitalize }}</span></td>
           <td class="text-right fw-bold">{{ rc }}</td>
           <td class="text-right">
             {% if fee %}<span class="pill pill-paid">₹{{ fee }}</span>

@@ -43,8 +43,9 @@ def daily_rollup(self):
         regs   = list(db.collection('registrations').stream())
         users  = list(db.collection('users').stream())
 
+        from services_workflow import is_live
         total_events        = len(events)
-        active_events       = sum(1 for e in events if (e.to_dict() or {}).get('status') == 'active')
+        active_events       = sum(1 for e in events if is_live(e.to_dict()))   # UPG-626
         total_regs          = len(regs)
         confirmed_regs      = 0
         paid_regs           = 0

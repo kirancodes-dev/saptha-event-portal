@@ -160,7 +160,7 @@
                             <i class="fas fa-stopwatch me-1" aria-hidden="true"></i> Matches &amp; live scoring
                         </a>
                         {% endif %}
-                        {% if event.status == 'active' %}
+                        {% if event_live(event) %}{#- published to event day, not only the old `active` (UPG-626) -#}
 
                             {# Only for those who can edit the event; the builder refuses others (UPG-68) #}
                             {% if event.can_edit_form %}

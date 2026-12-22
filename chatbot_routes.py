@@ -13,7 +13,9 @@ except ImportError:
     FieldFilter = None
 from models import db
 from extensions import limiter
+import services_registration_state as registration_state
 import services_rooms
+from services_event_types import LISTED_STATUSES, is_listed
 
 logger     = logging.getLogger(__name__)
 chatbot_bp = Blueprint('chatbot', __name__, url_prefix='/chatbot')
@@ -68,15 +70,17 @@ def ask():
         # Build live event context from Firestore
         events_ref = (
             db.collection('events')
-              .where(filter=FieldFilter('status', '==', 'active'))
+              .where(filter=FieldFilter('status', 'in', list(LISTED_STATUSES)))
               .stream()
         )
-        context    = f"Today's date: {current_date}\n\nActive events open for registration:\n"
+        context    = f"Today's date: {current_date}\n\nEvents coming up:\n"
         has_events = False
 
         for e in events_ref:
-            evt        = e.to_dict()
-            event_date = evt.get('date', '')
+            evt        = e.to_dict() or {}
+            if not is_listed(evt, viewer_clubs=()):   # only what anyone may see (UPG-626)
+                continue
+            event_date = str(evt.get('end_date') or evt.get('date') or '')[:10]
             if event_date < current_date:
                 continue
             has_events = True
@@ -100,7 +104,7 @@ def ask():
 
             context += (
                 f"\n• {evt.get('title')} (ID: {e.id})\n"
-                f"  Date: {event_date} | Venue: {evt.get('venue')} | Fee: ₹{evt.get('entry_fee', 0)}\n"
+                f"  Date: {evt.get('date')} | {registration_state.organiser_status(evt)['label']} | Venue: {evt.get('venue')} | Fee: ₹{evt.get('entry_fee', 0)}\n"
                 f"  Details: {evt.get('overview', 'No details provided.')}\n"
                 f"  Judges: {judges_str}\n"
                 f"  Rooms: {rooms_str}\n"

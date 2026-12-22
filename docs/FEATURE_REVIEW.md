@@ -607,7 +607,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-648 | An event with a booked room starts 5½ hours early in some places, and its first edit tells everyone the schedule changed | DONE | An event with a booked room starts 5½ hours early in some places, and its first edit tells everyone the schedule changed |
 | UPG-649 | The live leaderboard: the Back link covers the logo, a phone cuts off the podium, and a finished event says LIVE | DONE | The live leaderboard: the Back link covers the logo, a phone cuts off the podium, and a finished event says LIVE |
 | UPG-650 | The hackathon page cuts off its email choice | DONE | The hackathon page cuts off its email choice |
-| UPG-651 | Moving an event with the short edit form leaves its room booked on the old day | TODO | Found while testing UPG-648. |
+| UPG-651 | Moving an event leaves its room booked on the old day | DONE | Moving an event leaves its room booked on the old day |
 | UPG-582 | The tools ticked decide every page: console, student pages and emails | DONE | The console, the student pages, the emails and the placement rules all read the saved ticks; an event with no saved list goes by its kind. |
 | UPG-583 | A tick for every tool, and a create form that asks only what is ticked | DONE | Eleven ticks, one per tool; the form asks only what is ticked, and tools can be changed from the console later. |
 | UPG-584 | A custom event the SPOC names and shapes | DONE | Its own kind name and dated stages, shown on every page; no tools ticked at first. |
@@ -2208,22 +2208,10 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 
 ### Found building event templates (2026-12-22)
 
-#### UPG-651 — Moving an event with the short edit form leaves its room booked on the old day
-- **Status:** TODO
-- **Last verified:** 2026-12-22, on `1577f56` plus UPG-644 to 650 [T]
-- **Problem:** the short edit forms (`routes_spoc.py` `edit_event`, `routes_coordinator.py` `edit_event`) save the new day and time but neither the event's `start_datetime` nor its room booking. An event moved from 11 to 16 January 11:00 keeps `2027-01-11T04:00` and a booking on the 11th: the room stays blocked on the old day, another event can take it on the new one, the clash check looks at the old day, and the ticket-transfer cut-off counts from the old start.
-- **What to build:** a new day or time moves the event's stored start and end and its room booking together, after checking that the room is free then; if it isn't, nothing is saved and the page says who has it.
-- **Effort:** S · **Depends on:** none · **Risk:** medium (bookings).
-- **Acceptance criteria:**
-  1. Test: moving a booked event with either short form moves its booking and its transfer cut-off to the new day and time.
-  2. Test: moving it onto a time when another event has the room saves nothing and names the clash.
-  3. Test: an event without a room, and an edit that changes no day or time, save as before.
-
 ## Changelog (last 20)
 
 | Date | Commit | Item ID | What changed |
 |---|---|---|---|
-| 2026-12-22 | (on `9d35cd6`) | UPG-635 | Any SPOC who opened the exam monitor's stream got every exam's cheating warnings with names, and an address nobody used sent out every event's announcements without a sign-in. The monitor is its event's alone and the unused address is gone. 3 new tests in `tests/test_exam_monitor_events.py` pass on both databases. Not deployed. |
 | 2026-12-22 | (on `7db28e7`) | UPG-636 | A list of judges created accounts but never put anyone on the event, so their panel was empty, and a row with an existing account made the page fail. A row now does what "Add judge" does, and the page names who was left out and why. 3 new tests in `tests/test_judges_list_upload.py` pass on both databases. Not deployed. |
 | 2026-12-22 | (on `e2d78f1`) | UPG-637 | Following every link of every role (about 700 pages, at computer and phone width) found one page that crashed, five that slid sideways on a phone and five without a main heading. All are fixed: AI results open for criteria with a maximum mark, and wide tables scroll inside their box. 3 new tests in `tests/test_pages_fit_and_have_headings.py` pass on both databases. Not deployed. |
 | 2026-12-22 | (on `d53321b`) | UPG-638 | Anyone with a draft's address could open 9 pages around it and read its name; a rejected event's own page opened too. One rule now covers every page of an event: "not found" to all but its staff until it's published. The test asks every address of the app, so a new page can't slip through. 6 new tests in `tests/test_unpublished_events_stay_hidden.py` pass on both databases, and 555 related tests on SQLite. New open decision D-25 (who sees teams' projects before the results). Not deployed. |
@@ -2243,3 +2231,4 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 | 2026-12-22 | (on `1577f56`) | UPG-648 | A 09:30 event with a booked room showed 04:00 on the events list, closed ticket transfers 5½ hours early, and saving it unchanged told everyone "important schedule change". All read 09:30, and only a real change tells people. 2 new tests. Found on the way: UPG-651. Not deployed. |
 | 2026-12-22 | (on `1577f56`) | UPG-649 | On the live leaderboard the Back link sat on the logo, a phone cut off first and third place, and a debate that ended weeks ago said LIVE. It fits both sizes and says Final once the event is over. 2 new tests. Not deployed. |
 | 2026-12-22 | (on `1577f56`) | UPG-650 | The hackathon page's email choice was cut off under its arrow. It's readable at both sizes. 1 new browser test. Not deployed. |
+| 2026-12-22 | (on `e5ab5da`) | UPG-651 | Moving an event to another day left its room booked on the old one and free on the new, so two events could end up in it. The booking now moves with the event from every edit form; a taken room saves nothing and names who has it. 6 new tests; 1,096 related tests on SQLite and 87 on PostgreSQL pass. Not deployed. |

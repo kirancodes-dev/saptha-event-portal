@@ -15,10 +15,13 @@ Features:
 
 import hashlib
 import json
+import logging
 import uuid
 import urllib.parse
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
 try:
     from zoneinfo import ZoneInfo
 except ImportError:
@@ -245,6 +248,106 @@ def create_or_update_venue_booking(
             pass
 
     return booking_data
+
+
+# ── Moving an event moves its room (UPG-651) ─────────────────────────────────
+
+def _live_bookings(db, event_id) -> list:
+    """The event's own bookings that still hold a room: (id, booking) pairs."""
+    rows = db.collection("venue_bookings").where("event_id", "==", str(event_id)).stream()
+    return [(b.id, d) for b, d in ((b, b.to_dict() or {}) for b in rows)
+            if not (d.get("session_id") or d.get("sessionId"))
+            and (d.get("status") or "confirmed").strip().lower() != "cancelled"]
+
+
+def moved_times(event: Dict[str, Any], updates: Dict[str, Any]) -> Dict[str, Any]:
+    """The stored start and end that go with a new day or time, for an edit form
+    that asks only for those two; the event keeps its length. {} when neither
+    changed, or when the day isn't a date."""
+    from services_registration_state import india_time
+    day = str(updates.get("date") or event.get("date") or "")[:10]
+    clock = str(updates.get("time") or event.get("time") or "")[:5]
+    if (day, clock) == (str(event.get("date") or "")[:10], str(event.get("time") or "")[:5]):
+        return {}
+    old_start = india_time(event.get("start_datetime"))[:16]
+    try:
+        start = datetime.fromisoformat(f"{day}T{clock or old_start[11:16] or '00:00'}")
+    except ValueError:
+        return {}
+    try:
+        before = datetime.fromisoformat(old_start)
+        length = datetime.fromisoformat(india_time(event.get("end_datetime"))[:16]) - before
+    except ValueError:
+        before, length = None, timedelta(0)
+    out = {"start_datetime": start.isoformat(), "end_datetime": (start + max(length, timedelta(0))).isoformat()}
+    last = str(event.get("end_date") or "")[:10]
+    if last and before and "end_date" not in updates:
+        try:
+            out["end_date"] = (datetime.fromisoformat(last) + (start.date() - before.date())).date().isoformat()
+        except ValueError:
+            pass
+    return out
+
+
+def _room_of(event: Dict[str, Any]) -> str:
+    return str((event["room_id"] if "room_id" in event else event.get("roomId")) or "")
+
+
+def clash_after(db, event_id: str, event: Dict[str, Any], updates: Dict[str, Any]) -> str:
+    """Why the event can't move to where `updates` puts it, or '' when its room
+    is free then or neither the room nor the time changes."""
+    from services_registration_state import india_time
+    new = {**event, **updates}
+    room, start = _room_of(new), new.get("start_datetime") or new.get("date")
+    same = all(india_time(new.get(k))[:16] == india_time(event.get(k))[:16] for k in ("start_datetime", "end_datetime"))
+    if not room or not start or (same and room == _room_of(event)):
+        return ""
+    clash, info = check_room_conflict(db, room_id=room, start_time=start, end_time=new.get("end_datetime") or start,
+                                      exclude_event_id=event_id)
+    return ((info or {}).get("message") or (info or {}).get("reason")
+            or "That room is already booked at that time.") if clash else ""
+
+
+def move_booking(db, event_id: str, event: Dict[str, Any]) -> str:
+    """Make the event's room booking say what the saved `event` says: moved with
+    it, made when a room was added, released when the room was taken away. A
+    tentative booking stays tentative and a confirmed one confirmed. '' when
+    done, else what to tell the person who saved the event."""
+    try:
+        _move_booking(db, event_id, event)
+        return ""
+    except Exception as exc:
+        logger.warning("Room booking of event %s not moved: %s", event_id, exc)
+        return "The event is saved, but its room couldn't be booked for the new time. Choose the room again."
+
+
+def _move_booking(db, event_id: str, event: Dict[str, Any]) -> None:
+    # A booking writes these a second time in another spelling: keep both the same
+    twins = {twin: event.get(name) for name, twin in (("room_id", "roomId"), ("start_datetime", "startDatetime"),
+                                                      ("end_datetime", "endDatetime"))
+             if name in event and event.get(twin) and event.get(twin) != event.get(name)}
+    if twins:
+        db.collection("events").document(str(event_id)).update(twins)
+    room, start = _room_of(event), event.get("start_datetime") or event.get("date")
+    live = _live_bookings(db, event_id)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    if not room or not start:
+        for bid, _ in ([] if room else live):
+            db.collection("venue_bookings").document(bid).update({"status": "cancelled", "updated_at": now_iso})
+        return
+    status = (event.get("status") or "").strip().lower()
+    if not live:
+        if status != "cancelled":
+            create_or_update_venue_booking(
+                db, room_id=room, start_time=start, end_time=event.get("end_datetime") or start, event_id=event_id,
+                status="tentative" if status in ("", "draft", "pending_approval", "rejected") else "confirmed",
+                notes=f"Booking for event '{event.get('title', '')}'")
+        return
+    begins, ends = parse_to_utc(start).isoformat(), parse_to_utc(event.get("end_datetime") or start).isoformat()
+    for bid, _ in live:
+        db.collection("venue_bookings").document(bid).update({
+            "room_id": room, "roomId": room, "start_time": begins, "startTime": begins,
+            "end_time": ends, "endTime": ends, "updated_at": now_iso})
 
 
 # ── Seeding Helper ───────────────────────────────────────────────────────────

@@ -616,8 +616,11 @@ def event_setup(event_id):
     db.collection('events').document(event_id).update(updates)
     if sorted(updates.get('coordinators') or []) != sorted(ev.get('coordinators') or []):   # UPG-630
         services_staff.refresh(db, *services_staff.people(ev), *services_staff.people(updates))
+    from services_venue import move_booking, notify_event_details_changed
+    not_moved = move_booking(db, event_id, {**ev, **updates})   # the room goes with the event (UPG-651)
+    if not_moved:
+        flash(not_moved, "warning")
     try:
-        from services_venue import notify_event_details_changed
         notify_event_details_changed(db, event_id=event_id, previous_data=ev, new_data={**ev, **updates})
     except Exception as exc:
         current_app.logger.warning("Change notice failed for %s: %s", event_id, exc)
@@ -1750,22 +1753,20 @@ def edit_event(event_id):
                 pass
 
     if updates:
-        # If room or time is changing, check for conflicts on confirmed bookings
-        target_room = updates.get('room_id') or event.get('room_id') or event.get('roomId')
-        target_start = updates.get('start_datetime') or updates.get('date') or event.get('start_datetime') or event.get('date')
-        target_end = updates.get('end_datetime') or updates.get('date') or event.get('end_datetime') or target_start
-        if target_room and target_start and target_end:
-            from services_venue import check_room_conflict
-            has_clash, clash_info = check_room_conflict(
-                db, room_id=target_room, start_time=target_start, end_time=target_end, exclude_event_id=event_id
-            )
-            if has_clash and clash_info:
-                flash(clash_info.get('message', 'Cannot update: room booking conflict detected.'), 'danger')
-                return redirect(f'/spoc/dashboard#event-{event_id}')
+        # A new day or time moves the stored start and end and the room with it (UPG-651)
+        from services_venue import clash_after, move_booking, moved_times, notify_event_details_changed
+        updates = {**moved_times(event, updates), **updates}
+        clash = clash_after(db, event_id, event, updates)
+        if clash:
+            flash(clash, 'danger')
+            return redirect(f'/spoc/dashboard#event-{event_id}')
 
         db.collection('events').document(event_id).update(updates)
+        if any(k in updates for k in ('room_id', 'start_datetime')):
+            not_moved = move_booking(db, event_id, {**event, **updates})
+            if not_moved:
+                flash(not_moved, "warning")
         # Automatically trigger change notifications for registered participants
-        from services_venue import notify_event_details_changed
         notify_event_details_changed(db, event_id=event_id, previous_data=event, new_data={**event, **updates})
         flash("Event details updated.", "success")
     return redirect(f'/spoc/dashboard#event-{event_id}')

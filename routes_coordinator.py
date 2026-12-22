@@ -1131,9 +1131,19 @@ def edit_event(event_id):
             'entry_fee':        safe_int(request.form.get('entry_fee', 0)),
             'is_team_event':    request.form.get('is_team') == 'on',
         }
+        # A new day moves the stored start and end and the room with it (UPG-651)
+        from services_venue import clash_after, move_booking, moved_times, notify_event_details_changed
+        updates.update(moved_times(event_data, updates))
+        clash = clash_after(db, event_id, event_data, updates)
+        if clash:
+            flash(clash, "danger")
+            return redirect('/coordinator/dashboard')
         db.collection('events').document(event_id).update(updates)
+        if 'start_datetime' in updates:
+            not_moved = move_booking(db, event_id, {**event_data, **updates})
+            if not_moved:
+                flash(not_moved, "warning")
         # Registrants hear about a new date or venue, once (UPG-31)
-        from services_venue import notify_event_details_changed
         notify_event_details_changed(db, event_id=event_id, previous_data=event_data,
                                      new_data={**event_data, **updates})
         log_action(db, "EVENT_EDITED", f"Event {event_id} by {session.get('user_id')}")

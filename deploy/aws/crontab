@@ -1,0 +1,16 @@
+# The portal's scheduled jobs on its Lightsail server (UPG-764), copied to
+# /etc/cron.d/saptha by `saptha setup` and `saptha update`. The server's clock
+# is UTC: India is 5 hours 30 minutes ahead. The jobs are the ones in
+# docs/DEPLOY.md, "Scheduled jobs"; their answers are in `journalctl -t saptha`.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+MAILTO=""
+0 * * * *     root  saptha cron reminders 2>&1 | logger -t saptha
+15 */6 * * *  root  saptha cron lifecycle 2>&1 | logger -t saptha
+*/15 * * * *  root  saptha cron outbox 2>&1 | logger -t saptha
+# 3:15 am, 10 am and 11 am in India
+45 21 * * *   root  saptha cron cleanup 2>&1 | logger -t saptha
+30 4 * * *    root  saptha cron naac 2>&1 | logger -t saptha
+30 5 * * *    root  saptha cron impact 2>&1 | logger -t saptha
+# 2 am in India: the database, to the storage bucket; 14 days are kept
+30 20 * * *   root  saptha backup 2>&1 | logger -t saptha

@@ -114,8 +114,11 @@ Status: WORKING · PARTLY BUILT (says where it breaks) · NOT CONNECTED (code ex
 | Traffic and database connections | WORKING [T at UPG-319; load-tested on PostgreSQL] | `db_pg.py:50-53`, `gunicorn.conf.py:21-22`, `docs/DEPLOY.md:68` | Per process at most 2 + 3 database connections, a request waits up to 15 s for one; one process × 8 threads per copy; Cloud Run `--concurrency=8 --max-instances=3 --min-instances=1` fits db-f1-micro (22 usable slots), the guide gives the sizes for bigger databases. |
 | Database migrations | WORKING [T at UPG-16, on SQLite and PostgreSQL] | `migrations/versions/0001_baseline.py`, `db_pg.py:186`, `db_adapter.py:1847` | One baseline builds an empty PostgreSQL or SQLite database; production start-up issues no DDL and refuses a database not at head; development still aligns at start-up. `docs/DEPLOY.md` has the step (UPG-16). |
 | File uploads (certificates, exports) | NOT USED by the app; helper fixed [T at UPG-21] | `utils_storage.py` | Nothing live stores files (UPG-06, UPG-03). Since UPG-21 (UPG-17 folded in): `S3_ENDPOINT_URL` for Supabase Storage, private uploads with 15-minute signed links for exports, and no silent local fallback in production. |
-| Background jobs | WORKING [T at UPG-18] | `celery_app.py:33`, `services_outbox.py` | Without a Redis broker, each task runs inline once under a timeout; failures and timeouts go to the `outbox` table, retried by `POST /internal/cron/outbox` with backoff (UPG-18). Scheduled jobs run through the cron endpoint since UPG-07. |
+| Background jobs | WORKING [T at UPG-18] | `celery_app.py:33`, `services_outbox.py` | Without a Redis broker, each task runs inline once under a timeout; failures and timeouts go to the `outbox` table, retried by `POST /internal/cron/outbox` with backoff (UPG-18). Scheduled jobs run through the cron endpoint since UPG-07. With Redis, a worker and scheduler of their own run them all (UPG-766). |
 | Health check | WORKING [T at UPG-20] | `app.py:522-560` | `SELECT 1` (or one document read in Firestore mode); 200 or 503 with no error text (UPG-20). |
+| Running on Amazon (one Lightsail server) | BUILT, NOT YET ON A REAL SERVER [T, R with stand-ins at UPG-764] | `deploy/aws/`, `docs/DEPLOY_AWS.md` | Portal, PostgreSQL and https on one server; files and nightly backups in a private bucket. Google Cloud stays the live site. |
+| Running on the college's own server | BUILT, NOT YET ON A REAL SERVER [T at UPG-767] | `deploy/college/`, `docs/DEPLOY_COLLEGE.md` | Website, PostgreSQL, Redis, one worker and one scheduler. |
+| Public website | LIVE [T, R at UPG-765, UPG-769] | `public-site/` | One page of plain files that leads to the portal: one file to drop on Cloudflare, or Amazon Amplify. |
 | Error monitoring (Sentry) | WORKING [T at UPG-20] | `app.py:102-125`, `utils_logging.py` | On when `SENTRY_DSN` is set, no personal data, release = Cloud Run revision; documented in `.env.example`. Logs are JSON lines with `severity` in production (UPG-20). |
 | Database backups | WORKING [T at UPG-21: backup and restore on PostgreSQL] | `scripts/backup_db.sh`, `scripts/restore_db.sh`, `.github/workflows/backup.yml` | Daily `pg_dump` to a private bucket with 30-day retention; restore into an empty database only; documented drill in `docs/DEPLOY.md` (UPG-21). |
 | Pagination on web lists | WORKING [T at UPG-19] | `utils_pagination.py`, `templates/includes/pagination.html` | 25 a page with search on users, audit log, payments, the admin/SPOC/coordinator dashboards' events, event registrations and form responses; page and filters in the URL; users and the audit log page in SQL (UPG-19). |
@@ -10280,6 +10283,17 @@ the tests. Commit messages before that date on `claude/portal-refresh` still say
   1. ✅ Test: an event at every stage of every kind is on the events page, in the scanner and with its judges, and check-in works. (`tests/test_stages_of_a_kind.py:45`, `tests/test_stages_of_a_kind.py:60`, `tests/test_stages_of_a_kind.py:69`, `tests/test_stages_of_a_kind.py:106`)
   2. ✅ Test: the console, the admin's list and the review page name the stage in the same plain words. (`tests/test_stages_of_a_kind.py:76`, `tests/test_stages_of_a_kind.py:91`)
 
+#### BLK-22 — Two people opening certificates at once can crash the portal
+- **Status:** DONE
+- **Last verified:** 2026-12-23, on `84be0e9` with this round's work on top [T, SQLite and PostgreSQL 17]
+- **Problem:** Found in a full test run that stopped halfway; **the live version (`84be0e9`, v1.27) has it too.** Certificates are drawn from PDFs with PDFium, which can't be used by two threads at once. The portal answers several people at once in one process, so two certificates opened, previewed or issued at the same moment could stop that process, and everyone it was serving got an error.
+- **Who benefits:** everyone, most of all when certificates come out and many open theirs together.
+- **What was built:** one doorway to the PDF reader (`services_pdf_read.py`) that lets one reader in at a time; the certificate pictures, the own-design check and the reader of slide decks all go through it. A PDF takes well under a second, so waiting isn't noticed.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: six people reading PDFs at once don't crash the portal. (`tests/test_pdf_one_at_a_time.py:47`)
+  2. ✅ Test: every PDF is read through the one doorway, and a broken PDF lets the next reader in. (`tests/test_pdf_one_at_a_time.py:53`, `tests/test_pdf_one_at_a_time.py:63`)
+
 #### UPG-166 — Judges declare conflicts of interest
 - **Status:** DONE
 - **Last verified:** 2026-12-23, on `b2bc3d2` with this round's work on top [T, SQLite and PostgreSQL 17]
@@ -10611,3 +10625,77 @@ The owner asked to "make the full portal user friendly" and chose: walk every ro
   1. ✅ Test: each of the six lists has one search box. (`tests/test_one_search_box.py:63`, `tests/test_one_search_box.py:105`, `tests/test_one_search_box.py:130`)
   2. ✅ Test: typing finds a person on another page, the other filters stay as chosen, and emptying the box brings the list back. (`tests/test_one_search_box.py:63`, `tests/test_one_search_box.py:93`)
   3. ✅ Test: on the dashboard typing filters the rows shown and Enter searches every event; the audit log is searched on Enter. (`tests/test_one_search_box.py:105`, `tests/test_one_search_box.py:63`)
+
+#### UPG-764 — The portal can also run on Amazon, on one small server
+- **Status:** DONE (the setup is built and tested here; not yet run on a real Amazon server)
+- **Last verified:** 2026-12-23, on `84be0e9` with this item's work on top [T, SQLite and PostgreSQL 17; R, the server's commands rehearsed on this computer]
+- **Problem:** The owner has a new AWS project (Mumbai, Free plan, USD 100 of credits) and asked to put the portal there. Amplify, which they named, runs Node.js only, and the portal is Python. Nothing in the repository says how to run the portal on Amazon.
+- **Who benefits:** the owner: a second copy to try things on inside the free credits, and a way to move later.
+- **What to build:** one small Lightsail server with the portal, PostgreSQL and an https address; files and nightly backups in a Lightsail bucket; one command on the owner's computer that makes it, one on the server that starts it and looks after it; a plain guide. Nothing is made or charged without a typed yes, and no secret goes into the repository or a command.
+- **What was built:** `deploy/aws/create.sh` (shows the plan, prices and credits; makes the server, bucket, fixed address and open ports; safe to run again), `deploy/aws/saptha` (the server's command: setup, status, update, set, keys, backup, backups, restore, logs and the scheduled jobs), `deploy/aws/docker-compose.yml`, `deploy/aws/Caddyfile`, `deploy/aws/crontab` and `docs/DEPLOY_AWS.md`, linked from `docs/DEPLOY.md`. The app itself is unchanged.
+- **Rehearsed [R]:** the server's commands with the real portal, gunicorn and PostgreSQL 17, with stand-ins for Docker and the bucket: setup from an empty database, Super Admin sign-in with the master key, http sent to https, all six scheduled jobs, a backup, a restore into a new database that kept the old one, and one changed setting. About 370 MB of memory in use.
+- **Not proven yet:** building the image on the server, the containers, Caddy's certificate and the server's own access to the bucket. These need the real server.
+- **Effort:** M · **Depends on:** none · **Risk:** low (nothing the live site uses changed).
+- **Acceptance criteria:**
+  1. ✅ Test: nothing is made before a typed yes, when signed out, or when GitHub doesn't have the setup yet. (`tests/test_aws_setup.py:240`, `tests/test_aws_setup.py:248`)
+  2. ✅ Test: the server is made in the project's Region, only the web ports are open to everyone, its first start tries again when a download is cut, and running it again makes no second one. (`tests/test_aws_setup.py:255`, `tests/test_aws_setup.py:312`, `tests/test_aws_setup.py:275`, `tests/test_aws_setup.py:298`)
+  3. ✅ Test: setup writes settings the portal accepts in production, keeps its secrets when run again, and puts no typed secret on a command line. (`tests/test_aws_setup.py:100`, `tests/test_aws_setup.py:127`, `tests/test_aws_setup.py:120`)
+  4. ✅ Test: the scheduled jobs, the backup, the restore and the update work, and an update saves the database first. (`tests/test_aws_setup.py:164`, `tests/test_aws_setup.py:179`, `tests/test_aws_setup.py:190`, `tests/test_aws_setup.py:204`)
+  5. ✅ Test: the guide names every command, and no secret is in the setup files. (`tests/test_aws_setup.py:321`)
+
+#### UPG-765 — A public website that leads to the portal
+- **Status:** DONE (live on Cloudflare at https://saptha-events.pages.dev since 2026-12-23, by UPG-769)
+- **Last verified:** 2026-12-23, on `84be0e9` with this round's work on top [T, SQLite and PostgreSQL 17; R in a browser at 320, 390 and 768 px]
+- **Problem:** The owner's deployment guide (2026-12-23) asks for a small public website on Amazon Amplify Gen 3's free Basic plan that leads people to the portal. The portal itself can't run there, because Amplify runs Node.js only. There was no such website.
+- **Who benefits:** visitors who don't know the portal yet; the university.
+- **What was built:** `public-site/`: one page and a "page not found" page, made into `public/` by `build.py` from `pages/` and `settings.json` (the portal's address is written only there). No form, script, sign-in or personal details. A preview says that it is one and stays out of search engines. How to publish and go back is in `public-site/README.md`; the finished folder is uploaded, so the GitHub code is never connected (BLK-01).
+- **Not proven yet:** Amazon's side, which isn't used: the site is on Cloudflare.
+- **Effort:** S · **Depends on:** none · **Risk:** low (the portal is unchanged).
+- **Acceptance criteria:**
+  1. ✅ Test: every button opens a real page of the portal, and the portal's address is written in one place. (`tests/test_public_site.py:41`, `tests/test_public_site.py:67`, `tests/test_public_site.py:137`)
+  2. ✅ Test: the page has no form, script, date or fee, and can be read by a screen reader. (`tests/test_public_site.py:58`, `tests/test_public_site.py:75`, `tests/test_public_site.py:128`)
+  3. ✅ Test: only the expected files are published; any other file, or a link to one outside, stops the build and keeps the last good folder. (`tests/test_public_site.py:95`, `tests/test_public_site.py:110`, `tests/test_public_site.py:117`, `tests/test_public_site.py:160`)
+  4. ✅ Test: a preview says so, and the real site refuses an address people can't use. (`tests/test_public_site.py:167`, `tests/test_public_site.py:154`)
+
+#### UPG-766 — A separate background worker fails and misses jobs
+- **Status:** DONE
+- **Last verified:** 2026-12-23, on `84be0e9` with this round's work on top [T, SQLite and PostgreSQL 17; R, the real worker with two processes on PostgreSQL 17, its queue in a folder instead of Redis]
+- **Problem:** Found preparing the college's server; `docker-compose.yml` has it too. The live site has no separate worker and isn't affected. The worker copies itself into several processes, which then shared one database connection and mixed up each other's answers (`run_event_lifecycle failed: … PGRES_TUPLES_OK`). It started without loading the portal. And the scheduler knew nothing of the clean-up, the NAAC reminders, the testimonial requests, or the hourly reminders to people offered a seat.
+- **Who benefits:** whoever runs the portal with Redis and a worker.
+- **What was built:** a copied process forgets the connections it was born with and opens its own (`db_pg.py`); the worker loads the portal first and stops with a clear message when it can't; each task runs inside the portal; four entries were added to the schedule (`celery_app.py`, `tasks/scheduled_tasks.py`, `routes_cron.py`).
+- **Rehearsed [R]:** before, the fault above; after, all 12 jobs succeeded across both processes with no error in the log.
+- **Not proven yet:** with a real Redis.
+- **Effort:** M · **Depends on:** none · **Risk:** medium (`db_pg.py` is used everywhere; the change acts only in a copied process).
+- **Acceptance criteria:**
+  1. ✅ Test: a copied process opens its own database connection. (`tests/test_background_worker.py:48`)
+  2. ✅ Test: the worker loads the portal before it starts, or stops and says why. (`tests/test_background_worker.py:57`, `tests/test_background_worker.py:62`, `tests/test_background_worker.py:73`)
+  3. ✅ Test: every job that the outside scheduler runs is also in the worker's own schedule. (`tests/test_background_worker.py:86`, `tests/test_background_worker.py:100`, `tests/test_background_worker.py:107`)
+
+#### UPG-767 — The portal's files for the college's own server
+- **Status:** DONE (the files are built and checked here; the containers haven't been started, because there is no server and no Docker here)
+- **Last verified:** 2026-12-23, on `84be0e9` with this round's work on top [T, SQLite and PostgreSQL 17]
+- **Problem:** The owner's deployment guide (2026-12-23) puts the portal on a server of the college. `docker-compose.yml` is for a developer: it has passwords written in it, opens the database's and Redis's ports, and turns https off.
+- **Who benefits:** the owner and the college's IT staff.
+- **What was built:** `deploy/college/compose.portal.yml` (website, PostgreSQL 16, Redis 7, one worker, one scheduler), `deploy/college/settings.example`, and the guide `docs/DEPLOY_COLLEGE.md`: a test copy and a real one side by side, the https address, checks, backups, a new version and going back. `docker-compose.yml` is unchanged. Pictures need Amazon S3 or a service like it that allows public files one by one; Cloudflare R2 doesn't, so using it needs a change of its own.
+- **Not proven yet:** building the image and starting the containers, the college's https address, a real Redis, mail and storage from there.
+- **Effort:** M · **Depends on:** UPG-766 · **Risk:** low (nothing the live site uses changed).
+- **Acceptance criteria:**
+  1. ✅ Test: only the website has a port, only on the server itself, and a test copy shares nothing with the real one. (`tests/test_college_setup.py:56`, `tests/test_college_setup.py:67`)
+  2. ✅ Test: website, worker and scheduler run one version, with the developer setup's queues and commands, and there is one scheduler. (`tests/test_college_setup.py:77`, `tests/test_college_setup.py:87`)
+  3. ✅ Test: it doesn't start without a needed secret, no secret is in the files, and the settings file can't turn https or production off. (`tests/test_college_setup.py:109`, `tests/test_college_setup.py:114`, `tests/test_college_setup.py:131`, `tests/test_college_setup.py:142`)
+  4. ✅ Test: the website is healthy only when it says its database is ready, and Redis's password is on no command line. (`tests/test_college_setup.py:183`, `tests/test_college_setup.py:189`, `tests/test_college_setup.py:161`)
+  5. ✅ Test: the guide uses these files and has no command that shows the passwords or deletes the data. (`tests/test_college_setup.py:199`)
+
+#### UPG-769 — The public website as one file to drop on Cloudflare
+- **Status:** DONE (the real site is live at https://saptha-events.pages.dev since 2026-12-23)
+- **Last verified:** 2026-12-23, on `84be0e9` with this round's work on top [T, SQLite and PostgreSQL 17; R, the published site: every file the same as ours, all 13 links open, fits a phone, a missing address answers 404 with our own page, http goes to https]
+- **Problem:** The owner has a Cloudflare account and asked for an easy way to publish (2026-12-23). UPG-765's way needs commands and makes an app and a permission role on Amazon. Cloudflare Pages takes a finished folder or a zip dropped in the browser, free and with no limit on visits to plain pages ([its guide](https://developers.cloudflare.com/pages/get-started/direct-upload/), read that day).
+- **Who benefits:** the owner, who isn't a programmer.
+- **What was built:** `build.py --zip` packs the checked pages as `website-preview.zip`, or with `--production` as `website.zip`; `public-site/README.md` gives the steps in the browser, going back, and a name of its own later. Amplify's steps stay as the other way.
+- **Published:** first the preview, then the real site, each with the owner's yes, by drag and drop in the browser; the steps now name the buttons Cloudflare really shows.
+- **Not proven yet:** going back to an earlier version there. The only earlier version is the preview, which would put the preview words back.
+- **Effort:** S · **Depends on:** UPG-765 · **Risk:** low (the portal is unchanged).
+- **Acceptance criteria:**
+  1. ✅ Test: the one file holds exactly the checked pages, the first page at its top, and the same pages make the same file. (`tests/test_public_site.py:197`)
+  2. ✅ Test: a preview is never packed under the real site's name, and nothing is packed from a refused build or when a link is broken. (`tests/test_public_site.py:216`, `tests/test_public_site.py:223`)
+  3. ✅ Test: the file is never committed. (`tests/test_public_site.py:232`)

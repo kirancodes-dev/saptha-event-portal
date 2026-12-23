@@ -29,6 +29,7 @@ scratch/
 instance/
 .env.*
 !.env.example
+**/*.env
 
 # Credentials and local databases never go into the image (UPG-98)
 serviceAccountKey.json

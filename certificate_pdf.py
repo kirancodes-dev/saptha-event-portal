@@ -491,22 +491,16 @@ def render_design(*, number: str, name: str, data: dict, design: dict, image: by
 
 def to_png(pdf: bytes, scale: float = 2.0) -> bytes:
     """The certificate's first page as a PNG (for previews and LinkedIn)."""
-    import pypdfium2 as pdfium
-    doc = pdfium.PdfDocument(pdf)
-    try:
-        image = doc[0].render(scale=scale).to_pil()
-        buf = io.BytesIO()
-        image.save(buf, format='PNG')
-        return buf.getvalue()
-    finally:
-        doc.close()
+    from services_pdf_read import open_pdf, picture
+    with open_pdf(pdf) as doc:
+        image = picture(doc[0], scale)
+    buf = io.BytesIO()
+    image.save(buf, format='PNG')
+    return buf.getvalue()
 
 
 def text_of(pdf: bytes) -> str:
     """The PDF's text (tests check what a certificate says)."""
-    import pypdfium2 as pdfium
-    doc = pdfium.PdfDocument(pdf)
-    try:
+    from services_pdf_read import open_pdf
+    with open_pdf(pdf) as doc:
         return '\n'.join(doc[i].get_textpage().get_text_range() for i in range(len(doc)))
-    finally:
-        doc.close()

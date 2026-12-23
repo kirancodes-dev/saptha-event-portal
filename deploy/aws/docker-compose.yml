@@ -1,0 +1,66 @@
+# The portal on one Amazon Lightsail server (UPG-764): PostgreSQL, the portal,
+# and Caddy, which makes and renews the https certificate. Started by
+# deploy/aws/saptha, never by hand: it passes the settings file.
+# Only Caddy is reachable from outside; the other two listen on the server itself.
+x-restart: &always
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  db:
+    <<: *always
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: saptha
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run sudo saptha setup first}
+      POSTGRES_DB: saptha
+    ports:
+      - "127.0.0.1:5432:5432"      # for the nightly backup
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U saptha -d saptha"]
+      interval: 5s
+      retries: 20
+
+  web:
+    <<: *always
+    build: ../..
+    image: saptha-portal
+    env_file: ${SAPTHA_HOME:-/opt/saptha}/env
+    ports:
+      - "127.0.0.1:8080:8080"      # for the scheduled jobs
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-H", "X-Forwarded-Proto: https", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+
+  caddy:
+    <<: *always
+    image: caddy:2-alpine
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?run sudo saptha setup first}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

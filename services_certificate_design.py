@@ -104,20 +104,17 @@ def _shape_message(w: int, h: int) -> str:
 
 
 def _from_pdf(data: bytes):
-    import pypdfium2 as pdfium
+    from services_pdf_read import open_pdf, picture
     try:
-        doc = pdfium.PdfDocument(data)
+        with open_pdf(data) as doc:
+            if len(doc) != 1:
+                raise DesignError("Upload a one-page PDF (this one has %d pages)." % len(doc))
+            page = doc[0]
+            return picture(page, LONG_SIDE / max(page.get_size()))
+    except DesignError:
+        raise
     except Exception:
         raise DesignError("That PDF couldn't be opened. Upload a PNG, JPG or a one-page PDF.")
-    try:
-        if len(doc) != 1:
-            raise DesignError("Upload a one-page PDF (this one has %d pages)." % len(doc))
-        page = doc[0]
-        w, h = page.get_size()
-        scale = LONG_SIDE / max(w, h)
-        return page.render(scale=scale).to_pil()
-    finally:
-        doc.close()
 
 
 def process(data: bytes) -> dict:

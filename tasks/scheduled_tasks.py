@@ -9,6 +9,7 @@ calls them through POST /internal/cron/<job> (routes_cron.py, UPG-07).
 Jobs:
   send_24h_reminders   — every hour: email + WhatsApp for tomorrow's events
   run_event_lifecycle  — every 6h: close registration, complete past events
+  run_job              — clean-up, NAAC reminders, testimonials, hourly follow-ups
   log_backup_ping      — daily 01:30 IST: remind ops to verify GCS backup
 """
 
@@ -631,6 +632,20 @@ def run_event_lifecycle(self):
     except Exception as exc:
         logger.exception("run_event_lifecycle failed: %s", exc)
         raise self.retry(exc=exc)
+
+
+@celery.task(
+    queue='default',
+    name='tasks.scheduled_tasks.run_job',
+    time_limit=3600,
+)
+def run_job(job):
+    """A job by its name (routes_cron.BEAT_JOBS), for Celery beat (UPG-766).
+    Each can safely run again, so a failed one waits for its next time."""
+    from routes_cron import BEAT_JOBS
+    result = BEAT_JOBS[job]()
+    logger.info("Scheduled job %s: %s", job, result)
+    return result
 
 
 @celery.task(

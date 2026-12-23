@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""
+build.py — makes the public website's folder, public-site/public/ (UPG-765).
+
+    python3 build.py                 a preview: marked as one, kept out of search engines
+    python3 build.py --production    the real site; refuses a portal address people can't use
+    python3 build.py --links         also opens every portal link and says if one is broken
+    python3 build.py --zip           also packs the folder as one file to drop on Cloudflare (UPG-769)
+
+The portal's address is the one setting, in settings.json. The pages are in
+pages/; the pictures and letters are the portal's own (../static). Nothing else
+can get into the folder: a file outside FILES stops the build.
+"""
+import argparse
+import hashlib
+import html.parser
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+import zipfile
+from urllib.parse import urlsplit
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+STATIC = os.path.join(HERE, '..', 'static')
+ASSETS = {  # name → where it comes from
+    'campus.webp': 'img/campus.webp', 'campus-800.webp': 'img/campus-800.webp',
+    'snpsu-logo-reversed.png': 'img/snpsu-logo-reversed.png', 'apple-touch-icon.png': 'apple-touch-icon.png',
+    'Inter-latin-wght-normal.woff2': 'fonts/Inter-latin-wght-normal.woff2',
+    'PlusJakartaSans-latin-wght-normal.woff2': 'fonts/PlusJakartaSans-latin-wght-normal.woff2',
+}
+PAGES = ('index.html', '404.html')
+FILES = re.compile(r'(index|404)\.html|assets/[\w-]+\.[0-9a-f]{10}\.(css|webp|png|woff2)')
+OTHER_SITES = ('https://snpsu.edu.in',)                  # the only addresses besides the portal's
+NOT_REAL = re.compile(r'(^|[.-])(localhost|local|test|testing|staging|stage|dev|demo|qa|preview|sandbox|example|invalid|'
+                      r'placeholder|portal[_-]?host|your[\w-]*)([.-]|$)', re.I)
+
+
+class Refused(Exception):
+    """What has to change before the folder can be made."""
+
+
+def portal_address(raw: str, production: bool) -> str:
+    """The portal's address without a slash at the end, or Refused."""
+    address = str(raw or '').strip().rstrip('/')
+    parts = urlsplit(address)
+    if parts.scheme not in ('http', 'https') or not parts.hostname or parts.path or parts.query or parts.fragment \
+            or '@' in parts.netloc or re.search(r'[\s"\'<>]', address):
+        raise Refused(f"The portal's address in settings.json must look like https://events.example.edu, not {address!r}.")
+    if production:
+        host = parts.hostname
+        if parts.scheme != 'https' or parts.port or '.' not in host or re.fullmatch(r'[\d.]+|.*:.*', host) \
+                or NOT_REAL.search(host) or '---' in host:       # "name---service" is a Cloud Run test address
+            raise Refused(f"{address} isn't the portal's real address, so the real site can't be built with it.")
+    return address
+
+
+class _Links(html.parser.HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.found, self.tags, self.inline = [], set(), []
+
+    def handle_starttag(self, tag, attrs):
+        self.tags.add(tag)
+        for key, value in attrs:
+            if key in ('href', 'src'):
+                self.found.append(value or '')
+            elif key == 'srcset':
+                self.found += [part.split()[0] for part in (value or '').split(',')]
+            elif key == 'style' or key.startswith('on'):
+                self.inline.append(key)
+
+
+def check(folder: str, portal: str) -> list:
+    """Every file of the finished folder as (path, size, sha256), or Refused."""
+    listed = []
+    for at, folders, names in os.walk(folder):
+        for name in folders + names:
+            path = os.path.join(at, name)
+            short = os.path.relpath(path, folder)
+            if os.path.islink(path):
+                raise Refused(f"{short} is a link to another file.")
+            if name in names:
+                if not FILES.fullmatch(short):
+                    raise Refused(f"{short} doesn't belong on the public website.")
+                with open(path, 'rb') as fh:
+                    data = fh.read()
+                listed.append((short, len(data), hashlib.sha256(data).hexdigest()))
+    have = {short for short, _, _ in listed}
+    for page in PAGES:
+        with open(os.path.join(folder, page), encoding='utf-8') as fh:
+            text = fh.read()
+        if '[[' in text:
+            raise Refused(f"{page} still has an empty place in it.")
+        reader = _Links()
+        reader.feed(text)
+        extra = reader.tags & {'script', 'form', 'input', 'iframe', 'button', 'textarea', 'select', 'object', 'embed'}
+        if extra or reader.inline:
+            raise Refused(f"{page} has {', '.join(sorted(extra) + reader.inline)}: this site is only for reading.")
+        for link in reader.found:
+            inside = link == '/' or (link.startswith('#') and f'id="{link[1:]}"' in text) or link.lstrip('/') in have
+            if not (inside or link.startswith((portal + '/', 'tel:', 'mailto:')) or link in OTHER_SITES):
+                raise Refused(f"{page} links to {link}, which isn't the portal, the university or a file here.")
+    return sorted(listed)
+
+
+def build(portal: str, production: bool = False, out: str = '') -> list:
+    """Makes the folder and returns its files. A refused build leaves the last good folder as it was."""
+    out = out or os.path.join(HERE, 'public')
+    portal = portal_address(portal, production)
+    desk = tempfile.mkdtemp(prefix='.building-', dir=os.path.dirname(out))      # only we can open this one
+    work = os.path.join(desk, 'public')
+    try:
+        os.makedirs(os.path.join(work, 'assets'))
+        address = {}
+
+        def keep(name, data):            # the name changes with the content, so nobody sees an old copy
+            stem, end = name.rsplit('.', 1)
+            address[name] = f"/assets/{stem}.{hashlib.sha256(data).hexdigest()[:10]}.{end}"
+            with open(work + address[name], 'wb') as fh:
+                fh.write(data)
+
+        def fill(text):
+            text = re.sub(r'\[\[file:([\w.-]+)\]\]', lambda m: address[m.group(1)], text)
+            text = text.replace('[[preview-meta]]', '' if production else '<meta name="robots" content="noindex">')
+            text = text.replace('[[preview-note]]', '' if production else
+                                '<p class="trial">This is a preview of the page, not the final website.</p>')
+            return text.replace('[[portal]]', portal)
+
+        def page(name):
+            with open(os.path.join(HERE, 'pages', name), encoding='utf-8') as fh:
+                return fill(fh.read())
+
+        for name, source in ASSETS.items():
+            with open(os.path.join(STATIC, source), 'rb') as fh:
+                keep(name, fh.read())
+        keep('site.css', page('site.css').encode())
+        for name in PAGES:
+            with open(os.path.join(work, name), 'w', encoding='utf-8') as fh:
+                fh.write(page(name))
+        files = check(work, portal)
+        if os.path.isdir(out):
+            shutil.rmtree(out)
+        os.rename(work, out)
+        return files
+    finally:
+        shutil.rmtree(desk, ignore_errors=True)
+
+
+def pack(folder: str, files: list, target: str) -> str:
+    """The checked files as one zip, the first page at its top. The same pages always make the same zip."""
+    with zipfile.ZipFile(target + '.part', 'w', zipfile.ZIP_DEFLATED) as box:
+        for short, _, digest in files:
+            with open(os.path.join(folder, short), 'rb') as fh:
+                data = fh.read()
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise Refused(f"{short} changed while the zip was being made.")
+            box.writestr(zipfile.ZipInfo(short), data, zipfile.ZIP_DEFLATED)       # always the same date inside
+    os.replace(target + '.part', target)
+    return target
+
+
+def broken_links(folder: str, portal: str) -> list:
+    """The portal links that don't open, each with the reason."""
+    links, bad = set(), []
+    for page in PAGES:
+        reader = _Links()
+        with open(os.path.join(folder, page), encoding='utf-8') as fh:
+            reader.feed(fh.read())
+        links |= {link for link in reader.found if link.startswith(portal + '/')}
+    for link in sorted(links):
+        try:
+            with urllib.request.urlopen(link, timeout=30) as answer:      # nosec B310 (http or https only)
+                if answer.status != 200:
+                    bad.append(f"{link}: {answer.status}")
+        except (urllib.error.URLError, OSError) as exc:
+            bad.append(f"{link}: {exc}")
+    print(f"{len(links) - len(bad)} of {len(links)} portal links open.")
+    return bad
+
+
+def main(args=None) -> int:
+    parser = argparse.ArgumentParser(description="Makes the public website's folder.")
+    parser.add_argument('--production', action='store_true', help="the real site, not a preview")
+    parser.add_argument('--links', action='store_true', help="also open every portal link")
+    parser.add_argument('--zip', action='store_true', help="also pack the folder as one file to upload")
+    chosen = parser.parse_args(args)
+    try:
+        with open(os.path.join(HERE, 'settings.json'), encoding='utf-8') as fh:
+            portal = json.load(fh)['portal_address']
+        files = build(portal, chosen.production)
+        for short, size, digest in files:
+            print(f"{digest[:12]}  {size:>7}  {short}")
+        whole = hashlib.sha256(''.join(f'{s}{d}' for s, _, d in files).encode()).hexdigest()
+        print(f"{'Real site' if chosen.production else 'Preview'} made in public/: {len(files)} files, "
+              f"{sum(size for _, size, _ in files) // 1024} KB, checksum {whole[:16]}")
+        bad = broken_links(os.path.join(HERE, 'public'), portal.strip().rstrip('/')) if chosen.links else []
+        for line in bad:
+            print(line, file=sys.stderr)
+        if chosen.zip and not bad:
+            name = 'website.zip' if chosen.production else 'website-preview.zip'
+            pack(os.path.join(HERE, 'public'), files, os.path.join(HERE, name))
+            print(f"Packed as {name}: drop this one file on Cloudflare.")
+        elif chosen.zip:
+            print("Not packed: a link is broken.", file=sys.stderr)
+        return 1 if bad else 0
+    except Refused as exc:
+        print(f"Not built. {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,32 @@
+# https for the portal (UPG-764). Caddy gets the certificate from Let's Encrypt,
+# renews it, sends http visitors to https, and tells the portal the visitor's
+# real address (X-Forwarded-For), replacing whatever the visitor claimed.
+{
+	# Set-password and cancel links carry a token in the address (UPG-152), so
+	# addresses stay out of Caddy's error lines. There is no access log here;
+	# the portal's own log hides the tokens.
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>uri delete
+				request>headers delete
+			}
+		}
+	}
+}
+
+{$SITE_DOMAIN} {
+	# Not event streams: the live scores must arrive as they are sent.
+	encode zstd gzip {
+		match {
+			header Content-Type text/html*
+			header Content-Type text/css*
+			header Content-Type text/javascript*
+			header Content-Type application/javascript*
+			header Content-Type application/json*
+			header Content-Type image/svg+xml*
+		}
+	}
+	reverse_proxy web:8080
+}

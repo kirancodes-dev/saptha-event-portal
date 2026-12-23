@@ -1,0 +1,119 @@
+# The portal on the college's own server (UPG-767): the website, PostgreSQL,
+# Redis, one background worker and one scheduler. docs/DEPLOY_COLLEGE.md has
+# every step. The developer's setup, docker-compose.yml, is not used here.
+#
+# Nothing here is a secret: each comes from the settings file named by
+# PORTAL_SETTINGS, kept outside this folder, and a missing one stops the start.
+# Only the website can be reached, and only from the server itself
+# (127.0.0.1): the college's reverse proxy or tunnel stands in front of it.
+# A test copy and the real one use the same file with another -p name and
+# another settings file, so they share no network, database or storage.
+x-always: &always
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+x-portal: &portal
+  <<: *always
+  # One reviewed version for the website, the worker, the scheduler and the
+  # database step. It is built here once, never fetched.
+  image: saptha-portal:${PORTAL_VERSION:?set PORTAL_VERSION to the version being run}
+  pull_policy: never
+  env_file: ${PORTAL_SETTINGS:?set PORTAL_SETTINGS to the full path of the settings file}
+  environment:                     # these win over the settings file
+    FLASK_ENV: production
+    FORCE_HTTPS: "true"
+    DATABASE_URL: postgresql://saptha:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/saptha
+    REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
+    CELERY_BROKER_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/1
+    CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/1
+    STORAGE_TYPE: s3               # Amazon S3 or a service that works the same way, never this server's disk
+    AWS_STORAGE_BUCKET_NAME: ${AWS_STORAGE_BUCKET_NAME:?set the storage bucket}
+    AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?set the storage key id}
+    AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?set the storage key}
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  networks: [private, outside]     # outside: for sending email and saving files
+
+services:
+  web:
+    <<: *portal
+    build: ../..
+    ports:
+      - "127.0.0.1:${PORTAL_PORT:-8080}:8080"
+    healthcheck:                   # the answer itself must say the database is ready
+      test: ["CMD-SHELL", "curl -fsS -H 'X-Forwarded-Proto: https' http://localhost:8080/health/ready | grep -Eq '\"ready\": *true'"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+
+  worker:
+    <<: *portal
+    command: celery -A celery_app.celery worker --loglevel=info -Q default,email,certs,exports,webhooks
+    stop_grace_period: 2m          # let a running job finish
+    healthcheck:
+      disable: true
+
+  # Exactly one: two schedulers would run every job twice
+  beat:
+    <<: *portal
+    command: celery -A celery_app.celery beat --loglevel=info --schedule /tmp/celerybeat-schedule
+    healthcheck:
+      disable: true
+
+  db:
+    <<: *always
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: saptha
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: saptha
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U saptha -d saptha"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    <<: *always
+    image: redis:7-alpine
+    user: redis
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    # Its settings go in this way so that the password is never on a command line.
+    # Waiting jobs are kept on disk, and none is thrown away to save memory.
+    command:
+      - sh
+      - -c
+      - |
+        exec redis-server - <<SETTINGS
+        requirepass $$REDIS_PASSWORD
+        appendonly yes
+        dir /data
+        maxmemory-policy noeviction
+        SETTINGS
+    volumes:
+      - redisdata:/data
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      retries: 20
+
+networks:
+  private:
+    internal: true                 # no way in from outside, and no way out
+  outside:
+
+volumes:
+  pgdata:
+  redisdata:

@@ -623,11 +623,10 @@ def pdf_text(key) -> str:
     if not key:
         return ''
     try:
-        import pypdfium2
+        from services_pdf_read import open_pdf
         from utils_storage import get_private
-        doc = pypdfium2.PdfDocument(get_private(key))
-        try:
-            parts = []
+        data, parts = get_private(key), []     # fetched first: nobody waits for the download
+        with open_pdf(data) as doc:
             for i in range(min(len(doc), PDF_PAGES)):
                 page = doc[i]
                 textpage = page.get_textpage()
@@ -636,8 +635,6 @@ def pdf_text(key) -> str:
                 page.close()
                 if sum(len(p) for p in parts) >= PDF_CHARS:
                     break
-        finally:
-            doc.close()
         return ' '.join(' '.join(parts).split())[:PDF_CHARS]
     except Exception as exc:
         log.info("No text from PDF %s: %s", key, type(exc).__name__)

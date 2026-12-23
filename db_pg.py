@@ -178,6 +178,20 @@ def get_engine():
     return _engine
 
 
+def _forget_connections():
+    """In a process just copied from another one (a background worker copies
+    itself, UPG-766): the open connections it was born with still belong to the
+    first process. Two processes on one connection read each other's answers,
+    so this one leaves them alone and opens its own."""
+    for engine in (_engine, _replica_engine):
+        if engine is not None:
+            engine.dispose(close=False)
+
+
+if hasattr(os, 'register_at_fork'):      # not on Windows, which never copies a process
+    os.register_at_fork(after_in_child=_forget_connections)
+
+
 ALEMBIC_INI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "alembic.ini")
 
 

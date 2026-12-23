@@ -22,16 +22,20 @@ HEADER = 'X-Cron-Secret'
 
 
 def _reminders():
-    """The day-before and three-day reminders, the one reminder to a
-    person given a seat from the waitlist who hasn't set a password or paid
-    a day later (UPG-240), and the end of each team-changes window whose time
-    has passed, with its summary to the SPOC (UPG-252)."""
+    """The day-before and three-day reminders, and the hourly follow-ups."""
+    from tasks.scheduled_tasks import send_24h_reminders, send_3day_reminders
+    return {'day_before': send_24h_reminders(), 'three_days': send_3day_reminders(), **_followups()}
+
+
+def _followups():
+    """The one reminder to a person given a seat from the waitlist who hasn't
+    set a password or paid a day later (UPG-240), and the end of each
+    team-changes window whose time has passed, with its summary to the SPOC
+    (UPG-252). Part of `reminders`; Celery beat runs it by itself (UPG-766)."""
     from models import db
     from services_seat_email import send_reminders
     from services_team_members import finish_ended_windows
-    from tasks.scheduled_tasks import send_24h_reminders, send_3day_reminders
-    return {'day_before': send_24h_reminders(), 'three_days': send_3day_reminders(),
-            'waitlist_seat': send_reminders(db), 'team_windows': finish_ended_windows(db)}
+    return {'waitlist_seat': send_reminders(db), 'team_windows': finish_ended_windows(db)}
 
 
 def _lifecycle():
@@ -73,6 +77,9 @@ def _impact():
 
 JOBS = {'reminders': _reminders, 'lifecycle': _lifecycle, 'cleanup': _cleanup, 'outbox': _outbox, 'naac': _naac,
         'impact': _impact}
+# What Celery beat runs through tasks.scheduled_tasks.run_job; the other jobs are
+# tasks of their own there, and with a broker the outbox is empty (UPG-766)
+BEAT_JOBS = {'followups': _followups, 'cleanup': _cleanup, 'naac': _naac, 'impact': _impact}
 
 
 @cron_bp.route('/<job>', methods=['POST'])

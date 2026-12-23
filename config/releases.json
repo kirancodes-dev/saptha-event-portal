@@ -2,10 +2,24 @@
   "_about": "Every version of the portal, newest first (UPG-373). The top entry is the version of this code; shown at /whats-new and in the footer. A new entry starts after each deploy; until then every finished item goes into the top entry. 'revision' is the Cloud Run revision it went live as ('' until deployed).",
   "releases": [
     {
-      "version": "1.27",
+      "version": "1.28",
       "date": "2026-12-23",
       "commit": "",
       "revision": "",
+      "title": "Certificates opened together no longer stop the portal, and it can run on Amazon or the college's server",
+      "notes": [
+        "Many people can open or issue certificates at the same moment without stopping the portal",
+        "For whoever runs the portal: a guide and two commands put it on one small Amazon server, with its database, scheduled jobs and nightly backups",
+        "For whoever runs the portal: a guide and one file run it on the college's own server, with every scheduled job done by its own worker",
+        "A one-page public website leads to the portal: saptha-events.pages.dev"
+      ],
+      "items": ["BLK-22", "UPG-764", "UPG-765", "UPG-766", "UPG-767", "UPG-769"]
+    },
+    {
+      "version": "1.27",
+      "date": "2026-12-23",
+      "commit": "84be0e9",
+      "revision": "saptha-v127",
       "title": "Sports, cultural and technical events checked from start to finish, and easier on a phone",
       "notes": [
         "A scorer's first page has a button to the matches",

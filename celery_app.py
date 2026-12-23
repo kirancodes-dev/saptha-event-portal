@@ -26,15 +26,28 @@ import india_clock  # noqa: F401  first: the worker's clock is India's (UPG-657)
 import os
 from celery import Celery, Task
 from celery.schedules import crontab
+from celery.signals import worker_init
 
 # ── Broker / backend ──────────────────────────────────────
 BROKER_URL  = os.environ.get('CELERY_BROKER_URL',  'redis://localhost:6379/1')
 RESULT_URL  = os.environ.get('CELERY_RESULT_BACKEND', BROKER_URL)
 
-class OutboxTask(Task):
-    """With no broker, a queued task runs inline once under a timeout and,
+class PortalTask(Task):
+    """Runs inside the portal's app context, so a task can use the settings, the
+    templates and the database like a page does.
+
+    With no broker, a queued task runs inline once under a timeout and,
     if it fails or times out, is kept in the outbox for the cron endpoint
     to retry (services_outbox, UPG-18). With a broker, nothing changes."""
+    def __call__(self, *args, **kwargs):
+        # The app is read when the task runs, not when its class was made: task
+        # modules are imported once, so a later init_celery (a reloaded app in
+        # the tests) must still reach them (UPG-110).
+        if _flask_app is None:
+            return self.run(*args, **kwargs)
+        with _flask_app.app_context():
+            return self.run(*args, **kwargs)
+
     def apply_async(self, args=None, kwargs=None, *a, **options):
         if self.app.conf.task_always_eager and not options.pop('_outbox_bypass', False):
             from services_outbox import run_inline
@@ -44,7 +57,7 @@ class OutboxTask(Task):
 
 celery = Celery(
     'sapthaevent',
-    task_cls=OutboxTask,
+    task_cls=PortalTask,
     broker=BROKER_URL,
     backend=RESULT_URL,
     include=[
@@ -125,6 +138,27 @@ celery.conf.update(
             'task':     'tasks.analytics_tasks.daily_rollup',
             'schedule': crontab(minute=0, hour=0),
         },
+        # The rest of the jobs an outside scheduler would call (routes_cron.BEAT_JOBS, UPG-766)
+        'follow-ups': {
+            'task':     'tasks.scheduled_tasks.run_job',
+            'args':     ('followups',),
+            'schedule': crontab(minute=10),          # 10 min past every hour
+        },
+        'clean-up': {
+            'task':     'tasks.scheduled_tasks.run_job',
+            'args':     ('cleanup',),
+            'schedule': crontab(minute=15, hour=3),
+        },
+        'naac-reminders': {
+            'task':     'tasks.scheduled_tasks.run_job',
+            'args':     ('naac',),
+            'schedule': crontab(minute=0, hour=10),
+        },
+        'testimonials': {
+            'task':     'tasks.scheduled_tasks.run_job',
+            'args':     ('impact',),
+            'schedule': crontab(minute=0, hour=11),
+        },
         # Daily Firestore backup reminder log (actual backup via GCS)
         'daily-backup-ping': {
             'task':     'tasks.scheduled_tasks.log_backup_ping',
@@ -145,20 +179,21 @@ def init_celery(app):
         from celery_app import celery, init_celery
         init_celery(app)
     """
-    # Tasks read the app when they run, not when their class was made: task
-    # modules are imported once, so a later init_celery (a reloaded app in the
-    # tests) must still reach them (UPG-110)
     global _flask_app
     _flask_app = app
-
-    class ContextTask(celery.Task):
-        def __call__(self, *args, **kwargs):
-            with (_flask_app or app).app_context():
-                return self.run(*args, **kwargs)
-
-    celery.Task = ContextTask
     celery.conf.update(
         broker=app.config.get('CELERY_BROKER_URL', BROKER_URL),
         backend=app.config.get('CELERY_RESULT_BACKEND', RESULT_URL),
     )
     return celery
+
+
+@worker_init.connect
+def _load_portal(**_):
+    """A worker is a process of its own, so nothing has loaded the portal in it
+    yet (UPG-766). It is loaded once, before the worker copies itself, and binds
+    itself here (init_celery). A worker that can't load it stops and says why."""
+    try:
+        import app  # noqa: F401
+    except Exception as exc:
+        raise SystemExit(f'The background worker could not load the portal: {exc}') from exc

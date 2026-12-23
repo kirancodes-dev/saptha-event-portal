@@ -4,8 +4,9 @@ How to run SapthaEvent in production on Google Cloud (Cloud Run for the app,
 Cloud SQL PostgreSQL 16 for the data, Secret Manager for secrets, Cloud Storage
 for uploads, Cloud Scheduler for timed jobs), the way the test deployment of
 2026-10-17 was built. The same image runs anywhere with Docker and a
-PostgreSQL database (Supabase works; set `DATABASE_URL`). `docs/DEPLOYMENT.md`
-has the container basics. The go-live checklist at the end lists what only the
+PostgreSQL database (Supabase works; set `DATABASE_URL`). For one small
+Amazon server, see [DEPLOY_AWS.md](DEPLOY_AWS.md); for the college's own server,
+[DEPLOY_COLLEGE.md](DEPLOY_COLLEGE.md). `docs/DEPLOYMENT.md` has the container basics. The go-live checklist at the end lists what only the
 owner can do.
 
 Contents: Google Cloud set-up · Settings · Database migrations · First Super
@@ -374,9 +375,9 @@ message once, and never more than the monthly cap the Super Admin sets
 
 Reminders, event lifecycle changes and clean-up run on a schedule.
 
-- **Self-hosted with `docker-compose.yml`:** the `celery-beat` and
-  `celery-worker` services run them (schedule in `celery_app.py`). Nothing
-  else to set up.
+- **Self-hosted with `docker-compose.yml` or on the college's server:** the
+  `beat` and `worker` services run all of them (schedule in `celery_app.py`).
+  Nothing else to set up, and no outside scheduler should call the app as well.
 - **A single web service (Cloud Run, or any host without Celery beat):** an
   outside scheduler calls the app. Set this up once, with **one** scheduler:
   Cloud Scheduler (below) or the GitHub Actions workflow. Calling from both is

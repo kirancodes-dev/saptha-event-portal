@@ -73,6 +73,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | BLK-19 | Registrant names run as HTML on staff pages (stored XSS) | DONE | Found while building UPG-02 . Registration stores the lead's name, the team name and member names exactly as… |
 | BLK-20 | Public answers in data form give away whole event records | DONE | Every data answer gives a list of what its reader may see; the whole event record only to whoever may edit it. |
 | BLK-21 | An event disappears at its kind's own stages | DONE | An event at any stage of its kind is still under way everywhere. |
+| BLK-22 | Two people opening certificates at once can crash the portal | DONE | PDFs are read one at a time, so certificates opened together no longer stop the portal. |
 | UPG-33 | Account emails: walk-in passwords by email, reusable reset links | DONE | Found while building BLK-02 . |
 | UPG-34 | The legacy public registration route skips the "registration closed" check | DONE | Found while building BLK-02 . POST /participant/public_register/<event_id> (routes_participant.py:355), still… |
 | UPG-35 | Login and password-reset messages reveal whether an account exists | DONE | Found while building BLK-13 . BLK-13's throttle answers the same for known and unknown accounts, but other… |
@@ -783,6 +784,13 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-761 | On a phone, the buttons in many lists are off the side of the screen | DONE | On a phone, every list's buttons are on the screen: each row is a card. |
 | UPG-762 | The super admin's page about a person shows an event's code | DONE | The super admin's page about a person names their events. |
 | UPG-763 | Some lists have two search boxes, one under the other | DONE | A list has one search box, and it searches the whole list. |
+| UPG-764 | The portal can also run on Amazon, on one small server | DONE | One command makes the Amazon server, one starts the portal on it; tested here, not yet on a real server. |
+| UPG-765 | A public website that leads to the portal | DONE | One page of plain files, live at https://saptha-events.pages.dev. |
+| UPG-766 | A separate background worker fails and misses jobs | DONE | A worker and scheduler of their own run every job, each process with its own database connection. |
+| UPG-767 | The portal's files for the college's own server | DONE | One file starts the whole portal on a college server, with a guide; the containers are not yet run on a real server. |
+| UPG-768 | Two tickets of one large event can draw the same code | TODO |  |
+| UPG-769 | The public website as one file to drop on Cloudflare | DONE | The builder packs the page as one file, with steps for publishing it in a browser; the site went live that way. |
+| UPG-770 | A page-loading test can fail when the computer is busy | TODO | It waits only a little longer than the slow page it tests. |
 
 ## Open items
 
@@ -1747,13 +1755,13 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 
 #### UPG-675 — A page-loading test fails depending on which tests ran before it
 - **Status:** OPEN
-- **Last verified:** 2026-12-22, on `b2bc3d2` [R]
-- **Problem:** Found in the full runs for UPG-671 and UPG-672. `tests/test_page_loading.py::test_the_busiest_pages_ask_the_same_number_of_questions_as_the_portal_grows` counts each page's database reads, adds 12 events and counts again, on top of the events other tests left in the shared test database. (a) The admin dashboard reads registrations for 500 events at a time (`services_batch.CHUNK`), so when the 12 events take the total past 500 it needs another batch: with 490 events before, 11 reads became 14; with 100, 11 stayed 11. Both full runs failed on this. (b) On GitHub (pull request 67) the home page's count differed, 100 against 1: it asks once for each unfinished tournament (`services_live_match.watchable`), then remembers the answers. (a) is only the test; (b) is also a real cost on a home page with many unfinished tournaments.
+- **Last verified:** 2026-12-23, on `84be0e9` with that day's work on top [R, PostgreSQL 17]
+- **Problem:** Found in the full runs for UPG-671 and UPG-672. `tests/test_page_loading.py::test_the_busiest_pages_ask_the_same_number_of_questions_as_the_portal_grows` counts each page's database reads, adds 12 events and counts again, on top of the events other tests left in the shared test database. (a) The admin dashboard reads registrations for 500 events at a time (`services_batch.CHUNK`), so when the 12 events take the total past 500 it needs another batch: with 490 events before, 11 reads became 14; with 100, 11 stayed 11. Both full runs failed on this. The same page also reads the team members and scores of the registrations 500 at a time: in the PostgreSQL full run of 2026-12-23 it went from 15 reads to 17, and the same tests repeated in the same order show why (1,466 registrations before, 1,518 after: one more batch of each). (b) On GitHub (pull request 67) the home page's count differed, 100 against 1: it asks once for each unfinished tournament (`services_live_match.watchable`), then remembers the answers. In that repeat it was 10 on the first visit and 2 later. (a) is only the test; (b) is also a real cost on a home page with many unfinished tournaments.
 - **Who benefits:** whoever reads the test results; visitors of the home page for (b).
-- **What to build:** the test measures against its own events only, or allows one more batch for each 500; the home page reads the live matches of all its tournaments together.
+- **What to build:** the test measures against its own events only, or allows one more batch for each 500 events and each 500 registrations; the home page reads the live matches of all its tournaments together.
 - **Effort:** S · **Depends on:** none · **Risk:** low.
 - **Acceptance criteria:**
-  1. The test passes with 0, 490 and 600 other events, and with 100 unfinished tournaments, in the database before it.
+  1. The test passes with 0, 490 and 600 other events, with 480 other registrations, and with 100 unfinished tournaments, in the database before it.
   2. Test: the home page asks the same number of questions with 1 and with 20 unfinished tournaments, on the first visit too.
 
 #### UPG-752 — The two Publish buttons tell the winners differently
@@ -1765,6 +1773,27 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 - **Effort:** S · **Depends on:** none · **Risk:** low.
 - **Acceptance criteria:**
   1. Test: both buttons tell the same people the same way, once.
+
+#### UPG-768 — Two tickets of one large event can draw the same code
+- **Status:** TODO
+- **Last verified:** 2026-12-23, on `84be0e9` [C]
+- **Problem:** Found while looking into a test that failed once in a full run. A ticket's code is `TKT-`, 8 characters of the event and 6 random ones (`services_ticket.py:171-173`), and the database refuses a second ticket with the same code (`models_pg.py:903`). Among 1,200 tickets of one event there's about a 4% chance that two draw the same one. On the registration form the person stays registered and only the ticket row is missing (`routes_forms.py:1455-1472`, a warning in the log). When someone moves up from the waiting list the error isn't caught (`routes_waitlist.py:335-349`), after their registration has been saved. Registration ids are long and not affected.
+- **Who benefits:** people at large events; the organiser who moves someone up.
+- **What to build:** draw another code when one is taken, and give up only after several tries.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: when the first code is already taken, the ticket is saved with another one.
+  2. Test: moving someone up from the waiting list works when the first code is taken.
+
+#### UPG-770 — A page-loading test can fail when the computer is busy
+- **Status:** TODO
+- **Last verified:** 2026-12-23, on `84be0e9` with that day's work on top [R, SQLite]
+- **Problem:** Found in the full run for UPG-769. `tests/test_page_loading.py::test_files_new_tabs_and_links_within_the_page_never_show_it` holds each page back for 1.0 second and looks 1.2 seconds after the tap. When the computer is busy the next page can still be arriving at that moment, and the browser answers "Execution context was destroyed, most likely because of a navigation". With the wait cut to 1.0 second it failed the same way; at 1.03 and 1.06 seconds it passed. Only the test is at fault.
+- **Who benefits:** whoever reads the test results.
+- **What to build:** the test waits for the page to have arrived, not for a fixed time.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. The test passes when each page is held back for 1.0 and for 2.0 seconds, and still fails if the placeholder shows on one of those links.
 
 ## Open decisions
 
@@ -1795,11 +1824,6 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 
 | Date | Commit | Item ID | What changed |
 |---|---|---|---|
-| 2026-12-22 | (on `c335e5d`) | UPG-668 | a student who also coordinates an event was told to set the running order on their own performance page; that page, the line-up and the public fixtures have their own help. 1 new test. Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-669 | the page that compares judges said it had adjusted the scores and hadn't, and showed made-up student reviews. It now counts the real marks on the event's own scale. 7 new tests. **The live site very likely shows the old page until the next deploy** (not checked there). Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-670 | four "How this page works" boxes named steps their page doesn't have. 1 new test. Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-154, UPG-202, UPG-203, UPG-210, UPG-277, UPG-289, UPG-293, UPG-295, UPG-296, UPG-314, UPG-327, UPG-332, UPG-333, UPG-361, UPG-445, UPG-446, UPG-663 | items whose fault was already gone, or was in the test itself, checked against the code and closed; missing tests added. Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-567, UPG-581 | the two code lines are one: every test of both passes on both databases, and the README and the feature list say what is there today. Full pytest: 3,193 on SQLite and 3,201 on PostgreSQL 17 pass. In the full runs one browser test failed on PostgreSQL (the score came a moment after "3 taps sent from before", UPG-475); it is fixed, with a test of its own, and every test file that touches live scoring passed again on both. Not deployed. |
 | 2026-12-22 | (on `b2bc3d2`) | UPG-671, UPG-672 | a scorer signs in to a page with a "Score matches" button, and on volleyball, badminton and the other sets sports the +1 buttons stay in place after the first tap; that page's help has its own words. Found on the way: UPG-673, UPG-674, UPG-675. 9 new tests. Full pytest on SQLite: 3,201 passed; on PostgreSQL 17: 3,209 passed. One test failed in both, `test_page_loading.py`'s count of the admin page's reads; it passes on its own, and the last commit's code does the same (UPG-675). Not deployed. |
 | 2026-12-22 | (on `b2bc3d2`) | UPG-673, UPG-674 | on football, basketball, cricket and the other goals and points sports the scoring buttons stay in place after the first tap, and the help there has its own words; an event of more than one day stays on the scanner page until its last day is over. Found on the way: UPG-676, UPG-677, UPG-678. 21 new tests. Full pytest on SQLite: 3,221 passed; on PostgreSQL 17: 3,229 passed. Two tests failed in both runs: the README's count, which still had the number from before UPG-671 (corrected; it passes now), and the dashboard check that is open as UPG-675. Not deployed. |
 | 2026-12-23 | (on `b2bc3d2`) | BLK-21 | an event moved to a stage of its own kind (Fixtures live, Finals, On stage) left the events page, the scanner, its judges and its participants' dashboards. Every stage counts as one of the general ones now. 32 new tests. **The live site (v1.25) does this until the next deploy.** Not deployed. |
@@ -1815,3 +1839,8 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 | 2026-12-23 | (on `b2bc3d2`) | UPG-744, UPG-745, UPG-754 | sports: a chess player can leave and come back, an earlier round can be corrected, a rained-off league match has a result, and a knockout draw is safe from three rare faults. Not deployed. |
 | 2026-12-23 | (on `b2bc3d2`) | UPG-360, UPG-750, UPG-751, UPG-757, UPG-758 | certificates and points follow corrected results: one button puts the certificates right, a revoked one can be restored, and latecomers get their points once. Not deployed. |
 | 2026-12-23 | (on `b2bc3d2`) | UPG-746, UPG-747, UPG-748, UPG-749, UPG-753, UPG-755, UPG-756, UPG-759, UPG-760, UPG-761, UPG-762, UPG-763 | three long phone pages cut to under 5 screens, every list's buttons on a phone's screen, one search box per list, calendar files for every day of an event, the same scores on every board and report, and the API refuses what the judge's page refuses. The last full runs found two faults in this round's own new tests (one left matches live for the tests after it, one searched for a name that other names contain); both are put right and run again. Not deployed. Full pytest on SQLite: 3,900 passed; on PostgreSQL 17: 3,908 passed. |
+| 2026-12-23 | (on `84be0e9`) | UPG-764 | the portal can also run on one Amazon Lightsail server with its database, https address, scheduled jobs and nightly backups (`deploy/aws/`, `docs/DEPLOY_AWS.md`). 19 new tests, and a rehearsal of the server's commands with the real portal on PostgreSQL 17. **Not yet run on a real Amazon server:** Docker and the https certificate are first proven there. |
+| 2026-12-23 | (on `84be0e9`) | BLK-22 | two people opening or issuing certificates at the same moment could crash the whole portal, because the PDF reader can't do two at once. It does one at a time now. 3 new tests. **The live site (v1.27) has this until the next deploy.** Not deployed. |
+| 2026-12-23 | (on `84be0e9`) | UPG-765 | a public website of one page that leads to the portal (`public-site/`), for Amazon Amplify's free plan. 47 new tests. Built and checked on this computer; nothing is published. |
+| 2026-12-23 | (on `84be0e9`) | UPG-766, UPG-767 | a background worker of its own shared one database connection between its processes and never ran four of the scheduled jobs; both corrected (the live site has no such worker). The college server's files and guide (`deploy/college/`, `docs/DEPLOY_COLLEGE.md`). 29 new tests. **The containers haven't been started on a real server.** Found on the way: UPG-768. Full pytest: 3,997 passed on SQLite and 4,004 on PostgreSQL 17. One test failed on both, the security scan of `public-site/build.py`; the line is gone and the test passes. One more failed on PostgreSQL only, the page-loading count (UPG-675), which passes on its own. |
+| 2026-12-23 | (on `84be0e9`) | UPG-769 | the public website is also packed as one file to drop on Cloudflare in a browser, with the steps and how to go back (`public-site/README.md`). 4 new tests. **The real site is live at https://saptha-events.pages.dev since 2026-12-23, checked there, after a preview at the same address.** Found on the way: UPG-770. Full pytest on SQLite: 4,000 passed, 2 failed, both in `tests/test_page_loading.py` (UPG-675 and UPG-770), and all 14 of its tests pass on their own. PostgreSQL's full run wasn't repeated: only the website builder, its tests and notes changed. |

@@ -19,7 +19,7 @@
 {% endblock %}
 {% macro words(n) %}{{ n }} {{ word }}{{ '' if n == 1 else 's' }}{% endmacro %}
 {% block content %}
-<div class="mk-stats">
+<div class="mk-stats stat-strip">
     {{ ui.stat_tile('fa-list-check', check.scored ~ ' of ' ~ check.entries, (word|capitalize) ~ 's with a mark') }}
     {{ ui.stat_tile('fa-gavel', check.judges|length, 'Judge' if check.judges|length == 1 else 'Judges') }}
     {{ ui.stat_tile('fa-chart-simple', check.average if check.average is not none else '—', 'Average mark, out of ' ~ check.out_of) }}

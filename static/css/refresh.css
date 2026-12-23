@@ -242,7 +242,7 @@ body.auth {
 .role-remembered[hidden] { display: none; }
 @media (max-width: 767.98px) {
     /* The page's buttons stay in one row that slides, the main one first */
-    :root .page-head__actions:not(:has(.dropdown, .dropdown-menu, details, select)) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 4px 16px 8px; width: calc(100% + 32px); max-width: none; }
+    :root .page-head__actions:not(:has(.dropdown, .dropdown-menu, details, select, input[type="checkbox"])) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 4px 16px 8px; width: calc(100% + 32px); max-width: none; }
     .page-head__actions::-webkit-scrollbar { display: none; }
     .page-head__actions > * { flex: 0 0 auto; white-space: nowrap; }
     .page-head__actions > .btn-primary, .page-head__actions > .btn-gold { order: -1; }
@@ -254,6 +254,46 @@ body.auth {
     #global-panel .home-card { padding: 14px; box-shadow: var(--lift); }
     /* Back sits inside the sign-in card's top band instead of across its corner */
     .auth-page .page-back-float, body:has(.login-card, .auth-card) .page-back-float { top: 30px; left: 26px; background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.24); box-shadow: none; position: absolute; }
+}
+/* ── A list's row: its rarely used controls wait behind "Manage" on a phone (UPG-783). The button is the portal's
+   own .fold-btn (global.css); what it opens can be in any cell of its row. ── */
+@media (max-width: 767.98px) and (scripting: enabled) {
+    .row-more { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+    .table-cards code { font-size: 0.78rem; }
+    .row-more > .fa-chevron-down { font-size: .7em; }
+    .fold--open > .row-more > .fa-chevron-down { transform: rotate(180deg); }
+    [data-row-folds]:has(.fold:not(.fold--open) > .row-more) .row-fold { display: none !important; }
+}
+
+/* A button that is put away stays away, also when Bootstrap's own file didn't load */
+.btn[hidden] { display: none !important; }
+
+/* A long list starts with its first rows; the button shows the rest, and so does typing in its filter box */
+.short-list-more { display: none; }
+@media (scripting: enabled) {
+    .short-list-more:not([hidden]) { display: block; }
+    [data-short-list]:not(.is-all):not(:has(.table-filter input:not(:placeholder-shown))) .short-list-later { display: none !important; }
+    [data-short-list]:has(.table-filter input:not(:placeholder-shown)) > .short-list-more { display: none; }
+}
+
+/* ── The work first, on every role's pages (UPG-779) ── */
+@media (max-width: 767.98px) {
+    /* The path is one line: its long names are cut short, this page's own name last */
+    .crumbs { flex-wrap: nowrap; overflow: hidden; margin-bottom: 4px; }
+    .crumbs li { display: flex; flex: 0 1 auto; min-width: 3.2rem; white-space: nowrap; }
+    .crumbs li:first-child { flex-shrink: 0; min-width: 0; }
+    .crumbs li:nth-last-child(2):not(:first-child) { flex-shrink: 100; }
+    .crumbs li:has([aria-current]) { min-width: 40%; }
+    .crumbs li > a, .crumbs li > span { overflow: hidden; text-overflow: ellipsis; }
+    /* Back is the arrow at the top of the screen, so the page doesn't repeat it */
+    .app-bar--has-back ~ .app-main .page-head__actions > a:has(> .fa-arrow-left:first-child),
+    .app-bar--has-back ~ .app-main .page-head__actions--back,
+    .app-bar--has-back ~ .app-main .page-back { display: none; }
+    /* The main button first, whole, also when it is in a form of its own */
+    .page-head__actions > form:has(.btn-primary, .btn-gold) { order: -1; }
+    .page-head__actions > form:has(input[type="checkbox"]) { flex: 1 0 100%; white-space: normal; }
+    .page-head__actions > form:has(input[type="checkbox"]) > .btn { width: 100%; }
+    .page-head { gap: 10px; margin-bottom: 18px; }
 }
 @media (prefers-reduced-motion: no-preference) {
     .ev-card, .te-card, .card--interactive { transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease; }

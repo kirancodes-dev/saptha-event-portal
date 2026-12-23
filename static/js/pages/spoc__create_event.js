@@ -157,6 +157,14 @@
     drawSuggest();
   }
 
+  // UPG-782: an event being edited shows its own kind; "Change" opens the whole list
+  var changeKind = $('[data-change-kind]');
+  if (changeKind) changeKind.addEventListener('click', function () {
+    document.getElementById('wz-kinds').removeAttribute('data-folded');
+    var on = $('input[name="event_type"]:checked');
+    if (on) on.focus();
+  });
+
   // UPG-597: picking a sport sets the team size to that sport's usual list
   // (volleyball 6 to 14); the SPOC can still change it
   form.addEventListener('change', function (e) {

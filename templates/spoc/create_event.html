@@ -35,6 +35,12 @@
 .wz-step { margin-bottom: 20px; }
 .js .wz-step { display: none; }
 .js .wz-step.is-active { display: block; }
+.wz-picked { display: none; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--brand-gold); border-radius: var(--radius); background: var(--surface-sunken); }
+.wz-picked > i { font-size: 1.3rem; color: var(--brand-gold-700); }
+.wz-picked > span { flex: 1; min-width: 0; }
+.wz-picked small { display: block; color: var(--text-muted); line-height: 1.4; }
+.js .wz-kinds[data-folded] > .wz-picked { display: flex; }
+.js .wz-kinds[data-folded] > .wz-group { display: none; }
 .wz-step > .panel > h2 { font-size: 1.1rem; margin: 0 0 4px; }
 .wz-step > .panel > h2[tabindex="-1"]:focus { outline: none; }
 .wz-step > .panel > .wz-lead { color: var(--text-muted); font-size: var(--fs-sm); margin-bottom: 18px; }
@@ -94,6 +100,12 @@
 .tpl-text small, .tpl-kind { display: block; color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.45; margin-top: 2px; }
 .tpl-do { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .tpl-do form { margin: 0; }
+/* On a phone the templates are one row to slide along, so the kinds of event come next (UPG-782) */
+@media (max-width: 767.98px) {
+  .tpl-list { display: flex; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 6px; }
+  .tpl-card { flex: 0 0 min(82%, 290px); scroll-snap-align: start; }
+  .tpl-text small { display: none; }
+}
 </style>
 <noscript><style>[data-tool-part][hidden], [data-custom-only][hidden] { display: block !important; }</style></noscript>
 {% endblock %}
@@ -127,6 +139,17 @@
         <h2 id="st1">What kind of event is it?</h2>
         <p class="wz-lead">This sets sensible defaults and the details we ask for. You can change everything later.</p>
         {% set chosen = v.get('event_type') or ('custom' if not parent else '') %}
+        {#- UPG-782: an event being edited has its kind already: that kind and "Change", not the whole list -#}
+        {% set picked = namespace(kind=none) %}
+        {% if editing %}{% for g in groups %}{% for t in g.types if t.key == chosen %}{% set picked.kind = t %}{% endfor %}{% endfor %}{% endif %}
+        <div class="wz-kinds" id="wz-kinds"{{ ' data-folded' if picked.kind }}>
+        {% if picked.kind %}
+        <div class="wz-picked" data-kind-picked>
+          <i class="fas {{ picked.kind.icon }}" aria-hidden="true"></i>
+          <span><strong>{{ v.get('kind_name') or picked.kind.name }}</strong><small>{{ picked.kind.blurb }}</small></span>
+          <button type="button" class="btn btn-outline-primary btn-sm" data-change-kind aria-controls="wz-kinds">Change<span class="visually-hidden"> the kind of event</span></button>
+        </div>
+        {% endif %}
         {% for g in groups %}
           {% set group_types = g.types if not parent else (g.types | rejectattr('fest') | list) %}
           {% if group_types %}
@@ -147,6 +170,7 @@
           </fieldset>
           {% endif %}
         {% endfor %}
+        </div>
 
         {#- UPG-584: a custom event is called what its SPOC calls it -#}
         <div class="wz-sub" data-custom-only{% if chosen != 'custom' %} hidden{% endif %}>

@@ -14,6 +14,16 @@
 .ar-actions .form-select, .ar-actions .form-control { width: auto; }
 .ar-att .form-select { min-width: 115px; }
 .ar-meta { font-size: var(--fs-xs); color: var(--text-muted); }
+@media (max-width: 767.98px) {
+  /* Two filters to a line, and the list starts sooner (UPG-783) */
+  .ar-filter { display: grid; grid-template-columns: 1fr 1fr; }
+  .ar-filter .grow, .ar-filter > div:nth-of-type(2), .ar-filter > div:last-child { grid-column: 1 / -1; min-width: 0; }
+  .ar-filter .form-select { max-width: none !important; }
+  .ar-filter > div:last-child { display: flex; gap: 8px; }
+  .ar-filter > div:last-child > .btn-primary { flex: 1; }
+  .ar-actions form.row-fold { flex: 1 1 100%; }
+  .ar-actions form.row-fold .form-control { flex: 1; min-width: 0; }
+}
 </style>
 {% endblock %}
 {% block content %}
@@ -36,15 +46,15 @@
       <thead><tr><th scope="col">Participant</th><th scope="col">Event</th><th scope="col">Status</th><th scope="col">Attendance</th><th scope="col" class="text-end">Actions</th></tr></thead>
       <tbody>
       {% for r in regs %}
-      <tr>
+      <tr data-row-folds>
         <td class="tc-main">
           <span class="fw-semibold">{{ r.lead_name or '—' }}</span>
           <div class="ar-meta">{% if r.lead_email %}<a href="/admin/users/{{ r.lead_email }}">{{ r.lead_email }}</a>{% endif %}{% if r.usn %} · {{ r.usn }}{% endif %}{% if r.team_name %} · team {{ r.team_name }}{% endif %}</div>
           <div class="ar-meta">{{ r.id }}</div>
         </td>
         <td><a href="/spoc/event/{{ r.event_id }}/review">{{ r.event_title }}</a><div class="ar-meta">{{ ((r.registered_at or '')[:10])|day }}</div></td>
-        <td>{{ ui.status_badge(r.status) }}{% if r.payment_status and r.payment_status not in ('Free', 'N/A') %}<div class="ar-meta">Payment: {{ r.payment_status }}</div>{% endif %}</td>
-        <td>
+        <td>{{ ui.status_badge(r.status) }}{% if r.payment_status and r.payment_status not in ('Free', 'N/A') %}<div class="ar-meta">Payment: {{ r.payment_status }}</div>{% endif %}{% if (r.attendance or 'Pending') != 'Pending' %}<div class="ar-meta d-md-none">{{ r.attendance }}</div>{% endif %}</td>
+        <td class="row-fold">
           <form method="POST" action="/admin/registrations/{{ r.id }}/attendance" class="d-flex gap-1 ar-att">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
             <label class="visually-hidden" for="att-{{ r.id }}">Attendance for {{ r.lead_name }}</label>
@@ -55,16 +65,17 @@
           </form>
         </td>
         <td class="tc-act">
-          <div class="ar-actions">
+          <div class="ar-actions fold">
             <a class="btn btn-sm btn-outline-primary" href="/ticket/{{ r.id }}">Ticket</a>
             {% if (r.status or '')|lower != 'cancelled' %}
-            <form method="POST" action="/admin/registrations/{{ r.id }}/cancel">
+            <form method="POST" action="/admin/registrations/{{ r.id }}/cancel" class="row-fold">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
               <label class="visually-hidden" for="why-{{ r.id }}">Reason for cancelling {{ r.lead_name }}</label>
               <input class="form-control form-control-sm" id="why-{{ r.id }}" name="reason" placeholder="Reason" required maxlength="300">
               <button class="btn btn-sm btn-outline-danger" type="submit">Cancel</button>
             </form>
             {% endif %}
+            <button type="button" class="btn btn-sm btn-outline-secondary fold-btn row-more" data-h-click="base_classic:fold" aria-expanded="false">Manage<span class="visually-hidden"> {{ r.lead_name }}</span> <i class="fas fa-chevron-down" aria-hidden="true"></i></button>
           </div>
         </td>
       </tr>

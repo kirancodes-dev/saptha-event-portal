@@ -28,6 +28,10 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 .criteria-slider::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--brand-gold);cursor:pointer;}
 .score-input{width:70px;border:1.5px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:14px;font-weight:600;color: var(--brand-ink);text-align:center;}
 .score-input:focus{border-color:var(--brand-gold);outline:none;}
+.score-saved{margin:0;padding:9px 24px;background:var(--success-soft);color:var(--success-text);font-size:var(--fs-sm);font-weight:600;}
+#scoreModalTitle:focus{outline:none;}
+@media (pointer: coarse){.criteria-slider{height:8px;margin:8px 0;}.criteria-slider::-webkit-slider-thumb{width:28px;height:28px;}}
+@media (max-width: 575.98px){.score-cancel{display:none;}#scoreModal .modal-footer{flex-wrap:nowrap;}#scoreModal .modal-footer .btn{flex:1 1 0;margin:0 4px;padding-left:8px;padding-right:8px;white-space:nowrap;}}
 .leaderboard-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f1f5f9;}
 .rank-badge{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0;}
 .rank-1{background:#fef9c3;color:#854d0e;}
@@ -147,19 +151,19 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content" style="border-radius:16px;border:none;">
       <div class="modal-header" style="background:var(--brand-navy);border-radius:16px 16px 0 0;">
-        <h5 class="modal-title text-white" id="scoreModalTitle">Score {{ word }}</h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        <h5 class="modal-title text-white" id="scoreModalTitle" tabindex="-1">Score {{ word }}</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
+      {#- UPG-780: what was just saved, while the next one is open -#}
+      <p class="score-saved" id="scoreSaved" role="status" hidden></p>
       <div class="modal-body p-4" id="scoreModalBody">
         <!-- Dynamically filled by JS -->
       </div>
       <div class="modal-footer border-0 pb-4 px-4 pt-0">
-        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn text-white fw-bold px-4"
-                style="background:var(--brand-gold);border-radius:9px;"
-                id="submitScoreBtn" data-h-click="judge/teams:4">
-          <i class="fas fa-check me-1"></i> Save Score
-        </button>
+        <button type="button" class="btn btn-light score-cancel" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-gold" id="submitScoreBtn" data-h-click="judge/teams:4"><i class="fas fa-check me-1" aria-hidden="true"></i> Save Score</button>
+        {#- UPG-780: saves, then opens the next one without your marks; not shown when this is the last -#}
+        <button type="button" class="btn btn-gold" id="saveNextBtn" data-h-click="judge/teams:save-next" hidden>Save and next <i class="fas fa-arrow-right ms-1" aria-hidden="true"></i></button>
       </div>
     </div>
   </div>
@@ -186,13 +190,27 @@ const OUT_OF      = CRITERIA.reduce((n, c) => n + c.max_score, 0);   // the mark
   });
 })();
 let   currentRegId = null;
+let   recognition = null, dictating = false;
 const scoreModal    = new bootstrap.Modal(document.getElementById('scoreModal'));
 
-function openScoreModal(regId) {
+/* The next one in the list this judge has not marked, going round to the top (UPG-780) */
+function nextUnmarked(regId) {
+  const at = TEAMS_DATA.findIndex(t => t.id === regId);
+  return TEAMS_DATA.slice(at + 1).concat(TEAMS_DATA.slice(0, Math.max(at, 0))).find(t => !t.my_score);
+}
+
+function openScoreModal(regId, saved) {
   const team = TEAMS_DATA.find(t => t.id === regId) || {};
   currentRegId = regId;
   document.getElementById('scoreModalTitle').textContent =
     'Score: ' + (team.team_name || regId);
+  if (dictating && recognition) recognition.abort();   // words said for one entry never land on another
+  const said = document.getElementById('scoreSaved');
+  said.textContent = saved || '';
+  said.hidden = !saved;
+  const more = !!nextUnmarked(regId);
+  document.getElementById('saveNextBtn').hidden = !more;
+  document.getElementById('submitScoreBtn').className = more ? 'btn btn-outline-primary' : 'btn btn-gold';
 
   const existing = team.my_score || {};
   const existing_scores = existing.details || {};
@@ -250,6 +268,10 @@ function openScoreModal(regId) {
 
   document.getElementById('scoreModalBody').innerHTML = html;
   scoreModal.show();
+  if (saved) {   // the window stays open: back to its top for the next entry
+    document.getElementById('scoreModal').scrollTop = 0;
+    document.getElementById('scoreModalTitle').focus({ preventScroll: true });
+  }
 }
 
 function syncSlider(slider, inputId) {
@@ -272,13 +294,14 @@ function updateTotal() {
   if (disp) disp.textContent = Math.round(total * 10) / 10 + ' / ' + OUT_OF;
 }
 
-async function submitScore() {
+async function submitScore(andNext) {
   if (!currentRegId) return;
   const box = c => document.getElementById('score-' + c.name.replace(/\s/g,'_'));
   const unread = CRITERIA.find(c => box(c).validity.badInput);   // typed, but no number: never saved as 0 (UPG-712)
   if (unread) { alert(unread.name + ' needs a number, like 8 or 8.5.'); box(unread).focus(); return; }
-  const btn = document.getElementById('submitScoreBtn');
-  btn.disabled = true;
+  const both = [document.getElementById('submitScoreBtn'), document.getElementById('saveNextBtn')];
+  const btn = both[andNext ? 1 : 0], label = [...btn.childNodes];
+  both.forEach(b => { b.disabled = true; });
   btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
 
   const scores = {};
@@ -293,7 +316,6 @@ async function submitScore() {
     });
     const data = await res.json();
     if (data.status === 'ok') {
-      scoreModal.hide();
       // Update card UI without reload
       const card = document.getElementById('card-' + currentRegId);
       if (card) {
@@ -311,6 +333,9 @@ async function submitScore() {
       if (team) team.my_score = { details: data.scores, raw_total: data.total, remarks: remarks };
       document.getElementById('scoredCount').textContent =
         TEAMS_DATA.filter(t => t.my_score).length + ' / ' + TEAMS_DATA.length + ' scored';
+      const next = andNext ? nextUnmarked(currentRegId) : null;
+      if (next) openScoreModal(next.id, `Saved: ${(team && team.team_name) || 'the last one'}, ${data.total} / ${OUT_OF}`);
+      else scoreModal.hide();
       fetchLeaderboard();
     } else {
       alert(data.message);
@@ -318,8 +343,8 @@ async function submitScore() {
   } catch (e) {
     alert('Network error. Please try again.');
   } finally {
-    btn.disabled = false;
-    btn.innerHTML = '<i class="fas fa-check me-1"></i> Save Score';
+    both.forEach(b => { b.disabled = false; });
+    btn.replaceChildren(...label);
   }
 }
 
@@ -343,7 +368,7 @@ async function fetchLeaderboard() {
                         white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
               ${escapeHtml(row.team_name)}
             </div>
-            <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(row.judges)} judge${row.judges !== 1 ? 's' : ''}${escapeHtml(row.penalty_text ? ' · ' + row.penalty_text : '')}</div>
+            <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(row.judges)} judge${row.judges !== 1 ? 's' : ''}${escapeHtml(row.penalty_text ? ' · ' + row.penalty_text : '')}</div>
           </div>
           <div style="font-family: var(--font-heading);font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;
                       color:var(--brand-ink);">${escapeHtml(row.score_text)}</div>
@@ -358,9 +383,6 @@ async function fetchLeaderboard() {
     if (waiting) waiting.outerHTML = '<p class="text-muted text-center small py-3">The scores couldn\'t be loaded. Press Refresh to try again.</p>';
   }
 }
-
-let recognition = null;
-let dictating = false;
 
 function toggleDictation() {
   const btn = document.getElementById('micBtn');
@@ -389,7 +411,9 @@ function toggleDictation() {
     status.textContent = 'Listening...';
   };
 
+  const heardFor = currentRegId;
   recognition.onresult = (event) => {
+    if (currentRegId !== heardFor) return;
     const transcript = event.results[0][0].transcript;
     status.textContent = 'Reading the marks…';
     
@@ -406,6 +430,7 @@ function toggleDictation() {
     })
     .then(resp => resp.json())
     .then(data => {
+      if (currentRegId !== heardFor) return;   // another entry is open by now (UPG-780)
       if (data.status === 'ok') {
         const res = data.result;
         CRITERIA.forEach(c => {

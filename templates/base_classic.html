@@ -71,7 +71,9 @@
                 {% if _sub | trim %}<p class="page-head__sub">{{ _sub }}</p>{% endif %}
             </div>
             {% set _actions = self.page_actions() %}
-            {% if _actions | trim %}<div class="page-head__actions">{{ _actions }}</div>{% endif %}
+            {#- A lone "back" button is hidden on a phone, where the arrow at the top does the same (UPG-779) -#}
+            {% set _back_only = _actions.count('<a ') == 1 and 'fa-arrow-left' in _actions and (_actions | trim).endswith('</a>') and (_actions | trim).startswith('<a ') %}
+            {% if _actions | trim %}<div class="page-head__actions{{ ' page-head__actions--back' if _back_only }}">{{ _actions }}</div>{% endif %}
         </div>
         {% endif %}
         {% block page_help %}{% include 'includes/page_help.html' %}{% endblock %}

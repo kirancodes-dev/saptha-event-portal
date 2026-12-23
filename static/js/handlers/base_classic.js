@@ -10,3 +10,15 @@ Object.assign(window.SE_H = window.SE_H || {}, {
     this.setAttribute('aria-expanded', String(this.closest('.fold').classList.toggle('fold--open')));
   },
 });
+
+// A link to a folded section (/admin/users#roster) opens it, so the person lands on its form (UPG-783)
+(function () {
+  function openLinked() {
+    var id = location.hash.slice(1);
+    var el = id && document.getElementById(id);
+    if (el && el.tagName === 'DETAILS' && !el.open) el.open = true;
+  }
+  window.addEventListener('hashchange', openLinked);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', openLinked);
+  else openLinked();
+})();

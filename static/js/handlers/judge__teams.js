@@ -18,5 +18,6 @@ Object.assign(window.SE_H = window.SE_H || {}, {
 
 /* Handlers on the score sliders the page draws at run time (UPG-25). */
 Object.assign(window.SE_H, {
-  'judge/teams:sync-slider': function () { syncSlider(this, this.dataset.target); }
+  'judge/teams:sync-slider': function () { syncSlider(this, this.dataset.target); },
+  'judge/teams:save-next': function () { submitScore(true); }
 });

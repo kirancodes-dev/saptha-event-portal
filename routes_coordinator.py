@@ -130,9 +130,19 @@ def dashboard():
     except Exception as exc:
         flash(f"Dashboard error: {exc}", "danger")
         events = []; total_regs = 0; total_staff = 0
-    from utils_pagination import paginate_events
+    from utils_pagination import paginate_events, event_over
+    # UPG-781: today's and the next events first, one without a date after them,
+    # the finished ones last and newest first
+    over = {d['id'] for d in events if d.get('status') == 'cancelled' or event_over(d)}
+    events.sort(key=lambda d: str(d.get('date') or ''), reverse=True)
+    events = (sorted((d for d in events if d['id'] not in over), key=lambda d: str(d.get('date') or '9999'))
+              + [d for d in events if d['id'] in over])
+    page = paginate_events(events)   # cards: 25 a page (UPG-19)
+    today = registration_state.today().isoformat()
+    for n, d in enumerate(page.items):   # on a phone the later cards open with one tap
+        d['folded'] = not page.q and n > 1 and (d['id'] in over or str(d.get('date') or '9999') > today)
     return render_template('coordinator/dashboard.html',
-        events=events, page=paginate_events(events),   # cards: 25 a page (UPG-19)
+        events=events, page=page,
         status_filter=(request.args.get('status') or '').strip().lower(),
         club_category=club_category,
         total_regs=total_regs, total_staff=total_staff,
@@ -1574,9 +1584,32 @@ def export_excel(event_id):
 
 
 # 14. WALK-IN / ON-SPOT
+def _runs_a_desk() -> bool:
+    """Whether this person's roles include registering walk-ins; each event is still checked."""
+    held = {session.get('role', '')} | set(services_staff.of_session(session))
+    return bool(held & {'EventCoordinator', 'Coordinator', 'SuperAdmin', 'Super Admin', 'UniversityAdmin'})
+
+
+def _who_runs_the_desk(db):
+    """For a helper who may not register walk-ins: their events still to end, and
+    the coordinators who do it there (UPG-784). Names only."""
+    from services_workflow import EVENT_DAY_STATUSES
+    me, rows = session.get('user_id', ''), []
+    for e in db.collection('events').where(filter=_ff('status', 'in', list(EVENT_DAY_STATUSES))).stream():
+        event = e.to_dict() or {}
+        window = registration_state.checkin_window(event)
+        if window['key'] == 'over' or not services_staff.on_staff(event, me, except_as=('Judge',)):
+            continue
+        people = [str(m.get('name') or '').strip() for m in event.get('staff') or []
+                  if isinstance(m, dict) and m.get('role') in ('EventCoordinator', 'Coordinator')]
+        rows.append({'title': event.get('title') or 'Untitled', 'date': str(event.get('date') or ''),
+                     'now': window['key'] == 'open', 'people': [p for p in dict.fromkeys(people) if p]})
+    return sorted(rows, key=lambda r: (not r['now'], r['date'], r['title'].lower()))
+
+
 @coord_bp.route('/on_spot')
 @login_required
-@role_required(['EventCoordinator', 'SuperAdmin', 'Super Admin'])
+@role_required(['EventCoordinator', 'Volunteer', 'SuperAdmin', 'Super Admin'])   # a volunteer reads who to ask (UPG-784)
 def on_spot_form():
     """The walk-in desk: choose the event, and its own registration form opens (UPG-221)."""
     from services_workflow import EVENT_DAY_STATUSES
@@ -1592,7 +1625,9 @@ def on_spot_form():
                           .where(filter=_ff('status', 'in', list(EVENT_DAY_STATUSES))).stream())
               if can(session, 'manage_registrations', dict(e.to_dict() or {}, id=e.id), db=roles_once)]
     events.sort(key=lambda e: (not e['now'], str(e['date'] or ''), str(e['title'] or '').lower()))
-    return render_template('coordinator/on_spot.html', events=events, chosen=request.args.get('event', ''))
+    return render_template('coordinator/on_spot.html', events=events, chosen=request.args.get('event', ''),
+                           ask=[] if events else _who_runs_the_desk(db),
+                           helper=not _runs_a_desk())
 
 
 @coord_bp.route('/process_walkin', methods=['POST'])
@@ -1722,6 +1757,8 @@ def scanner_selector():
         tomorrow_events=tomorrow_events,
         upcoming_events=upcoming_events,
         total_assigned=len(events),
+        runs_a_desk=_runs_a_desk(),
+        may_ask='Volunteer' in [session.get('role')] + services_staff.of_session(session),
     )
 
 

@@ -21,6 +21,13 @@
            padding: 10px 14px; background: var(--brand-navy); border-bottom: 3px solid var(--brand-gold); }
 .ev-band .ev-cat { position: static; }
 .form-builder-badge.none { background: var(--surface-sunken); color: var(--text-muted); }
+@media (max-width: 767.98px) {
+    .ev-card--folded .ev-banner { height: auto; min-height: 44px; padding: 8px 12px; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .ev-card--folded .ev-banner :is(img, .ev-overlay, .ev-banner-icon) { display: none; }
+    .ev-card--folded .ev-banner :is(.ev-cat, .ev-status) { position: static; }
+    .ev-card--folded [data-folded-event] ~ .collapse, .ev-card--folded [data-folded-event] ~ .collapsing { margin-top: 14px; }
+    .ev-card--folded [aria-expanded="true"] .fa-chevron-down { transform: rotate(180deg); }
+}
 .ev-counts { display: flex; background: var(--surface-sunken); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px; }
 .ev-counts > div { flex: 1; text-align: center; }
 .ev-counts > div + div { border-left: 1px solid var(--border); }
@@ -49,8 +56,13 @@
 /* ── FORM BUILDER BADGE on event card ───────────── */
         .form-builder-badge { display: inline-flex; align-items: center; gap: 5px;
             background: var(--info-soft); color: var(--info-text, var(--info)); border-radius: 20px;
-            padding: 3px 10px; font-size: 11px; font-weight: 700; }
+            padding: 3px 10px; font-size: 12px; font-weight: 700; }
 .form-builder-badge.custom { background: var(--brand-gold-100); color: var(--brand-gold-700); }
+/* An event's other tools two to a line, so a card is shorter on every screen (UPG-781) */
+[id^="more-"] > .d-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; }
+[id^="more-"] > .d-grid > * { margin: 0 !important; }
+[id^="more-"] > .d-grid > .btn { display: inline-flex; align-items: center; justify-content: center; padding-inline: 0.5rem; font-size: 0.82rem; }
+[id^="more-"] > .d-grid > .btn-group, [id^="more-"] > .d-grid > [href^="/forms/"] { grid-column: 1 / -1; }
 </style>
 {% endblock %}
 {% block content %}
@@ -83,7 +95,7 @@
     <div class="row g-4">
         {% for event in page.items %}
         <div class="col-lg-4 col-md-6">
-            <div class="ev-card d-flex flex-column h-100" data-event-card="{{ event.id }}">
+            <div class="ev-card d-flex flex-column h-100{{ ' ev-card--folded' if event.folded }}" data-event-card="{{ event.id }}">
             {% set os = organiser_status(event) %}{#- UPG-362: the SPOC console's words, not "Closed" for an event yet to start -#}
 
                 {% set cat = event.get('category','General') %}
@@ -113,7 +125,15 @@
                     <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                         <h3 class="ev-title m-0">{{ event.title }}</h3>
                     </div>
-                    
+                    {#- UPG-781: a later event is a title, its date and one button on a phone; a wider screen shows the whole card -#}
+                    {% if event.folded %}
+                    <div class="d-md-none" data-folded-event>
+                        <p class="small text-muted mb-2"><i class="far fa-clock me-1" aria-hidden="true"></i>{{ event.date|day if event.date else 'No date yet' }}{% if event.people %} · {{ event.registration_count }} registered{% endif %}</p>
+                        <button type="button" class="btn btn-outline-primary w-100 collapsed" data-bs-toggle="collapse" data-bs-target="#card-{{ event.id }}"
+                                aria-expanded="false" aria-controls="card-{{ event.id }}"><i class="fas fa-chevron-down me-1" aria-hidden="true"></i> Open this event<span class="visually-hidden">: {{ event.title }}</span></button>
+                    </div>
+                    <div class="collapse d-md-flex flex-column flex-grow-1" id="card-{{ event.id }}">
+                    {% endif %}
                     {% if event.people %}{#- a fest has no form or list of its own (UPG-709) -#}
                     <!-- Form type badge -->
                     <div class="mb-3">
@@ -340,6 +360,7 @@
                         {% endif %}
                         {#- UPG-362: no "Delete event" here; the SPOC deletes from the event's own page -#}
                     </div>
+                    {% if event.folded %}</div>{% endif %}
                 </div>
             </div>
         </div>

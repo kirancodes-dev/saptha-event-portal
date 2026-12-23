@@ -15,7 +15,8 @@
   {%- set mn_links = [('/coordinator/dashboard', 'fa-th-large', 'Dashboard', '/coordinator/dashboard'), ('/coordinator/scanner', 'fa-qrcode', 'Scanner', '/coordinator/scan'),
                       ('/calendar', 'fa-calendar-alt', 'Calendar', '/calendar'), ('/profile/', 'fa-user-circle', 'Profile', '/profile')] -%}
 {%- elif session.get('user_id') and mn_role == 'Volunteer' -%}
-  {%- set mn_links = [('/coordinator/scanner', 'fa-qrcode', 'Scanner', '/coordinator/scan'), ('/profile/', 'fa-user-circle', 'Profile', '/profile')] -%}
+  {%- set mn_links = [('/coordinator/scanner', 'fa-qrcode', 'Scanner', '/coordinator/scan'), ('/volunteer', 'fa-hands-helping', 'Shifts', '/volunteer'),
+                      ('/profile/', 'fa-user-circle', 'Profile', '/profile')] -%}
 {%- elif session.get('user_id') and mn_role == 'Judge' -%}
   {%- set mn_links = [('/judge/dashboard', 'fa-gavel', 'Judging', '/judge'), ('/calendar', 'fa-calendar-alt', 'Calendar', '/calendar'),
                       ('/profile/', 'fa-user-circle', 'Profile', '/profile')] -%}

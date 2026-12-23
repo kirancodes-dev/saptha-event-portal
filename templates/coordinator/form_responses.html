@@ -21,7 +21,7 @@
 </style>
 {% endblock %}
 {% block content %}
-<div class="resp-stats">
+<div class="resp-stats stat-strip">
   {{ ui.stat_tile('fa-inbox', total, 'Total responses') }}
   {{ ui.stat_tile('fa-list-check', schema.fields|length, 'Form fields') }}
   {{ ui.stat_tile('fa-shapes', (schema.form_type|capitalize if schema.form_type else 'Simple'), 'Form type') }}

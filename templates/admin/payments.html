@@ -61,20 +61,21 @@
                     <th scope="col">Payment</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
                 <tbody>
                 {% for r in registrations %}
-                    <tr>
+                    <tr data-row-folds>
                         <td><code>{{ r.reg_id or r.doc_id }}</code></td>
                         <td>{{ r.event_title }}</td>
                         <td>{{ r.lead_name }}<br><small>{{ r.lead_email }}</small></td>
                         <td>{{ r.payment_status }} · {{ (r.amount_paid or 0)|rupees }}</td>
                         <td>{{ r.status }}</td>
-                        <td class="tc-act">
+                        <td class="tc-act fold">
                             {% if (r.status or '')|lower != 'cancelled' %}
-                            <form method="POST" action="/admin/registrations/{{ r.doc_id }}/mark" class="d-flex flex-wrap gap-1 align-items-center">
+                            <form method="POST" action="/admin/registrations/{{ r.doc_id }}/mark" class="d-flex flex-wrap gap-1 align-items-center row-fold">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <input type="text" name="reason" placeholder="Reason" required aria-label="Reason" class="form-control form-control-sm" style="flex:1 1 8rem;min-width:8rem">
                                 <button type="submit" name="action" value="refunded" class="btn btn-sm btn-outline-secondary">Mark refunded</button>
                                 <button type="submit" name="action" value="cancelled" class="btn btn-sm btn-outline-danger">Cancel</button>
                             </form>
+                            <button type="button" class="btn btn-sm btn-outline-secondary fold-btn row-more" data-h-click="base_classic:fold" aria-expanded="false">Refund or cancel<span class="visually-hidden"> {{ r.lead_name }}</span> <i class="fas fa-chevron-down" aria-hidden="true"></i></button>
                             {% else %}{{ r.cancel_reason or '' }}{% endif %}
                         </td>
                     </tr>

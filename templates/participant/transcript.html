@@ -28,10 +28,10 @@
 </section>
 <section class="panel mb-3">
   <h2 class="h6">Activities</h2>
-  <div class="table-responsive"><table class="table table-sm mb-0">
+  <div class="table-responsive"><table class="table table-sm mb-0 table-cards">
     <thead><tr><th>Date</th><th>Activity</th><th>Role</th><th class="text-end">Hours</th><th class="text-end">Points</th></tr></thead>
-    <tbody>{% for r in body.rows %}<tr><td>{{ r.date|day }}</td><td>{{ r.title }}</td><td>{{ r.role }}</td><td class="text-end">{{ '%g' % r.hours }}</td><td class="text-end">{{ '%g' % r.points }}</td></tr>
-    {% else %}<tr><td colspan="5" class="text-muted">Nothing verified yet. Events count once the organiser marks you present.</td></tr>{% endfor %}</tbody>
+    <tbody>{% for r in body.rows %}<tr><td>{{ r.date|day }}</td><td class="tc-main">{{ r.title }}</td><td>{{ r.role }}</td><td class="text-end">{{ '%g' % r.hours }}</td><td class="text-end">{{ '%g' % r.points }}</td></tr>
+    {% else %}<tr><td colspan="5" class="text-muted tc-empty">Nothing verified yet. Events count once the organiser marks you present.</td></tr>{% endfor %}</tbody>
   </table></div>
 </section>
 <section class="panel">

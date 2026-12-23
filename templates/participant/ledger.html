@@ -3,12 +3,23 @@
 {% block title %}Participation ledger{% endblock %}
 {% block page_title %}Participation ledger{% endblock %}
 {% block page_sub %}Official activity credit records for <strong>{{ user_data.name or user_email }}</strong>{% if user_data.usn %} · USN <code>{{ user_data.usn }}</code>{% endif %}{% if user_data.department %} · {{ user_data.department }}{% endif %}{% endblock %}
-{% block page_actions %}<a href="/participant/ledger?format=json" class="btn btn-secondary"><i class="fas fa-code" aria-hidden="true"></i> Export JSON</a>{% endblock %}
+{% block page_actions %}<a href="/participant/transcript" class="btn btn-secondary"><i class="fas fa-file-pdf" aria-hidden="true"></i> Get it as a PDF</a>{% endblock %}
 {% block extra_css %}
+<style>
+/* The three sums side by side on a phone, so the events start on the first screen (UPG-784) */
+@media (max-width: 767.98px) {
+    .ledger-sums { --bs-gutter-x: 8px; flex-wrap: nowrap; }
+    .ledger-sums > * { flex: 1 1 0; width: auto; min-width: 0; }
+    .ledger-sums .stat-card { height: 100%; padding: 12px 6px; }
+    .ledger-sums .stat-card > :first-child { font-size: .72rem; text-transform: none !important; line-height: 1.25; }
+    .ledger-sums .display-6 { font-size: 1.35rem; }
+    .ledger-sums small { display: none; }
+}
+</style>
 {% endblock %}
 {% block content %}
     <!-- Summary Stats -->
-    <div class="row g-3 mb-4">
+    <div class="row g-3 mb-4 ledger-sums">
         <div class="col-md-4">
             <div class="stat-card text-center">
                 <div class="text-muted small fw-semibold text-uppercase">Total Activity Points</div>
@@ -58,7 +69,7 @@
                     <tr>
                         <td class="tc-main">
                             <strong>{{ entry.event_title }}</strong>
-                            <div class="small text-muted">ID: {{ entry.reg_id }}</div>
+                            <div class="small text-muted d-none d-md-block">ID: {{ entry.reg_id }}</div>
                         </td>
                         <td><span class="badge bg-light text-dark border">{{ entry.category }}</span></td>
                         <td><small>{{ entry.date[:10]|day }}</small></td>

@@ -3,7 +3,7 @@
 {% set app_active = 'scanner' %}
 {% block title %}Walk-in helpdesk | SapthaEvent{% endblock %}
 {% block page_title %}Walk-in helpdesk{% endblock %}
-{% block page_sub %}Register someone who came without signing up. They are checked in straight away and get their ticket by email.{% endblock %}
+{% block page_sub %}{% if helper %}Someone came without a ticket? The event's coordinator registers them and checks them in.{% else %}Register someone who came without signing up. They are checked in straight away and get their ticket by email.{% endif %}{% endblock %}
 {% block page_actions %}<a href="/coordinator/scanner" class="btn btn-secondary"><i class="fas fa-qrcode" aria-hidden="true"></i> Open the scanner</a>{% endblock %}
 {% block extra_css %}
 <style>
@@ -45,6 +45,24 @@ details.desk-later { display: block; }
   <ul class="desk-list">{% for event in later %}{{ row(event) }}{% endfor %}</ul>
 </details>
 {% endif %}
+{% elif helper %}
+{#- A volunteer: who registers walk-ins at each of their events (UPG-784) -#}
+<ul class="desk-list mx-auto" data-desk-ask>
+{% for event in ask %}
+  <li class="desk-row">
+    <div class="desk-row__text">
+      <div class="desk-row__title">{{ event.title }}</div>
+      <div class="desk-row__note">{{ 'Today' if event.now else event.date|nice_date }}</div>
+      <div class="mt-1">{% if event.people %}Take them to <strong>{{ event.people|join(', ') }}</strong>.{% else %}Take them to the organiser.{% endif %}</div>
+    </div>
+  </li>
+{% else %}
+  <li class="desk-row"><div class="desk-row__text">
+    <div class="desk-row__title">You have no event yet</div>
+    <div class="desk-row__note">Once an organiser adds you to one, the person to ask is named here.</div>
+  </div></li>
+{% endfor %}
+</ul>
 {% else %}
 <div class="panel mx-auto" style="max-width:760px">
   <p class="mb-1"><strong>No event is taking walk-ins.</strong></p>

@@ -799,6 +799,12 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-776 | Move the live portal to Amazon before the league | TODO | The server is made; the practice and the real move need the owner. |
 | UPG-777 | The sign-up form asks a signed-in student for what the portal already knows | DONE | Name, email, phone and USN are filled in; on a phone the first question is on the first screen. |
 | UPG-778 | A page read aloud in Hindi or Kannada is read as English | TODO | Every page says its language is English, also around translated words. |
+| UPG-779 | On a phone every role's page starts with its work | DONE | One line for the path, one Back, and a page's numbers in one short row. |
+| UPG-780 | A judge saves one team and is at the next one | DONE | "Save and next"; events with nobody to mark are one line each. |
+| UPG-781 | The coordinator's page starts with the soonest event | DONE | Later events are a title, a date and one button on a phone. |
+| UPG-782 | The organiser's lists, edit form and round panel ask for less scrolling | DONE | "Manage" holds the rarely used buttons on a phone; an edited event shows its own kind. |
+| UPG-783 | The admin's lists, room bookings and event report are shorter and say more | DONE | Bookings show the event's name and time in words, the soonest first. |
+| UPG-784 | Students, volunteers and everybody's profile: fewer dead ends | DONE | A volunteer reads who registers walk-ins; a page of another role says whose it is. |
 
 ## Open items
 
@@ -1855,7 +1861,6 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 
 | Date | Commit | Item ID | What changed |
 |---|---|---|---|
-| 2026-12-23 | (on `b2bc3d2`) | UPG-676, UPG-677, UPG-678, UPG-687, UPG-703, UPG-728 | scoring: a chase can finish after an innings ended early; the cricket buttons stay in place on a phone; a typed live score is kept; a shootout has to fit its winner; a refused result stays typed. Not deployed. |
 | 2026-12-23 | (on `b2bc3d2`) | UPG-344, UPG-345, UPG-688, UPG-695, UPG-705, UPG-706, UPG-725 | tournaments: a page for each team, notices about fixtures, times and results, and a draw that follows corrected results and withdrawn teams. Not deployed. |
 | 2026-12-23 | (on `b2bc3d2`) | UPG-689, UPG-690 | the hall's big screen shows a live board for every sport and a table for each group. Not deployed. |
 | 2026-12-23 | (on `b2bc3d2`) | UPG-702, UPG-707, UPG-708, UPG-726, UPG-727, UPG-729, UPG-730, UPG-733, UPG-742, UPG-743 | chess and athletics: finals follow the heats, nobody meets twice, two officials can save at once, the pages fit a phone, and winners are named in the results, with their certificates, points and badges. Not deployed. |
@@ -1875,3 +1880,4 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 | 2026-12-23 | (on `8e43b5b`) | UPG-771, UPG-776 | everything of the live portal can be moved from Google Cloud to Amazon with two commands, first as a practice that closes nothing and sends no email. The owner's Amazon server is made (2 GB, Mumbai); the move itself waits for the owner (UPG-776). **The live site is unchanged.** |
 | 2026-12-23 | (on `8e43b5b`) | UPG-772 | the public website shows the portal's own home page with today's events. **Live at https://saptha-events.pages.dev, published by drag and drop and checked there on a phone's and a computer's width.** |
 | 2026-12-23 | (on `8e43b5b`) | UPG-773, UPG-774, UPG-775, UPG-777 | a fresh look in navy and gold with a colour for each kind of event; sign-in remembers the role; plainer words on tickets, the certificate check and the organisers' pages; the soonest event first in My events; fewer buttons on certificates; staff pages that start with the next event; a sign-up form that fills in a signed-in student's own details; and two tests that depended on the order of the files. SQLite 4,089 passed, 10 skipped; PostgreSQL 17 4,098 passed, 1 skipped; no failure. Not deployed. |
+| 2026-12-23 | (on `6d7923b`) | UPG-779, UPG-780, UPG-781, UPG-782, UPG-783, UPG-784 | every role's pages again, on a phone first: a judge goes straight to the next team, the soonest event and the people come first, rarely used buttons wait behind "Manage", room bookings say the event's name, a volunteer reads who registers walk-ins (and still can't register one), and a page of another role says whose it is. 22 new tests. Not deployed. |

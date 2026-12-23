@@ -1304,6 +1304,35 @@ def trigger_role_migration():
     return redirect('/admin/org_units' if confirm else '/admin/org_units?migration_preview=1')
 
 
+def _bookings_in_words(bookings):
+    """The bookings still to come, soonest first, and those over or cancelled, latest first. Each gets its
+    event's title and its time in words: "27 Dec 2026, 9:30 AM to 5:00 PM" (UPG-783)."""
+    from services_venue import KOLKATA_TZ, parse_to_utc
+    titles = {e.id: (e.to_dict() or {}).get('title') for e in db.collection('events').stream()} if bookings else {}
+    now = datetime.datetime.now(KOLKATA_TZ)
+    coming, over = [], []
+    for b in bookings:
+        try:
+            start = parse_to_utc(b.get('start_time') or b.get('startTime')).astimezone(KOLKATA_TZ)
+            end = parse_to_utc(b.get('end_time') or b.get('endTime')).astimezone(KOLKATA_TZ)
+        except Exception:   # an unreadable time is shown as it was typed, with the ones to come
+            coming.append((now, dict(b, title=titles.get(b.get('event_id')), when=b.get('start_ist') or '')))
+            continue
+
+        def clock(t):
+            return t.strftime('%I:%M %p').lstrip('0')
+
+        def day(t):
+            return f"{t.day} {t.strftime('%b %Y')}"
+        when = (f'{day(start)}, {clock(start)} to {clock(end)}' if start.date() == end.date()
+                else f'{day(start)}, {clock(start)} to {day(end)}, {clock(end)}')
+        live = end >= now and str(b.get('status') or '').lower() != 'cancelled'
+        (coming if live else over).append((start, dict(b, title=titles.get(b.get('event_id')), when=when)))
+    coming.sort(key=lambda x: x[0])
+    over.sort(key=lambda x: x[0], reverse=True)
+    return [b for _, b in coming], [b for _, b in over]
+
+
 # =========================================================
 # 19. VENUES & ROOM MANAGEMENT (Campus -> Building -> Room)
 # =========================================================
@@ -1325,6 +1354,7 @@ def list_venues():
             b['room_name'] = room_map.get(b.get('room_id') or b.get('roomId'), b.get('room_id') or b.get('roomId'))
             b['start_ist'] = format_kolkata(b.get('start_time') or b.get('startTime'))
             b['end_ist'] = format_kolkata(b.get('end_time') or b.get('endTime'))
+        coming, over = _bookings_in_words(bookings)
 
         # Return JSON if requested
         if request.args.get('format') == 'json' or request.headers.get('Accept') == 'application/json':
@@ -1341,6 +1371,8 @@ def list_venues():
             buildings=buildings,
             rooms=rooms,
             bookings=bookings,
+            coming=coming,
+            over=over,
         )
     except Exception as exc:
         current_app.logger.error("Error loading venues: %s", exc)

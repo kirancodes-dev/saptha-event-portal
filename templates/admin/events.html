@@ -32,6 +32,16 @@
   .table-stack .ae-owner .form-select { min-width: 0; flex: 1; }
   .table-stack .ae-actions { justify-content: flex-start; width: 100%; }
   .table-stack .ae-actions .form-select { min-width: 0; }
+  .table-stack .ae-actions form.row-fold { flex: 1 1 auto; }
+  /* Status and registrations share a line, and the filters two columns (UPG-783) */
+  .table-stack tr { display: flex; flex-wrap: wrap; }
+  .table-stack td { flex: 0 1 auto; width: auto; align-items: center; gap: 0.5rem; padding-right: 0; }
+  .table-stack td.ae-main, .table-stack td.ae-wide { flex: 1 0 100%; padding-right: 1rem; }
+  .table-stack td[data-label="Status"]::before { content: none; }
+  .ae-filter { display: grid; grid-template-columns: 1fr 1fr; }
+  .ae-filter .grow, .ae-filter > div:last-child { grid-column: 1 / -1; min-width: 0; }
+  .ae-filter > div:last-child { display: flex; gap: 8px; }
+  .ae-filter > div:last-child > .btn-primary { flex: 1; }
 }
 </style>
 {% endblock %}
@@ -80,7 +90,7 @@
       <tbody>
       {% for e in events %}
       {% set lab = labels.get(e.status, (e.status|replace('_', ' ')|capitalize, 'neutral')) %}
-      <tr>
+      <tr data-row-folds>
         <td class="ae-main">
           <a href="/spoc/event/{{ e.id }}/review" class="ae-title">{{ e.title }}</a>{% if e.is_fest %} <span class="se-badge se-badge--gold">Fest</span>{% endif %}
           <div class="ae-meta">{{ e.type_label }} · {{ (e.date | day) or '—' }}{% if e.end_date and e.end_date != e.date %} – {{ e.end_date | day }}{% endif %} · {{ e.venue or e.event_mode or '—' }}</div>
@@ -90,7 +100,7 @@
         </td>
         <td data-label="Status"><span class="se-badge se-badge--{{ lab[1] }}">{{ lab[0] }}</span></td>
         <td data-label="Registrations">{{ e.registration_count or 0 }}{% if e.capacity %} / {{ e.capacity }}{% endif %}</td>
-        <td data-label="Owner" class="ae-wide">
+        <td data-label="Owner" class="ae-wide row-fold">
           <form method="POST" action="/admin/events/{{ e.id }}/owner" class="d-flex gap-1 ae-owner">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
             <label class="visually-hidden" for="own-{{ e.id }}">Owner of {{ e.title }}</label>
@@ -102,9 +112,9 @@
           </form>
         </td>
         <td class="ae-wide ae-act">
-          <div class="ae-actions">
+          <div class="ae-actions fold">
             {% if e.next_states %}
-            <form method="POST" action="/admin/events/{{ e.id }}/status">
+            <form method="POST" action="/admin/events/{{ e.id }}/status" class="row-fold">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
               <label class="visually-hidden" for="st-{{ e.id }}">Move {{ e.title }} to</label>
               <select class="form-select form-select-sm" id="st-{{ e.id }}" name="target_state">
@@ -115,11 +125,12 @@
             {% endif %}
             <a class="btn btn-sm btn-outline-primary" href="/spoc/event/{{ e.id }}/setup" title="Edit in the wizard"><i class="fas fa-pen" aria-hidden="true"></i><span class="visually-hidden">Edit {{ e.title }}</span></a>
             <a class="btn btn-sm btn-outline-primary" href="/admin/registrations?event={{ e.id }}" title="Registrations"><i class="fas fa-users" aria-hidden="true"></i><span class="visually-hidden">Registrations for {{ e.title }}</span></a>
-            <a class="btn btn-sm btn-outline-primary" href="/admin/events/{{ e.id }}/refunds" title="Payments and refunds"><i class="fas fa-receipt" aria-hidden="true"></i><span class="visually-hidden">Refunds for {{ e.title }}</span></a>
-            <form method="POST" action="/spoc/delete_event/{{ e.id }}" data-h-submit="admin/events:confirm-delete">
+            <a class="btn btn-sm btn-outline-primary row-fold" href="/admin/events/{{ e.id }}/refunds" title="Payments and refunds"><i class="fas fa-receipt" aria-hidden="true"></i><span class="visually-hidden">Refunds for {{ e.title }}</span></a>
+            <form method="POST" action="/spoc/delete_event/{{ e.id }}" data-h-submit="admin/events:confirm-delete" class="row-fold">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-sm btn-outline-danger" type="submit" title="Delete"><i class="fas fa-trash" aria-hidden="true"></i><span class="visually-hidden">Delete {{ e.title }}</span></button>
             </form>
+            <button type="button" class="btn btn-sm btn-outline-secondary fold-btn row-more" data-h-click="base_classic:fold" aria-expanded="false">Manage<span class="visually-hidden"> {{ e.title }}</span> <i class="fas fa-chevron-down" aria-hidden="true"></i></button>
           </div>
         </td>
       </tr>

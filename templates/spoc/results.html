@@ -43,7 +43,7 @@
 {% endblock %}
 {% block content %}
 <div class="mb-3">{% with back='results' %}{% include 'includes/leaderboard_switch.html' %}{% endwith %}</div>
-<div class="res-stats">
+<div class="res-stats stat-strip">
   {{ ui.stat_tile('fa-ranking-star', summary.scored, 'Teams scored') }}
   {{ ui.stat_tile('fa-hourglass-half', summary.unscored, 'Not scored yet') }}
   {{ ui.stat_tile('fa-trophy', summary.top, 'Top score') }}

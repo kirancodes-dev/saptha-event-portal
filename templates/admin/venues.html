@@ -1,5 +1,6 @@
 {% extends "base_classic.html" %}
 {#- On the app layout and portal design system (UPG-63). -#}
+{% import 'includes/ui.html' as ui with context %}
 {% block title %}Venues & Room Bookings | Admin HQ{% endblock %}
 {% block page_title %}Campus Venues &amp; Room Bookings{% endblock %}
 {% block page_sub %}Manage university campus hierarchy (Campus &rarr; Building &rarr; Room) and conflict-free booking records.{% endblock %}
@@ -17,6 +18,7 @@
 {% block extra_css %}
 <style>
 .table-dark th { background-color: var(--brand-navy); border-bottom: 2px solid var(--brand-gold); color: #ffffff; }
+.venue-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
 .table td { border-color: var(--border); vertical-align: middle; }
 .badge-auditorium { background-color: var(--brand-navy-50); color: var(--brand-ink); }
 .badge-seminar { background-color: var(--info-soft); color: var(--info-text); }
@@ -33,36 +35,18 @@
 
         
 
-        <!-- Quick Summary Stats -->
-        <div class="row g-3 mb-4">
-            <div class="col-md-3">
-                <div class="card p-3 shadow-sm border-0">
-                    <div class="text-muted small fw-bold text-uppercase">Campuses</div>
-                    <div class="fs-3 fw-bold text-strong">{{ campuses|length }}</div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="card p-3 shadow-sm border-0">
-                    <div class="text-muted small fw-bold text-uppercase">Buildings</div>
-                    <div class="fs-3 fw-bold text-strong">{{ buildings|length }}</div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="card p-3 shadow-sm border-0">
-                    <div class="text-muted small fw-bold text-uppercase">Total Rooms</div>
-                    <div class="fs-3 fw-bold text-strong">{{ rooms|length }}</div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="card p-3 shadow-sm border-0">
-                    <div class="text-muted small fw-bold text-uppercase">Venue Bookings</div>
-                    <div class="fs-3 fw-bold text-strong">{{ bookings|length }}</div>
-                </div>
-            </div>
+        <div class="venue-stats stat-strip">
+            {{ ui.stat_tile('fa-landmark', campuses|length, 'Campuses') }}
+            {{ ui.stat_tile('fa-building', buildings|length, 'Buildings') }}
+            {{ ui.stat_tile('fa-door-open', rooms|length, 'Rooms') }}
+            {{ ui.stat_tile('fa-calendar-check', bookings|length, 'Bookings') }}
         </div>
 
-        <!-- Management Forms Row -->
-        <div class="row g-4 mb-5">
+        {#- The lists come first; adding is one tap away, open when there is no room yet (UPG-783) -#}
+        <details class="card shadow-sm mb-4" id="add-venues" data-add-venues{{ ' open' if not rooms }}>
+            <summary class="card-header fw-bold py-3"><i class="fas fa-plus text-gold me-2" aria-hidden="true"></i> Add a campus, building or room</summary>
+            <div class="card-body">
+        <div class="row g-4">
             <!-- Add Campus -->
             <div class="col-lg-4">
                 <div class="card h-100 shadow-sm">
@@ -174,6 +158,61 @@
                 </div>
             </div>
         </div>
+            </div>
+        </details>
+
+        {#- Soonest first, by the event's name; the ones over or cancelled wait in a fold (UPG-783) -#}
+        {% macro booking_rows(rows, first) %}
+            {% for b in rows %}
+            <tr data-booking{% if first and loop.index > first %} class="short-list-later"{% endif %}>
+                <td class="tc-main">
+                    {% if b.event_id %}<a href="/events/{{ b.event_id }}" class="fw-bold">{{ b.title or 'Event no longer on the portal' }}</a>
+                    {% elif b.session_id %}<span class="fw-bold">A session</span>
+                    {% else %}<span class="fw-bold">{{ b.notes or 'Booked' }}</span>{% endif %}
+                </td>
+                <td>{{ b.room_name or b.room_id }}</td>
+                <td>{{ b.when }}</td>
+                <td>
+                    {% if b.status == 'confirmed' %}<span class="badge bg-success">Confirmed</span>
+                    {% elif b.status == 'hold' %}<span class="badge bg-warning text-dark">Hold</span>
+                    {% else %}<span class="badge bg-secondary">Cancelled</span>{% endif %}
+                </td>
+                {#- "Tentative booking for event '<its name>'" says nothing the row doesn't -#}
+                <td class="text-muted small">{{ b.notes if b.notes and not (b.title and b.title in b.notes) else '' }}</td>
+            </tr>
+            {% endfor %}
+        {% endmacro %}
+        {% macro booking_table(rows, label, first=none) %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 table-cards" aria-label="{{ label }}">
+                    <thead class="table-dark">
+                        <tr><th scope="col">Event</th><th scope="col">Room</th><th scope="col">When</th><th scope="col">Status</th><th scope="col">Notes</th></tr>
+                    </thead>
+                    <tbody>{{ booking_rows(rows, first) }}</tbody>
+                </table>
+            </div>
+        {% endmacro %}
+        <div class="card shadow-sm mb-3" id="bookings">
+            <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0"><i class="fas fa-calendar-check text-gold me-2" aria-hidden="true"></i> Bookings to come</h5>
+                <span class="badge bg-warning text-dark">{{ coming|length }}</span>
+            </div>
+            {% if coming %}
+            {#- the filter box looks through all of them, also the ones not shown yet -#}
+            <div data-short-list>
+                {{ booking_table(coming, 'Bookings to come', 10) }}
+                {% if coming|length > 10 %}
+                <button type="button" class="btn btn-link w-100 short-list-more" data-h-click="se:show-all">Show the {{ coming|length - 10 }} after those</button>
+                {% endif %}
+            </div>
+            {% else %}<p class="text-center py-4 text-muted mb-0">No room is booked from now on.</p>{% endif %}
+        </div>
+        {% if over %}
+        <details class="card shadow-sm mb-4" data-bookings-over>
+            <summary class="card-header fw-bold py-3">{{ over|length }} booking{{ '' if over|length == 1 else 's' }} over or cancelled <i class="fas fa-chevron-down small text-muted ms-1" aria-hidden="true"></i></summary>
+            {{ booking_table(over, 'Bookings over or cancelled') }}
+        </details>
+        {% endif %}
 
         <!-- Rooms Directory Table -->
         <div class="card shadow-sm mb-5">
@@ -235,66 +274,6 @@
                             <tr>
                                 <td colspan="7" class="text-center py-4 text-muted">
                                     No rooms configured yet. Click <strong>Seed Standard Venues</strong> above to get started.
-                                </td>
-                            </tr>
-                        {% endif %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <!-- Active Room Bookings Table -->
-        <div class="card shadow-sm">
-            <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-                <h5 class="fw-bold mb-0"><i class="fas fa-calendar-check text-gold me-2" aria-hidden="true"></i> Active Venue Bookings</h5>
-                <span class="badge bg-warning text-dark">{{ bookings|length }} Bookings</span>
-            </div>
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-dark">
-                        <tr>
-                            <th>Room / Venue</th>
-                            <th>Event / Session</th>
-                            <th>Start Time (IST)</th>
-                            <th>End Time (IST)</th>
-                            <th>Status</th>
-                            <th>Notes</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% if bookings %}
-                            {% for b in bookings %}
-                            <tr>
-                                <td class="fw-bold">{{ b.room_name or b.room_id }}</td>
-                                <td>
-                                    {% if b.event_id %}
-                                        <a href="/events/{{ b.event_id }}" target="_blank" class="text-decoration-none">
-                                            <code>{{ b.event_id[:8] }}...</code>
-                                        </a>
-                                    {% elif b.session_id %}
-                                        <code>Session: {{ b.session_id }}</code>
-                                    {% else %}
-                                        <span class="text-muted">—</span>
-                                    {% endif %}
-                                </td>
-                                <td>{{ b.start_ist or b.start_time }}</td>
-                                <td>{{ b.end_ist or b.end_time }}</td>
-                                <td>
-                                    {% if b.status == 'confirmed' %}
-                                        <span class="badge bg-success">Confirmed</span>
-                                    {% elif b.status == 'hold' %}
-                                        <span class="badge bg-warning text-dark">Hold</span>
-                                    {% else %}
-                                        <span class="badge bg-secondary">Cancelled</span>
-                                    {% endif %}
-                                </td>
-                                <td class="text-muted small">{{ b.notes or '—' }}</td>
-                            </tr>
-                            {% endfor %}
-                        {% else %}
-                            <tr>
-                                <td colspan="6" class="text-center py-4 text-muted">
-                                    No venue bookings on record yet.
                                 </td>
                             </tr>
                         {% endif %}

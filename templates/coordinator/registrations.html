@@ -16,7 +16,7 @@
 <div class="container-fluid py-3">
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <div>
-      <a href="/coordinator/dashboard" class="text-decoration-none small"><i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Back to dashboard</a>
+      <a href="/coordinator/dashboard" class="text-decoration-none small page-back"><i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Back to dashboard</a>
       <h2 class="h4 fw-bold mb-0 mt-1">{{ event.title }}</h2>
       <div class="text-muted small">{{ event.date|day }}{% if event.venue %} · {{ event.venue }}{% endif %}</div>
     </div>
@@ -83,7 +83,7 @@
   {% if window %}
   {#- UPG-250: after registration closes, the SPOC lets registered teams add
       and remove members for a set time -#}
-  <section class="card border mb-3" id="add-members-window" data-add-members-window="{{ 'open' if window.closes else 'closed' }}" aria-labelledby="amw-title">
+  <section class="card border mb-3{{ ' d-none d-md-block' if window.why_not }}" id="add-members-window" data-add-members-window="{{ 'open' if window.closes else 'closed' }}" aria-labelledby="amw-title">
     <div class="card-body py-3">
       <h2 class="h6 fw-bold mb-1" id="amw-title"><i class="fas fa-user-clock me-1 text-primary" aria-hidden="true"></i>Let teams add members after the deadline</h2>
       {% if window.closes %}
@@ -418,7 +418,7 @@
       <tbody>
         {% for reg in registrations %}
         {% set rteam = reg.team_name|own_team %}{% set label = rteam or reg.lead_name or reg.name or 'this registration' %}
-        <tr data-reg="{{ reg.id }}">
+        <tr data-reg="{{ reg.id }}" data-row-folds>{#- on a phone, all but Details and Edit wait behind Manage (UPG-782) -#}
           {% if may_select %}
           <td class="tc-lead">
             {% if not reg.cancelled %}
@@ -472,7 +472,7 @@
             {% if reg.login %}
             <span class="badge text-bg-{{ reg.login.tone }}">{{ reg.login.label }}</span>
             {% if reg.login.can_send %}
-            <form method="post" action="/coordinator/registrations/{{ event.id }}/login_link" class="mt-1">
+            <form method="post" action="/coordinator/registrations/{{ event.id }}/login_link" class="mt-1 row-fold">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="reg_id" value="{{ reg.reg_id or reg.id }}">
               <button type="submit" class="btn btn-sm btn-outline-secondary" data-send-login{% if reg.members and member_confirm %} title="The lead and each member who hasn't confirmed"{% endif %}>Send password link{% if reg.members and member_confirm and reg.members|length > 1 %}s{% endif %}</button>
@@ -481,7 +481,7 @@
             {% endif %}
           </td>
           <td class="text-end tc-act" data-actions>
-            <div class="d-inline-flex flex-column align-items-stretch gap-1" style="min-width:6.5rem">
+            <div class="d-inline-flex flex-column align-items-stretch gap-1 fold" style="min-width:6.5rem">
               <button type="button" class="btn btn-sm btn-outline-secondary" data-toggle-row data-bs-target="#details-{{ reg.id }}" aria-expanded="false" aria-controls="details-{{ reg.id }}" data-details-toggle><i class="fas fa-list me-1" aria-hidden="true"></i><span data-label>Details</span><span class="visually-hidden"> of {{ label }}</span></button>
               {#- UPG-225: the organiser corrects the details -#}
               {% if not reg.cancelled %}
@@ -489,23 +489,26 @@
               {% endif %}
               {#- UPG-256: the hosting SPOC corrects a lead's mistyped email; the right address gets the login -#}
               {% if may_edit and not reg.cancelled and not reg.checked_in %}
-              <a href="/coordinator/registrations/{{ event.id }}/edit/{{ reg.id }}#lead-email" class="btn btn-sm btn-outline-secondary" data-change-lead-email><i class="fas fa-at me-1" aria-hidden="true"></i>Lead's email<span class="visually-hidden"> of {{ label }}</span></a>
+              <a href="/coordinator/registrations/{{ event.id }}/edit/{{ reg.id }}#lead-email" class="btn btn-sm btn-outline-secondary row-fold" data-change-lead-email><i class="fas fa-at me-1" aria-hidden="true"></i>Lead's email<span class="visually-hidden"> of {{ label }}</span></a>
               {% endif %}
               {#- UPG-211: the hosting SPOC cancels a team until it is checked in -#}
               {% if may_cancel and not reg.cancelled %}
                 {% if reg.checked_in %}
                 <span class="small text-muted text-start align-self-center">Checked in: can't be cancelled</span>
                 {% else %}
-                <button type="button" class="btn btn-sm btn-outline-warning" data-dialog-open data-bs-target="#cancel-{{ reg.id }}" aria-haspopup="dialog"><i class="fas fa-ban me-1" aria-hidden="true"></i>Cancel<span class="visually-hidden"> {{ label }}</span></button>
+                <button type="button" class="btn btn-sm btn-outline-warning row-fold" data-dialog-open data-bs-target="#cancel-{{ reg.id }}" aria-haspopup="dialog"><i class="fas fa-ban me-1" aria-hidden="true"></i>Cancel<span class="visually-hidden"> {{ label }}</span></button>
                 {% endif %}
               {% endif %}
               {#- UPG-229: the hosting SPOC deletes it for good -#}
               {% if may_cancel %}
                 {% if reg.delete_block %}
-                <button type="button" class="btn btn-sm btn-outline-danger" disabled title="{{ reg.delete_block }}" data-delete-blocked><i class="fas fa-trash me-1" aria-hidden="true"></i>Delete<span class="visually-hidden">: {{ reg.delete_block }}</span></button>
+                <button type="button" class="btn btn-sm btn-outline-danger row-fold" disabled title="{{ reg.delete_block }}" data-delete-blocked><i class="fas fa-trash me-1" aria-hidden="true"></i>Delete<span class="visually-hidden">: {{ reg.delete_block }}</span></button>
                 {% else %}
-                <button type="button" class="btn btn-sm btn-outline-danger" data-dialog-open data-bs-target="#delete-{{ reg.id }}" aria-haspopup="dialog"><i class="fas fa-trash me-1" aria-hidden="true"></i>Delete<span class="visually-hidden"> {{ label }}</span></button>
+                <button type="button" class="btn btn-sm btn-outline-danger row-fold" data-dialog-open data-bs-target="#delete-{{ reg.id }}" aria-haspopup="dialog"><i class="fas fa-trash me-1" aria-hidden="true"></i>Delete<span class="visually-hidden"> {{ label }}</span></button>
                 {% endif %}
+              {% endif %}
+              {% if may_cancel or may_edit or (reg.login and reg.login.can_send) %}
+              <button type="button" class="btn btn-sm btn-outline-secondary fold-btn row-more" data-h-click="base_classic:fold" aria-expanded="false">Manage<span class="visually-hidden"> {{ label }}</span> <i class="fas fa-chevron-down" aria-hidden="true"></i></button>
               {% endif %}
             </div>
           </td>

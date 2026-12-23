@@ -15,6 +15,11 @@
         "My events starts with your next event, and each one has its ticket; My certificates names the event first, with Download and Share",
         "On a phone, judges, coordinators and volunteers see their next event on the first screen",
         "On a phone, help starts folded and the buttons at the top stay in one row",
+        "Judges can save a team and go straight to the next one without marks",
+        "Coordinators see their soonest event first, and organisers find each person's rarely used buttons behind Manage on a phone",
+        "Room bookings show the event's name and its time in words, the next one first",
+        "Volunteers can see who registers people without a ticket, and a page meant for another role says whose it is",
+        "Your profile starts with your own details; press the camera to change your photo",
         "Checking a certificate says in plain words what was found, and lets you try another number",
         "Many people can open or issue certificates at the same moment without stopping the portal",
         "For whoever runs the portal: a guide and two commands put it on one small Amazon server, with its database, scheduled jobs and nightly backups",
@@ -22,7 +27,7 @@
         "For whoever runs the portal: two commands move everything from Google Cloud to Amazon, with a practice first that closes nothing",
         "The public website, saptha-events.pages.dev, shows the portal's own home page with today's events"
       ],
-      "items": ["BLK-22", "UPG-764", "UPG-765", "UPG-766", "UPG-767", "UPG-769", "UPG-771", "UPG-772", "UPG-773", "UPG-774", "UPG-775", "UPG-777"]
+      "items": ["BLK-22", "UPG-764", "UPG-765", "UPG-766", "UPG-767", "UPG-769", "UPG-771", "UPG-772", "UPG-773", "UPG-774", "UPG-775", "UPG-777", "UPG-779", "UPG-780", "UPG-781", "UPG-782", "UPG-783", "UPG-784"]
     },
     {
       "version": "1.27",

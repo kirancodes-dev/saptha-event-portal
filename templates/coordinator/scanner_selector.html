@@ -4,7 +4,7 @@
 {% set app_active = 'scanner' %}
 {% block title %}Scanner | SapthaEvent{% endblock %}
 {% block page_title %}Entry scanner{% endblock %}
-{% block page_sub %}Hello, {{ user_name }}. Pick an event to scan tickets, or open the walk-in helpdesk.{% endblock %}
+{% block page_sub %}Hello, {{ user_name }}. Pick an event to scan tickets{% if runs_a_desk %}, or open the walk-in helpdesk{% endif %}.{% endblock %}
 {% block extra_css %}
 <style>
 /* Coordinator scanner selector (UPG-63) */
@@ -26,10 +26,19 @@
 .cap-label { display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--text-muted); margin-bottom: 4px; }
 .cap-bar { height: 6px; background: var(--surface-sunken); border-radius: var(--radius-pill); overflow: hidden; }
 .cap-fill { height: 100%; background: var(--brand-navy); border-radius: var(--radius-pill); }
-.scan-card__actions { display: flex; gap: 8px; margin-top: auto; }
-.scan-card__actions .btn-primary { flex: 1; }
+.scan-card__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.scan-card__actions .btn { white-space: nowrap; }
+/* Scanning is the main work: its button has a line of its own (UPG-784) */
+.scan-card__actions .btn-primary { flex: 1 0 100%; }
+.scan-card__actions .btn-secondary { flex: 1 1 0; }
 .scan-card__matches { margin-top: auto; }
 .scan-card__matches + .scan-card__actions { margin-top: 0; }
+.sel-later { margin-bottom: 28px; }
+.sel-later > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.sel-later > summary::-webkit-details-marker { display: none; }
+.sel-later > summary h2 { font-size: 1rem; margin: 0; }
+.sel-later > summary > .fa-chevron-down { margin-left: auto; color: var(--text-muted); }
+.sel-later[open] > summary > .fa-chevron-down { transform: rotate(180deg); }
 </style>
 {% endblock %}
 
@@ -54,20 +63,23 @@
   {% endif %}
   <div class="scan-card__actions">
     <a href="/coordinator/scan/{{ ev.id }}" class="btn btn-primary"><i class="fas fa-qrcode" aria-hidden="true"></i> {{ primary_label }}</a>
-    {% if tone == 'today' %}<a href="/coordinator/on_spot" class="btn btn-secondary"><i class="fas fa-plus" aria-hidden="true"></i> Walk-in</a>{% endif %}
+    {% if tone == 'today' and runs_a_desk %}<a href="/coordinator/on_spot" class="btn btn-secondary"><i class="fas fa-plus" aria-hidden="true"></i> Walk-in</a>{% endif %}
     <a href="/coordinator/runsheet/{{ ev.id }}" class="btn btn-secondary" data-runsheet-link><i class="fas fa-clipboard-list" aria-hidden="true"></i> Run sheet</a>
   </div>
 </article>
 {%- endmacro %}
 
+{#- A volunteer can't register walk-ins: the card says who does, instead of a door that is locked (UPG-784) -#}
 {% macro helpdesk() -%}
+{% if runs_a_desk or may_ask %}
 <div class="helpdesk-card">
   <div>
     <h2><i class="fas fa-cash-register me-1 text-gold" aria-hidden="true"></i> Walk-in helpdesk</h2>
-    <p>Register walk-ins, collect payment and print instant tickets.</p>
+    <p>{{ 'Register walk-ins, collect payment and print instant tickets.' if runs_a_desk else "Someone came without a ticket? The event's coordinator registers them." }}</p>
   </div>
-  <a href="/coordinator/on_spot" class="btn btn-gold">Open helpdesk <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+  <a href="/coordinator/on_spot" class="btn btn-gold">{{ 'Open helpdesk' if runs_a_desk else 'See who to ask' }} <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
 </div>
+{% endif %}
 {%- endmacro %}
 
 {#- What to scan today comes first, then the helpdesk, said once; no row of zeros for someone without an event (UPG-774) -#}
@@ -96,11 +108,19 @@
 </div>
 {% endif %}
 
+{#- Later events wait behind one line while there is something to scan today or tomorrow (UPG-784) -#}
 {% if upcoming_events %}
+{% set fold = (today_events or tomorrow_events) and upcoming_events|length > 3 %}
+{% if fold %}
+<details class="sel-later" data-later-events>
+<summary><span class="se-badge se-badge--info">Upcoming</span><h2>Upcoming events ({{ upcoming_events|length }})</h2><i class="fas fa-chevron-down" aria-hidden="true"></i></summary>
+{% else %}
 <div class="sel-section"><span class="se-badge se-badge--info">Upcoming</span><h2>Upcoming events</h2></div>
+{% endif %}
 <div class="ev-grid">
   {% for ev in upcoming_events %}{{ scan_card(ev, '', (ev.category ~ ' · ' ~ ev.date|day), 'Open scanner') }}{% endfor %}
 </div>
+{% if fold %}</details>{% endif %}
 {% endif %}
 
 {% if not today_events and not tomorrow_events and not upcoming_events %}

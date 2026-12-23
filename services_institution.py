@@ -183,7 +183,14 @@ def checklist(db, host_url: str = '') -> List[dict]:
 
 # ── Demo or the institution's own deployment (UPG-275) ───────────────────────
 
-DEMO, PRODUCTION, DEVELOPMENT = 'demo', 'production', 'development'
+DEMO, PRODUCTION, DEVELOPMENT, PRACTICE = 'demo', 'production', 'development', 'practice'
+
+
+def is_practice() -> bool:
+    """A practice copy of the real portal (UPG-771): the same people and events,
+    to try a move or a change on. It reaches nobody: no email, no push, no
+    WhatsApp message and no scheduled job."""
+    return os.environ.get('PRACTICE_COPY', '').strip().lower() == 'true'
 
 
 def environment(config) -> dict:
@@ -194,6 +201,10 @@ def environment(config) -> dict:
         return {'key': DEMO, 'label': 'Demo',
                 'explanation': "This is a demo copy of the portal. Its people, events, registrations and figures "
                                "are sample data, and it may be emptied and rebuilt at any time."}
+    if is_practice():
+        return {'key': PRACTICE, 'label': 'Practice copy',
+                'explanation': "This is a practice copy of the real portal. It sends no email, and nothing done "
+                               "here changes the real one."}
     if str(config.get('FLASK_ENV') or '') == 'production':
         return {'key': PRODUCTION, 'label': "The institution's own deployment",
                 'explanation': "This is an institution's own deployment. Its events, registrations and "

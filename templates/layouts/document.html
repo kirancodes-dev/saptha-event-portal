@@ -62,10 +62,14 @@
 </head>
 <body{% block body_attrs %}{% endblock %}>
 {#- A demo copy says so on every page that has a footer (UPG-275) -#}
-{% block environment_banner %}{% if portal_environment().key == 'demo' %}
+{% block environment_banner %}{% set copy_kind = portal_environment().key %}{% if copy_kind == 'demo' %}
 <div class="env-banner" role="note" data-demo-banner>
     <strong>Demo.</strong> The people, events and figures here are sample data, not real records.
     <a href="/about#demo">What the demo can and cannot do</a>
+</div>
+{% elif copy_kind == 'practice' %}
+<div class="env-banner" role="note" data-practice-banner>
+    <strong>Practice copy.</strong> Try anything: no email goes out, and nothing here changes the real portal.
 </div>
 {% endif %}{% endblock %}
 {% block body %}{% endblock %}

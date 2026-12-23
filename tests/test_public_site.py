@@ -1,13 +1,21 @@
 """
-tests/test_public_site.py — UPG-765, UPG-769: the public website in front of the portal
+tests/test_public_site.py — UPG-765, UPG-769, UPG-772: the public website in front of the portal
 (public-site/), a folder of plain pages that sends people to it.
 """
+import datetime
 import importlib.util
 import json
 import os
 import re
+import shutil
+import subprocess
+import types
+import urllib.error
+import urllib.request
+import uuid
 import zipfile
 
+import flask
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -80,7 +88,7 @@ def test_the_pages_can_be_read_by_a_screen_reader(made):
         assert all(re.search(r'alt="[^"]+"', tag) for tag in re.findall(r'<img[^>]*>', page))
         assert all('aria-hidden="true"' in tag for tag in re.findall(r'<svg[^>]*>', page))
     assert re.search(r'<body>\s*<a class="skip" href="#main">', _read(made[0], 'index.html'))
-    css = next(f for f, _, _ in made[1] if f.endswith('.css'))
+    css = next(f for f, _, _ in made[1] if re.fullmatch(r'assets/site\.\w+\.css', f))
     assert ':focus-visible' in _read(made[0], css) and 'prefers-reduced-motion' in _read(made[0], css)
 
 
@@ -94,8 +102,8 @@ def test_the_missing_page_works_from_any_address(made):
 
 def test_only_the_expected_files_are_published(made):
     out, files = made
-    assert [f for f, _, _ in files if not f.startswith('assets/')] == ['404.html', 'index.html']
-    assert len(files) == len(site.ASSETS) + 1 + len(site.PAGES)
+    assert [f for f, _, _ in files if not f.startswith('assets/')] == ['404.html', '_routes.json', '_worker.js', 'index.html']
+    assert len(files) == len(site.ASSETS) + 3 + len(site.PAGES) + 2      # three style sheets, the worker and its routes
     assert sum(size for _, size, _ in files) < 600 * 1024
     on_disk = {os.path.relpath(os.path.join(at, n), out) for at, _, names in os.walk(out) for n in names}
     assert on_disk == {f for f, _, _ in files}
@@ -186,7 +194,7 @@ def desk(tmp_path, monkeypatch):
 def test_the_command_says_what_it_made_and_what_is_wrong(desk, capsys):
     tmp_path = desk
     assert site.main(['--production']) == 0
-    assert re.search(r'Real site made in public/: 9 files, \d+ KB, checksum [0-9a-f]{16}', capsys.readouterr().out)
+    assert re.search(r'Real site made in public/: 13 files, \d+ KB, checksum [0-9a-f]{16}', capsys.readouterr().out)
     (tmp_path / 'settings.json').write_text(json.dumps({'portal_address': 'https://staging.college.edu.in'}))
     assert site.main(['--production']) == 1
     assert "isn't the portal's real address" in capsys.readouterr().err
@@ -207,7 +215,7 @@ def test_the_one_file_to_upload_holds_exactly_the_checked_pages(desk, capsys):
             path = os.path.join(at, name)
             with open(path, 'rb') as fh:
                 on_disk[os.path.relpath(path, desk / 'public')] = fh.read()
-    assert packed == on_disk and len(packed) == 9
+    assert packed == on_disk and len(packed) == 13
     first = (desk / 'website.zip').read_bytes()
     assert site.main(['--production', '--zip']) == 0
     assert (desk / 'website.zip').read_bytes() == first             # the same pages, the same file
@@ -232,3 +240,172 @@ def test_nothing_is_packed_from_a_refused_build_or_a_broken_link(desk, monkeypat
 def test_the_file_to_upload_is_never_committed():
     with open(os.path.join(ROOT, 'public-site', '.gitignore'), encoding='utf-8') as fh:
         assert {'public/', '*.zip'} <= set(fh.read().split())
+
+
+# ── The portal's own home page as the first page (UPG-772) ──────────────────
+
+def _host(folder):
+    """The folder on this computer the way Cloudflare runs it (tests/website_host.mjs): (address, process)."""
+    if not shutil.which('node'):
+        pytest.skip("Node.js isn't installed")
+    run = subprocess.Popen(['node', os.path.join(ROOT, 'tests', 'website_host.mjs'), folder, '0'],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return run.stdout.readline().strip(), run
+
+
+class _Stay(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def _get(address, method='GET', **headers):
+    """(status, headers, text), without following a redirect."""
+    try:
+        got = urllib.request.build_opener(_Stay).open(urllib.request.Request(address, method=method, headers=headers), timeout=20)
+    except urllib.error.HTTPError as exc:
+        got = exc
+    return got.status, got.headers, got.read().decode()
+
+
+@pytest.fixture
+def website(real_app, tmp_path):
+    """The website, in front of this very portal running on this computer."""
+    from tests.headless import live_server
+    flask_app, db = real_app
+    title = f'Front Door Cup {uuid.uuid4().hex[:8]}'
+    day = (datetime.date.today() + datetime.timedelta(days=9)).isoformat()
+    ref = db.collection('events').add({
+        'title': title, 'category': 'Sports', 'status': 'registration_open', 'event_type': 'sports', 'date': day,
+        'venue': 'Main ground', 'description': 'A cup.', 'participation_type': 'Individual'})[1]
+    seen = []
+    note = lambda: seen.append(dict(path=flask.request.full_path.rstrip('?'), headers=dict(flask.request.headers)))  # noqa: E731
+    flask_app.before_request_funcs.setdefault(None, []).insert(0, note)
+    portal = live_server(flask_app)
+    portal.__enter__()
+    out = str(tmp_path / 'public')
+    site.build(portal.url, out=out)
+    address, run = _host(out)
+    here = types.SimpleNamespace(url=address, portal=portal, title=title, id=ref.id, seen=seen, out=out)
+    yield here
+    run.kill()
+    run.wait()
+    flask_app.before_request_funcs[None].remove(note)
+    if portal.thread.is_alive():
+        portal.__exit__()
+
+
+def test_the_first_page_is_the_portals_home_with_todays_events(website):
+    status, headers, page = _get(website.url + '/')
+    assert status == 200 and website.title in page and 'id="categories"' in page
+    portal = website.portal.url
+    for path in ('/login', '/events', '/participant/dashboard', '/verify', '/sports'):
+        assert f'href="{portal}{path}"' in page, path
+    # Nothing on it leads to an address this website doesn't have
+    own = set(re.findall(r'\s(?:href|src|action|data-href)="(/[^"]*)"', page))
+    assert {link for link in own if not link.startswith('/assets/')} <= {'/'}
+    for link in own - {'/'}:
+        assert os.path.isfile(website.out + link), link
+    assert not re.search(r"""url\(['"]?/(?!/)""", page)
+    assert f'<link rel="canonical" href="{website.url}/">' in page and page.count('rel="canonical"') == 1
+    assert 'content="noindex"' in page                        # a preview stays out of search engines
+
+
+def test_it_passes_on_no_cookie_code_or_visitor(website):
+    _, headers, page = _get(website.url + '/', Cookie='session=mine', **{'User-Agent': 'Asha phone', 'X-Forwarded-For': '10.1.2.3'})
+    assert 'Set-Cookie' not in headers and 'csrf-token' not in page and 'manifest' not in re.findall(r'<link[^>]*>', page).__str__()
+    asked = website.seen[-1]
+    assert asked['path'] == '/' and 'Cookie' not in asked['headers'] and 'X-Forwarded-For' not in asked['headers']
+    assert 'Asha' not in str(asked['headers'])
+    rules = headers['Content-Security-Policy']
+    assert "default-src 'none'" in rules and "frame-ancestors 'none'" in rules and f'form-action {website.portal.url}' in rules
+    script = rules.split('script-src ')[1].split(';')[0]
+    assert 'unsafe' not in script and 'nonce' not in script
+    assert not re.search(r'<script(?![^>]*(?:src=|application/ld\+json))', page)      # so the page needs neither
+
+
+def test_many_visitors_ask_the_portal_once(website):
+    for _ in range(5):
+        assert _get(website.url + '/')[0] == 200
+        assert _get(f'{website.url}/?event={website.id}')[0] == 200
+    assert len([s for s in website.seen if s['path'].startswith('/')]) == 1
+
+
+def test_an_event_opens_on_the_page_and_its_buttons_lead_to_the_portal(website):
+    status, _, part = _get(f'{website.url}/event/{website.id}?fragment=1')
+    assert status == 200 and website.title in part and '<html' not in part
+    assert f'href="{website.portal.url}/forms/register/{website.id}' in part and not re.search(r'href="/(?!/)', part)
+    status, headers, body = _get(f'{website.url}/live/state.json?events={website.id}')
+    assert status == 200 and headers['Content-Type'].startswith('application/json') and website.id in json.loads(body)['events']
+    assert _get(website.url + '/api/translations?locale=kn')[0] == 200
+
+
+@pytest.mark.parametrize('path', [
+    '/login', '/events?category=Sports', '/event/abc', '/verify', '/nothing-here', '//elsewhere.example/x', '/@elsewhere.example',
+    '/event/abc?fragment=1&next=x', '/live/state.json?events=a;b', '/live/ops.json?events=a', '/api/translations?locale=../x'])
+def test_every_other_address_leads_to_the_same_page_of_the_portal(website, path):
+    status, headers, body = _get(website.url + path)
+    assert status == 302 and body == '' and headers['Location'].startswith(website.portal.url + '/')
+    if not path.startswith('//'):
+        assert headers['Location'] == website.portal.url + path
+    assert not website.seen                                   # and nothing was fetched for it
+
+
+def test_nothing_can_be_sent_through_it(website):
+    for method in ('POST', 'PUT', 'DELETE', 'PATCH'):
+        assert _get(website.url + '/login', method=method)[0] == 405
+    assert not website.seen
+
+
+def test_people_get_the_plain_page_with_a_note_when_the_portal_is_away(website):
+    website.portal.__exit__()
+    website.portal.server.server_close()
+    status, _, page = _get(website.url + '/')
+    assert status == 200 and re.search(r'<p class="away" role="status">The event portal isn.t answering just now', page)
+    assert 'Questions people ask' in page
+    assert _get(f'{website.url}/event/{website.id}?fragment=1')[0] == 502       # the page then offers the event's own page
+
+
+def test_the_note_is_hidden_on_the_plain_page_itself(made):
+    assert '<p class="away" role="status" hidden data-portal-away>' in _read(made[0], 'index.html')
+    assert '[hidden] { display: none !important; }' in _read(made[0], next(f for f, _, _ in made[1] if 'site.' in f))
+
+
+def test_files_cost_no_requests_and_the_worker_uses_only_files_that_are_there(made):
+    assert json.loads(_read(made[0], '_routes.json')) == {'version': 1, 'include': ['/*'], 'exclude': ['/assets/*']}
+    worker = os.path.join(made[0], '_worker.js')
+    with open(worker, encoding='utf-8') as fh:
+        text = fh.read()
+    assert f"const PORTAL = '{PORTAL}';" in text and "const PREVIEW = 'no'" in text
+    with open(worker, 'w', encoding='utf-8') as fh:
+        fh.write(re.sub(r'/assets/letters\.\w+', '/assets/letters.0000000000', text))
+    with pytest.raises(site.Refused, match="isn't a file here"):
+        site.check(made[0], PORTAL)
+
+
+def test_in_a_browser_it_fits_uses_our_letters_and_a_tap_leads_to_the_event(website):
+    from tests.headless import chromium
+    p, browser = chromium()
+    try:
+        for width in (390, 1280):
+            page = browser.new_context(viewport={'width': width, 'height': 800}).new_page()
+            wrong = []
+            page.on('pageerror', lambda e: wrong.append(str(e)))
+            page.on('console', lambda m: wrong.append(m.text) if 'Content Security Policy' in m.text else None)
+
+            def known(route):                                 # nothing leaves this computer
+                return route.continue_() if '://127.0.0.1' in route.request.url else route.abort()
+            page.route('**/*', known)
+            page.goto(website.url + '/', wait_until='load')
+            assert page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
+            assert page.evaluate("document.fonts.load('16px Inter').then(f => f.length)") == 1
+            assert not page.locator('#mn-install-btn').is_visible()          # the app is added from the portal itself
+            wrong = [w for w in wrong if 'bootstrap' not in w]
+            assert not wrong, wrong
+            # The popup's library is outside this computer, so a tap takes the other way: the event's own page
+            card = page.locator('.ev-col:visible').first
+            event_id = card.get_attribute('data-id')
+            card.locator('.ev-card-clickable').click(timeout=5000)
+            page.wait_for_url(f'{website.portal.url}/event/{event_id}', timeout=5000)
+    finally:
+        browser.close()
+        p.stop()

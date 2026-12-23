@@ -71,6 +71,32 @@
             }
         }
 
+        // ── THE ROLE USED LAST TIME (UPG-774) ────
+        // Chosen again for the next visit on this device, and after a mistyped password.
+        // An admin's choice lasts only until the tab is closed. Never the email or password.
+        (function () {
+            const role = document.getElementById('roleSelect');
+            const note = document.getElementById('roleRemembered');
+            const known = v => [...role.options].some(o => o.value && o.value === v);
+            const next = new URLSearchParams(location.search).get('next') || '';
+            let last = '';
+            try { last = sessionStorage.getItem('se-role') || localStorage.getItem('se-role') || ''; } catch (e) { /* private mode */ }
+            // A page only students open sent them here
+            if (!known(last) && /^\/(participant|forms\/register|certificates\/mine)/.test(next)) last = 'Student';
+            if (!role.value && known(last)) {
+                role.value = last;
+                if (note) note.hidden = false;
+                setTimeout(() => role.dispatchEvent(new Event('change')), 0);   // after the handler below is set
+            }
+            role.addEventListener('change', e => { if (e.isTrusted && note) note.hidden = true; });
+            role.form.addEventListener('submit', () => {
+                try {
+                    sessionStorage.setItem('se-role', role.value);
+                    if (role.value !== 'SuperAdmin') localStorage.setItem('se-role', role.value);
+                } catch (e) { /* private mode */ }
+            });
+        })();
+
         // ── ROLE SELECTION HANDLER ────
         document.getElementById('roleSelect').addEventListener('change', function() {
             const secretDiv   = document.getElementById('secretKeyDiv');

@@ -65,7 +65,7 @@ def _page(category: str):
     role = str(session.get('role') or '')
     events = listing(category, viewer_dept=str(session.get('department') or ''),
                      is_admin=role in ('SuperAdmin', 'Admin'))
-    return render_template('public/category_events.html', events=events, page=PAGES[category])
+    return render_template('public/category_events.html', events=events, page=PAGES[category], category=category)
 
 
 @categories_bp.route('/cultural')

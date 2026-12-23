@@ -129,6 +129,14 @@ def status_badge(event: dict, current: str = '') -> tuple:
     words = STATUS_WORDS.get(status) or status.replace('_', ' ').capitalize() or "Draft"
     if status == 'registration_open' and event.get('is_fest'):
         words = "Fest open"
+    elif acts == 'registration_open' and current in ('closed', 'day'):
+        # As visitors see it: "open" only while someone can still join (UPG-774)
+        import services_registration_state as rs
+        now = rs.state(event)
+        if now['key'] == rs.CLOSED:
+            return ("Event day", 'success') if current == 'day' else (now['label'], 'secondary')
+        if now['key'] in (rs.NOT_OPEN, rs.FULL):
+            return now['label'], 'info' if now['key'] == rs.NOT_OPEN else 'warning'
     if acts in ('registration_open', 'in_progress', 'active'):
         return words, 'success'
     if status in ('cancelled', 'rejected'):
@@ -146,6 +154,17 @@ STAGE_TITLE = {
     'after': "The event is over",
     'cancelled': "This event is cancelled",
 }
+
+
+def stage_title(event: dict, current: str) -> str:
+    """The heading of "What to do now". Registration that hasn't opened yet, or
+    that is full, isn't "closed" (UPG-774)."""
+    if current == 'closed':
+        import services_registration_state as rs
+        return {rs.NOT_OPEN: "Registration opens soon", rs.FULL: "Every seat is taken"}.get(
+            rs.state(event)['key'], STAGE_TITLE[current])
+    return STAGE_TITLE[current]
+
 
 # UPG-563: the stages an event passes through, in order, for the step line on its panel
 STAGE_LINE = (('draft', 'Draft'), ('open', 'Registration open'), ('closed', 'Registration closed'),
@@ -270,6 +289,6 @@ def panel(db, event_id: str, event: dict, regs: list, waiting=None) -> dict:
     offered = event_tools.offered(ev)   # only the tools this event uses (UPG-583, UPG-709)
     return {'links': event_tools.console_links(ev), 'judged': 'judging' in offered,
             'competes': event_tools.competing(offered), 'people': event_tools.takes_people(ev, len(regs)),
-            'stage': current, 'stage_title': STAGE_TITLE[current], 'steps': next_steps(event_id, event, current),
+            'stage': current, 'stage_title': stage_title(event, current), 'steps': next_steps(event_id, event, current),
             'badge': badge, 'tone': tone, 'line': stage_line(current),
             'kinds': kinds(event), **numbers(db, event_id, event, regs, waiting)}

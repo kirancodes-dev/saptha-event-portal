@@ -71,6 +71,6 @@
   </div>
   {% endif %}
   <p class="small text-muted mt-3">Each tap saves at once and shows on the public fixtures page{% if knockout %}; when the match ends the winner moves on in the bracket{% else %}; the table updates when the match ends{% endif %}.</p>
-  {% if m.status != 'played' %}{% include 'includes/page_help.html' %}{% endif %}
+  {% if m.status != 'played' %}<div data-help-below>{% include 'includes/page_help.html' %}</div>{% endif %}
 </div>
 {% endblock %}

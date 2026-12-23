@@ -1,8 +1,14 @@
 # The public website
 
-One page that tells people what SapthaEvent is and sends them to the portal, with a
-"page not found" page. It is plain files: no sign-in, no forms, no personal details, no
-database. Events, registration and results stay in the portal.
+The portal's own home page at an address of its own: the same page with today's events, the
+same popup, the same menus. Every button leads on into the portal, where people sign in,
+register and see results. Nothing is kept here: no sign-in, no personal details, no database.
+
+- `pages/_worker.js` fetches the portal's home page, points its links at the portal and shows
+  it. A copy is reused for 20 seconds, so many visitors cost the portal one request.
+- **When the portal doesn't answer**, visitors get the plain page (`pages/index.html`) with a
+  note at the top. So the address always shows something.
+- Any other address (`/login`, `/events`, …) goes to the same page of the portal.
 
 **It is live** at https://saptha-events.pages.dev (Cloudflare, since 2026-12-23). A new
 version takes its place at the same address, by step 6 below. AWS Amplify is another way.
@@ -10,7 +16,8 @@ Both are free for a page like this; use one, not both.
 
 ## Changing it
 
-- Words: `pages/index.html` and `pages/404.html`. Looks: `pages/site.css`.
+- The home page: change it in the portal (`templates/index.html`); this website follows by itself.
+- The plain page: `pages/index.html` and `pages/404.html`. Its looks: `pages/site.css`.
 - The portal's address: `settings.json`, and nowhere else.
 
 Make it, from this folder:
@@ -24,19 +31,20 @@ The result is in `public/`, and the same files packed as one in `website-preview
 that is broken. Without `--production` the pages say they are a preview and ask search
 engines to stay away; with it, the packed file is `website.zip`.
 
-Look at it on your own computer at http://localhost:4173:
+Look at it on your own computer at http://localhost:4180 (needs Node.js). It shows the real
+portal's home page:
 
 ```bash
-python3 -m http.server 4173 --bind 127.0.0.1 --directory public
+node ../tests/website_host.mjs public 4180
 ```
 
-The build stops, and keeps the last good folder, if a page has a form, a script, a link
+The build stops, and keeps the last good folder, if a plain page has a form, a script, a link
 to an unexpected site, or a file that doesn't belong. `tests/test_public_site.py` checks all of it.
 
 ## Publishing it on Cloudflare (the easiest)
 
-Only with the owner's yes. Nothing to install, no card, no domain needed. Pages like these
-are free on Cloudflare, with no limit on visits.
+Only with the owner's yes. Nothing to install, no card, no domain needed. Free: up to 100,000
+page visits a day. Pictures, letters and the plain page's files don't count.
 
 All six steps were done on 2026-12-23. **For a new version, only step 6 is needed.**
 
@@ -47,7 +55,7 @@ All six steps were done on 2026-12-23. **For a new version, only step 6 is neede
 3. Name: `saptha-events`, then **Create project**. The address is `saptha-events.pages.dev`.
 4. Drop `website-preview.zip` and choose **Deploy site**. Anyone with the address can open it.
 5. Check on a phone: the page, every button, and an address that doesn't exist (it should
-   show our own "page not found").
+   lead to the portal, which shows "page not found").
 6. **The real site,** and every new version, after the owner's yes: make it with
    `python3 build.py --production --links --zip`, open **Workers & Pages** →
    **saptha-events** → **Create deployment**, choose **Production**, drop `website.zip` and
@@ -64,6 +72,8 @@ university's nameservers are never changed for this.
 Don't connect the GitHub code there (BLK-01).
 
 ## Or on AWS Amplify
+
+**Amplify shows only the plain page**, not the portal's home: `_worker.js` runs on Cloudflare.
 
 Amplify Hosting, Gen 3, Basic plan: no monthly price, up to 1 million requests and 100 GB a
 month. Past that, Amplify stops showing the site until the next month; it doesn't charge.

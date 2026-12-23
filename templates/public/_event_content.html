@@ -25,7 +25,7 @@
         <h1 class="ev-hero__title">{{ event.title }}</h1>
         <div class="ev-hero__meta">
             <span><i class="fas fa-calendar-alt" aria-hidden="true"></i> {{ event.date | day }}{% if event.end_date and event.end_date != event.date %} – {{ event.end_date | day }}{% endif %}</span>
-            {% if not event.is_fest %}<span><i class="fas fa-clock" aria-hidden="true"></i> {{ event.time or "Time to be announced" }}{% if event.end_time %} – {{ event.end_time }}{% endif %}</span>{% endif %}
+            {% if not event.is_fest %}<span><i class="fas fa-clock" aria-hidden="true"></i> {{ event.time or "Time to be announced" }}{% if event.end_time and event.end_time != event.time %} – {{ event.end_time }}{% endif %}</span>{% endif %}
             {% if event.venue %}<span><i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ event.venue }}</span>{% endif %}
         </div>
     </div>

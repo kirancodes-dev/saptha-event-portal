@@ -12,19 +12,20 @@
     <meta property="og:title" content="SapthaEvent Login - Sapthagiri NPS University">
     <meta property="og:description" content="Sign in to your SapthaEvent account. Manage event registrations and instant QR tickets.">
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://events.snpsu.edu.in/login">
+    <meta property="og:url" content="{{ sports_public_base() }}/login">
     <!-- ═══ Twitter Card ═══ -->
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="SapthaEvent Login">
     <meta name="twitter:description" content="Sign in to manage your SNPSU event registrations">
     <!-- ═══ Canonical & Favicon ═══ -->
-    <link rel="canonical" href="https://events.snpsu.edu.in/login">
+    <link rel="canonical" href="{{ sports_public_base() }}/login">
     <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
     {% include 'includes/pwa_head.html' %}
     <title>Login | SapthaEvent - Sapthagiri NPS University</title>
     {% include "layouts/_bootstrap_css.html" %}
     {% include "layouts/_fontawesome.html" %}
     <link href="/static/css/global.css" rel="stylesheet">
+    <link href="/static/css/refresh.css" rel="stylesheet">
     {% include "layouts/_bootstrap_js.html" %}
     <script src="/static/js/global.js" defer></script>
 {% endblock %}
@@ -102,6 +103,7 @@
                                 </select>
                             </div>
                             <span id="roleHint" class="visually-hidden">Select your role in the Sapthagiri event portal</span>
+                            <span id="roleRemembered" class="role-remembered" hidden>Chosen for you. Change it if it isn't right.</span>
                         </div>
 
                         <div class="form-group mb-3">

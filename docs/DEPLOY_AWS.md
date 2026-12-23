@@ -107,6 +107,8 @@ All of these are typed on the server.
 | List the saved databases | `sudo saptha backups` |
 | Go back to a saved database | `sudo saptha restore latest` |
 | See what the portal is saying | `sudo saptha logs` |
+| Close the portal, and open it again | `sudo saptha stop`, `sudo saptha start` |
+| Bring the real portal here from Google Cloud | `sudo saptha move-in` (see "Moving the real portal here") |
 
 - An update saves the database first, and the running version keeps answering while
   the new one is built.
@@ -121,24 +123,65 @@ All of these are typed on the server.
 
 ## Moving the real portal here
 
-Don't run two copies of the same data: both would send every reminder, so people
-would get each email twice. A new copy starts empty. To move for real, choose a
-quiet day between events, then:
+Two windows work together: the Amazon server's terminal, and Google Cloud Shell
+(<https://shell.cloud.google.com>), where you are signed in already. Neither shows
+a password or key: the settings, the database and the files go straight from one
+to the other over https.
 
-1. Stop the scheduled jobs on Google Cloud, and stop anyone changing things there.
-2. Save its database with `scripts/backup_db.sh` ("Backups" in DEPLOY.md) and copy
-   the file to the bucket's `backups/` folder.
-3. On the server, give these the **old portal's values** with `sudo saptha set NAME`:
-   `SECRET_KEY`, `MASTER_SECRET_KEY`, and `DATA_ENCRYPTION_KEY` and
-   `CERT_SECRET_KEY` if the old portal has them. With another `SECRET_KEY`, phone
-   numbers can't be read and tickets already sent don't scan. Then
-   `sudo saptha restore <file name>`.
-4. Copy the files from the old bucket to the new one. Pictures already shown in the
-   portal keep their old addresses, so keep the old bucket.
+**First a practice.** Nothing at Google Cloud changes, and people keep using the portal.
 
-Links in emails already sent, and the QR codes on certificates already printed,
-point to the old address. Keep the old address answering, or use your own domain
-for both.
+1. In the Amazon server's terminal:
+
+   ```bash
+   sudo saptha move-in
+   ```
+
+   A new server first builds the portal (about 5 minutes; `setup` is not needed).
+   Then it shows an **address** and a **code**. Leave the window open.
+2. In Google Cloud Shell:
+
+   ```bash
+   git clone --depth 1 -b claude/portal-refresh https://github.com/kirancodes-dev/saptha-event-portal.git leaving && cd leaving
+   ```
+
+   ```bash
+   bash deploy/aws/leave-google.sh practice
+   ```
+
+   Type the address and the code when it asks.
+3. Open the address it shows and sign in as always. A line at the top of every page
+   says **Practice copy**: it has everyone's real data but sends no email, takes no
+   payment and runs no reminders. Try the league, a ticket, a certificate.
+
+**Then the real move**, at a quiet hour. Do the same two steps, with this in Cloud Shell:
+
+```bash
+bash deploy/aws/leave-google.sh move
+```
+
+It gets a "we are moving" page ready and tests it, asks for a **yes**, and only then
+closes the old portal, moves everything and sends every visitor of the old address to
+the same page of the new one. Every table must hold as many records as before. If any
+step fails, the old portal opens again by itself, as it was.
+
+To go back later:
+
+```bash
+bash deploy/aws/leave-google.sh back
+```
+
+What people did in the new portal since the move is not in the old one, so go back
+within the first hour or not at all. Close the new one too: `sudo saptha stop`
+(`sudo saptha start` opens it again).
+
+After the move:
+
+- Sign-ins, tickets, QR codes and certificates keep working: the keys move too.
+- The old address only sends visitors on. **Links in emails already sent and QR codes
+  already printed use it, so they stop working when Google Cloud is closed.** Keep it
+  until the events they belong to are over.
+- The first backup on Amazon is made at once. Keep the old database at Google Cloud
+  until you have seen a backup of your own restored.
 
 ## Stopping it
 

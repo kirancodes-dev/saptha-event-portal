@@ -295,6 +295,21 @@ mkdir -p {server}/app/deploy/aws; echo 'touch {server}/installed' > {server}/app
     assert (server / 'server.conf').read_text().splitlines()[1:] == ['REGION=ap-south-1', 'REF=a-branch']
 
 
+def test_a_new_bucket_that_is_not_ready_is_asked_again(box, tmp_path):
+    """Amazon refuses a change to a bucket for some seconds after making it (2026-12-23)."""
+    aws = tmp_path / 'bin' / 'aws'
+    aws.write_text(aws.read_text() + f'''
+case "$args" in *" update-bucket "*) echo x >> {tmp_path}/tries
+  [ "$(wc -l < {tmp_path}/tries)" -gt "$READY_AFTER" ] || {{ echo "The bucket is being updated" >&2; exit 254; }} ;; esac\n''')
+    code, out, calls = box('create.sh', '--ref', 'a-branch', '--yes', READY_AFTER='2')
+    assert code == 0, out
+    assert calls.count('update-bucket') == 3 and calls.count('sleep 5') == 2 and 'create-instances' in calls
+    (tmp_path / 'tries').unlink()
+    code, out, calls = box('create.sh', '--ref', 'a-branch', '--yes', READY_AFTER='99')
+    assert code == 1 and 'The bucket is being updated' in out and 'create-instances' not in calls
+    assert calls.count('update-bucket') == 12
+
+
 def test_running_it_again_makes_no_second_server(box):
     code, out, calls = box('create.sh', '--ref', 'a-branch', '--yes', HAVE_SERVER='saptha-portal',
                            HAVE_BUCKET='saptha-portal-files-0a1b', HAVE_IP='saptha-portal-ip', ATTACHED='saptha-portal')

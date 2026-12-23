@@ -99,6 +99,28 @@
 .already-card { max-width: 480px; margin: 0 auto; text-align: center; }
 .already-card i.big { font-size: 2.75rem; color: var(--success); margin-bottom: 12px; display: block; }
 @media (max-width: 400px) { .form-control, .form-select { font-size: 16px; } }
+.reg-wrap .form-control[readonly] { color: var(--text-muted); border-bottom-style: dashed; }
+
+/* A phone (UPG-777): the event in brief, so the first question is on the first screen */
+@media (max-width: 767.98px) {
+  .reg-wrap > .btn-link { margin-bottom: 4px !important; padding-top: 0; }
+  .reg-layout { gap: 14px; }
+  .reg-summary { padding: 14px 16px 12px; }
+  .reg-summary .cat { margin-bottom: 2px; }
+  .reg-summary h1 { font-size: 1.2rem; margin-bottom: 10px; }
+  .reg-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+  .reg-facts li { grid-template-columns: 16px minmax(0, 1fr); gap: 6px; }
+  .reg-facts li[data-eligibility] { grid-column: 1 / -1; order: 1; }
+  .reg-facts .k { font-size: 0.68rem; line-height: 1.3; }
+  .reg-facts .v { line-height: 1.3; }
+  .reg-summary .note { margin-top: 10px; padding-top: 8px; }
+  .reg-sheet { padding: 16px 18px 24px; }
+  .reg-sheet__head { padding-bottom: 10px; margin-bottom: 0; }
+  .reg-sheet__head h2 { font-size: 1.25rem; margin-bottom: 2px; }
+  .reg-sheet__head .req-note { margin-top: 4px; }
+  .reg-section { padding-top: 16px; }
+  .reg-submit .btn { width: 100%; }
+}
 </style>
 {% endblock %}
 
@@ -201,6 +223,8 @@
   <div class="form-group">
     <label for="{{ field.id }}">{{ _label(field) }}{% if field.required %}<span class="req">*</span>{% endif %}</label>
     {% if field.help_text %}<div class="help-text">{{ field.help_text }}</div>{% endif %}
+    {%- set own_email = own and field.id in ('email', 'email_address') -%}{#- they always register as their own account (UPG-777) -#}
+    {% if own_email %}<div class="help-text" id="{{ field.id }}-own">{{ _t('reg_email_own') }}</div>{% endif %}
     <input type="{{ field.type }}"
            class="form-control"
            id="{{ field.id }}"
@@ -212,6 +236,7 @@
            {% if field.required %}required{% endif %}
            autocomplete="{{ 'email' if field.type == 'email' else 'tel' if field.type == 'tel' else 'off' }}"
            inputmode="{{ 'email' if field.type == 'email' else 'numeric' if field.type in ('number','tel') else 'text' }}"
+           {% if own_email %}readonly aria-describedby="{{ field.id }}-own"{% endif %}
            value="{{ values.get(field.id, '') if values.get(field.id) is string else '' }}" {% if field_errors.get(field.id) %}aria-invalid="true" aria-describedby="{{ field.id }}-error"{% endif %}>
     {% if field_errors.get(field.id) %}<div class="field-error" id="{{ field.id }}-error" role="alert">{{ field_errors[field.id] }}</div>{% endif %}
   </div>
@@ -309,7 +334,7 @@
         {% set step.n = step.n + 1 %}
         <fieldset class="reg-section" data-section="participant">
           <legend><span class="reg-step">{{ step.n }}</span> {{ _t('reg_participant_details') }}</legend>
-          <p class="section-hint">{% if desk or organiser %}Exactly as they should appear on their ticket and certificate.{% else %}{{ _t('reg_participant_hint') }}{% endif %}</p>
+          <p class="section-hint">{% if desk or organiser %}Exactly as they should appear on their ticket and certificate.{% else %}{{ _t('reg_own_hint' if own else 'reg_participant_hint') }}{% endif %}</p>
           {% if ptypes != ['student'] %}
             {% set chosen = values.get('participant_type') or ptypes[0] %}
             {% if ptypes|length > 1 %}

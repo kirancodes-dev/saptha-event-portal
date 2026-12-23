@@ -841,7 +841,6 @@ def badge_card(reg_id):
 @login_required
 def my_events():
     user_email = (session.get('user_id') or '').strip().lower()
-    today_str = datetime.date.today().strftime('%Y-%m-%d')
 
     upcoming = []
     registered = []
@@ -953,9 +952,9 @@ def my_events():
             # 5. Registered (all active registrations)
             registered.append(r)
 
-            # 6. Upcoming (event date is in future / today or later, event is active/published)
-            ev_date = r['event_date']
-            if ev_date >= today_str or not ev_date:
+            # 6. Upcoming, until the event's last day is over in India, as on the dashboard (UPG-774)
+            days_left = _days_left(evt)
+            if days_left is None or days_left >= 0:
                 upcoming.append(r)
 
         # Also retrieve standalone certificates from certificates collection
@@ -970,6 +969,11 @@ def my_events():
                     existing_cert_ids.add(cd['id'])
         except Exception:
             pass
+
+        # The soonest first, one without a date last; on the other tabs the newest first (UPG-774)
+        upcoming.sort(key=lambda r: str(r.get('event_date') or '9999'))
+        for tab in (registered, waitlisted, attended, certificates, cancelled):
+            tab.sort(key=lambda r: str(r.get('event_date') or ''), reverse=True)
 
     except Exception as exc:
         current_app.logger.error("Error loading my_events: %s", exc)
@@ -998,8 +1002,10 @@ def my_events():
             'cancelled': cancelled,
         })
 
+    from utils_email import _base_url
     return render_template(
         'participant/my_events.html',
+        portal_address=_base_url(),       # the whole address of the calendar link, to paste elsewhere
         my_waitlist=my_waitlist,
         upcoming=upcoming,
         registered=registered,

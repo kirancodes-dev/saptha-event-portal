@@ -60,6 +60,20 @@ services:
     depends_on:
       - web
 
+  # Only while the portal moves here from Google Cloud: `saptha move-in` starts
+  # and stops it (UPG-771).
+  receiver:
+    image: saptha-portal
+    profiles: [move]
+    command: ["python", "deploy/aws/receive.py"]
+    user: root                     # the folder is root's own: it holds the old portal's keys
+    environment:
+      MOVE_CODE: ${MOVE_CODE:-}
+    volumes:
+      - ${SAPTHA_HOME:-/opt/saptha}/arrived:/arrived
+    healthcheck:
+      disable: true
+
 volumes:
   pgdata:
   caddy_data:

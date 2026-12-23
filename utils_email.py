@@ -523,6 +523,11 @@ def _send(to_email, subject: str, html: str,
       2. RESEND_API_KEY → Resend HTTP API (free but verified emails only)
       3. neither        → Gmail SMTP      (blocked on Railway)
     """
+    from services_institution import is_practice
+    if is_practice():      # the same screens, and nobody gets anything (UPG-771)
+        logger.info("Practice copy: an email was not sent")
+        return True
+
     # The daily limit (UPG-152): every recipient counts; at the limit nothing is
     # sent through that account. A backup Brevo account (UPG-224) takes over
     # when the main one is at its limit or refuses the email.

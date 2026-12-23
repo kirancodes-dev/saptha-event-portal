@@ -3,6 +3,8 @@
 {#- On the shared document since UPG-23a. -#}
 {% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
 {% block head %}
+{#- The portal's own address, so search engines and link previews open this site (UPG-774) -#}
+{% set home_address = sports_public_base() %}
 <meta name="theme-color" content="#00185e">
 
 <!-- ═══ SEO Meta Tags ═══ -->
@@ -17,18 +19,18 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="SapthaEvent - Sapthagiri NPS University Event Portal">
 <meta property="og:description" content="Discover and register for campus events. Get instant QR tickets and event updates via email and WhatsApp.">
-<meta property="og:url" content="https://events.snpsu.edu.in">
-<meta property="og:image" content="/static/snpsu-logo.png">
+<meta property="og:url" content="{{ home_address }}/">
+<meta property="og:image" content="{{ home_address }}/static/snpsu-logo.png">
 <meta property="og:site_name" content="SapthaEvent">
 
 <!-- ═══ Twitter Card ═══ -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="SapthaEvent - SNPSU Event Portal">
 <meta name="twitter:description" content="Register for campus events, get instant QR tickets, and receive alerts.">
-<meta name="twitter:image" content="/static/snpsu-logo.png">
+<meta name="twitter:image" content="{{ home_address }}/static/snpsu-logo.png">
 
 <!-- ═══ Canonical URL ═══ -->
-<link rel="canonical" href="https://events.snpsu.edu.in">
+<link rel="canonical" href="{{ home_address }}/">
 
 <!-- ═══ Favicons ═══ -->
 <link rel="icon" type="image/png" href="/static/app-icon.png">
@@ -206,6 +208,8 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 .btn-voice-search:hover { color: var(--brand-ink) !important; background: var(--brand-navy-50); }
 .btn-voice-search.listening { color: var(--danger) !important; background: var(--danger-soft); }
 </style>
+<!-- Last, so the new look (UPG-773) wins over the rules above -->
+<link href="/static/css/refresh.css" rel="stylesheet">
 
 
 <!-- ═══ JSON-LD Structured Data for SEO ═══ -->
@@ -215,7 +219,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
   "@type": "WebApplication",
   "name": "SapthaEvent",
   "description": "Official event management portal and registration system for Sapthagiri NPS University",
-  "url": "https://events.snpsu.edu.in",
+  "url": {{ (home_address ~ "/")|tojson }},
   "applicationCategory": "BusinessApplication",
   "creator": {
     "@type": "Organization",
@@ -603,9 +607,8 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
     <!-- Grid -->
     {% if events|length == 0 and no_firebase %}
     <div class="alert alert-warning py-2 px-3 mb-3" style="font-size:13px;border-radius:10px;">
-      <i class="fas fa-plug me-2"></i>
-      <strong>Dev mode — Firebase not connected.</strong>
-      Add <code>serviceAccountKey.json</code> or set <code>FIREBASE_CREDENTIALS</code> to load real events.
+      <i class="fas fa-plug me-2" aria-hidden="true"></i>
+      <strong>The events can't be shown just now.</strong> Please try again in a few minutes.
     </div>
     {% endif %}
     <div class="row g-4" id="evGrid" role="region" aria-label="Upcoming events">

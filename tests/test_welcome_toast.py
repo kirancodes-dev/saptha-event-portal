@@ -1,8 +1,8 @@
 """
 tests/test_welcome_toast.py — UPG-363: the "Welcome back" message after
 signing in never covers the page's heading. On a phone it sits at the bottom,
-above the bottom menu, and goes by itself; on a computer it stays top right,
-clear of the title. Headless Chromium against the app on a local server.
+above the bottom menu, and goes by itself; on a computer it is at the bottom
+too, clear of the title and of the buttons at the top (UPG-774). Headless Chromium against the app on a local server.
 """
 import pytest
 
@@ -19,6 +19,7 @@ BOXES = """() => {
   const heading = [...document.querySelectorAll('h1, h2')].find(h => box(h) && h.innerText.trim());
   const nav = document.querySelector('.mobile-nav-bar');
   return {toast: box(document.querySelector('.se-toast.is-shown')), heading: box(heading),
+          buttons: [...document.querySelectorAll('.page-head__actions .btn, .app-bar a, .app-bar button, .chat-fab')].map(box).filter(Boolean),
           nav: nav && getComputedStyle(nav).display !== 'none' ? box(nav) : null,
           height: window.innerHeight};
 }"""
@@ -59,8 +60,11 @@ def test_the_welcome_message_never_covers_the_heading(people, size):
                 assert b['heading'] or size == 'phone', (role, size, 'no heading')
                 if b['heading']:
                     assert not _overlap(b['toast'], b['heading']), (role, size, b)
+                assert b['buttons'], (role, size, 'no buttons to look at')
+                covered = [x['text'] for x in b['buttons'] if _overlap(b['toast'], x)]
+                assert not covered, (role, size, covered)
+                assert b['toast']['top'] > b['height'] / 2, (role, size, b)     # at the bottom
                 if size == 'phone':
-                    assert b['toast']['top'] > b['height'] / 2, (role, b)   # at the bottom
                     if b['nav']:
                         assert b['toast']['bottom'] <= b['nav']['top'], (role, b)
                     # and it goes by itself

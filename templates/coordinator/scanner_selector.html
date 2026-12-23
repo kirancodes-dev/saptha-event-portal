@@ -5,7 +5,6 @@
 {% block title %}Scanner | SapthaEvent{% endblock %}
 {% block page_title %}Entry scanner{% endblock %}
 {% block page_sub %}Hello, {{ user_name }}. Pick an event to scan tickets, or open the walk-in helpdesk.{% endblock %}
-{% block page_actions %}<a href="/coordinator/on_spot" class="btn btn-gold"><i class="fas fa-cash-register" aria-hidden="true"></i> Walk-in helpdesk</a>{% endblock %}
 {% block extra_css %}
 <style>
 /* Coordinator scanner selector (UPG-63) */
@@ -61,13 +60,7 @@
 </article>
 {%- endmacro %}
 
-{% block content %}
-<div class="sel-stats">
-  {{ ui.stat_tile('fa-calendar-check', total_assigned, 'Assigned events') }}
-  {{ ui.stat_tile('fa-bolt', today_events | length, 'Today') }}
-  {{ ui.stat_tile('fa-arrow-right', tomorrow_events | length, 'Tomorrow') }}
-</div>
-
+{% macro helpdesk() -%}
 <div class="helpdesk-card">
   <div>
     <h2><i class="fas fa-cash-register me-1 text-gold" aria-hidden="true"></i> Walk-in helpdesk</h2>
@@ -75,6 +68,17 @@
   </div>
   <a href="/coordinator/on_spot" class="btn btn-gold">Open helpdesk <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
 </div>
+{%- endmacro %}
+
+{#- What to scan today comes first, then the helpdesk, said once; no row of zeros for someone without an event (UPG-774) -#}
+{% block content %}
+{% if total_assigned %}
+<div class="sel-stats stat-strip">
+  {{ ui.stat_tile('fa-calendar-check', total_assigned, 'Assigned events') }}
+  {{ ui.stat_tile('fa-bolt', today_events | length, 'Today') }}
+  {{ ui.stat_tile('fa-arrow-right', tomorrow_events | length, 'Tomorrow') }}
+</div>
+{% endif %}
 
 {% if today_events %}
 <div class="sel-section"><span class="se-badge se-badge--danger">Live today</span><h2>Today's events</h2></div>
@@ -82,6 +86,8 @@
   {% for ev in today_events %}{{ scan_card(ev, 'today', 'Today', 'Scan tickets') }}{% endfor %}
 </div>
 {% endif %}
+
+{% if today_events or tomorrow_events or upcoming_events %}{{ helpdesk() }}{% endif %}
 
 {% if tomorrow_events %}
 <div class="sel-section"><span class="se-badge se-badge--warning">Tomorrow</span><h2>Tomorrow's events</h2></div>
@@ -99,5 +105,6 @@
 
 {% if not today_events and not tomorrow_events and not upcoming_events %}
 {{ ui.empty_state('fa-calendar-xmark', 'No active events assigned', 'Ask your SPOC to assign you to an event.') }}
+<div class="mt-4">{{ helpdesk() }}</div>
 {% endif %}
 {% endblock %}

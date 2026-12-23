@@ -8,8 +8,10 @@ build.py — makes the public website's folder, public-site/public/ (UPG-765).
     python3 build.py --zip           also packs the folder as one file to drop on Cloudflare (UPG-769)
 
 The portal's address is the one setting, in settings.json. The pages are in
-pages/; the pictures and letters are the portal's own (../static). Nothing else
-can get into the folder: a file outside FILES stops the build.
+pages/; the pictures, letters and look are the portal's own (../static). On
+Cloudflare, pages/_worker.js shows the portal's live home page as the first page
+(UPG-772); index.html is what people get when the portal doesn't answer. Nothing
+else can get into the folder: a file outside FILES stops the build.
 """
 import argparse
 import hashlib
@@ -34,7 +36,9 @@ ASSETS = {  # name → where it comes from
     'PlusJakartaSans-latin-wght-normal.woff2': 'fonts/PlusJakartaSans-latin-wght-normal.woff2',
 }
 PAGES = ('index.html', '404.html')
-FILES = re.compile(r'(index|404)\.html|assets/[\w-]+\.[0-9a-f]{10}\.(css|webp|png|woff2)')
+WORKER = '_worker.js'                                    # Cloudflare runs this one for every address
+ROUTES = {'version': 1, 'include': ['/*'], 'exclude': ['/assets/*']}      # except the files, which cost nothing
+FILES = re.compile(r'(index|404)\.html|_worker\.js|_routes\.json|assets/[\w-]+\.[0-9a-f]{10}\.(css|webp|png|woff2)')
 OTHER_SITES = ('https://snpsu.edu.in',)                  # the only addresses besides the portal's
 NOT_REAL = re.compile(r'(^|[.-])(localhost|local|test|testing|staging|stage|dev|demo|qa|preview|sandbox|example|invalid|'
                       r'placeholder|portal[_-]?host|your[\w-]*)([.-]|$)', re.I)
@@ -91,6 +95,13 @@ def check(folder: str, portal: str) -> list:
                     data = fh.read()
                 listed.append((short, len(data), hashlib.sha256(data).hexdigest()))
     have = {short for short, _, _ in listed}
+    with open(os.path.join(folder, WORKER), encoding='utf-8') as fh:
+        worker = fh.read()
+    if '[[' in worker.split('*/', 1)[1]:
+        raise Refused(f"{WORKER} still has an empty place in it.")
+    for link in re.findall(r"'(/assets/[^']*)'", worker):
+        if link.lstrip('/') not in have:
+            raise Refused(f"{WORKER} uses {link}, which isn't a file here.")
     for page in PAGES:
         with open(os.path.join(folder, page), encoding='utf-8') as fh:
             text = fh.read()
@@ -129,7 +140,18 @@ def build(portal: str, production: bool = False, out: str = '') -> list:
             text = text.replace('[[preview-meta]]', '' if production else '<meta name="robots" content="noindex">')
             text = text.replace('[[preview-note]]', '' if production else
                                 '<p class="trial">This is a preview of the page, not the final website.</p>')
-            return text.replace('[[portal]]', portal)
+            return text.replace('[[preview]]', 'no' if production else 'yes').replace('[[portal]]', portal)
+
+        def style(name):                 # one of the portal's own style sheets, with this site's pictures and letters
+            with open(os.path.join(STATIC, 'css', name), encoding='utf-8') as fh:
+                text = fh.read()
+            own = {source: address[mine] for mine, source in ASSETS.items()}
+            faces = re.split(r'(?=@font-face)', text) if name == 'fonts.css' else [text]
+            text = ''.join(part for part in faces if '@font-face' not in part or any(f'/static/{s}' in part for s in own))
+            text = re.sub(r"/static/([\w./-]+)", lambda m: own.get(m.group(1), m.group(0)), text)
+            if '/static/' in text:
+                raise Refused(f"{name} uses a file this website doesn't have: {re.search(r'/static/[^) ]+', text)[0]}")
+            return text.encode()
 
         def page(name):
             with open(os.path.join(HERE, 'pages', name), encoding='utf-8') as fh:
@@ -139,7 +161,11 @@ def build(portal: str, production: bool = False, out: str = '') -> list:
             with open(os.path.join(STATIC, source), 'rb') as fh:
                 keep(name, fh.read())
         keep('site.css', page('site.css').encode())
-        for name in PAGES:
+        keep('refresh.css', style('refresh.css'))
+        keep('letters.css', style('fonts.css'))
+        with open(os.path.join(work, '_routes.json'), 'w', encoding='utf-8') as fh:
+            json.dump(ROUTES, fh)
+        for name in PAGES + (WORKER,):
             with open(os.path.join(work, name), 'w', encoding='utf-8') as fh:
                 fh.write(page(name))
         files = check(work, portal)

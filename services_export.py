@@ -169,16 +169,20 @@ NOT_THEIR_OWN = re.compile(r"\b(emergency|parent|guardian|father|mother|spouse|f
                            r"captain|leader|member|team\s*mate|alternat\w*|second\w*|other|another|referr\w*)\b", re.I)
 
 
-def own_details(fields, answers) -> dict:
-    """The USN and phone somebody typed into questions their SPOC added by
-    hand (UPG-223): {'usn', 'phone'}, '' where no question asks it."""
+def own_questions(fields) -> dict:
+    """Ids of the questions a SPOC added by hand that ask the person's own USN
+    and phone (UPG-223): {'usn': [...], 'phone': [...]}."""
     asked = [f for f in fields or [] if isinstance(f, dict) and not NOT_THEIR_OWN.search(str(f.get('label') or ''))
              and not re.match(r'(member_\d+|lead)_', _fid(f) or '')]
-    out = {}
-    for key, pattern, kinds in (('usn', USN_LABEL, (None, 'text', 'number')),
-                                ('phone', PHONE_LABEL, (None, 'text', 'tel', 'number'))):
-        out[key] = next((_text(answers.get(i)) for i in _labelled(asked, pattern, kinds) if _text(answers.get(i))), '')
-    return out
+    return {'usn': _labelled(asked, USN_LABEL, (None, 'text', 'number')),
+            'phone': _labelled(asked, PHONE_LABEL, (None, 'text', 'tel', 'number'))}
+
+
+def own_details(fields, answers) -> dict:
+    """The USN and phone somebody typed into those questions (UPG-223):
+    {'usn', 'phone'}, '' where no question asks it."""
+    return {key: next((_text(answers.get(i)) for i in ids if _text(answers.get(i))), '')
+            for key, ids in own_questions(fields).items()}
 
 
 def _lead(reg, key, ids, profile):

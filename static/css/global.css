@@ -1205,15 +1205,18 @@ input[type="file"]::file-selector-button {
 .flash-stack { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-4); }
 
 /* Toasts (global.js showToast) */
+/* At the bottom, in the middle: a page's own buttons are at its top right (UPG-774) */
 #sp-toast-container {
     position: fixed;
-    top: calc(var(--header-height) + 12px);
-    right: 16px;
+    bottom: 24px;
+    left: 50%;
+    translate: -50% 0;
     z-index: var(--z-toast);
     display: flex;
     flex-direction: column;
     gap: 8px;
-    max-width: min(380px, calc(100vw - 32px));
+    width: max-content;
+    max-width: min(420px, calc(100vw - 32px));
     pointer-events: none;
 }
 .se-toast {
@@ -1234,20 +1237,20 @@ input[type="file"]::file-selector-button {
     cursor: pointer;
     word-break: break-word;
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(6px);
     transition: opacity var(--t), transform var(--t);
 }
 .se-toast.is-shown { opacity: 1; transform: none; }
 /* On a phone the toast sits at the bottom, above the bottom menu, clear of the page's title (UPG-363) */
 @media (max-width: 767.98px) {
     #sp-toast-container {
-        top: auto;
         bottom: calc(64px + env(safe-area-inset-bottom, 0px) + 12px);
         left: 16px;
         right: 16px;
+        translate: none;
+        width: auto;
         max-width: none;
     }
-    .se-toast { transform: translateY(6px); }
 }
 .se-toast__icon { flex-shrink: 0; margin-top: 1px; font-size: 1rem; }
 .se-toast__msg { flex: 1; }

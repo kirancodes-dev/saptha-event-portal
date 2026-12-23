@@ -32,7 +32,7 @@ def _open(t):
     client, reg_id = t['lead_client'], t['reg_id']
     page = client.get(f'/ticket/{reg_id}').get_data(as_text=True)
     on_ticket = 'Scan at venue entry' in page
-    assert on_ticket is not ('Entry Ticket Locked' in page)
+    assert on_ticket is not ('data-qr-closed' in page)      # the note in its place says when it opens
     image = client.get(f'/ticket/qr/{reg_id}').status_code
     assert image in (200, 403)
     dashboard = client.get('/participant/dashboard').get_data(as_text=True)

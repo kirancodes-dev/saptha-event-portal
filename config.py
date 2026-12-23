@@ -69,10 +69,11 @@ def production_problems(env=None) -> list:
         problems.append('DATABASE_URL must be set to a PostgreSQL URL (or CLOUD_SQL_INSTANCE)')
     elif db_url.startswith('sqlite') and get('ALLOW_SQLITE_IN_PRODUCTION').lower() != 'true':
         problems.append('DATABASE_URL points at SQLite; use PostgreSQL')
-    if not (get('BREVO_API_KEY') or get('RESEND_API_KEY') or (get('MAIL_USER') and get('MAIL_PASS'))):
+    practice = get('PRACTICE_COPY').lower() == 'true'      # it sends no email (UPG-771)
+    if not practice and not (get('BREVO_API_KEY') or get('RESEND_API_KEY') or (get('MAIL_USER') and get('MAIL_PASS'))):
         problems.append('no mail provider: set BREVO_API_KEY (or RESEND_API_KEY, or MAIL_USER and MAIL_PASS); '
                         'set-password links and tickets go out by email')
-    if not (get('MAIL_FROM') or get('MAIL_USER')):
+    if not practice and not (get('MAIL_FROM') or get('MAIL_USER')):
         problems.append('MAIL_FROM must be set to a sender verified with the mail provider')
     if not get('CELERY_BROKER_URL').startswith('redis') and _weak(get('CRON_SECRET'), 24):
         problems.append(f'CRON_SECRET must be set (24+ characters) so the scheduler can run reminders '

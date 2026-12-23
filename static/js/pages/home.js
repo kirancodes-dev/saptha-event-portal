@@ -19,8 +19,7 @@
     if (days === null || days < 0) return '';
     if (days === 0) return 'Today';
     if (days === 1) return 'Tomorrow';
-    if (days < 7) return 'In ' + days + ' days';
-    if (days < 14) return 'Next week';
+    if (days < 14) return 'In ' + days + ' days';      // the same words as the event's own page
     return '';
   }
 

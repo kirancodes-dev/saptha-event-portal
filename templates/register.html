@@ -11,9 +11,9 @@
     <meta property="og:title" content="SapthaEvent Registration - Sapthagiri NPS University">
     <meta property="og:description" content="Create your account and start registering for SNPSU campus events instantly.">
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://events.snpsu.edu.in/register">
+    <meta property="og:url" content="{{ sports_public_base() }}/register">
     <!-- ═══ Canonical & Favicon ═══ -->
-    <link rel="canonical" href="https://events.snpsu.edu.in/register">
+    <link rel="canonical" href="{{ sports_public_base() }}/register">
     <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
     {% include 'includes/pwa_head.html' %}
     <title>Student Registration | SapthaEvent - Sapthagiri NPS University</title>
@@ -21,6 +21,7 @@
     {% include "layouts/_bootstrap_css.html" %}
     {% include "layouts/_fontawesome.html" %}
     <link href="/static/css/global.css" rel="stylesheet">
+    <link href="/static/css/refresh.css" rel="stylesheet">
     <!-- Scripts -->
     {% include "layouts/_bootstrap_js.html" %}
     <script src="/static/js/global.js" defer></script>

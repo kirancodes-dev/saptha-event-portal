@@ -24,7 +24,8 @@ def public_key() -> str:
 
 
 def configured() -> bool:
-    return bool(public_key() and (os.environ.get('VAPID_PRIVATE_KEY') or '').strip())
+    from services_institution import is_practice
+    return not is_practice() and bool(public_key() and (os.environ.get('VAPID_PRIVATE_KEY') or '').strip())
 
 
 def _session():

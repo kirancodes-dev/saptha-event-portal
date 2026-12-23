@@ -55,10 +55,11 @@ preview.
 
 ## Calendars
 
-- **A student's own events:** "Subscribe" on My Events and on the public
-  calendar gives a private link ending in `/calendar/feed.ics?token=...`.
+- **A student's own events:** "See my events in my own calendar" at the
+  end of My events ("Copy my link") and the button on the public calendar give a
+  private link ending in `/calendar/feed.ics?token=...`.
   Calendar apps (Google, Apple, Outlook) refresh it on their own schedule.
-  The link shows only that person's registrations. "Reset link" makes every
+  The link shows only that person's registrations. "Make a new link" makes every
   earlier link stop working.
 - **One event:** the event page offers an `.ics` file.
 

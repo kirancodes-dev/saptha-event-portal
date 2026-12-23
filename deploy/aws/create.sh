@@ -72,7 +72,13 @@ if [ "$bucket" = None ]; then
 fi
 # Everything in it is private except the files the portal itself marks public
 # (profile pictures and team logos). Backups never are.
-lightsail update-bucket --bucket-name "$bucket" --access-rules getObject=private,allowPublicOverrides=true > /dev/null
+tries=0
+until refused="$(lightsail update-bucket --bucket-name "$bucket" \
+  --access-rules getObject=private,allowPublicOverrides=true 2>&1 > /dev/null)"; do
+  tries=$((tries + 1))      # Amazon refuses the change for some seconds after it made the bucket
+  [ "$tries" -lt 12 ] || die "the bucket's access could not be set. $refused"
+  sleep 5
+done
 
 if [ "$server" = None ]; then
   say "Making the server..."

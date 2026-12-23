@@ -11,25 +11,33 @@
     <div class="col-12 col-lg-6">
         <div class="card h-100">
             <div class="card-body">
-                <h2 class="h6 mb-1">{{ c.type_title }}{% if c.position %} ({{ c.position }}){% endif %}</h2>
-                <p class="mb-1">{% if c.award_line %}{{ c.award_line }} {% endif %}<strong>{{ c.event_title }}</strong></p>
-                <p class="text-muted small mb-3">No. <code>{{ c.number }}</code>{% if c.version > 1 %} · version {{ c.version }}{% endif %}{% if c.issued_at %} · issued {{ c.issued_at.strftime('%d %b %Y') }}{% endif %}</p>
+                {#- The event first: every card has the same words for the kind of certificate (UPG-774) -#}
+                <h2 class="h6 mb-1">{{ c.event_title }}</h2>
+                <p class="mb-1">{{ c.type_title }}{% if c.position %} ({{ c.position }}){% endif %}</p>
+                {% if c.award_line %}<p class="mb-1 small">{{ c.award_line }} {{ c.event_title }}</p>{% endif %}
+                <p class="text-muted small mb-3">No. <span class="font-monospace">{{ c.number }}</span>{% if c.version > 1 %} · version {{ c.version }}{% endif %}{% if c.issued_at %} · issued {{ c.issued_at.strftime('%d %b %Y') }}{% endif %}</p>
                 {% if c.status == 'revoked' %}
                 <p class="text-danger small mb-0">This certificate was revoked{% if c.revoked_at %} on {{ c.revoked_at.strftime('%d %b %Y') }}{% endif %}.</p>
                 {% else %}
                 <div class="d-flex flex-wrap gap-2">
                     <a href="/certificates/c/{{ c.number }}/pdf" class="btn btn-primary btn-sm"><i class="fas fa-file-pdf" aria-hidden="true"></i> Download PDF</a>
-                    <a href="/certificates/c/{{ c.number }}/png" class="btn btn-outline-primary btn-sm"><i class="fas fa-image" aria-hidden="true"></i> Image for LinkedIn</a>
-                    <a href="{{ c.verify }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-link" aria-hidden="true"></i> Share link</a>
-                    <a href="{{ c.linkedin_add }}" class="btn btn-outline-secondary btn-sm" data-linkedin-add
-                       rel="noopener" target="_blank"><i class="fab fa-linkedin" aria-hidden="true"></i> Add to LinkedIn profile<span class="visually-hidden"> (opens in a new tab)</span></a>
-                    <a href="https://www.linkedin.com/sharing/share-offsite/?url={{ c.verify|urlencode }}" class="btn btn-outline-secondary btn-sm"
-                       rel="noopener" target="_blank"><i class="fab fa-linkedin" aria-hidden="true"></i> Share on LinkedIn<span class="visually-hidden"> (opens in a new tab)</span></a>
+                    {#- A phone opens its own share list; a computer copies the link (global.js, data-share) -#}
+                    <a href="{{ c.verify }}" class="btn btn-outline-secondary btn-sm" data-share="{{ c.type_title }}: {{ c.event_title }}"><i class="fas fa-share-nodes" aria-hidden="true"></i> Share</a>
                 </div>
+                <details class="mt-3">
+                    <summary class="small">Put it on LinkedIn</summary>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <a href="{{ c.linkedin_add }}" class="btn btn-outline-secondary btn-sm" data-linkedin-add
+                           rel="noopener" target="_blank"><i class="fab fa-linkedin" aria-hidden="true"></i> Add to my profile<span class="visually-hidden"> (opens in a new tab)</span></a>
+                        <a href="https://www.linkedin.com/sharing/share-offsite/?url={{ c.verify|urlencode }}" class="btn btn-outline-secondary btn-sm"
+                           rel="noopener" target="_blank"><i class="fab fa-linkedin" aria-hidden="true"></i> Write a post<span class="visually-hidden"> (opens in a new tab)</span></a>
+                        <a href="/certificates/c/{{ c.number }}/png" class="btn btn-outline-secondary btn-sm"><i class="fas fa-image" aria-hidden="true"></i> Save as a picture</a>
+                    </div>
+                </details>
                 {% if c.pending %}
                 <p class="small text-muted mt-3 mb-0">You asked for the name to be corrected to <strong>{{ c.pending.new_name }}</strong>; the organiser hasn't decided yet.</p>
                 {% else %}
-                <details class="mt-3">
+                <details class="mt-2">
                     <summary class="small">Name wrong on the certificate?</summary>
                     <form method="POST" action="/certificates/c/{{ c.number }}/correction" class="mt-2">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -92,6 +92,9 @@ def run_job(job):
         return jsonify({'error': 'forbidden'}), 403
     if job not in JOBS:
         return jsonify({'error': f'Unknown job. Jobs: {", ".join(sorted(JOBS))}.'}), 404
+    from services_institution import is_practice
+    if is_practice():      # the real portal does these for the same people (UPG-771)
+        return jsonify({'job': job, 'status': 'ok', 'result': 'practice copy: not run'})
     try:
         result = JOBS[job]()
     except Exception:

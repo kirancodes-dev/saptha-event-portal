@@ -784,13 +784,21 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-761 | On a phone, the buttons in many lists are off the side of the screen | DONE | On a phone, every list's buttons are on the screen: each row is a card. |
 | UPG-762 | The super admin's page about a person shows an event's code | DONE | The super admin's page about a person names their events. |
 | UPG-763 | Some lists have two search boxes, one under the other | DONE | A list has one search box, and it searches the whole list. |
-| UPG-764 | The portal can also run on Amazon, on one small server | DONE | One command makes the Amazon server, one starts the portal on it; tested here, not yet on a real server. |
+| UPG-764 | The portal can also run on Amazon, on one small server | DONE | One command makes the Amazon server, one starts the portal on it; the server is made, the portal is not started on it yet. |
 | UPG-765 | A public website that leads to the portal | DONE | One page of plain files, live at https://saptha-events.pages.dev. |
 | UPG-766 | A separate background worker fails and misses jobs | DONE | A worker and scheduler of their own run every job, each process with its own database connection. |
 | UPG-767 | The portal's files for the college's own server | DONE | One file starts the whole portal on a college server, with a guide; the containers are not yet run on a real server. |
 | UPG-768 | Two tickets of one large event can draw the same code | TODO |  |
 | UPG-769 | The public website as one file to drop on Cloudflare | DONE | The builder packs the page as one file, with steps for publishing it in a browser; the site went live that way. |
 | UPG-770 | A page-loading test can fail when the computer is busy | TODO | It waits only a little longer than the slow page it tests. |
+| UPG-771 | Moving the real portal from Google Cloud to Amazon | DONE | Two commands copy everything over, first as a practice that closes nothing; tested here, not yet on the real data. |
+| UPG-772 | The public website shows the portal's own home page | DONE | https://saptha-events.pages.dev shows today's events and leads to the portal. |
+| UPG-773 | One fresh look: colour, texture and clear text | DONE | Navy and gold gradients, a fine texture and a colour for each kind of event, all easy to read. |
+| UPG-774 | Small things that made the portal harder to use | DONE | Sign-in remembers the role, phones show less help first, and tickets and the certificate check speak plainly. |
+| UPG-775 | Two admin page tests fail when another test file runs just before them | DONE | The tests send the super admin key when there is one. |
+| UPG-776 | Move the live portal to Amazon before the league | TODO | The server is made; the practice and the real move need the owner. |
+| UPG-777 | The sign-up form asks a signed-in student for what the portal already knows | DONE | Name, email, phone and USN are filled in; on a phone the first question is on the first screen. |
+| UPG-778 | A page read aloud in Hindi or Kannada is read as English | TODO | Every page says its language is English, also around translated words. |
 
 ## Open items
 
@@ -1820,13 +1828,33 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 
 *Decided decisions: `docs/archive/FEATURE_REVIEW_DONE.md` ("Decisions needed").*
 
+#### UPG-776 — Move the live portal to Amazon before the league
+- **Status:** TODO (needs the owner: sign-ins, and a yes before the real move)
+- **Last verified:** 2026-12-23 [R, the server answers Amazon's own check; nothing is started on it]
+- **Problem:** The owner chose to leave Google Cloud before the league of 4 to 9 January 2027 (2026-12-23). Google's free credit ends on 2027-01-16.
+- **Who benefits:** the owner.
+- **Done so far:** one server of 2 GB in Mumbai with a fixed address, only the web ports open to everyone, and a private bucket (`deploy/aws/create.sh`), about USD 13 a month from the USD 100 credit.
+- **What to do:** (1) push this code, so that the server and Cloud Shell can fetch it; (2) on the server `sudo saptha update` and `sudo saptha move-in`, in Cloud Shell `leave-google.sh practice`; (3) try the copy; (4) the real move at a quiet hour, about an hour with the portal closed; (5) publish the website again with the new address; (6) switch Google Cloud off only after a separate yes: from then on, links in emails sent earlier stop working.
+- **Effort:** M · **Depends on:** UPG-771 · **Risk:** high (live data). A practice comes first, and `leave-google.sh back` opens the old portal again.
+- **Acceptance criteria:**
+  1. The practice copy holds as many records of each kind as the live portal, and signing in, a ticket, a certificate and scoring work on it.
+  2. After the real move the new address answers, the old one sends people there, emails arrive, and a backup is in the bucket.
+
+#### UPG-778 — A page read aloud in Hindi or Kannada is read as English
+- **Status:** TODO
+- **Last verified:** 2026-12-23, on `8e43b5b` with this round's work on top [R, the sign-up form and an event's page in Kannada]
+- **Problem:** `templates/layouts/document.html:10` says `lang="en"` on every page, whatever language the visitor chose. A phone that reads pages aloud then reads Kannada and Hindi words with an English voice. Most pages mix both (an event's title and description stay as the organiser wrote them), so one language for the whole page would be wrong too.
+- **Who benefits:** people who have pages read to them.
+- **What to do:** give the translated words their language where they are shown, and keep the page's own language for the rest. On a page with every word translated, set the page's language instead.
+- **Effort:** M · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: with Kannada or Hindi chosen, every translated word on the sign-up form, an event's page and the ticket is inside an element with that language, and the event's own words are not.
+  2. Test: in English nothing changes.
+
 ## Changelog (last 20)
 
 | Date | Commit | Item ID | What changed |
 |---|---|---|---|
-| 2026-12-22 | (on `b2bc3d2`) | UPG-671, UPG-672 | a scorer signs in to a page with a "Score matches" button, and on volleyball, badminton and the other sets sports the +1 buttons stay in place after the first tap; that page's help has its own words. Found on the way: UPG-673, UPG-674, UPG-675. 9 new tests. Full pytest on SQLite: 3,201 passed; on PostgreSQL 17: 3,209 passed. One test failed in both, `test_page_loading.py`'s count of the admin page's reads; it passes on its own, and the last commit's code does the same (UPG-675). Not deployed. |
-| 2026-12-22 | (on `b2bc3d2`) | UPG-673, UPG-674 | on football, basketball, cricket and the other goals and points sports the scoring buttons stay in place after the first tap, and the help there has its own words; an event of more than one day stays on the scanner page until its last day is over. Found on the way: UPG-676, UPG-677, UPG-678. 21 new tests. Full pytest on SQLite: 3,221 passed; on PostgreSQL 17: 3,229 passed. Two tests failed in both runs: the README's count, which still had the number from before UPG-671 (corrected; it passes now), and the dashboard check that is open as UPG-675. Not deployed. |
-| 2026-12-23 | (on `b2bc3d2`) | BLK-21 | an event moved to a stage of its own kind (Fixtures live, Finals, On stage) left the events page, the scanner, its judges and its participants' dashboards. Every stage counts as one of the general ones now. 32 new tests. **The live site (v1.25) does this until the next deploy.** Not deployed. |
 | 2026-12-23 | (on `b2bc3d2`) | UPG-676, UPG-677, UPG-678, UPG-687, UPG-703, UPG-728 | scoring: a chase can finish after an innings ended early; the cricket buttons stay in place on a phone; a typed live score is kept; a shootout has to fit its winner; a refused result stays typed. Not deployed. |
 | 2026-12-23 | (on `b2bc3d2`) | UPG-344, UPG-345, UPG-688, UPG-695, UPG-705, UPG-706, UPG-725 | tournaments: a page for each team, notices about fixtures, times and results, and a draw that follows corrected results and withdrawn teams. Not deployed. |
 | 2026-12-23 | (on `b2bc3d2`) | UPG-689, UPG-690 | the hall's big screen shows a live board for every sport and a table for each group. Not deployed. |
@@ -1844,3 +1872,6 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 | 2026-12-23 | (on `84be0e9`) | UPG-765 | a public website of one page that leads to the portal (`public-site/`), for Amazon Amplify's free plan. 47 new tests. Built and checked on this computer; nothing is published. |
 | 2026-12-23 | (on `84be0e9`) | UPG-766, UPG-767 | a background worker of its own shared one database connection between its processes and never ran four of the scheduled jobs; both corrected (the live site has no such worker). The college server's files and guide (`deploy/college/`, `docs/DEPLOY_COLLEGE.md`). 29 new tests. **The containers haven't been started on a real server.** Found on the way: UPG-768. Full pytest: 3,997 passed on SQLite and 4,004 on PostgreSQL 17. One test failed on both, the security scan of `public-site/build.py`; the line is gone and the test passes. One more failed on PostgreSQL only, the page-loading count (UPG-675), which passes on its own. |
 | 2026-12-23 | (on `84be0e9`) | UPG-769 | the public website is also packed as one file to drop on Cloudflare in a browser, with the steps and how to go back (`public-site/README.md`). 4 new tests. **The real site is live at https://saptha-events.pages.dev since 2026-12-23, checked there, after a preview at the same address.** Found on the way: UPG-770. Full pytest on SQLite: 4,000 passed, 2 failed, both in `tests/test_page_loading.py` (UPG-675 and UPG-770), and all 14 of its tests pass on their own. PostgreSQL's full run wasn't repeated: only the website builder, its tests and notes changed. |
+| 2026-12-23 | (on `8e43b5b`) | UPG-771, UPG-776 | everything of the live portal can be moved from Google Cloud to Amazon with two commands, first as a practice that closes nothing and sends no email. The owner's Amazon server is made (2 GB, Mumbai); the move itself waits for the owner (UPG-776). **The live site is unchanged.** |
+| 2026-12-23 | (on `8e43b5b`) | UPG-772 | the public website shows the portal's own home page with today's events. **Live at https://saptha-events.pages.dev, published by drag and drop and checked there on a phone's and a computer's width.** |
+| 2026-12-23 | (on `8e43b5b`) | UPG-773, UPG-774, UPG-775, UPG-777 | a fresh look in navy and gold with a colour for each kind of event; sign-in remembers the role; plainer words on tickets, the certificate check and the organisers' pages; the soonest event first in My events; fewer buttons on certificates; staff pages that start with the next event; a sign-up form that fills in a signed-in student's own details; and two tests that depended on the order of the files. SQLite 4,089 passed, 10 skipped; PostgreSQL 17 4,098 passed, 1 skipped; no failure. Not deployed. |

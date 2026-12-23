@@ -5,6 +5,7 @@
 {% include "layouts/_bootstrap_css.html" %}
 {% include "layouts/_fontawesome.html" %}
 <link href="/static/css/global.css" rel="stylesheet">
+<link href="/static/css/refresh.css" rel="stylesheet">
 <style>
   /* Certificate verification, signed-hash path (UPG-63): brand tokens */
   :root {
@@ -551,19 +552,20 @@
       <div class="col-md-6 text-center">
         <div class="cert-card p-5">
           <div class="failed-pill mb-4">
-            <i class="fas fa-triangle-exclamation" aria-hidden="true"></i> Verification failed
+            <i class="fas fa-triangle-exclamation" aria-hidden="true"></i> {{ 'Invalid certificate number' if unknown else 'Not checked yet' }}
           </div>
-          <h1 class="main-title is-failed mb-3">Invalid credential</h1>
-          <p class="subtitle mb-5">We were unable to verify this certificate code in our registry.</p>
-          
+          {#- When the portal could not look, a real certificate must not be called invalid (UPG-774) -#}
+          <h1 class="main-title is-failed mb-3">{% if unknown %}We can't find this certificate{% else %}We can't check this certificate just now{% endif %}</h1>
+
           <div class="alert alert-danger mb-5 d-flex align-items-center justify-content-center gap-2" role="alert">
             <i class="fas fa-circle-xmark"></i>
             <span>{{ error }}</span>
           </div>
 
-          <a href="/" class="btn-portal">
-            <i class="fas fa-house" aria-hidden="true"></i> Back to the portal
+          <a href="/verify" class="btn-portal">
+            <i class="fas fa-magnifying-glass" aria-hidden="true"></i> Check another number
           </a>
+          <p class="mt-3 mb-0"><a href="/">Back to the portal</a></p>
         </div>
       </div>
     </div>

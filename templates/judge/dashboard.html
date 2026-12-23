@@ -33,7 +33,7 @@
 {% if events %}
 {% set total = events|sum(attribute='teams_total') %}
 {% set scored = events|sum(attribute='teams_scored') %}
-<div class="judge-stats">
+<div class="judge-stats stat-strip">
   {{ ui.stat_tile('fa-calendar-check', events|length, 'Events assigned') }}
   {{ ui.stat_tile('fa-people-group', total, 'Entries to judge') }}
   {{ ui.stat_tile('fa-star', scored, 'Entries scored') }}

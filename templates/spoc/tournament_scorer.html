@@ -65,6 +65,6 @@
   </div>
   {% endif %}
   <p class="small text-muted mt-3">Each tap saves at once and shows on the public fixtures page. A set ends by itself at {{ rules.set_points }}{% if rules.best_of > 1 %} ({{ rules.decider_points }} in the deciding set){% endif %} with a {{ rules.win_by }}-point lead, and the match ends when a side has won {{ rules.best_of // 2 + 1 }} set{{ 's' if rules.best_of > 1 }}.</p>
-  {% if m.status != 'played' %}{% include 'includes/page_help.html' %}{% endif %}
+  {% if m.status != 'played' %}<div data-help-below>{% include 'includes/page_help.html' %}</div>{% endif %}
 </div>
 {% endblock %}

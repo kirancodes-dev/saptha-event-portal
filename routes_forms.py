@@ -634,25 +634,59 @@ def _field_errors(schema: dict, form_data: dict) -> list:
     return list(errors)
 
 
+# A standard question's id, and the other ids forms have used for it
+CORE_IDS = {
+    'email':     ('email', 'email_address'),
+    'full_name': ('full_name', 'name', 'participant_name'),
+    'phone':     ('phone', 'phone_number', 'mobile', 'contact'),
+    'usn':       ('usn', 'roll_number', 'roll_no', 'id_number'),
+    'team_name': ('team_name', 'team', 'group_name'),
+}
+
+
+def _own_answers(event: dict, fields) -> dict:
+    """What the portal already knows about the signed-in person, as answers to
+    the questions that ask it (UPG-777): their account's details, else those of
+    their latest registration. {} for a visitor."""
+    from services_export import own_questions
+    from services_participants import NEEDS_AFFILIATION, allowed_types
+    from utils_validation import validate_phone
+    email = str(session.get('user_id') or '').strip().lower()
+    if not email:
+        return {}
+    doc = db.collection('users').document(email).get()
+    account = (doc.to_dict() or {}) if doc.exists else {}
+    known = {'email': email, 'full_name': account.get('name') or session.get('name'),
+             'phone': account.get('phone'), 'usn': account.get('usn')}
+    if not (known['phone'] and known['usn']):
+        mine = [d.to_dict() or {} for d in
+                db.collection('registrations').where(filter=FieldFilter('lead_email', '==', email)).stream()]
+        mine.sort(key=lambda r: str(r.get('registered_at') or r.get('created_at') or ''), reverse=True)
+        for key in ('phone', 'usn'):
+            known[key] = known[key] or next((r[f'lead_{key}'] for r in mine if r.get(f'lead_{key}')), '')
+    if not validate_phone(str(known['phone'] or '')):
+        known['phone'] = ''
+    ids = {key: list(names) for key, names in CORE_IDS.items() if key in known}
+    for key, by_hand in own_questions(fields).items():
+        ids[key] += by_hand
+    asked = {f.get('id') for f in fields or []}
+    out = {i: str(known[key]).strip() for key, names in ids.items() for i in names if i in asked and known[key]}
+    if account.get('participant_type') in allowed_types(event):
+        out['participant_type'] = account['participant_type']
+        if account['participant_type'] in NEEDS_AFFILIATION:
+            out.update({k: str(account[k]) for k in ('designation', 'institution') if account.get(k)})
+    return out
+
+
 def _extract_core(answers: dict) -> dict:
     """
     Pull the standard identity fields out of any form's answers dict.
     Handles both standard field IDs and common synonyms.
     """
-    def first(*keys):
-        for k in keys:
-            v = str(answers.get(k) or '').strip()
-            if v:
-                return v
-        return ''
-
-    return {
-        'email':     first('email', 'email_address'),
-        'full_name': first('full_name', 'name', 'participant_name'),
-        'phone':     first('phone', 'phone_number', 'mobile', 'contact'),
-        'usn':       first('usn', 'roll_number', 'roll_no', 'id_number'),
-        'team_name': first('team_name', 'team', 'group_name') or 'Individual',
-    }
+    core = {key: next((v for v in (str(answers.get(k) or '').strip() for k in names) if v), '')
+            for key, names in CORE_IDS.items()}
+    core['team_name'] = core['team_name'] or 'Individual'
+    return core
 
 
 def _simple_schema_fallback(is_team: bool = False) -> dict:
@@ -998,6 +1032,10 @@ def registration_page(event_id):
         import services_desk
         desk_full = services_desk.full(db, event_id, event)
 
+    # A signed-in person doesn't type again what the portal knows (UPG-777); a
+    # form sent back keeps what they typed, and adding someone else starts empty
+    own = {} if organiser or is_registered else _own_answers(event, schema.get('fields'))
+
     import uuid
     return render_template(
         'public/registration_form.html',
@@ -1009,7 +1047,7 @@ def registration_page(event_id):
         team_size=team_limits(event),
         is_registered=is_registered,
         is_waitlist=is_waitlist,
-        values=state.get('values') or {},
+        values=state.get('values') or own, own=own,
         field_errors=state.get('errors') or {},
         submission_id=uuid.uuid4().hex,   # one registration per form, however often it's sent
         ticket_types=_ticket_types_offered(event, event_id),   # UPG-155

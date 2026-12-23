@@ -64,7 +64,7 @@
 <div>
 
     <!-- Stats -->
-    <div class="coord-stats">
+    <div class="coord-stats stat-strip">
         {{ ui.stat_tile('fa-calendar-check', events|length, 'Events managed') }}
         {{ ui.stat_tile('fa-users', total_regs, 'Total registrations') }}
         {{ ui.stat_tile('fa-user-tie', total_staff, 'Staff appointed') }}
@@ -184,16 +184,18 @@
                                 </a>
                             </div>
                             {% endif %}
-                            <a href="/coordinator/runsheet/{{ event.id }}" class="btn btn-outline-secondary w-100" data-runsheet-link>
-                                <i class="fas fa-clipboard-list me-1" aria-hidden="true"></i> Run sheet
-                            </a>
-                            {% if event.people %}
-                            <button type="button" class="btn btn-outline-secondary"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#broadcastModal{{ event.id }}">
-                                <i class="fas fa-bullhorn me-1" aria-hidden="true"></i> Broadcast message
-                            </button>
-                            {% endif %}
+                            <div class="btn-group w-100">
+                                <a href="/coordinator/runsheet/{{ event.id }}" class="btn btn-outline-secondary w-50" data-runsheet-link>
+                                    <i class="fas fa-clipboard-list me-1" aria-hidden="true"></i> Run sheet
+                                </a>
+                                {% if event.people %}
+                                <button type="button" class="btn btn-outline-secondary w-50 px-1"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#broadcastModal{{ event.id }}">
+                                    <i class="fas fa-bullhorn me-1" aria-hidden="true"></i> Broadcast message
+                                </button>
+                                {% endif %}
+                            </div>
 
                             {#- The rest: behind one button on a phone, all shown on a wider screen (UPG-719) #}
                             <button type="button" class="btn btn-outline-secondary d-md-none collapsed" data-bs-toggle="collapse"

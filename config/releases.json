@@ -6,14 +6,23 @@
       "date": "2026-12-23",
       "commit": "",
       "revision": "",
-      "title": "Certificates opened together no longer stop the portal, and it can run on Amazon or the college's server",
+      "title": "A fresh look, plainer words, and a portal that can move to Amazon",
       "notes": [
+        "A fresh look in the university's navy and gold, with a colour for each kind of event and text that is easy to read",
+        "Your ticket says on which day its QR code opens, and its buttons are easier to press on a phone",
+        "When you are signed in, the sign-up form already has your name, email, phone and USN",
+        "Sign-in remembers your role on your own device",
+        "My events starts with your next event, and each one has its ticket; My certificates names the event first, with Download and Share",
+        "On a phone, judges, coordinators and volunteers see their next event on the first screen",
+        "On a phone, help starts folded and the buttons at the top stay in one row",
+        "Checking a certificate says in plain words what was found, and lets you try another number",
         "Many people can open or issue certificates at the same moment without stopping the portal",
         "For whoever runs the portal: a guide and two commands put it on one small Amazon server, with its database, scheduled jobs and nightly backups",
         "For whoever runs the portal: a guide and one file run it on the college's own server, with every scheduled job done by its own worker",
-        "A one-page public website leads to the portal: saptha-events.pages.dev"
+        "For whoever runs the portal: two commands move everything from Google Cloud to Amazon, with a practice first that closes nothing",
+        "The public website, saptha-events.pages.dev, shows the portal's own home page with today's events"
       ],
-      "items": ["BLK-22", "UPG-764", "UPG-765", "UPG-766", "UPG-767", "UPG-769"]
+      "items": ["BLK-22", "UPG-764", "UPG-765", "UPG-766", "UPG-767", "UPG-769", "UPG-771", "UPG-772", "UPG-773", "UPG-774", "UPG-775", "UPG-777"]
     },
     {
       "version": "1.27",

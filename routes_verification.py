@@ -74,7 +74,7 @@ def verify_certificate(cert_hash):
     if not db_conn:
         return render_template('public/verify_certificate.html',
                                success=False,
-                               error="Database connection unavailable"), 500
+                               error="The portal can't check certificates just now. Please try again in a few minutes."), 500
 
     try:
         # 1. Try to find in verified_certificates (cryptographic hash)
@@ -109,13 +109,13 @@ def verify_certificate(cert_hash):
 
         # 3. Not found in either (Invalid Hash/ID -> return 404 for REST compliance and testing)
         return render_template('public/verify_certificate.html',
-                               success=False,
-                               error="This certificate hash is invalid or was not issued by our system."), 404
+                               success=False, unknown=True,
+                               error="No certificate has this number. Check it against the printed one, or scan the certificate's QR code."), 404
     except Exception as exc:
         logger.error("Verification error: %s", exc)
         return render_template('public/verify_certificate.html',
                                success=False,
-                               error="An internal error occurred during verification."), 500
+                               error="Something went wrong while checking. Please try again in a few minutes."), 500
 
 
 @verification_bp.route('/verify/<cert_hash>/preview')

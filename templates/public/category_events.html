@@ -19,7 +19,7 @@
 {% if events %}
 <div class="te-grid">
   {% for e in events %}
-  <article class="te-card" data-category-event="{{ e.id }}">
+  <article class="te-card" data-category-event="{{ e.id }}" data-category="{{ category }}">
     <div class="te-kind"><i class="fas {{ e.icon }}" aria-hidden="true"></i> {{ e.kind }}</div>
     <h2 class="te-title">{{ e.title }}</h2>
     <div class="te-meta">

@@ -5,10 +5,19 @@
     <title>My Ticket | SapthaEvent</title>
     {% include "layouts/_bootstrap_css.html" %}
     <link href="/static/css/global.css" rel="stylesheet">
+    <link href="/static/css/refresh.css" rel="stylesheet">
     {% include 'includes/pwa_head.html' %}
     {% include "layouts/_fontawesome.html" %}
     <style>
         :root{--blue: var(--brand-navy); --orange: var(--brand-gold);}
+        /* On this dark page the words under the ticket are light */
+        .share-strip-wrap__label { color: rgba(255,255,255,.75); text-align: center; }
+        .share-strip-wrap__btns { justify-content: center; }
+        .site-footer { margin-top: 28px; color: rgba(255,255,255,.75); border-top-color: rgba(255,255,255,.18); }
+        .site-footer a { color: #fff; }
+        .qr-later { text-align: center; padding: 20px 0; }
+        .qr-later__title { margin-top: 10px; font-family: var(--font-heading); font-size: 17px; font-weight: 700; color: #00185e; }
+        .qr-later__text { margin: 6px auto 0; max-width: 300px; text-wrap: balance; font-size: 14px; line-height: 1.55; color: #475569; }
         body {
             background: #040b33;
             min-height: 100vh;
@@ -132,6 +141,7 @@
             align-items: center;
             background: #f8fafc;
             position: relative;
+            overflow: hidden;
         }
         .tear-line::before,
         .tear-line::after {
@@ -139,9 +149,11 @@
             width: 24px;
             height: 24px;
             border-radius: 50%;
-            background: #e2e8f0;
+            background: #040b33;      /* the page behind it, as if punched out */
             flex-shrink: 0;
         }
+        .tear-line::before { margin-left: -12px; }
+        .tear-line::after { margin-right: -12px; }
         .tear-line .dashes {
             flex: 1;
             border-top: 2px dashed #cbd5e1;
@@ -301,13 +313,16 @@
         /* ---- Action buttons ---- */
         .action-row {
             display: flex;
+            flex-wrap: wrap;
             gap: 10px;
             justify-content: center;
             margin-top: 24px;
         }
+        .action-row > * { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; white-space: nowrap; }
+        @media (max-width: 480px) { .action-row > * { flex: 1 1 auto; padding-left: 14px !important; padding-right: 14px !important; } }
         .btn-download {
-            background: #00185e;
-            color: white;
+            background: var(--grad-gold, #d9b98a);
+            color: #001046;
             border: none;
             padding: 10px 22px;
             border-radius: 50px;
@@ -317,7 +332,7 @@
             transition: 0.2s;
             text-decoration: none;
         }
-        .btn-download:hover { background: var(--brand-navy-900); color: white; }
+        .btn-download:hover { background: var(--grad-gold-hover, #c69d67); color: #001046; }
         .btn-back {
             background: transparent;
             color: #fff;
@@ -335,7 +350,8 @@
 
         @media print {
             body { background: white; padding: 0; }
-            .action-row { display: none; }
+            .action-row, .share-strip-wrap, .site-footer { display: none; }
+            .tear-line::before, .tear-line::after { visibility: hidden; }
             .ticket { box-shadow: none; border: 1px solid #e2e8f0; }
         }
     </style>
@@ -416,13 +432,13 @@
                             {% endif %}
                             <div class="info-item">
                                 <div class="label">Members</div>
-                                <div class="value">{{ reg.get('member_count', 1) }} Person{{ 's' if reg.get('member_count', 1) > 1 else '' }}</div>
+                                <div class="value">{{ reg.get('member_count', 1) }} {{ 'people' if reg.get('member_count', 1) > 1 else 'person' }}</div>
                             </div>
                             <div class="info-item">
                                 <div class="label">Payment</div>
                                 <div class="value">
                                     {% if reg|payment == 'Free' %}
-                                        Free Event
+                                        Free
                                     {% elif reg is paid %}
                                         {{ reg.get('amount_paid', 0)|rupees }} Paid
                                     {% else %}
@@ -492,19 +508,16 @@
                             {% endif %}
                         </div>
                         {% else %}
-                        <div style="text-align:center;padding:20px 0;">
-                            <div class="mb-2" aria-hidden="true"><i class="fas fa-lock fa-2x text-gold"></i></div>
-                            <div style="font-size:13px;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px;">
-                                Entry Ticket Locked
-                            </div>
-                            <div style="font-size:13px;color:#64748b;margin-top:8px;line-height:1.6;">
-                                {% if ticket.key == 'over' %}
-                                The event is over ({{ ticket.days }}), so this ticket no longer opens.
-                                {% else %}
-                                Your QR entry ticket will be emailed and<br>
-                                opens here <strong>1 day before the event</strong>, on {{ ticket.opens }}.
-                                {% endif %}
-                            </div>
+                        <div class="qr-later" data-qr-closed>
+                            {% if ticket.key == 'over' %}
+                            <i class="fas fa-flag-checkered fa-2x text-gold" aria-hidden="true"></i>
+                            <div class="qr-later__title">The event is over</div>
+                            <div class="qr-later__text">It was on {{ ticket.days }}, so there is no QR code to show any more.</div>
+                            {% else %}
+                            <i class="fas fa-qrcode fa-2x text-gold" aria-hidden="true"></i>
+                            <div class="qr-later__title">Your QR code isn't open yet</div>
+                            <div class="qr-later__text">It opens here 1 day before the event, on <strong>{{ ticket.opens }}</strong>. It is emailed to you too, so there is nothing to do until then.</div>
+                            {% endif %}
                         </div>
                         {% endif %}
 
@@ -514,21 +527,16 @@
                             {% if cancelled %}
                                 <i class="fas fa-ban me-1"></i> Cancelled
                             {% elif _st == 'confirmed' %}
-                                <i class="fas fa-check-circle me-1"></i> Registration Confirmed
+                                <i class="fas fa-check-circle me-1"></i> You're registered
                             {% else %}
-                                <i class="fas fa-clock me-1"></i> Awaiting Confirmation
+                                <i class="fas fa-clock me-1"></i> Waiting for the organiser to confirm
                             {% endif %}
                         </div>
                     </div>
 
                     <!-- Footer -->
                     <div class="ticket-footer">
-                        <img loading="eager" src="/static/snpsu-logo.png"
-                             alt="Sapthagiri NPS University"
-                             style="height:18px;width:auto;object-fit:contain;margin:0 4px;"
-                             data-h-error="participant/ticket:2">
                         Sapthagiri NPS University
-                        Powered by AI Event Management
                     </div>
                 </div>
 
@@ -598,7 +606,7 @@
         <!-- Action buttons (outside ticket so they don't print) -->
         <div class="action-row">
             <button class="btn-download" data-h-click="participant/ticket:4">
-                <i class="fas fa-print me-1"></i> Save / Print
+                <i class="fas fa-print me-1"></i> Save or print
             </button>
             {% if navigator_share_supported %}
             <button class="btn-back" id="shareBtn" style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);color:#fff;">
@@ -606,7 +614,7 @@
             </button>
             {% endif %}
             <button type="button" class="btn-back" id="copyLinkBtn">
-                <i class="fas fa-link me-1"></i> Copy Link
+                <i class="fas fa-link me-1"></i> Copy link
             </button>
             <a href="/participant/dashboard" class="btn-back">
                 <i class="fas fa-arrow-left me-1"></i> Dashboard

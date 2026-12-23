@@ -1,0 +1,264 @@
+/* The portal's look (UPG-773): colour gradients, a light texture, and pages
+   that fit a phone. Loaded after global.css on the app's pages, the sign-in
+   pages and tickets, and last on the home page. Not on certificates, whose
+   design is the organiser's, or on the full-screen scoring and door screens.
+   It only changes how things look: no page needs it to work.
+   The public website carries its own copy (public-site/build.py), so its home
+   page looks the same whichever version of the portal answers.
+   Every text and background pair here has a contrast of 4.5:1 or more
+   (tests/test_new_look.py). */
+
+:root {
+    --navy-1: #000a2e; --navy-2: #00185e; --navy-3: #2b2f8c;
+    /* Fine diagonal lines: a texture you feel more than see */
+    --texture: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 11px);
+    --grad-navy: linear-gradient(120deg, #000a2e 0%, #00185e 52%, #2b2f8c 100%);
+    --grad-hero: radial-gradient(60% 90% at 88% 8%, rgba(198, 157, 103, 0.34) 0%, rgba(198, 157, 103, 0) 70%),
+                 radial-gradient(55% 80% at 8% 100%, rgba(91, 84, 214, 0.42) 0%, rgba(91, 84, 214, 0) 72%);
+    --grad-gold: linear-gradient(135deg, #ecd6ab 0%, #d3ab74 48%, #c0935a 100%);
+    --grad-gold-hover: linear-gradient(135deg, #f5e6c8 0%, #dfbd8c 55%, #cda16a 100%);
+    --grad-button: linear-gradient(135deg, #0a2a86 0%, #00185e 60%);
+    /* One colour for each kind of event, everywhere */
+    --cat-technical: #c2410c; --cat-cultural: #6d28d9; --cat-sports: #047857; --cat-management: #0e7490; --cat-general: #475569;
+    --grad-technical: linear-gradient(120deg, #6b210b 0%, #b43a0a 55%, #d9561b 100%);
+    --grad-cultural: linear-gradient(120deg, #35096b 0%, #6d28d9 58%, #9a4bf0 100%);
+    --grad-sports: linear-gradient(120deg, #053f30 0%, #04704f 58%, #0c9168 100%);
+    --grad-management: linear-gradient(120deg, #07303f 0%, #0c667f 58%, #0f87a6 100%);
+    --lift: 0 1px 2px rgba(11, 21, 48, 0.05), 0 10px 26px -14px rgba(11, 21, 48, 0.28);
+    --lift-more: 0 2px 4px rgba(11, 21, 48, 0.06), 0 22px 44px -18px rgba(11, 21, 48, 0.38);
+}
+
+/* ── The page itself ───────────────────────────────── */
+body:not(.auth) {
+    background-image: radial-gradient(900px 420px at 100% 0, rgba(198, 157, 103, 0.10), transparent 70%),
+                      radial-gradient(900px 520px at 0 20%, rgba(43, 47, 140, 0.07), transparent 70%);
+    background-repeat: no-repeat;
+}
+/* On a dark page the main buttons are lighter, so they stand out from it */
+[data-theme="dark"] { --grad-button: linear-gradient(135deg, #3a57d6 0%, #2a41ad 70%); }
+:root[data-theme="dark"] :is(.btn-primary, .btn-reg:not(.btn-reg-closed)):not(:disabled, .disabled) { border-color: #4c66dc; }
+:root[data-theme="dark"] :is(.btn-primary, .btn-reg:not(.btn-reg-closed)):not(:disabled, .disabled):hover { background-image: linear-gradient(135deg, #4864e0 0%, #324bbd 70%); }
+[data-theme="dark"] body:not(.auth) { background-image: radial-gradient(900px 480px at 100% 0, rgba(43, 47, 140, 0.35), transparent 70%); }
+::selection { background: #ecd6ab; color: #000a2e; }
+@media print { body, body:not(.auth) { background-image: none; } }
+
+/* ── Bars: top and bottom ──────────────────────────── */
+:root .app-bar, :root .home-bar { background: var(--texture), var(--grad-navy); background-color: var(--brand-navy); }   /* the plain colour is what the tour reads */
+:root .mobile-nav-bar { background: linear-gradient(180deg, #0a1f63 0%, #000f42 100%); box-shadow: 0 -8px 24px -12px rgba(0, 10, 46, 0.5); }
+.mobile-nav-item { position: relative; color: rgba(255, 255, 255, 0.78); }
+.mobile-nav-item[aria-current="page"]::before {
+    content: ''; position: absolute; top: 0; left: 50%; width: 34px; height: 3px; margin-left: -17px;
+    border-radius: 0 0 4px 4px; background: var(--grad-gold);
+}
+
+/* ── Buttons ───────────────────────────────────────── */
+:root :is(.btn-primary, .btn-reg:not(.btn-reg-closed)):not(:disabled, .disabled) {
+    background-image: var(--grad-button); box-shadow: 0 6px 14px -8px rgba(0, 24, 94, 0.75);
+}
+:root :is(.btn-primary, .btn-reg:not(.btn-reg-closed)):not(:disabled, .disabled):hover { background-image: linear-gradient(135deg, #17409f 0%, #0a2a86 60%); }
+:root :is(.btn-gold, .hero-btn-primary, .home-bar__cta, .app-bar__link--cta, .watch-live__go):not(:disabled, .disabled) {
+    background-image: var(--grad-gold); color: #001046 !important; box-shadow: 0 8px 18px -10px rgba(198, 157, 103, 0.9);
+}
+:root :is(.btn-gold, .hero-btn-primary, .home-bar__cta, .app-bar__link--cta, .watch-live__go):not(:disabled, .disabled):hover { background-image: var(--grad-gold-hover); }
+.btn:active, .btn-reg:active, .ftab:active, .q-filter-pill:active, .cat-tile:active { transform: translateY(1px); }
+
+/* ── Cards and figures ─────────────────────────────── */
+.card, .panel, .stat-tile, .stat-card { box-shadow: var(--lift); }
+.stat-tile__icon, .stat-icon { background: linear-gradient(135deg, #e9ecfb 0%, #f6eee2 100%); }
+[data-theme="dark"] :is(.stat-tile__icon, .stat-icon) { background: #1d2a4d; }
+.page-help { background: linear-gradient(100deg, #f1f3fd 0%, #ffffff 60%); }
+[data-theme="dark"] .page-help { background: var(--surface-card); }
+
+/* ── Home: the first screen ────────────────────────── */
+:root .hero-section {
+    background: var(--texture), var(--grad-hero),
+        linear-gradient(105deg, rgba(0, 10, 46, 0.95) 0%, rgba(0, 24, 94, 0.88) 50%, rgba(43, 47, 140, 0.74) 100%),
+        url('/static/img/campus.webp') center 40% / cover no-repeat;
+    padding: clamp(40px, 6vw, 84px) 0 clamp(40px, 5vw, 68px);
+}
+.hero-title { letter-spacing: -0.03em; }
+.hero-title .accent {
+    color: #ecd6ab;
+    background: linear-gradient(95deg, #f5e6c8 0%, #dcb882 60%, #ecd6ab 100%);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+@media (forced-colors: active) { .hero-title .accent { -webkit-text-fill-color: currentColor; background: none; } }
+@media (max-width: 991.98px) { .hero-desc { margin-left: auto; margin-right: auto; } }
+:root .hero-next { position: relative; border-top: 1px solid rgba(255, 255, 255, 0.16); background: linear-gradient(160deg, rgba(0, 10, 46, 0.78) 0%, rgba(20, 24, 92, 0.66) 100%); }
+.hero-next::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--grad-gold); }
+:root .hero-next__date { background: var(--grad-gold); }
+.hero-next__name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+.live-strip { background: var(--texture), linear-gradient(120deg, #000f42 0%, #14206f 60%, #4a1942 100%); }
+.live-strip__list:has(> :only-child) { grid-template-columns: minmax(0, 420px); grid-auto-flow: row; }
+
+/* ── Home: kinds of event ──────────────────────────── */
+.cat-tile--technical { --cat: #c2410c; --cat-grad: var(--grad-technical); --cat-tint: #fdeee5; }
+.cat-tile--cultural { --cat: #6d28d9; --cat-grad: var(--grad-cultural); --cat-tint: #f3ecfe; }
+.cat-tile--sports { --cat: #047857; --cat-grad: var(--grad-sports); --cat-tint: #e4f6ee; }
+.cat-tile--management { --cat: #0e7490; --cat-grad: var(--grad-management); --cat-tint: #e3f4f8; }
+.cat-tile {
+    position: relative; overflow: hidden; border-top-width: 1px;
+    background: linear-gradient(155deg, var(--cat-tint, #f1f3fd) 0%, var(--surface-card) 62%); box-shadow: var(--lift);
+}
+.cat-tile::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: var(--cat-grad, var(--grad-navy)); }
+.cat-tile:hover { box-shadow: var(--lift-more); border-color: var(--cat); }
+.cat-tile__icon { background: var(--cat-grad, var(--cat)); box-shadow: 0 8px 16px -8px var(--cat); }
+[data-theme="dark"] .cat-tile { background: var(--surface-card); }
+[data-theme="dark"] .cat-tile__count { color: var(--brand-gold-300); }
+.cat-more { display: flex; flex-wrap: wrap; gap: 8px 10px; }
+.cat-more__link, .cat-more__link.ms-3 {
+    display: inline-flex; align-items: center; gap: 4px; min-height: 40px; margin: 0 !important; padding: 0 14px;
+    border: 1px solid var(--border); border-radius: 999px; background: var(--surface-card); font-size: var(--fs-sm);
+}
+.cat-more__link:hover, .cat-more__link:focus-visible { border-color: var(--brand-navy); text-decoration: none; }
+
+/* ── Event cards ───────────────────────────────────── */
+:root .ev-card.bg-transparent { background: var(--surface-card) !important; border: 1px solid var(--border) !important; }
+.ev-card { border-radius: var(--radius-lg); box-shadow: var(--lift); }
+.ev-card:hover { box-shadow: var(--lift-more); }
+.ev-banner { background: var(--texture), var(--grad-navy); }
+.ev-banner:has(.cat-technical) { background: var(--texture), var(--grad-technical); }
+.ev-banner:has(.cat-cultural) { background: var(--texture), var(--grad-cultural); }
+.ev-banner:has(.cat-sports) { background: var(--texture), var(--grad-sports); }
+.ev-banner:has(.cat-management) { background: var(--texture), var(--grad-management); }
+.ev-banner-icon { color: rgba(255, 255, 255, 0.92); filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.3)); }
+.ev-meta span { color: var(--text-muted); }
+
+/* ── Search and filters ────────────────────────────── */
+/* The search box and both rows of filters start where the headings start */
+.sticky-controls-wrapper > .container-xl { padding-left: 0 !important; padding-right: 0 !important; }
+.sticky-controls-wrapper .row { padding-left: 0 !important; padding-right: 0 !important; }
+.ftabs, .quick-filters-row { justify-content: flex-start !important; }
+:root .search-box input { min-height: 46px; border-radius: 999px; box-shadow: var(--lift); }
+:root .sticky-controls-wrapper.is-sticky { background: rgba(255, 255, 255, 0.94); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+:root[data-theme="dark"] .sticky-controls-wrapper.is-sticky { background: rgba(11, 17, 34, 0.94); }
+.ftab.active, .ftab[aria-pressed="true"] { background-image: var(--grad-button); }
+
+/* ── Three steps, the university, the footer ───────── */
+.join-strip { background: linear-gradient(100deg, #f6eee2 0%, #ffffff 45%, #eceffc 100%); }
+[data-theme="dark"] .join-strip { background: var(--surface-card); }
+.join-strip .join-num { background: var(--grad-navy); }
+.school-card { position: relative; overflow: hidden; border-top: 1px solid var(--border); background: linear-gradient(165deg, #eef1fc 0%, var(--surface-card) 60%); box-shadow: var(--lift); }
+.school-card::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, #00185e, #2b2f8c 55%, #c69d67); }
+[data-theme="dark"] .school-card { background: var(--surface-page); }
+.school-card__icon { background: var(--grad-navy); }
+.site-ft { background: var(--texture), radial-gradient(50% 70% at 92% 0, rgba(198, 157, 103, 0.2), transparent 70%), linear-gradient(160deg, #000a2e 0%, #001046 60%, #1d2068 100%); }
+.site-ft .ft-bottom { color: rgba(255, 255, 255, 0.72); }
+/* The event page keeps room for its register bar; the home page has none */
+body:has(.home-bar) { padding-bottom: 0; }
+
+/* ── Sign in ───────────────────────────────────────── */
+body.auth {
+    background: radial-gradient(700px 480px at 85% 0, rgba(198, 157, 103, 0.22), transparent 70%),
+                radial-gradient(800px 560px at 0 100%, rgba(43, 47, 140, 0.20), transparent 72%), var(--surface-page);
+}
+:root .auth-brand { background: var(--texture), var(--grad-navy); }
+
+/* ── An event's own page ───────────────────────────── */
+:root .ev-hero { background: var(--texture), var(--grad-hero), var(--grad-navy); }
+:root .ev-hero__chip--fee { background: var(--grad-gold); }
+
+/* ── All tech, cultural and sports events ──────────── */
+:root .te-card { position: relative; overflow: hidden; background: var(--surface-card); border-color: var(--border); box-shadow: var(--lift); padding-top: 22px; }
+:root .te-card::before { content: ''; position: absolute; inset: 0 0 auto; height: 5px; background: var(--te-grad, var(--grad-navy)); }
+:root .te-kind { color: var(--te, var(--brand-ink)); }
+:root .te-meta { color: var(--text-muted); }
+:root .te-empty { background: var(--surface-card); color: var(--text-muted); border-color: var(--border-strong); }
+[data-tech-event] { --te: #c2410c; --te-grad: var(--grad-technical); }
+[data-category="Cultural"] { --te: #6d28d9; --te-grad: var(--grad-cultural); }
+[data-category="Sports"] { --te: #047857; --te-grad: var(--grad-sports); }
+[data-theme="dark"] .te-card { --te: #dcc199; }
+
+/* ── Phones ────────────────────────────────────────── */
+@media (max-width: 767.98px) {
+    :root .hero-section {
+        background: var(--texture), var(--grad-hero),
+            linear-gradient(180deg, rgba(0, 10, 46, 0.94) 0%, rgba(0, 24, 94, 0.9) 60%, rgba(43, 47, 140, 0.86) 100%),
+            url('/static/img/campus-800.webp') center / cover no-repeat;
+    }
+    body:has(.home-bar):has(.mobile-nav-bar) { padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 575.98px) {
+    /* The first screen: what this is, the two buttons side by side, then the next events */
+    :root .hero-section { padding: 22px 0 28px; }
+    .hero-section .row { --bs-gutter-y: 1.35rem; }
+    .hero-branding { font-size: 0.75rem; letter-spacing: 0.04em; padding: 5px 12px; margin-bottom: 0.8rem; }
+    .hero-title { font-size: clamp(1.8rem, 8.6vw, 2.2rem); margin-bottom: 0.6rem; }
+    .hero-desc { font-size: 0.95rem; line-height: 1.5; margin-bottom: 1.1rem; }
+    .hero-desc + .d-flex { flex-wrap: nowrap !important; gap: 10px !important; }
+    .hero-desc + .d-flex .btn { flex: 1 1 0; min-width: 0; padding: 0.6rem 0.5rem; font-size: 0.95rem; white-space: nowrap; }
+    .hero-stats { margin-top: 0.9rem !important; }
+    :root .hero-next { max-width: none; padding: 1rem 0.9rem; }
+    /* The four kinds in one row, for a thumb; the same four are just below with their numbers */
+    :root .hero-next .hsc-cats { display: grid; grid-template-columns: repeat(4, auto); justify-content: stretch; gap: 6px; }
+    .hero-next .hsc-cat { justify-content: center; min-height: 44px; padding: 0 4px; font-size: 0.75rem; }
+    .hero-next .hsc-cat i { display: none; }
+    .live-strip__list { grid-auto-columns: minmax(250px, 88%); }
+    .live-strip__list:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+    .cat-tile { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 9px; row-gap: 6px; padding: 13px 10px 11px; }
+    .cat-tile__icon { width: 34px; height: 34px; border-radius: 10px; font-size: 0.95rem; }
+    .cat-tile__body { flex: 1 1 0; }
+    .cat-tile__name { font-size: 0.9rem; letter-spacing: -0.01em; }
+    .cat-tile__blurb { display: none; }
+    .cat-tile__count { flex: 1 1 100%; margin: 0; }
+    .cat-more { flex-direction: column; }
+    .cat-more__link, .cat-more__link.ms-3 { min-height: 46px; border-radius: 12px; }
+    .cat-more__link > .fa-arrow-right { margin-left: auto !important; }
+    /* Events: headings on the left like every other part, filters in one row you slide */
+    #events { padding-top: 28px !important; }
+    #events .row.mb-3 > .text-center { text-align: left !important; }
+    .quick-filters-row { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; }
+    .quick-filters-row::-webkit-scrollbar { display: none; }
+    .q-filter-pill { flex: 0 0 auto; min-height: 40px; }
+    #evGrid { --bs-gutter-y: 1rem; }
+    .join-strip__steps { gap: 14px; }
+    .join-strip__steps li { display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; align-items: center; }
+    .join-strip__steps .join-num { grid-row: span 2; }
+}
+@media (max-width: 349.98px) { .cat-grid { grid-template-columns: 1fr; } }
+/* A staff page's numbers are one short row on a phone, so the work itself is on the first screen */
+@media (max-width: 575.98px) {
+  .stat-strip.stat-strip { display: flex; gap: 0; padding: 0; margin-bottom: 16px; background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--lift); }
+  .stat-strip > .stat-tile { flex: 1 1 0; min-width: 0; display: block; padding: 10px 6px; background: none; border: 0; border-radius: 0; box-shadow: none; text-align: center; }
+  .stat-strip > .stat-tile + .stat-tile { border-left: 1px solid var(--border); }
+  .stat-strip .stat-tile__icon { display: none; }
+  .stat-strip .stat-tile__value { font-size: 1.15rem; }
+  .stat-strip .stat-tile__label { font-size: 0.72rem; letter-spacing: 0; text-transform: none; line-height: 1.25; }
+}
+.home-head .home-hello { margin: 0 0 4px; font-family: var(--font-body); font-size: 0.85rem; font-weight: 600; letter-spacing: 0; color: var(--text-muted); }
+.home-hello > .h4 { display: block; margin: 2px 0 0; font-weight: 800; }
+
+/* The Register bar on a phone: one button across the screen, its words under it (UPG-777) */
+@media (max-width: 767.98px) {
+  .reg-bar__inner > [data-live-reg] { width: 100%; text-align: center !important; }
+  .reg-bar__inner > .btn, .reg-bar__inner > [data-live-reg] > .btn:not([hidden]) { width: 100%; }
+}
+
+/* The popup's Register bar reaches the popup's own edges, so no text shows below it */
+:root .modal-body .ev-fragment__actions { bottom: -1.25rem; margin: 4px -1.25rem -1.25rem; padding: 14px 1.5rem max(14px, env(safe-area-inset-bottom)); }
+
+/* ── Easier on a phone (UPG-774) ───────────────────── */
+.role-remembered { display: block; margin-top: 6px; font-size: 0.8rem; color: var(--text-muted); }
+.role-remembered[hidden] { display: none; }
+@media (max-width: 767.98px) {
+    /* The page's buttons stay in one row that slides, the main one first */
+    :root .page-head__actions:not(:has(.dropdown, .dropdown-menu, details, select)) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 4px 16px 8px; width: calc(100% + 32px); max-width: none; }
+    .page-head__actions::-webkit-scrollbar { display: none; }
+    .page-head__actions > * { flex: 0 0 auto; white-space: nowrap; }
+    .page-head__actions > .btn-primary, .page-head__actions > .btn-gold { order: -1; }
+    /* An event's title is right below its path, so the path doesn't say it again */
+    .ev-hero .crumbs li:last-child:has([aria-current]) { display: none; }
+    /* The organiser's page: one card for the events, not a card inside a card inside a card */
+    :root .detail-column:has(> #global-panel) { background: none !important; border: 0 !important; box-shadow: none; padding: 0; margin-left: 0; margin-right: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .app-main > .container-fluid:has(#global-panel) { padding: 0 !important; }
+    #global-panel .home-card { padding: 14px; box-shadow: var(--lift); }
+    /* Back sits inside the sign-in card's top band instead of across its corner */
+    .auth-page .page-back-float, body:has(.login-card, .auth-card) .page-back-float { top: 30px; left: 26px; background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.24); box-shadow: none; position: absolute; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .ev-card, .te-card, .card--interactive { transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease; }
+    .te-card:hover { transform: translateY(-2px); box-shadow: var(--lift-more); }
+}
+/* In the dark, a button's edge you can see */
+[data-theme="dark"] .btn-outline-primary { border-color: #6d84e0; color: #c3cef9; }
+[data-theme="dark"] .btn-outline-primary:hover { background: #2a41ad; border-color: #6d84e0; color: #ffffff; }

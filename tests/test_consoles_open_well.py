@@ -34,11 +34,12 @@ def many(real_app):
             def page(role, width=1440, height=860):
                 p = browser.new_context(viewport={'width': width, 'height': height}).new_page()
                 p.goto(f'{server.url}/login?role={role}', wait_until='load')
-                p.evaluate("""async ([role, email, password]) => {
+                p.evaluate("""async ([role, email, password, key]) => {
                     const form = new FormData(document.querySelector('form[action*="login"], form'));
                     form.set('role', role); form.set('email', email); form.set('password', password);
+                    form.set('secret_key', key);      // the super admin's, when an earlier test file set one (UPG-775)
                     await fetch('/login', {method: 'POST', body: form});
-                }""", [role, people[role], PASSWORD])
+                }""", [role, people[role], PASSWORD, app.config.get('MASTER_SECRET_KEY') or ''])
                 return p
             yield {'page': page, 'url': server.url}
     finally:

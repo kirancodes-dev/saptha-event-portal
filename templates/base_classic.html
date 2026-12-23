@@ -18,12 +18,13 @@
     <meta name="description" content="{% block meta_description %}SapthaEvent: Official event management portal for Sapthagiri NPS University. Manage events, register participants, and track event attendance.{% endblock %}">
     <meta name="author" content="Sapthagiri NPS University">
     <meta name="robots" content="{% block robots %}noindex, follow{% endblock %}">
-    <link rel="canonical" href="https://events.snpsu.edu.in">
+    <link rel="canonical" href="{{ sports_public_base() }}{{ request.path }}">
     {% include 'includes/pwa_head.html' %}
     <title>{% block title %}Page Title{% endblock %} | SapthaEvent</title>
     {% include "layouts/_bootstrap_css.html" %}
     {% include "layouts/_fontawesome.html" %}
     <link href="/static/css/global.css" rel="stylesheet">
+    <link href="/static/css/refresh.css" rel="stylesheet">
     <script src="/static/js/escape.js"></script>
     {% block extra_css %}{% endblock %}
 {% endblock %}

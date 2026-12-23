@@ -139,6 +139,6 @@
   <p class="small text-muted">Last balls: {% for e in recent %}<span class="badge {% if e.wicket %}bg-danger{% elif e.extra %}bg-warning text-dark{% elif e.runs in (4, 6) %}bg-success{% else %}bg-secondary{% endif %}">{% if e.wicket %}W{% elif e.extra %}{{ e.extra }}{% else %}{{ e.runs }}{% endif %}</span> {% endfor %}</p>
   {% endif %}
   {% endif %}
-  {% if m.status != 'played' and not (state and state.over) %}{% include 'includes/page_help.html' %}{% endif %}
+  {% if m.status != 'played' and not (state and state.over) %}<div data-help-below>{% include 'includes/page_help.html' %}</div>{% endif %}
 </div>
 {% endblock %}

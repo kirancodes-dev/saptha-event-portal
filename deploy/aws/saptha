@@ -3,6 +3,8 @@
 # See docs/DEPLOY_AWS.md. deploy/aws/create.sh makes the server.
 #
 #   sudo saptha setup              ask for the settings, build and start the portal
+#   sudo saptha move-in            bring the portal here from Google Cloud
+#   sudo saptha stop               close the portal; sudo saptha start opens it
 #   sudo saptha status             is it running, which version, the last backup
 #   sudo saptha update [branch]    get the newest code from GitHub and start it
 #   sudo saptha set NAME           change one setting (typed hidden) and restart
@@ -82,19 +84,17 @@ ask_mail() {
   fi
 }
 
-write_settings() {
-  local bucket region db ip domain
-  bucket="$(read_setting "$CONF" BUCKET)"; region="$(read_setting "$CONF" REGION)"
-  [ -n "$bucket" ] && [ -n "$region" ] || die "$CONF has no BUCKET or REGION; make the server with deploy/aws/create.sh."
-
+own_address() { # the domain already set, or a free one made from the server's address
+  local domain ip
   domain="$(get SITE_DOMAIN)"
   if [ -z "$domain" ] && ip="$(public_ip 2>/dev/null)" && [ -n "$ip" ]; then domain="${ip//./-}.sslip.io"; fi
-  say "Web address: press Enter for the one shown, or type your own domain"
-  say "(its DNS must already point to this server)."
-  ask "Web address" "$domain"
-  domain="${REPLY#http*://}"; domain="${domain%%/*}"
-  case "$domain" in *.*) ;; *) die "that isn't a web address." ;; esac
-  put SITE_DOMAIN "$domain"; put BASE_URL "https://$domain"
+  printf '%s' "$domain"
+}
+
+own_settings() { # the settings nobody needs to choose
+  local bucket region db
+  bucket="$(read_setting "$CONF" BUCKET)"; region="$(read_setting "$CONF" REGION)"
+  [ -n "$bucket" ] && [ -n "$region" ] || die "$CONF has no BUCKET or REGION; make the server with deploy/aws/create.sh."
 
   # Made here, once. Running setup again keeps them, so nobody is signed out
   # and the database password still fits.
@@ -117,6 +117,17 @@ write_settings() {
   put_once GUNICORN_THREADS 12
   put_once PGBOUNCER_POOL_SIZE 4
   put_once PGBOUNCER_MAX_OVERFLOW 8
+}
+
+write_settings() {
+  local domain
+  say "Web address: press Enter for the one shown, or type your own domain"
+  say "(its DNS must already point to this server)."
+  ask "Web address" "$(own_address)"
+  domain="${REPLY#http*://}"; domain="${domain%%/*}"
+  case "$domain" in *.*) ;; *) die "that isn't a web address." ;; esac
+  put SITE_DOMAIN "$domain"; put BASE_URL "https://$domain"
+  own_settings
 
   say ""
   ask "Your email address (you will be the Super Admin)" "$(get SUPER_ADMIN_EMAIL)"
@@ -184,12 +195,15 @@ start_portal() {
   docker image prune -f > /dev/null
 }
 
+wait_installed() {
+  [ ! -e "$HOME_DIR/installed" ] || return 0
+  say "The server is still getting ready. Waiting for it (a few minutes)..."
+  cloud-init status --wait > /dev/null 2>&1 || true
+  [ -e "$HOME_DIR/installed" ] || cmd_install   # its first start was cut short: finish it
+}
+
 cmd_setup() {
-  if [ ! -e "$HOME_DIR/installed" ]; then
-    say "The server is still getting ready. Waiting for it (a few minutes)..."
-    cloud-init status --wait > /dev/null 2>&1 || true
-    [ -e "$HOME_DIR/installed" ] || cmd_install   # its first start was cut short: finish it
-  fi
+  wait_installed
   write_settings
   start_portal
   make_super_admin
@@ -232,6 +246,12 @@ cmd_update() {
   exec bash "$APP/deploy/aws/saptha" start     # the new version of this script
 }
 
+cmd_stop() { # visitors get no answer and no job runs; the database stays as it is
+  rm -f "$CRON_FILE"
+  compose stop web
+  say "The portal is closed. To open it again: sudo saptha start"
+}
+
 cmd_set() {
   local name="${1:-}"
   case "$name" in ''|[!A-Z]*|*[!A-Z0-9_]*) die "say which setting, for example: sudo saptha set GEMINI_API_KEY" ;; esac
@@ -259,7 +279,10 @@ bucket_env() {
 }
 from_here() { printf '%s' "${1/@db:5432/@127.0.0.1:5432}"; }   # the same database, seen from the server itself
 
+is_practice() { [ "$(get PRACTICE_COPY)" = true ]; }
+
 cmd_backup() {
+  if is_practice; then say "This is a practice copy: nothing to save."; return; fi
   bucket_env
   DATABASE_URL="$(from_here "$(get DATABASE_URL)")" BACKUP_RETENTION_DAYS="$BACKUP_DAYS" bash "$APP/scripts/backup_db.sh"
 }
@@ -289,6 +312,159 @@ cmd_restore() {
   say "Done. The database from before is kept as ${old##*/}."
 }
 
+# ── Moving in from Google Cloud (UPG-771) ────────────────────────────────────
+# deploy/aws/leave-google.sh, run in Google Cloud Shell, sends one package here
+# over https: the database, the settings and the files. A practice package gives
+# a practice copy, which sends no email; a real one makes this the portal. Until
+# the new copy answers, the settings of the one before are kept, and put back if
+# anything fails. The package holds every key, so it is deleted at the end.
+
+ARRIVED="$HOME_DIR/arrived"
+
+move_status() { printf '%s\n' "$*" > "$ARRIVED/status"; }
+
+new_code() { # 16 letters and numbers that can't be mistaken for each other
+  local raw
+  raw="$(openssl rand -base64 96 | tr -dc 'ABCDEFGHJKMNPQRSTUVWXYZ23456789')"
+  [ "${#raw}" -ge 16 ] || { new_code; return; }
+  printf '%s-%s-%s-%s' "${raw:0:4}" "${raw:4:4}" "${raw:8:4}" "${raw:12:4}"
+}
+
+heard() { # did leave-google.sh hear how it ended?
+  local tries=0
+  until [ -f "$ARRIVED/heard" ]; do
+    tries=$((tries + 1)); [ "$tries" -lt "${SAPTHA_HEARD_TRIES:-30}" ] || return 1
+    sleep 2
+  done
+}
+
+move_over() { # the package and the receiver go, whatever happened
+  local code=$?
+  trap - EXIT
+  if [ -f "$HOME_DIR/env.before" ]; then      # it did not get to the end
+    mv "$HOME_DIR/env.before" "$ENV_FILE"
+    compose up -d > /dev/null 2>&1 || true
+    move_status "failed The new server could not take the portal over."
+    say "The move did not finish. Nothing here was changed; you can start again with: sudo saptha move-in"
+    [ ! -f "$ARRIVED/kind" ] || heard || true
+  fi
+  compose --profile move rm -sf receiver > /dev/null 2>&1 || true
+  rm -rf "$ARRIVED" "$HOME_DIR/env.before"
+  exit "$code"
+}
+
+take_settings() { # practice|real
+  local name value left=""
+  while IFS= read -r -d '' name && IFS= read -r -d '' value; do
+    case "$value" in
+      *"'"*|*$'\n'*) left="$left $name" ;;      # this file can't hold it
+      *) put "$name" "$value" ;;
+    esac
+  done < <(python3 "$APP/deploy/aws/take_settings.py" "$ARRIVED/settings.json" "$1")
+  if [ -n "$left" ]; then
+    say "Not brought over, because they hold a line break or a quote mark:$left"
+    case "$left" in *SECRET_KEY*|*ENCRYPTION_KEY*) die "without that key the portal can't read its own data." ;; esac
+  fi
+  if [ "$1" = practice ]; then put PRACTICE_COPY true; else put PRACTICE_COPY ''; fi
+}
+
+cmd_move_in() {
+  local kind name here tries=0 MOVE_CODE DATABASE_URL
+  wait_installed
+  if [ -f "$ENV_FILE" ] && ! is_practice; then
+    say "A real portal already runs here. Moving in puts what is at Google Cloud in its place."
+    ask "Type yes to go on" ""
+    [ "$REPLY" = yes ] || die "nothing was changed."
+  fi
+  if [ ! -f "$ENV_FILE" ]; then      # a new server: it starts as an empty practice copy
+    here="$(own_address)"
+    [ -n "$here" ] || die "the server can't read its own address. Try again in a minute."
+    put SITE_DOMAIN "$here"; put BASE_URL "https://$here"; put PRACTICE_COPY true
+    own_settings
+    start_portal
+  fi
+  here="$(get SITE_DOMAIN)"
+
+  rm -rf "$ARRIVED"; install -d -m 700 "$ARRIVED"
+  cp -p "$ENV_FILE" "$HOME_DIR/env.before"
+  trap move_over EXIT
+  trap 'exit 1' INT TERM HUP
+  export MOVE_CODE; MOVE_CODE="$(new_code)"
+  compose --profile move up -d --no-deps --force-recreate receiver
+  until [ "$(curl -sS -m 10 -H @<(printf 'X-Move-Code: %s\n' "$MOVE_CODE") "https://$here/move-in/ready" 2>/dev/null || true)" = ready ]; do
+    tries=$((tries + 1))      # the first time, the padlock certificate is being made
+    [ "$tries" -lt "${SAPTHA_WAIT_TRIES:-60}" ] || die "https://$here does not answer yet. Try again in a few minutes."
+    sleep 3
+  done
+  tries=0
+  say ""
+  say "This server is ready. Now, in Google Cloud Shell, run leave-google.sh and give it:"
+  say ""
+  say "    Address:  $here"
+  say "    Code:     $MOVE_CODE"
+  say ""
+  say "Leave this window open. It goes on by itself when the portal arrives..."
+  until [ -f "$ARRIVED/package.tar" ]; do
+    tries=$((tries + 1))
+    [ "$tries" -lt "${SAPTHA_MOVE_TRIES:-3600}" ] || die "nothing arrived in 3 hours."
+    sleep 3
+  done
+
+  move_status "working Unpacking"
+  say "It has arrived. Unpacking..."
+  tar -xf "$ARRIVED/package.tar" -C "$ARRIVED" --no-same-owner
+  kind="$(cat "$ARRIVED/kind")"
+  case "$kind" in practice|real) ;; *) die "this isn't a package from leave-google.sh." ;; esac
+  [ "$kind" = real ] || is_practice || die "the real portal runs here: a practice copy can't take its place."
+
+  move_status "working Bringing the database back"
+  say "Bringing the database back..."
+  take_settings "$kind"
+  name="saptha_$(date -u +%Y%m%d%H%M%S)"
+  compose exec -T db createdb -U saptha "$name" < /dev/null
+  export DATABASE_URL
+  DATABASE_URL="$(get DATABASE_URL)"; DATABASE_URL="${DATABASE_URL%/*}/$name"
+  bash "$APP/scripts/restore_db.sh" "$ARRIVED/database.dump" "$(from_here "$DATABASE_URL")" > "$ARRIVED/restore.log"
+
+  # Every table must hold as many records as it did at Google Cloud. (A practice
+  # copy is taken from a portal people are using, so it may differ by a few.)
+  psql "$(from_here "$DATABASE_URL")" -Atf "$APP/deploy/aws/counts.sql" > "$ARRIVED/counts.here"
+  if cmp -s "$ARRIVED/counts.txt" "$ARRIVED/counts.here"; then
+    say "All $(wc -l < "$ARRIVED/counts.txt" | tr -d ' ') tables hold the same number of records as before."
+  elif [ "$kind" = real ]; then
+    diff "$ARRIVED/counts.txt" "$ARRIVED/counts.here" >&2 || true
+    die "the tables above do not hold the same number of records as at Google Cloud."
+  else
+    say "Some tables changed while they were copied, because the portal is in use. That is fine for practice."
+  fi
+  compose run --rm -T -e DATABASE_URL web alembic upgrade head < /dev/null
+
+  move_status "working Copying the files"
+  say "Copying the pictures and files..."
+  compose run --rm -T --user root -e DATABASE_URL -v "$ARRIVED:/arrived:ro" web \
+    python deploy/aws/move_data.py /arrived < /dev/null
+
+  move_status "working Starting the portal"
+  put DATABASE_URL "$DATABASE_URL"
+  [ "$kind" = practice ] || put MOVED_IN "$(date -u +%Y-%m-%d)"
+  compose up -d
+  wait_ready
+  curl -fsS -m 30 -o /dev/null "https://$here/health/ready" || die "the portal runs, but https://$here does not answer."
+  rm -f "$HOME_DIR/env.before"
+  move_status "done https://$here"
+  say ""
+  if [ "$kind" = practice ]; then
+    say "The practice copy is ready: https://$here"
+    say "Sign in with the same email and password as always. It sends no email, and nothing done in it counts."
+    heard || true
+  else
+    heard || say "STOP AND LOOK: the Google window did not hear this. If it says the old portal is open again, type here: sudo saptha stop"
+    say "The portal has moved: https://$here"
+    say "Sign in with the same email and password as always."
+    cmd_backup || say "The first backup did not work. Try it again with: sudo saptha backup"
+  fi
+}
+
 # ── The server's first start (run once by create.sh's launch script) ─────────
 
 cmd_install() {
@@ -309,14 +485,16 @@ cmd_install() {
 main() {
   local cmd="${1:-help}"; shift || true
   case "$cmd" in
-    help|-h|--help) sed -n '5,13s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; return ;;
+    help|-h|--help) sed -n '5,15s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; return ;;
   esac
   [ -w "$HOME_DIR" ] || die "run it with sudo, for example: sudo saptha $cmd"
-  case "$cmd" in setup|install) ;; *) [ -f "$ENV_FILE" ] || die "run 'sudo saptha setup' first." ;; esac
+  case "$cmd" in setup|move-in|install) ;; *) [ -f "$ENV_FILE" ] || die "run 'sudo saptha setup' first." ;; esac
   case "$cmd" in
     setup)      cmd_setup ;;
+    move-in)    cmd_move_in ;;
     install)    cmd_install ;;
     start)      start_portal; say "The portal is running: $(get BASE_URL)" ;;
+    stop)       cmd_stop ;;
     status)     cmd_status ;;
     update)     cmd_update "$@" ;;
     set)        cmd_set "$@" ;;

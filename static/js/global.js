@@ -86,7 +86,7 @@
   });
 
   /* ── 3. TOAST NOTIFICATIONS ───────────────────────────────────────────
-     Styled by .se-toast in global.css (UPG-63); top-right on every page. */
+     Styled by .se-toast in global.css (UPG-63); at the bottom on every page. */
   let toastContainer = document.querySelector('#sp-toast-container');
   if (!toastContainer) {
     toastContainer = document.createElement('div');
@@ -422,6 +422,22 @@
     }).catch(function () {
       showToast('Could not copy — please copy manually.', 'warning', 3000);
     });
+  });
+
+  /* A link to share (data-share="what it is"): a phone opens its own share list,
+     anything else copies the link. Without this script the link simply opens (UPG-774). */
+  document.addEventListener('click', function (e) {
+    const el = e.target.closest('a[data-share]');
+    if (!el || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    if (navigator.share) {
+      e.preventDefault();
+      navigator.share({ title: el.dataset.share, url: el.href }).catch(function () {});
+    } else if (navigator.clipboard) {
+      e.preventDefault();
+      navigator.clipboard.writeText(el.href).then(function () {
+        showToast('Link copied. Paste it wherever you want to share it.', 'success', 4000);
+      }).catch(function () { window.location.href = el.href; });
+    }
   });
 
   /* ── 14. KEYBOARD SHORTCUTS ───────────────────────────────────────────── */

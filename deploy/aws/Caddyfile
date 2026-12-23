@@ -28,5 +28,12 @@
 			header Content-Type image/svg+xml*
 		}
 	}
-	reverse_proxy web:8080
+	# Only while the portal moves here from Google Cloud (UPG-771); nothing
+	# listens there at any other time.
+	handle /move-in/* {
+		reverse_proxy receiver:8099
+	}
+	handle {
+		reverse_proxy web:8080
+	}
 }

@@ -4,6 +4,7 @@
 # `sudo saptha move-in` on the Amazon server: it shows the address and the
 # code this script asks for. See docs/DEPLOY_AWS.md, "Moving the real portal here".
 #
+#   bash deploy/aws/leave-google.sh check      read everything once and send nothing: would it work?
 #   bash deploy/aws/leave-google.sh practice   copy everything, close nothing: try the new portal first
 #   bash deploy/aws/leave-google.sh move       close the old portal, move everything, and send visitors on
 #   bash deploy/aws/leave-google.sh back       open the old portal again, as it was when it was closed
@@ -162,12 +163,12 @@ hang_up() { # the connection to the old database
   proxy=""
 }
 
-collect() {
-  local name secret version bucket engine instance user base password token tries=0
+# Before anyone is asked for a code, and before anything closes: a setting that
+# can't be read stops it here (UPG-790).
+read_settings() {
+  local name secret version engine
   mkdir -p "$work/package/files"
   chmod 700 "$work/package"
-  printf '%s\n' "$1" > "$work/package/kind"
-
   say "1 of 4  Reading the settings (none is shown)..."
   while IFS=$'\t' read -r name secret version; do
     [ -n "$name" ] || continue
@@ -177,14 +178,20 @@ collect() {
   ( umask 077; facts settings "$work" > "$work/package/settings.json" )
   facts about > "$work/package/about.json" || die "the old portal's addresses could not be read."
 
-  say "2 of 4  Saving the database..."
-  instance="$(facts value CLOUD_SQL_INSTANCE)"
-  [ -n "$instance" ] || die "the old portal has no Cloud SQL database in its settings."
+  instance="$(facts database instance "$work")"
+  [ -n "$instance" ] || die "the old portal's settings don't say which Cloud SQL database it uses."
   engine="$(run_g sql instances describe "${instance##*:}" --format='value(databaseVersion)')"
   [ "$engine" = POSTGRES_16 ] || die "the old database is $engine; this script is made for POSTGRES_16."
+  password="$(facts database password "$work")"
+  user="$(facts database user "$work")"; base="$(facts database name "$work")"
+}
+
+collect() { # practice|real
+  local bucket token tries=0
+  printf '%s\n' "$1" > "$work/package/kind"
+
+  say "2 of 4  Saving the database..."
   token="$(gcloud auth print-access-token)"
-  password="$(facts value DB_PASS "$work")"
-  user="$(facts value DB_USER "$work")"; base="$(facts value DB_NAME "$work")"
   CSQL_PROXY_TOKEN="$token" cloud-sql-proxy --port "$PORT" "$instance" > "$work/proxy.log" 2>&1 &
   proxy=$!
   until in_old psql -X "${base:-saptha}" -Atc 'select 1' < /dev/null > /dev/null 2>"$work/db.log"; do
@@ -245,7 +252,7 @@ tidy() {
 
 main() {
   local what="${1:-}"
-  case "$what" in practice|move|back) ;; *) sed -n '7,9s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 1 ;; esac
+  case "$what" in check|practice|move|back) ;; *) sed -n '7,10s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 1 ;; esac
   closed_now=no pages_made=no proxy=""
   work="$(mktemp -d)"
   trap tidy EXIT
@@ -263,6 +270,13 @@ main() {
   fi
 
   check_programs
+  read_settings
+  if [ "$what" = check ]; then
+    collect practice
+    say ""
+    say "Everything could be read. Nothing was sent, closed or changed, and the copy made here is deleted."
+    return
+  fi
   ask_where
 
   if [ "$what" = practice ]; then

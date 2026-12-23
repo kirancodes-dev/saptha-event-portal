@@ -116,7 +116,7 @@ Status: WORKING · PARTLY BUILT (says where it breaks) · NOT CONNECTED (code ex
 | File uploads (certificates, exports) | NOT USED by the app; helper fixed [T at UPG-21] | `utils_storage.py` | Nothing live stores files (UPG-06, UPG-03). Since UPG-21 (UPG-17 folded in): `S3_ENDPOINT_URL` for Supabase Storage, private uploads with 15-minute signed links for exports, and no silent local fallback in production. |
 | Background jobs | WORKING [T at UPG-18] | `celery_app.py:33`, `services_outbox.py` | Without a Redis broker, each task runs inline once under a timeout; failures and timeouts go to the `outbox` table, retried by `POST /internal/cron/outbox` with backoff (UPG-18). Scheduled jobs run through the cron endpoint since UPG-07. With Redis, a worker and scheduler of their own run them all (UPG-766). |
 | Health check | WORKING [T at UPG-20] | `app.py:522-560` | `SELECT 1` (or one document read in Firestore mode); 200 or 503 with no error text (UPG-20). |
-| Running on Amazon (one Lightsail server) | THE SERVER RUNS AN EMPTY PRACTICE COPY, THE LIVE DATA NOT YET ON IT [T, R at UPG-764, UPG-771, UPG-776, UPG-786, UPG-788, UPG-789] | `deploy/aws/`, `docs/DEPLOY_AWS.md` | Portal, PostgreSQL and https on one server; files and nightly backups in a private bucket; two commands bring everything over from Google Cloud, with a practice first. Google Cloud stays the live site until UPG-776. |
+| Running on Amazon (one Lightsail server) | THE SERVER RUNS AN EMPTY PRACTICE COPY, THE LIVE DATA NOT YET ON IT [T, R at UPG-764, UPG-771, UPG-776, UPG-786, UPG-788, UPG-789, UPG-790] | `deploy/aws/`, `docs/DEPLOY_AWS.md` | Portal, PostgreSQL and https on one server; files and nightly backups in a private bucket; two commands bring everything over from Google Cloud, with a practice first. Google Cloud stays the live site until UPG-776. |
 | Running on the college's own server | BUILT, NOT YET ON A REAL SERVER [T at UPG-767] | `deploy/college/`, `docs/DEPLOY_COLLEGE.md` | Website, PostgreSQL, Redis, one worker and one scheduler. |
 | Public website | LIVE [T, R at UPG-765, UPG-769, UPG-772] | `public-site/` | The portal's own home page with today's events on Cloudflare, and a plain page when the portal is away; Amazon Amplify can show only the plain page. |
 | Error monitoring (Sentry) | WORKING [T at UPG-20] | `app.py:102-125`, `utils_logging.py` | On when `SENTRY_DSN` is set, no personal data, release = Cloud Run revision; documented in `.env.example`. Logs are JSON lines with `severity` in production (UPG-20). |
@@ -10903,3 +10903,16 @@ The owner asked to "make the full portal user friendly" and chose: walk every ro
   1. ✅ Test: a whole practice runs no Docker program on Google's side, and the connection is closed afterwards. (`tests/test_move_from_google.py:394`)
   2. ✅ Test: with another version of `pg_dump` the move stops before anything closes. (`tests/test_move_from_google.py:406`)
   3. ✅ Test: no password, key or code is shown. (`tests/test_move_from_google.py:316`)
+
+#### UPG-790 — The move looked for the live database under the wrong setting
+- **Status:** DONE
+- **Last verified:** 2026-12-23, on `46deda5` with this work on top [T; R, the live service's own settings were read in Google Cloud Shell: names, and the address without its password]
+- **Problem:** the first practice with the live portal stopped at "2 of 4" with "the old portal has no Cloud SQL database in its settings". The live portal keeps its database's address in `DATABASE_URL`, a secret, with the database linked to the service; the script looked for `CLOUD_SQL_INSTANCE`, `DB_USER`, `DB_PASS` and `DB_NAME`, the portal's other way (`db_pg.py:120-160`), and so did the stand-in in the tests. Nothing was copied or changed, but the owner had already typed a code for it.
+- **Who benefits:** the owner, during the practice and on the day of the move.
+- **What was built:** the script finds the database as the portal does, `DATABASE_URL` first, then the four settings (`deploy/aws/old_portal.py:47`). The settings are read before anyone is asked for a code and before anything closes (`deploy/aws/leave-google.sh:168`). A new word, `leave-google.sh check`, reads the settings, the database and the files once and sends nothing (`deploy/aws/leave-google.sh:274`), so a fault on Google's side shows without the owner. The tests' stand-in has the live portal's shape.
+- **Effort:** S · **Depends on:** UPG-771 · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: a whole practice finds the database, its user and its password in either way of setting it. (`tests/test_move_from_google.py:418`)
+  2. ✅ Test: an address is read as the portal's own database library reads it, also with unusual characters in the password. (`tests/test_move_from_google.py:435`)
+  3. ✅ Test: when the settings don't name a database, nobody is asked for a code and nothing closes. (`tests/test_move_from_google.py:449`)
+  4. ✅ Test: `check` reads everything, sends and closes nothing, and leaves no copy behind. (`tests/test_move_from_google.py:458`)

@@ -5,6 +5,7 @@ about the old portal, for deploy/aws/leave-google.sh (UPG-771).
   old_portal.py secrets SERVICE            NAME, secret, version: one a line
   old_portal.py settings FOLDER SERVICE    every setting as JSON, with FOLDER/secret.NAME as the secrets' values
   old_portal.py value NAME [FOLDER] SERVICE  one setting
+  old_portal.py database PART FOLDER SERVICE  its database: instance, user, password or name
   old_portal.py about SERVICE              its bucket and its addresses, as JSON
   old_portal.py url SERVICE                its main address
   old_portal.py image SERVICE              the image it runs
@@ -13,7 +14,13 @@ about the old portal, for deploy/aws/leave-google.sh (UPG-771).
 """
 import json
 import os
+import re
 import sys
+from urllib.parse import parse_qsl, unquote
+
+# As SQLAlchemy reads it, so a password the portal works with is read here too.
+URL = re.compile(r'[\w+]+://(?:(?P<user>[^:/]*)(?::(?P<password>[^@]*))?@)?(?P<host>[^/?]*)'
+                 r'(?:/(?P<name>[^?]*))?(?:\?(?P<query>.*))?')
 
 
 def env_of(service):
@@ -35,6 +42,21 @@ def settings(service, folder=''):
             with open(path, encoding='utf-8') as fh:
                 out[name] = fh.read().rstrip('\r\n')
     return out
+
+
+def database(service, folder):
+    """The Cloud SQL database the portal uses. Like the portal (db_pg.py), DATABASE_URL comes first (UPG-790)."""
+    known = settings(service, folder)
+    url = URL.fullmatch(known.get('DATABASE_URL', '').strip())
+    if not url:
+        return {'instance': known.get('CLOUD_SQL_INSTANCE', ''), 'user': known.get('DB_USER', ''),
+                'password': known.get('DB_PASS', ''), 'name': known.get('DB_NAME', '')}
+    host = dict(parse_qsl(url['query'] or '')).get('host') or unquote(url['host'])
+    linked = (service['spec']['template'].get('metadata', {}).get('annotations') or {}).get(
+        'run.googleapis.com/cloudsql-instances', '')
+    instance = host.split('/')[2] if host.startswith('/cloudsql/') else '' if host or ',' in linked else linked
+    return {'instance': instance, 'user': unquote(url['user'] or ''), 'password': unquote(url['password'] or ''),
+            'name': url['name'] or ''}
 
 
 def addresses(service):
@@ -65,6 +87,8 @@ def main(args):
         json.dump(settings(service, more[0]), sys.stdout)
     elif what == 'value':
         print(settings(service, more[1] if more[1:] else '').get(more[0], ''))
+    elif what == 'database':
+        print(database(service, more[1])[more[0]])
     elif what == 'about':
         json.dump({'bucket': settings(service).get('GCS_BUCKET_NAME', ''), 'addresses': addresses(service)}, sys.stdout)
     elif what == 'url':

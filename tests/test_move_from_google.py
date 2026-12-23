@@ -33,7 +33,9 @@ OLD_URL = 'https://saptha-000.asia-south1.run.app'
 OTHER_OLD_URL = 'https://saptha-xyz-el.a.run.app'
 OLD_FILES = 'https://storage.googleapis.com/old-uploads/'
 NEW = '203-0-113-7.sslip.io'
-SECRETS = {'secret-key': 'what the old portal used, 0123456789abcdef', 'db-pass': 'db pass', 'cert-key': 'cert-key-0123',
+OLD_DATABASE = 'saptha-event-000:asia-south1:saptha-db'
+SECRETS = {'secret-key': 'what the old portal used, 0123456789abcdef', 'db-pass': 'db pass',
+           'database-url': f'postgresql://postgres:db%20p%40ss@/OLD_DB?host=/cloudsql/{OLD_DATABASE}', 'cert-key': 'cert-key-0123',
            'master-key': 'old-master-0123456', 'cron-secret': 'old-cron', 'brevo-key': 'xkeysib-old', 'gemini-key': 'gem-1',
            'razorpay-secret': 'rzp-secret', 'razorpay-hook': 'rzp-hook-0123456789'}
 
@@ -148,6 +150,7 @@ import time; time.sleep(120)''',
 if args == ['--version']: sys.exit(print('pg_dump (PostgreSQL) ' + os.environ.get('DUMP_VERSION', '16.16')))
 if '-h' in args:
     broken('dump')
+    write('signed in', after('-U') + ' ' + os.environ['PGPASSWORD'] + ' ' + args[-1])
     old_database() if PG else print('dump')
 elif PG: sys.exit(subprocess.run([os.environ['REAL_BIN'] + '/pg_dump'] + args).returncode)''',
     'psql': r'''
@@ -160,20 +163,27 @@ if PG: sys.exit(subprocess.run([os.environ['REAL_BIN'] + '/pg_restore'] + [real(
 }
 
 
-def service_json():
+def service_json(in_parts=False):
+    """As the live portal is set up: the database is in DATABASE_URL and linked to the service
+    (UPG-790). in_parts: the portal's other way, CLOUD_SQL_INSTANCE with DB_USER, DB_PASS and DB_NAME."""
     def secret(name, key):
         return {'name': name, 'valueFrom': {'secretKeyRef': {'name': key, 'key': 'latest'}}}
     env = [{'name': k, 'value': v} for k, v in {
-        'FLASK_ENV': 'production', 'CLOUD_SQL_INSTANCE': 'saptha-event-000:asia-south1:saptha-db', 'DB_USER': 'saptha',
-        'DB_NAME': os.environ.get('OLD_DB', 'saptha'), 'BASE_URL': OLD_URL, 'STORAGE_TYPE': 'gcs', 'GCS_BUCKET_NAME': 'old-uploads',
+        'FLASK_ENV': 'production', 'BASE_URL': OLD_URL, 'STORAGE_TYPE': 'gcs', 'GCS_BUCKET_NAME': 'old-uploads',
         'WEB_CONCURRENCY': '1', 'MAIL_FROM': 'events@example.edu', 'RAZORPAY_KEY_ID': 'rzp_live_1',
         'COLLEGE_NAME': 'A University & "Friends" $1', 'SUPER_ADMIN_EMAIL': 'admin@example.edu'}.items()]
-    env += [secret('SECRET_KEY', 'secret-key'), secret('DB_PASS', 'db-pass'), secret('CERT_SECRET_KEY', 'cert-key'),
+    if in_parts:
+        env += [{'name': 'CLOUD_SQL_INSTANCE', 'value': OLD_DATABASE}, {'name': 'DB_USER', 'value': 'saptha'},
+                {'name': 'DB_NAME', 'value': os.environ.get('OLD_DB', 'saptha')}, secret('DB_PASS', 'db-pass')]
+    else:
+        env += [secret('DATABASE_URL', 'database-url')]
+    env += [secret('SECRET_KEY', 'secret-key'), secret('CERT_SECRET_KEY', 'cert-key'),
             secret('MASTER_SECRET_KEY', 'master-key'), secret('CRON_SECRET', 'cron-secret'),
             secret('BREVO_API_KEY', 'brevo-key'), secret('GEMINI_API_KEY', 'gemini-key'),
             secret('RAZORPAY_KEY_SECRET', 'razorpay-secret'), secret('RAZORPAY_WEBHOOK_SECRET', 'razorpay-hook')]
     return {'metadata': {'annotations': {'run.googleapis.com/urls': json.dumps([OLD_URL, OTHER_OLD_URL])}},
-            'spec': {'template': {'spec': {'containers': [{'image': 'registry/saptha@sha256:1', 'env': env}]}}},
+            'spec': {'template': {'metadata': {'annotations': {} if in_parts else {'run.googleapis.com/cloudsql-instances': OLD_DATABASE}},
+                                  'spec': {'containers': [{'image': 'registry/saptha@sha256:1', 'env': env}]}}},
             'status': {'url': OTHER_OLD_URL, 'latestReadyRevisionName': 'saptha-v127'}}
 
 
@@ -191,7 +201,8 @@ class World:
         (self.home / 'server.conf').write_text('BUCKET=new-files\nREGION=ap-south-1\nREF=a-branch\n')
         (self.home / 'installed').write_text('')
         (self.fake / 'service.json').write_text(json.dumps(service_json()))
-        (self.fake / 'secrets.json').write_text(json.dumps(SECRETS))
+        old = os.environ.get('OLD_DB', 'saptha')
+        (self.fake / 'secrets.json').write_text(json.dumps({k: v.replace('OLD_DB', old) for k, v in SECRETS.items()}))
         (self.fake / 'bucket' / 'avatars' / 'a b.png').write_bytes(b'picture')
         (self.fake / 'bucket' / 'certificates' / 'c1.pdf').write_bytes(b'private paper')
         (self.fake / 'bucket' / 'backups' / 'old.dump').write_bytes(b'x')
@@ -316,7 +327,7 @@ def test_the_new_server_keeps_its_own_address_database_and_storage(world):
 def test_no_secret_is_shown_or_put_on_a_command_line(world):
     code, google, _, amazon = world.move('move')
     assert code == 0
-    for secret in SECRETS.values():
+    for secret in [*SECRETS.values(), 'db p@ss', 'db%20p%40ss']:
         assert secret not in google + amazon + world.calls()
     assert world.code in amazon and world.code not in google + world.calls()
     assert 'google-token' not in google + world.calls()
@@ -387,7 +398,7 @@ def test_the_closed_page_and_the_forwarding_are_what_visitors_get(world):
 
 def test_the_guide_tells_the_same_commands():
     guide = open(os.path.join(ROOT, 'docs', 'DEPLOY_AWS.md'), encoding='utf-8').read()
-    for command in ('leave-google.sh practice', 'leave-google.sh move', 'leave-google.sh back', 'sudo saptha move-in'):
+    for command in ('leave-google.sh check', 'leave-google.sh practice', 'leave-google.sh move', 'leave-google.sh back', 'sudo saptha move-in'):
         assert command in guide, command
 
 
@@ -401,6 +412,58 @@ def test_the_move_uses_the_programs_cloud_shell_has_and_downloads_none(world):
     assert 'cloud-sql-proxy --port 6543 saptha-event-000:asia-south1:saptha-db' in world.calls()
     with pytest.raises(ProcessLookupError):      # the connection is closed again
         os.kill(int((world.fake / 'proxy').read_text()), 0)
+
+
+@pytest.mark.parametrize('in_parts', [False, True])
+def test_the_old_database_is_found_however_the_portal_names_it(world, in_parts):
+    """UPG-790: the live portal has DATABASE_URL and no CLOUD_SQL_INSTANCE, so the practice stopped at step 2."""
+    (world.fake / 'service.json').write_text(json.dumps(service_json(in_parts)))
+    code, google, amazon_code, amazon = world.move('practice')
+    assert (code, amazon_code) == (0, 0), google + amazon
+    assert f'sql instances describe {OLD_DATABASE.split(":")[-1]}' in world.calls()
+    assert f'cloud-sql-proxy --port 6543 {OLD_DATABASE}' in world.calls()
+    signed_in = (world.fake / 'signed in').read_text()
+    assert signed_in == ('saptha db pass ' if in_parts else 'postgres db p@ss ') + os.environ.get('OLD_DB', 'saptha')
+
+
+@pytest.mark.parametrize('url, instance, user, password', [
+    ('postgresql://postgres:a/b#c?d@/saptha?host=/cloudsql/p:r:db', 'p:r:db', 'postgres', 'a/b#c?d'),
+    ('postgresql+psycopg2://me:x@/saptha?sslmode=disable&host=%2Fcloudsql%2Fp:r:db%2F.s.PGSQL.5432', 'p:r:db', 'me', 'x'),
+    ('postgres://me@%2Fcloudsql%2Fp:r:db/saptha', 'p:r:db', 'me', ''),
+    ('postgresql://me:x@/saptha', 'linked:r:db', 'me', 'x'),
+    ('postgresql://me:x@db.example.org:5432/saptha', '', 'me', 'x')])      # not at Google: it says so and stops
+def test_the_database_address_is_read_as_the_portal_reads_it(monkeypatch, url, instance, user, password):
+    monkeypatch.syspath_prepend(AWS_DIR)
+    import old_portal
+    from sqlalchemy.engine import make_url
+    service = {'spec': {'template': {'metadata': {'annotations': {'run.googleapis.com/cloudsql-instances': 'linked:r:db'}},
+                                     'spec': {'containers': [{'env': [{'name': 'DATABASE_URL', 'value': url}]}]}}}}
+    found = old_portal.database(service, '')
+    assert found == {'instance': instance, 'user': user, 'password': password, 'name': 'saptha'}
+    if not url.startswith('postgres:'):
+        as_portal = make_url(url)
+        assert (as_portal.username, as_portal.password or '', as_portal.database) == (user, password, 'saptha')
+
+
+@pytest.mark.parametrize('what', ['practice', 'move'])
+def test_nobody_is_asked_for_a_code_when_the_settings_can_not_be_read(world, what):
+    service = service_json()
+    service['spec']['template']['spec']['containers'][0]['env'] = [{'name': 'BASE_URL', 'value': OLD_URL}]
+    (world.fake / 'service.json').write_text(json.dumps(service))
+    done = world.google(what, f'{NEW}\nAAAA\nyes\n')
+    assert done.returncode != 0 and 'which Cloud SQL database' in done.stderr
+    assert 'a code' not in done.stdout and '/move-in/' not in world.calls() and 'run deploy' not in world.calls()
+
+
+def test_check_reads_everything_and_sends_closes_and_keeps_nothing(world):
+    done = world.google('check')
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert '2 files' in done.stdout and 'Nothing was sent' in done.stdout and 'a code' not in done.stdout
+    calls = world.calls()
+    assert 'pg_dump' in calls and 'storage rsync' in calls and '/move-in/' not in calls
+    assert not re.search(r'gcloud .*(run deploy|update-traffic|services update|jobs pause)', calls)
+    assert world.leftovers() == [] and world.serving() == 'saptha-v127'
+    assert world.google('check', BREAK='storage').returncode != 0 and world.leftovers() == []
 
 
 def test_the_move_stops_before_anything_closes_when_the_new_server_could_not_read_the_copy(world):

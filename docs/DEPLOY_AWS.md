@@ -145,10 +145,17 @@ to the other over https.
    ```
 
    ```bash
+   bash deploy/aws/leave-google.sh check
+   ```
+
+   This reads everything once and sends nothing. If it says **Everything could be
+   read**, go on:
+
+   ```bash
    bash deploy/aws/leave-google.sh practice
    ```
 
-   Type the address and the code when it asks.
+   It reads the settings first, then asks for the address and the code. Type them.
 3. Open the address it shows and sign in as always. A line at the top of every page
    says **Practice copy**: it has everyone's real data but sends no email, takes no
    payment and runs no reminders. Try the league, a ticket, a certificate.

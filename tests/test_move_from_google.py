@@ -8,6 +8,7 @@ stand-ins (Fake Google below), so nothing real is read, closed or changed. On
 PostgreSQL the databases are real too: dumped, restored, counted and rewritten.
 """
 import base64
+import contextlib
 import json
 import os
 import re
@@ -78,7 +79,10 @@ elif 'secrets versions access' in line:
 elif 'sql instances describe' in line: print(os.environ.get('ENGINE', 'POSTGRES_16'))
 elif 'auth print-access-token' in line: print('google-token')
 elif 'storage rsync' in line:
-    broken('storage')
+    # the real move copies twice: with the portal still open, then once it is closed (UPG-791)
+    first = '--tag closed' in read('calls') and '-closed-' not in read('serving')
+    broken('first copy' if first else 'storage')
+    if '--delete-unmatched-destination-objects' in args: shutil.rmtree(args[-1])
     shutil.copytree(path('bucket'), args[-1], dirs_exist_ok=True, ignore=shutil.ignore_patterns('backups'))
 elif 'run deploy' in line:
     broken('deploy')
@@ -89,6 +93,8 @@ elif 'run deploy' in line:
 elif 'update-traffic' in line:
     new = after('--to-revisions').removesuffix('=100')
     if '-forward-' in new: broken('forwarding')
+    if '-closed-' in new and os.environ.get('LATE'): write('bucket/avatars/late.png', 'a last picture')
+    if '-closed-' in new and os.environ.get('GONE'): os.remove(path('bucket/avatars/a b.png'))
     write('serving', new)
 elif 'scheduler jobs list' in line:
     print('saptha-reminders\thttps://saptha-000.asia-south1.run.app/internal/cron/reminders\nother\thttps://example.org/x')
@@ -112,6 +118,9 @@ if args[0] == 'compose':
         sys.exit(subprocess.run(['createdb', '--maintenance-db', PG + 'postgres', rest[-1]]).returncode)
     elif 'run' in rest and ('alembic' in rest or 'python' in rest):
         broken('alembic' if 'alembic' in rest else 'files')
+        if 'deploy/aws/move_data.py' in rest:
+            top = home + '/arrived/files'
+            write('files that arrived', json.dumps(sorted(os.path.relpath(os.path.join(w, n), top) for w, _, names in os.walk(top) for n in names)))
         if PG:
             env = {**os.environ, **settings(), 'S3_ENDPOINT_URL': os.environ['FAKE_S3'], 'FLASK_ENV': 'development'}
             env['DATABASE_URL'] = real(os.environ.get('DATABASE_URL') or settings()['DATABASE_URL'])
@@ -129,7 +138,14 @@ if '/move-in/' in url:
     at = 'http://127.0.0.1:' + os.environ['MOVE_PORT'] + url[url.index('/move-in/'):]
     given = [open(a[1:]).read().strip() if a.startswith('@/dev/fd/') else a for a in args]
     with open(path('calls'), 'a') as fh: fh.write('to ' + url + '\n')
-    sys.exit(subprocess.run(['/usr/bin/curl'] + [at if a.startswith('http') else a for a in given]).returncode)
+    if '-T' in args:
+        if url.endswith('/files'): broken('sending')
+        write('sent ' + url.rsplit('/', 1)[1], subprocess.run([os.environ['REAL_TAR'], '-tf', after('-T')], capture_output=True, text=True).stdout)
+    elif url.endswith('/status') and read('files are there'): broken('waiting')
+    done = subprocess.run(['/usr/bin/curl'] + [at if a.startswith('http') else a for a in given], stdout=subprocess.PIPE, text=True)
+    sys.stdout.write(done.stdout)
+    if done.stdout.startswith('files'): write('files are there', 'yes')
+    sys.exit(done.returncode)
 elif 'public-ipv4' in url: print('203.0.113.7')
 elif 'api/token' in url: print('a-token')
 elif '-w' in args:      # what does this address answer?
@@ -141,6 +157,11 @@ elif '-w' in args:      # what does this address answer?
 elif url.startswith('https://' + os.environ['NEW']): broken('new portal')
 '''
 
+TAR = r'''
+if '-xf' in args and args[args.index('-xf') + 1].endswith('/files.tar'): broken('unpacking')
+os.execv(os.environ['REAL_TAR'], ['tar'] + args)
+'''
+
 PG_TOOLS = {
     'cloud-sql-proxy': r'''
 write('proxy', str(os.getpid()))
@@ -150,6 +171,7 @@ import time; time.sleep(120)''',
 if args == ['--version']: sys.exit(print('pg_dump (PostgreSQL) ' + os.environ.get('DUMP_VERSION', '16.16')))
 if '-h' in args:
     broken('dump')
+    if os.environ.get('LOSE'): os.remove(os.environ['SAPTHA_HOME'] + '/arrived/files/certificates/c1.pdf')
     write('signed in', after('-U') + ' ' + os.environ['PGPASSWORD'] + ' ' + args[-1])
     old_database() if PG else print('dump')
 elif PG: sys.exit(subprocess.run([os.environ['REAL_BIN'] + '/pg_dump'] + args).returncode)''',
@@ -206,7 +228,7 @@ class World:
         (self.fake / 'bucket' / 'avatars' / 'a b.png').write_bytes(b'picture')
         (self.fake / 'bucket' / 'certificates' / 'c1.pdf').write_bytes(b'private paper')
         (self.fake / 'bucket' / 'backups' / 'old.dump').write_bytes(b'x')
-        bodies = {'gcloud': GCLOUD, 'docker': DOCKER, 'curl': CURL, 'sleep': 'import time; time.sleep(0.02)', 'aws': '',
+        bodies = {'gcloud': GCLOUD, 'docker': DOCKER, 'curl': CURL, 'tar': TAR, 'sleep': 'import time; time.sleep(0.02)', 'aws': '',
                   'git': '', **PG_TOOLS}
         for name, body in bodies.items():
             (bin_dir / name).write_text(STUB % {'python': sys.executable} + body)
@@ -220,7 +242,7 @@ class World:
             'HOME': str(tmp_path), 'ROOT': ROOT, 'TMPDIR': str(tmp_path / 'tmp'), 'NEW': NEW, 'MOVE_PORT': str(port),
             'SAPTHA_HOME': str(self.home), 'SAPTHA_CRON_FILE': str(tmp_path / 'cron'), 'SAPTHA_WAIT_TRIES': '100',
             'SAPTHA_MOVE_TRIES': '600', 'SAPTHA_HEARD_TRIES': '100', 'SETTLE_SECONDS': '0', 'STATUS_TRIES': '1500',
-            'REAL_PG': real_pg, 'REAL_BIN': real_bin, 'FAKE_S3': s3, 'AWS_ACCESS_KEY_ID': 'x', 'AWS_SECRET_ACCESS_KEY': 'x',
+            'REAL_PG': real_pg, 'REAL_BIN': real_bin, 'REAL_TAR': shutil.which('tar'), 'FAKE_S3': s3, 'AWS_ACCESS_KEY_ID': 'x', 'AWS_SECRET_ACCESS_KEY': 'x',
             'LC_ALL': 'en_US.UTF-8', 'PYTHONDONTWRITEBYTECODE': '1'}
 
     def calls(self):
@@ -233,6 +255,13 @@ class World:
     def settings(self):
         pairs = [line.split('=', 1) for line in (self.home / 'env').read_text().splitlines()]
         return {k: v[1:-1] for k, v in pairs}
+
+    def sent(self, package):
+        """What was in the package, but not its folders."""
+        return {n for n in (self.fake / f'sent {package}').read_text().splitlines() if not n.endswith('/')}
+
+    def arrived(self):
+        return json.loads((self.fake / 'files that arrived').read_text())
 
     def leftovers(self):
         return [str(p) for p in (self.home / 'arrived', self.home / 'env.before') if p.exists()] + [
@@ -260,7 +289,8 @@ class World:
                 self.code = shown.group(2)
                 done = self.google(what, f'https://{shown.group(1)}/\n{(wrong_code or self.code).lower()}\n{answer}', **env)
                 if '/move-in/package' not in self.calls()[before:]:
-                    os.killpg(amazon.pid, signal.SIGTERM)      # nothing was sent: the person closes the window
+                    with contextlib.suppress(ProcessLookupError, PermissionError):      # it may have stopped already
+                        os.killpg(amazon.pid, signal.SIGTERM)      # nothing was sent: the person closes the window
                 code = amazon.wait(timeout=120)
             finally:
                 if amazon.poll() is None:
@@ -300,9 +330,12 @@ def test_the_real_move_closes_moves_and_sends_visitors_on_in_that_order(world):
     assert (code, amazon_code) == (0, 0), google + amazon
     calls, env = world.calls()[before:], world.settings()
     steps = [calls.index(s) for s in ('--tag closed', '--tag forward', 'jobs pause saptha-reminders', 'saptha-closed-',
-                                      'pg_dump', 'storage rsync', '/move-in/package', 'alembic upgrade head', 'move_data.py',
+                                      'pg_dump', '/move-in/package', 'alembic upgrade head', 'move_data.py',
                                       )]
     traffic = [m.start() for m in re.finditer('update-traffic', calls)]
+    copies = [m.start() for m in re.finditer('storage rsync', calls)]      # before it closes, and what is new after
+    ahead = calls.index('/move-in/files')
+    assert len(copies) == 2 and steps[1] < copies[0] < ahead < traffic[0] and steps[4] < copies[1] < steps[5]
     assert steps[:3] == sorted(steps[:3]) and steps[4:] == sorted(steps[4:])
     assert len(traffic) == 2 and steps[1] < traffic[0] < steps[4] and traffic[1] > steps[-1]
     assert '-forward-' in world.serving() and 'jobs pause other' not in calls and 'jobs resume' not in calls
@@ -310,6 +343,39 @@ def test_the_real_move_closes_moves_and_sends_visitors_on_in_that_order(world):
     assert env['BREVO_API_KEY'] == SECRETS['brevo-key'] and env['RAZORPAY_KEY_SECRET'] == SECRETS['razorpay-secret']
     assert env['COLLEGE_NAME'] == 'A University & "Friends" $1'      # exactly as it was
     assert world.leftovers() == []
+
+
+def test_a_picture_saved_while_the_files_were_copied_comes_too(world):
+    code, google, amazon_code, amazon = world.move('move', LATE='yes')
+    assert (code, amazon_code) == (0, 0), google + amazon
+    assert 'while the portal is open' in google and ' 3 files (1 of them new since)' in google
+    assert world.arrived() == ['avatars/a b.png', 'avatars/late.png', 'certificates/c1.pdf']
+
+
+def test_the_files_go_ahead_and_only_the_rest_waits_for_the_portal_to_close(world):
+    """UPG-792: sending the files took 27 minutes of the practice, and the portal would have been closed for it."""
+    rest = {'kind', 'settings.json', 'about.json', 'database.dump', 'counts.txt', 'files.json'}
+    for what in ('practice', 'move'):      # the practice shows what the real move does
+        code, google, amazon_code, amazon = world.move(what, LATE='yes')
+        assert (code, amazon_code) == (0, 0), google + amazon
+        assert world.sent('files') == {'files/avatars/a b.png', 'files/certificates/c1.pdf'}
+        assert world.sent('package') == rest | ({'files/avatars/late.png'} if what == 'move' else set())
+        assert ('closed for about 1 minutes' in google) == (what == 'practice')
+        assert 'All %d pictures and files are here' % (3 if what == 'move' else 2) in amazon
+
+
+def test_what_the_old_portal_deleted_meanwhile_does_not_come_back(world):
+    code, google, amazon_code, amazon = world.move('move', GONE='yes')
+    assert (code, amazon_code) == (0, 0), google + amazon
+    assert 'files/avatars/a b.png' in world.sent('files') and world.arrived() == ['certificates/c1.pdf']
+
+
+def test_a_file_that_got_lost_stops_the_move_and_the_old_portal_opens_again(world):
+    code, google, amazon_code, amazon = world.move('move', LOSE='yes')
+    assert code != 0 and amazon_code != 0 and '1 of the 2 files did not arrive' in amazon
+    assert world.serving() == 'saptha-v127' and 'The old portal is open again' in google
+    assert 'PRACTICE_COPY' in world.settings() and world.leftovers() == []
+    assert 'move_data.py' not in world.calls()
 
 
 def test_the_new_server_keeps_its_own_address_database_and_storage(world):
@@ -352,10 +418,12 @@ def test_the_real_move_stops_when_a_table_lost_records(world):
     assert 'users 11' in amazon and 'not hold the same number' in amazon
 
 
-@pytest.mark.parametrize('case', ['no', 'pages', 'code', 'old database', 'address'])
+@pytest.mark.parametrize('case', ['no', 'pages', 'code', 'old database', 'address', 'first copy', 'sending', 'unpacking', 'waiting'])
 def test_nothing_closes_unless_everything_is_ready_and_the_person_says_yes(world, case):
     more = {'no': {'answer': 'no\n'}, 'pages': {'BREAK': 'deploy'}, 'code': {'wrong_code': 'AAAA-BBBB-CCCC-DDDD'},
-            'old database': {'ENGINE': 'POSTGRES_17'}, 'address': {}}[case]
+            'old database': {'ENGINE': 'POSTGRES_17'}, 'address': {}, 'first copy': {'BREAK': 'first copy'},
+            # the files do not get there, the server can't read them, or it stopped before the person said yes
+            'sending': {'BREAK': 'sending'}, 'unpacking': {'BREAK': 'unpacking'}, 'waiting': {'BREAK': 'waiting'}}[case]
     if case == 'address':
         done = world.google('move', f'{NEW}\nAAAA\nyes\n', BREAK='address')
         code, google = done.returncode, done.stdout + done.stderr
@@ -542,6 +610,20 @@ def test_the_receiver_takes_one_whole_package_and_only_with_the_code(receiver, t
     assert (tmp_path / 'package.tar').read_bytes() == body
     assert receiver('/move-in/package', 'PUT', b'second', X_Package_Sha256=_sum(b'second'))[0] == 409
     assert receiver('/anything')[0] == 404
+
+
+def test_the_receiver_takes_the_files_once_then_the_rest_once_and_no_third(receiver, tmp_path):
+    def send(name, body):
+        return receiver('/move-in/' + name, 'PUT', body, X_Package_Sha256=_sum(body))[0]
+    assert receiver('/move-in/files', 'PUT', b'x', code='WRONG', X_Package_Sha256=_sum(b'x'))[0] == 403
+    assert send('files', b'pictures') == 200 and send('files', b'others') == 409
+    assert receiver('/move-in/ready')[0] == 409      # a code that is half used starts nothing new
+    assert send('package', b'the rest') == 200
+    assert [send(name, b'a third') for name in ('package', 'files')] == [409, 409]
+    assert sorted(os.listdir(tmp_path)) == ['files.tar', 'package.tar']
+    assert (tmp_path / 'files.tar').read_bytes() == b'pictures' and (tmp_path / 'package.tar').read_bytes() == b'the rest'
+    (tmp_path / 'files.tar').unlink()
+    assert send('files', b'too late') == 409
 
 
 def test_the_receiver_tells_how_it_goes_and_notes_that_it_was_heard(receiver, tmp_path):

@@ -3,11 +3,12 @@ receive.py — the Amazon server's side of the move from Google Cloud (UPG-771).
 
 `sudo saptha move-in` starts it, behind the server's own https address, with a
 one-time code in MOVE_CODE; it is stopped again when the move is over. It takes
-one package from deploy/aws/leave-google.sh and tells that script how the move
-is going. Without the code it answers nothing.
+two packages from deploy/aws/leave-google.sh, each once, and tells that script
+how the move is going. Without the code it answers nothing.
 
-  GET  /move-in/ready     may the package come?
-  PUT  /move-in/package   the package, with its SHA-256 in X-Package-Sha256
+  GET  /move-in/ready     may the packages come?
+  PUT  /move-in/files     the files, while the old portal is still open (UPG-792)
+  PUT  /move-in/package   the rest; each has its SHA-256 in X-Package-Sha256
   GET  /move-in/status    one word, then a sentence: written by `saptha move-in`
 """
 import hashlib
@@ -15,16 +16,23 @@ import hmac
 import os
 import shutil
 import sys
+import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 FOLDER = os.environ.get('MOVE_FOLDER', '/arrived')
 WRONG_CODES_ALLOWED = 20
 CHUNK = 1024 * 1024
+PACKAGES = {'/move-in/files': 'files.tar', '/move-in/package': 'package.tar'}
+TAKEN = 'It is already here, from this try or an earlier one. Start again: sudo saptha move-in'
 wrong = 0
 
 
 def path_of(name):
     return os.path.join(FOLDER, name)
+
+
+def here(*names):
+    return any(os.path.exists(path_of(name)) for name in names)
 
 
 class Receiver(BaseHTTPRequestHandler):
@@ -42,9 +50,9 @@ class Receiver(BaseHTTPRequestHandler):
     def allowed(self):
         global wrong
         given = self.headers.get('X-Move-Code', '')
-        # Once the package is here, a stranger's guesses must not keep leave-google.sh
+        # Once a package is here, a stranger's guesses must not keep leave-google.sh
         # from hearing how it ended: it would open the old portal again beside the new one.
-        listening = wrong < WRONG_CODES_ALLOWED or os.path.exists(path_of('package.tar'))
+        listening = wrong < WRONG_CODES_ALLOWED or here(*PACKAGES.values())
         if listening and hmac.compare_digest(given.encode(), os.environ['MOVE_CODE'].encode()):
             return True
         if given:      # a visit without any code is nobody guessing
@@ -58,8 +66,8 @@ class Receiver(BaseHTTPRequestHandler):
         if not self.allowed():
             return
         if self.path == '/move-in/ready':
-            if os.path.exists(path_of('package.tar')):
-                self.answer(409, 'A package is already here. Start again: sudo saptha move-in')
+            if here(*PACKAGES.values()):
+                self.answer(409, TAKEN)
             else:
                 self.answer(200, 'ready')
         elif self.path == '/move-in/status':
@@ -79,14 +87,17 @@ class Receiver(BaseHTTPRequestHandler):
             return
         size = int(self.headers.get('Content-Length') or 0)
         self.close_connection = True
-        if self.path != '/move-in/package' or size <= 0:
+        name = PACKAGES.get(self.path)
+        if not name or size <= 0:
             return self.answer(404, 'There is nothing here.')
-        if os.path.exists(path_of('package.tar')):
-            return self.answer(409, 'A package is already here. Start again: sudo saptha move-in')
+        if here(name, 'package.tar'):      # the files come first or not at all
+            return self.answer(409, TAKEN)
         if size * 3 > shutil.disk_usage(FOLDER).free:      # it is unpacked, then restored
             return self.answer(507, 'The server has too little free space for it.')
-        part, digest, left = path_of('package.part'), hashlib.sha256(), size
-        with open(part, 'wb') as fh:
+        # A name of its own: an upload that was cut may still be here when the next one starts.
+        number, part = tempfile.mkstemp(prefix='part.', dir=FOLDER)
+        digest, left = hashlib.sha256(), size
+        with open(number, 'wb') as fh:
             while left:
                 block = self.rfile.read(min(CHUNK, left))
                 if not block:
@@ -97,7 +108,10 @@ class Receiver(BaseHTTPRequestHandler):
         if left or not hmac.compare_digest(digest.hexdigest(), self.headers.get('X-Package-Sha256', '')):
             os.remove(part)
             return self.answer(400, 'The package was cut on the way. Send it again.')
-        os.replace(part, path_of('package.tar'))
+        if here(name, 'package.tar'):
+            os.remove(part)
+            return self.answer(409, TAKEN)
+        os.replace(part, path_of(name))
         self.answer(200, 'received')
 
     def log_message(self, format, *args):      # no code, no address in the log

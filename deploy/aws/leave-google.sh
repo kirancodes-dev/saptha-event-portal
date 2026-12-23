@@ -186,11 +186,29 @@ read_settings() {
   user="$(facts database user "$work")"; base="$(facts database name "$work")"
 }
 
+# Copying and sending the files takes most of the time, so it is done while the
+# old portal is open. Once it is closed, only what is new follows (UPG-791, UPG-792).
+copy_files() { # a second time, only what has changed since the first
+  local bucket
+  bucket="$(facts value GCS_BUCKET_NAME)"
+  [ -n "$bucket" ] || return 0
+  run_g storage rsync --recursive --delete-unmatched-destination-objects \
+    --exclude='^backups/' "gs://$bucket" "$work/package/files" > "$work/files.log" 2>&1 \
+    || { tail -n 5 "$work/files.log" >&2; die "the files could not be copied."; }
+}
+
+files_ahead() {
+  say "2 of 4  Copying the pictures and files while the portal is open. This can take 15 minutes..."
+  copy_files
+  python3 "$HERE/file_list.py" make "$work/package/files" > "$work/sent.json"
+  tar -cf "$work/files.tar" -C "$work/package" files
+}
+
 collect() { # practice|real
-  local bucket token tries=0
+  local token name tries=0
   printf '%s\n' "$1" > "$work/package/kind"
 
-  say "2 of 4  Saving the database..."
+  say "3 of 4  Saving the database, and the files that are new since..."
   token="$(gcloud auth print-access-token)"
   CSQL_PROXY_TOKEN="$token" cloud-sql-proxy --port "$PORT" "$instance" > "$work/proxy.log" 2>&1 &
   proxy=$!
@@ -208,25 +226,34 @@ collect() { # practice|real
   hang_up
   [ -s "$work/package/counts.txt" ] || die "the old database looks empty."
 
-  say "3 of 4  Copying the pictures and files..."
-  bucket="$(facts value GCS_BUCKET_NAME)"
-  if [ -n "$bucket" ]; then
-    run_g storage rsync --recursive --exclude='^backups/' "gs://$bucket" "$work/package/files" > "$work/files.log" 2>&1 \
-      || { tail -n 5 "$work/files.log" >&2; die "the files could not be copied."; }
-  fi
-  tar -cf "$work/package.tar" -C "$work/package" .
-  say "        $(wc -l < "$work/package/counts.txt" | tr -d ' ') tables, $(find "$work/package/files" -type f | wc -l | tr -d ' ') files, $(du -h "$work/package.tar" | cut -f1)"
+  copy_files
+  python3 "$HERE/file_list.py" make "$work/package/files" > "$work/package/files.json"
+  python3 "$HERE/file_list.py" new "$work/package/files.json" "$work/sent.json" > "$work/new"
+  { printf '%s\0' kind settings.json about.json database.dump counts.txt files.json
+    while IFS= read -r -d '' name; do printf 'files/%s\0' "$name"; done < "$work/new"; } > "$work/parts"
+  tar -cf "$work/package.tar" -C "$work/package" --null -T "$work/parts"
+  say "        $(wc -l < "$work/package/counts.txt" | tr -d ' ') tables, $(find "$work/package/files" -type f | wc -l | tr -d ' ') files ($(tr -dc '\0' < "$work/new" | wc -c | tr -d ' ') of them new since), $(du -h "$work/package.tar" | cut -f1)"
 }
 
-deliver() { # → 0 once the new server says it is done
-  local answer state last="" tries=0
-  say "4 of 4  Sending it to the Amazon server..."
-  answer="$(to_new package -T "$work/package.tar" -H "X-Package-Sha256: $(sha256sum "$work/package.tar" | cut -d' ' -f1)" || true)"
-  [ "$answer" = received ] || { say "The Amazon server did not take it. ${answer:-It did not answer.}"; return 1; }
+send() { # files|package, what to send → 0 once the new server has all of it
+  local answer
+  local -a how=(-m 14400 --speed-limit 100 --speed-time 300)      # four hours, but not five minutes of silence
+  if [ -t 2 ]; then how+=(--no-silent --progress-bar); fi
+  answer="$(to_new "$1" "${how[@]}" -T "$2" -H "X-Package-Sha256: $(sha256sum "$2" | cut -d' ' -f1)" || true)"
+  case "$answer" in
+    received) return 0 ;;
+    'There is nothing here.') say "The Amazon server has an older version of the move. On it, first: sudo saptha update" ;;
+    *) say "The Amazon server did not take it. ${answer:-It did not answer.}" ;;
+  esac
+  return 1
+}
+
+wait_for() { # files|done → 0 once the new server says so
+  local state last="" tries=0
   while :; do
     state="$(to_new status || true)"
     case "$state" in
-      done*)    return 0 ;;
+      "$1"*)    return 0 ;;
       failed*)  say "${state#failed }"; return 1 ;;
       working*) [ "$state" = "$last" ] || say "        ${state#working }..."; last="$state" ;;
     esac
@@ -234,6 +261,18 @@ deliver() { # → 0 once the new server says it is done
     [ "$tries" -lt "${STATUS_TRIES:-600}" ] || { say "The Amazon server did not say how it went."; return 1; }
     sleep 3
   done
+}
+
+send_ahead() {
+  files_ahead
+  say "        Sending them to the Amazon server: $(find "$work/package/files" -type f | wc -l | tr -d ' ') files, $(du -h "$work/files.tar" | cut -f1). This can take half an hour..."
+  send files "$work/files.tar" && wait_for files || die "the pictures and files did not get there. The portal is open, as before."
+  rm -f "$work/files.tar"
+}
+
+deliver() { # → 0 once the new server says it is done
+  say "4 of 4  Sending it to the Amazon server..."
+  send package "$work/package.tar" && wait_for 'done'
 }
 
 tidy() {
@@ -251,7 +290,7 @@ tidy() {
 }
 
 main() {
-  local what="${1:-}"
+  local what="${1:-}" began
   case "$what" in check|practice|move|back) ;; *) sed -n '7,10s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 1 ;; esac
   closed_now=no pages_made=no proxy=""
   work="$(mktemp -d)"
@@ -272,6 +311,7 @@ main() {
   check_programs
   read_settings
   if [ "$what" = check ]; then
+    files_ahead
     collect practice
     say ""
     say "Everything could be read. Nothing was sent, closed or changed, and the copy made here is deleted."
@@ -280,10 +320,13 @@ main() {
   ask_where
 
   if [ "$what" = practice ]; then
+    send_ahead
+    began=$SECONDS
     collect practice
     deliver || die "the practice copy is not ready. The Amazon window says why. The real portal was not touched."
     say ""
     say "The practice copy is ready: https://$ADDRESS"
+    say "In the real move the portal would be closed for about $(((SECONDS - began) / 60 + 1)) minutes."
     say "The real portal was not touched, and is still the one people use."
     return
   fi
@@ -296,12 +339,17 @@ main() {
   esac
   printf 'REVISION=%s\nPROJECT=%s\nIMAGE=%s\n' "$revision" "$PROJECT" "$(facts image)" > "$KEPT"
   make_pages
+  send_ahead
   say ""
-  say "This closes the portal at $OLD_URL for some minutes, moves everything to"
+  say "This closes the portal at $OLD_URL for some minutes, moves the rest to"
   say "https://$ADDRESS, and then sends every visitor there. If anything goes wrong,"
   say "the old portal opens again by itself."
   read -r -p "Type yes to close it and move: " REPLY || true
   [ "${REPLY:-}" = yes ] || die "nothing was changed."
+  case "$(to_new status || true)" in      # an answer can come much later
+    files*) ;;
+    *) die "the Amazon server does not wait any more. Nothing was changed. Start again there: sudo saptha move-in" ;;
+  esac
   say "Closing the old portal..."
   close_old
   collect real

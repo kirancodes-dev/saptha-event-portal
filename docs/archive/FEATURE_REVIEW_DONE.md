@@ -116,7 +116,7 @@ Status: WORKING · PARTLY BUILT (says where it breaks) · NOT CONNECTED (code ex
 | File uploads (certificates, exports) | NOT USED by the app; helper fixed [T at UPG-21] | `utils_storage.py` | Nothing live stores files (UPG-06, UPG-03). Since UPG-21 (UPG-17 folded in): `S3_ENDPOINT_URL` for Supabase Storage, private uploads with 15-minute signed links for exports, and no silent local fallback in production. |
 | Background jobs | WORKING [T at UPG-18] | `celery_app.py:33`, `services_outbox.py` | Without a Redis broker, each task runs inline once under a timeout; failures and timeouts go to the `outbox` table, retried by `POST /internal/cron/outbox` with backoff (UPG-18). Scheduled jobs run through the cron endpoint since UPG-07. With Redis, a worker and scheduler of their own run them all (UPG-766). |
 | Health check | WORKING [T at UPG-20] | `app.py:522-560` | `SELECT 1` (or one document read in Firestore mode); 200 or 503 with no error text (UPG-20). |
-| Running on Amazon (one Lightsail server) | THE SERVER RUNS AN EMPTY PRACTICE COPY, THE LIVE DATA NOT YET ON IT [T, R at UPG-764, UPG-771, UPG-776, UPG-786, UPG-788, UPG-789, UPG-790] | `deploy/aws/`, `docs/DEPLOY_AWS.md` | Portal, PostgreSQL and https on one server; files and nightly backups in a private bucket; two commands bring everything over from Google Cloud, with a practice first. Google Cloud stays the live site until UPG-776. |
+| Running on Amazon (one Lightsail server) | THE SERVER RUNS A PRACTICE COPY WITH THE LIVE DATA; THE REAL PORTAL IS STILL AT GOOGLE [T, R at UPG-764, UPG-771, UPG-776, UPG-786, UPG-788, UPG-789, UPG-790, UPG-791, UPG-792] | `deploy/aws/`, `docs/DEPLOY_AWS.md` | Portal, PostgreSQL and https on one server; files and nightly backups in a private bucket; two commands bring everything over from Google Cloud, with a practice first. Google Cloud stays the live site until UPG-776. |
 | Running on the college's own server | BUILT, NOT YET ON A REAL SERVER [T at UPG-767] | `deploy/college/`, `docs/DEPLOY_COLLEGE.md` | Website, PostgreSQL, Redis, one worker and one scheduler. |
 | Public website | LIVE [T, R at UPG-765, UPG-769, UPG-772] | `public-site/` | The portal's own home page with today's events on Cloudflare, and a plain page when the portal is away; Amazon Amplify can show only the plain page. |
 | Error monitoring (Sentry) | WORKING [T at UPG-20] | `app.py:102-125`, `utils_logging.py` | On when `SENTRY_DSN` is set, no personal data, release = Cloud Run revision; documented in `.env.example`. Logs are JSON lines with `severity` in production (UPG-20). |
@@ -10909,10 +10909,35 @@ The owner asked to "make the full portal user friendly" and chose: walk every ro
 - **Last verified:** 2026-12-23, on `46deda5` with this work on top [T; R, the live service's own settings were read in Google Cloud Shell: names, and the address without its password]
 - **Problem:** the first practice with the live portal stopped at "2 of 4" with "the old portal has no Cloud SQL database in its settings". The live portal keeps its database's address in `DATABASE_URL`, a secret, with the database linked to the service; the script looked for `CLOUD_SQL_INSTANCE`, `DB_USER`, `DB_PASS` and `DB_NAME`, the portal's other way (`db_pg.py:120-160`), and so did the stand-in in the tests. Nothing was copied or changed, but the owner had already typed a code for it.
 - **Who benefits:** the owner, during the practice and on the day of the move.
-- **What was built:** the script finds the database as the portal does, `DATABASE_URL` first, then the four settings (`deploy/aws/old_portal.py:47`). The settings are read before anyone is asked for a code and before anything closes (`deploy/aws/leave-google.sh:168`). A new word, `leave-google.sh check`, reads the settings, the database and the files once and sends nothing (`deploy/aws/leave-google.sh:274`), so a fault on Google's side shows without the owner. The tests' stand-in has the live portal's shape.
+- **What was built:** the script finds the database as the portal does, `DATABASE_URL` first, then the four settings (`deploy/aws/old_portal.py:47`). The settings are read before anyone is asked for a code and before anything closes (`deploy/aws/leave-google.sh:168`). A new word, `leave-google.sh check`, reads the settings, the database and the files once and sends nothing (`deploy/aws/leave-google.sh:278`), so a fault on Google's side shows without the owner. The tests' stand-in has the live portal's shape.
 - **Effort:** S · **Depends on:** UPG-771 · **Risk:** low.
 - **Acceptance criteria:**
-  1. ✅ Test: a whole practice finds the database, its user and its password in either way of setting it. (`tests/test_move_from_google.py:418`)
-  2. ✅ Test: an address is read as the portal's own database library reads it, also with unusual characters in the password. (`tests/test_move_from_google.py:435`)
-  3. ✅ Test: when the settings don't name a database, nobody is asked for a code and nothing closes. (`tests/test_move_from_google.py:449`)
-  4. ✅ Test: `check` reads everything, sends and closes nothing, and leaves no copy behind. (`tests/test_move_from_google.py:458`)
+  1. ✅ Test: a whole practice finds the database, its user and its password in either way of setting it. (`tests/test_move_from_google.py:429`)
+  2. ✅ Test: an address is read as the portal's own database library reads it, also with unusual characters in the password. (`tests/test_move_from_google.py:446`)
+  3. ✅ Test: when the settings don't name a database, nobody is asked for a code and nothing closes. (`tests/test_move_from_google.py:460`)
+  4. ✅ Test: `check` reads everything, sends and closes nothing, and leaves no copy behind. (`tests/test_move_from_google.py:469`)
+
+#### UPG-791 — The files are copied before the old portal closes
+- **Status:** DONE
+- **Last verified:** 2026-12-23, on `036a417` with this work on top [T; R, `leave-google.sh check` against the live portal in Google Cloud Shell]
+- **Problem:** the real move closed the old portal first and then copied the database and the files. The first `check` of the live portal took 13 minutes, over ten of them for 618 files of 233 MB: Cloud Shell's connection was slow (a public Google file came at 0.3 to 1.9 MB a second) and the last files stood still for minutes at a time. In the real move the portal would have been closed all that while.
+- **Who benefits:** everyone who uses the portal on the day of the move.
+- **What was built:** the real move copies the files while the old portal is still open, before it asks for the last yes, and after closing fetches only what is new or changed (`deploy/aws/leave-google.sh:189`, `deploy/aws/leave-google.sh:305`). If that first copy fails, nothing has closed. The practice and `check` copy once, as before.
+- **Effort:** S · **Depends on:** UPG-771 · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: the files are copied once before the portal closes and once after the database is saved. (`tests/test_move_from_google.py:299`)
+  2. ✅ Test: a picture saved between the two copies arrives. (`tests/test_move_from_google.py:320`)
+  3. ✅ Test: when the first copy fails, the portal never closes. (`tests/test_move_from_google.py:367`)
+
+#### UPG-792 — The files are also sent before the old portal closes
+- **Status:** DONE
+- **Last verified:** 2026-12-23, on `036a417` with this work on top [T; R, the options of `gcloud storage rsync`, `tar` and `curl` it uses, in Google Cloud Shell. **Not yet run between the real computers**: the next practice does that (UPG-776)]
+- **Problem:** UPG-791 copied the files into Cloud Shell while the old portal was open, but they were still sent to Amazon in one package after it closed. In the practice 237 MB took about 27 minutes, close to all of the time the portal would have been closed. The upload also stopped after one hour.
+- **Who benefits:** everyone who uses the portal on the day of the move.
+- **What was built:** the files are copied and sent as a first package while the old portal is open (`deploy/aws/leave-google.sh:200`, `deploy/aws/leave-google.sh:266`). Once it is closed, a small one follows with the database, the settings, a list of every file with its fingerprint, and only the files that are new or changed (`deploy/aws/leave-google.sh:207`, `deploy/aws/file_list.py`). The code allows exactly these two, each once (`deploy/aws/receive.py:25`). The server unpacks the first at once and says so (`deploy/aws/saptha:373`); before it starts it compares every file with the list, and removes what the old portal deleted meanwhile (`deploy/aws/saptha:436`). Right before closing, the script asks whether the server still waits (`deploy/aws/leave-google.sh:351`). An upload may take four hours, but not five minutes without a byte. The practice goes the same way and says how long the portal would be closed (`deploy/aws/leave-google.sh:329`).
+- **Effort:** M · **Depends on:** UPG-791 · **Risk:** medium (the receiver and the script change together; a practice shows it).
+- **Acceptance criteria:**
+  1. ✅ Test: in a real move the files are sent before the portal closes, and after it only the database, the settings and what is new. (`tests/test_move_from_google.py:326`, `:355`; the practice's closing time too)
+  2. ✅ Test: a picture saved between the two arrives, and a missing file stops the move and opens the old portal again. (`tests/test_move_from_google.py:348`, `:367`, `:373`)
+  3. ✅ Test: a third package with the same code is refused. (`tests/test_move_from_google.py:615`)
+  4. ✅ Test: when the files can't be sent or unpacked, or the server stopped waiting, the portal never closes. (`tests/test_move_from_google.py:422`)

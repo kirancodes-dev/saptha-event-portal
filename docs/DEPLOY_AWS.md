@@ -160,16 +160,25 @@ to the other over https.
    says **Practice copy**: it has everyone's real data but sends no email, takes no
    payment and runs no reminders. Try the league, a ticket, a certificate.
 
+The pictures and files go first, which takes most of the time, then the database. The
+last lines say how long the portal would be closed in the real move.
+
 **Then the real move**, at a quiet hour. Do the same two steps, with this in Cloud Shell:
 
 ```bash
 bash deploy/aws/leave-google.sh move
 ```
 
-It gets a "we are moving" page ready and tests it, asks for a **yes**, and only then
-closes the old portal, moves everything and sends every visitor of the old address to
-the same page of the new one. Every table must hold as many records as before. If any
-step fails, the old portal opens again by itself, as it was.
+It gets a "we are moving" page ready and tests it, then copies and sends the pictures
+and files while the portal is still open. That can take 45 minutes; leave both windows
+open. Then it asks for a **yes**, and only then closes the old portal, moves the database
+and the files that are new since, and sends every visitor of the old address to the same
+page of the new one. Every file must arrive as it was, and every table must hold as many
+records as before. If any step fails, the old portal opens again by itself, as it was.
+
+Both computers need the same version of these commands. If one says the other has an
+older one, type `sudo saptha update claude/portal-refresh` on the Amazon server and
+`git pull` in Cloud Shell's `leaving` folder, and start again.
 
 To go back later:
 

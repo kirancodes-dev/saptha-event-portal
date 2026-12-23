@@ -313,13 +313,15 @@ cmd_restore() {
 }
 
 # ── Moving in from Google Cloud (UPG-771) ────────────────────────────────────
-# deploy/aws/leave-google.sh, run in Google Cloud Shell, sends one package here
-# over https: the database, the settings and the files. A practice package gives
+# deploy/aws/leave-google.sh, run in Google Cloud Shell, sends two packages here
+# over https: the files, while the old portal is still open, then the database,
+# the settings and the files that are new since (UPG-792). A practice package gives
 # a practice copy, which sends no email; a real one makes this the portal. Until
 # the new copy answers, the settings of the one before are kept, and put back if
-# anything fails. The package holds every key, so it is deleted at the end.
+# anything fails. The packages hold every key, so they are deleted at the end.
 
 ARRIVED="$HOME_DIR/arrived"
+telling=no      # is leave-google.sh waiting to hear how this step ends?
 
 move_status() { printf '%s\n' "$*" > "$ARRIVED/status"; }
 
@@ -346,7 +348,7 @@ move_over() { # the package and the receiver go, whatever happened
     compose up -d > /dev/null 2>&1 || true
     move_status "failed The new server could not take the portal over."
     say "The move did not finish. Nothing here was changed; you can start again with: sudo saptha move-in"
-    [ ! -f "$ARRIVED/kind" ] || heard || true
+    [ "$telling" = no ] || heard || true
   fi
   compose --profile move rm -sf receiver > /dev/null 2>&1 || true
   rm -rf "$ARRIVED" "$HOME_DIR/env.before"
@@ -366,6 +368,16 @@ take_settings() { # practice|real
     case "$left" in *SECRET_KEY*|*ENCRYPTION_KEY*) die "without that key the portal can't read its own data." ;; esac
   fi
   if [ "$1" = practice ]; then put PRACTICE_COPY true; else put PRACTICE_COPY ''; fi
+}
+
+take_files() { # they come first, while people still use the old portal
+  telling=yes
+  move_status "working Unpacking the pictures and files"
+  tar -xf "$ARRIVED/files.tar" -C "$ARRIVED" --no-same-owner
+  : > "$ARRIVED/files.tar"      # the space is free again, and no second one is taken
+  move_status "files are here"
+  telling=no
+  say "The pictures and files are here. Leave this window open: the rest comes when the Google window is ready..."
 }
 
 cmd_move_in() {
@@ -405,17 +417,23 @@ cmd_move_in() {
   say ""
   say "Leave this window open. It goes on by itself when the portal arrives..."
   until [ -f "$ARRIVED/package.tar" ]; do
+    if [ -s "$ARRIVED/files.tar" ]; then take_files; tries=0; fi
     tries=$((tries + 1))
     [ "$tries" -lt "${SAPTHA_MOVE_TRIES:-3600}" ] || die "nothing arrived in 3 hours."
     sleep 3
   done
+  [ ! -s "$ARRIVED/files.tar" ] || take_files
 
+  telling=yes
   move_status "working Unpacking"
   say "It has arrived. Unpacking..."
   tar -xf "$ARRIVED/package.tar" -C "$ARRIVED" --no-same-owner
   kind="$(cat "$ARRIVED/kind")"
   case "$kind" in practice|real) ;; *) die "this isn't a package from leave-google.sh." ;; esac
   [ "$kind" = real ] || is_practice || die "the real portal runs here: a practice copy can't take its place."
+  [ -f "$ARRIVED/files.json" ] || die "it comes from an older leave-google.sh. Get the newest one in Google Cloud Shell."
+  mkdir -p "$ARRIVED/files"
+  python3 "$APP/deploy/aws/file_list.py" check "$ARRIVED/files" "$ARRIVED/files.json" || die "the pictures and files did not all arrive."
 
   move_status "working Bringing the database back"
   say "Bringing the database back..."

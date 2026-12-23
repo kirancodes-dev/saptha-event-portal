@@ -171,14 +171,27 @@ def _may_mark(event) -> bool:
     return bool(session.get('user_id')) and can(session, 'score', event, db=db)
 
 
+def _entry_of(submission) -> dict:
+    """The registration a project was sent for, or {}."""
+    reg_id = str((submission or {}).get('registration_id') or '')
+    reg = db.collection('registrations').document(reg_id).get() if reg_id else None
+    return (reg.to_dict() or {}) if reg is not None and reg.exists else {}
+
+
 def _own_project(submission) -> bool:
     """Whether the signed-in person is in the team that sent it (UPG-633)."""
     import services_own_entry
-    reg_id = str((submission or {}).get('registration_id') or '')
-    reg = db.collection('registrations').document(reg_id).get() if reg_id else None
     email = session.get('user_id')
-    return bool(email) and reg is not None and reg.exists and services_own_entry.is_in(
-        reg.to_dict(), email, services_own_entry.usn_of(db, email))
+    return bool(email) and services_own_entry.is_in(_entry_of(submission), email, services_own_entry.usn_of(db, email))
+
+
+def _not_theirs(submission) -> str:
+    """Why the signed-in person can't mark this project: they are in the team
+    (UPG-633) or said they know it (UPG-166). '' when they can."""
+    import services_judge_conflicts
+    import services_own_entry
+    email = session.get('user_id')
+    return services_judge_conflicts.why_not(_entry_of(submission), email, services_own_entry.usn_of(db, email))
 
 
 @hackathon_bp.route('/hackathon/project/<submission_id>')
@@ -201,7 +214,7 @@ def project_detail(submission_id):
 
     return render_template('hackathon/project_detail.html',
                            project=sub_data,
-                           may_mark=_may_mark(event) and not _own_project(sub_data),
+                           may_mark=_may_mark(event) and not _not_theirs(sub_data),
                            event_title=event_title)
 
 
@@ -240,9 +253,9 @@ def score_project_rubric(submission_id):
     submission = sub_doc.to_dict() or {}
     if not _may_mark(_event_of(submission)):
         return jsonify({'status': 'error', 'message': 'You are not a judge of this event.'}), 403
-    if _own_project(submission):
-        import services_own_entry
-        return jsonify({'status': 'error', 'message': services_own_entry.OWN_ENTRY}), 403
+    why = _not_theirs(submission)
+    if why:
+        return jsonify({'status': 'error', 'message': why}), 403
 
     data = request.get_json(silent=True)
     data = data if isinstance(data, dict) else {}

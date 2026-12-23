@@ -54,6 +54,7 @@ def send_24h_reminders(self):
     """
     try:
 
+        from services_registration_state import later_last_day
         from tasks.email_tasks import send_ticket_email_task
         from tasks.notification_tasks import send_reminder_whatsapp_task
 
@@ -118,6 +119,7 @@ def send_24h_reminders(self):
                             event_title=event_title,
                             reg_id=reg_id,
                             event_date=event_date,
+                            last_day=later_last_day(event),
                             venue=venue,
                             with_qr=True,
                         )
@@ -612,7 +614,8 @@ def run_event_lifecycle(self):
             ends   = max(days) if days else None
 
             try:
-                if status in REGISTRATION_OPEN and reg_dl and today > reg_dl:
+                # (a stage of the event's own stays: the form follows the last day by itself)
+                if status in ('registration_open', 'active') and reg_dl and today > reg_dl:
                     _move(e_id, 'registration_closed', 'Registration deadline passed')
                     status = 'registration_closed'
                     closed += 1

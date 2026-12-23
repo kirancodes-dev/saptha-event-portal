@@ -47,6 +47,14 @@ def _staff(event_id, *permissions):
     return event
 
 
+def _certs_out_of_date(event_id, event):
+    """The certificates a corrected result left wrong, for whoever may put them right (UPG-750)."""
+    if not _can(event, 'issue_certificates'):
+        return []
+    import services_certificate_changes as changes
+    return changes.out_of_date(db, event_id, event)
+
+
 def _registrations(event_id):
     """[(id, registration)] confirmed, in registration order (as the tournament takes teams)."""
     import services_sports
@@ -55,14 +63,39 @@ def _registrations(event_id):
     return [(rid, r) for rid, r in sorted(regs, key=lambda x: str(x[1].get('registered_at') or '')) if rid in keep]
 
 
+def _change(event_id, key, fn):
+    """Apply fn to the event's saved 'athletics' or 'chess' and save it, one
+    change at a time: two officials saving together both count (UPG-733)."""
+    import services_sports
+    with services_sports.one_at_a_time(event_id):
+        ref = db.collection('events').document(event_id)
+        value = fn((ref.get().to_dict() or {}).get(key) or {})
+        ref.update({key: value})
+    return value
+
+
+def _what_changed(typed, was, saved):
+    """What one person's form does to a box: 'keep' what is saved when they left it
+    alone, 'set' it, or 'clash' when somebody else changed it while their page was
+    open (UPG-733). `was` is what the box held when the page was made, or None."""
+    if was is None:
+        return 'set'
+    if typed in (was, saved):
+        return 'keep'
+    return 'set' if saved == was else 'clash'
+
+
+def _kept(name, saved):
+    """Told to the person whose change was not taken."""
+    stays = f"{saved} is kept" if saved else "it stays empty"
+    return (f"{name}: {stays}. It was entered by someone else while this page was open. "
+            "Change it now if it's wrong.")
+
+
 # ── Athletics ──────────────────────────────────────────────────────────────
 
 def _a_back(event_id, anchor=''):
     return redirect(f'/athletics/{event_id}' + (f'#{anchor}' if anchor else ''))
-
-
-def _a_save(event_id, meet):
-    db.collection('events').document(event_id).update({'athletics': meet})
 
 
 @sport_events_bp.route('/athletics/<event_id>')
@@ -78,21 +111,23 @@ def athletics(event_id):
                            '100 m, 200 m, 400 m, 4x100 m relay, Long jump, High jump, Shot put',
                            medals=ath.medal_table(meet) if meet else [],
                            can_setup=_can(event, 'edit_event'), can_certify=_can(event, 'issue_certificates'),
-                           unfinished=ath.unfinished(meet) if meet else [])
+                           unfinished=ath.unfinished(meet) if meet else [],
+                           certs_out_of_date=_certs_out_of_date(event_id, event) if meet else [])
 
 
 @sport_events_bp.route('/athletics/<event_id>/setup', methods=['POST'])
 @login_required
 def athletics_setup(event_id):
     import services_athletics as ath
-    event = _staff(event_id, 'edit_event')
+    from services_sports import TournamentError
+    _staff(event_id, 'edit_event')
+    people = ath.people_from(_registrations(event_id))
     try:
-        meet = ath.setup(ath.people_from(_registrations(event_id)), ath.parse_disciplines(request.form.get('events')),
-                         event.get('athletics'))
-    except ath.AthleticsError as exc:
+        meet = _change(event_id, 'athletics',
+                       lambda m: ath.setup(people, ath.parse_disciplines(request.form.get('events')), m))
+    except (ath.AthleticsError, TournamentError) as exc:
         flash(str(exc), "warning")
         return _a_back(event_id)
-    _a_save(event_id, meet)
     log_action(db, "ATHLETICS_SETUP", f"{session.get('user_id')} set up {len(meet['disciplines'])} events for {event_id}")
     flash(f"{len(meet['disciplines'])} events set up for {len(meet['people'])} athletes.", "success")
     return _a_back(event_id)
@@ -100,13 +135,13 @@ def athletics_setup(event_id):
 
 def _a_change(event_id, disc_id, change, permissions=('edit_event',), message=''):
     import services_athletics as ath
-    event = _staff(event_id, *permissions)
+    from services_sports import TournamentError
+    _staff(event_id, *permissions)
     try:
-        meet = change(event.get('athletics') or {})
-    except ath.AthleticsError as exc:
+        _change(event_id, 'athletics', change)
+    except (ath.AthleticsError, TournamentError) as exc:
         flash(str(exc), "warning")
         return _a_back(event_id, disc_id)
-    _a_save(event_id, meet)
     if message:
         flash(message, "success")
     return _a_back(event_id, disc_id)
@@ -117,9 +152,18 @@ def _a_change(event_id, disc_id, change, permissions=('edit_event',), message=''
 def athletics_settings(event_id, disc_id):
     import services_athletics as ath
     entrants = request.form.getlist('entrant') if request.form.get('set_entrants') == 'yes' else None
-    return _a_change(event_id, disc_id, lambda m: ath.settings(
-        m, disc_id, request.form.get('lanes'), request.form.get('advance_place'), request.form.get('advance_time'),
-        entrants), message="Event settings saved.")
+    notes = []
+
+    def change(m):
+        out, note = ath.follow_heats(ath.settings(
+            m, disc_id, request.form.get('lanes'), request.form.get('advance_place'), request.form.get('advance_time'),
+            entrants), disc_id)                # the final follows who goes through (UPG-729)
+        notes.append(note)
+        return out
+    page = _a_change(event_id, disc_id, change, message="Event settings saved.")
+    for note in filter(None, notes):
+        flash(note, "info")
+    return page
 
 
 @sport_events_bp.route('/athletics/<event_id>/<disc_id>/draw', methods=['POST'])
@@ -142,16 +186,33 @@ def athletics_final(event_id, disc_id):
 def athletics_marks(event_id, disc_id, round_index, heat_no):
     import services_athletics as ath
     ids = request.form.getlist('athlete')
-    marks = {x: (request.form.get(f'mark_{x}', ''), request.form.get(f'status_{x}', '')) for x in ids}
+    marks = {x: (request.form.get(f'mark_{x}', '').strip(), request.form.get(f'status_{x}', '')) for x in ids}
+    before = {x: (request.form[f'was_mark_{x}'], request.form.get(f'was_status_{x}', ''))
+              for x in ids if f'was_mark_{x}' in request.form}
+    notes, clashes = [], []
 
     def change(m):
-        out = ath.record_marks(m, disc_id, round_index, heat_no, marks)
+        d = ath.find(m, disc_id)
+        saved = {e['id']: ath.typed_as(e, d['kind']) for r in d['rounds'][round_index:round_index + 1]
+                 for h in r['heats'] if h['no'] == heat_no for e in h['entries']}
+        does = {x: _what_changed(marks[x], before.get(x), saved.get(x)) for x in ids}
+        clashes.extend(_kept(m['people'].get(x, {}).get('name', 'This athlete'), ' '.join(filter(None, saved[x])))
+                       for x in ids if does[x] == 'clash')
+        out = ath.record_marks(m, disc_id, round_index, heat_no, {x: marks[x] for x in ids if does[x] == 'set'})
         d = ath.find(out, disc_id)
+        if d['rounds'][round_index]['stage'] == 'heats':
+            out, note = ath.follow_heats(out, disc_id)          # the final is still the heats' (UPG-702)
+            notes.append(note)
         log_action(db, "ATHLETICS_MARKS", f"{session.get('user_id')} entered {d['name']} round {round_index + 1} "
                    f"heat {heat_no} of {event_id}")
         return out
-    return _a_change(event_id, disc_id, change, permissions=('edit_event', 'manage_registrations'),
+    page = _a_change(event_id, disc_id, change, permissions=('edit_event', 'manage_registrations'),
                      message="Marks saved.")
+    for note in filter(None, notes):
+        flash(note, "info")
+    for clash in clashes:
+        flash(clash, "warning")
+    return page
 
 
 @sport_events_bp.route('/athletics/<event_id>/certificates', methods=['POST'])
@@ -168,7 +229,7 @@ def athletics_certificates(event_id):
               f"Still open: {', '.join(waiting) or 'the meet is not set up'}.", "warning")
         return _a_back(event_id, 'medals')
     try:
-        issued, had = certs.award_entries(db, event_id, ath.medal_wording(meet), 'merit', session.get('user_id', ''))
+        issued, had = certs.award_medals(db, event_id, ath.medal_wording(meet), session.get('user_id', ''))
     except certs.CertificateError as exc:
         flash(str(exc), "warning")
         return _a_back(event_id, 'medals')
@@ -193,10 +254,6 @@ def _c_back(event_id, anchor=''):
     return redirect(f'/chess/{event_id}' + (f'#{anchor}' if anchor else ''))
 
 
-def _c_save(event_id, chess):
-    db.collection('events').document(event_id).update({'chess': chess})
-
-
 @sport_events_bp.route('/chess/<event_id>')
 @login_required
 def chess(event_id):
@@ -209,7 +266,8 @@ def chess(event_id):
                            names={p['id']: p['name'] for p in c.get('players') or []},
                            table=services_chess.standings(c) if c else [],
                            registered=len(regs), suggested=services_chess.suggested_rounds(len(regs)),
-                           people=ath.people_from(regs), can_setup=_can(event, 'edit_event'))
+                           people=ath.people_from(regs), can_setup=_can(event, 'edit_event'),
+                           certs_out_of_date=_certs_out_of_date(event_id, event) if c else [])
 
 
 @sport_events_bp.route('/chess/<event_id>/setup', methods=['POST'])
@@ -217,19 +275,21 @@ def chess(event_id):
 def chess_setup(event_id):
     import services_athletics as ath
     import services_chess
-    event = _staff(event_id, 'edit_event')
-    if (event.get('chess') or {}).get('rounds') and request.form.get('confirm_replace') != 'yes':
-        flash("Rounds have been paired. Tick the box to start again and lose them.", "warning")
-        return _c_back(event_id)
+    from services_sports import TournamentError
+    _staff(event_id, 'edit_event')
     people = ath.people_from(_registrations(event_id))
     order = request.form.get('seeding', '').split(',') if request.form.get('seeding') else list(people)
     players = [{'id': x, 'name': people[x]['name'], 'team': people[x]['team']} for x in order if x in people]
+
+    def change(now):
+        if now.get('rounds') and request.form.get('confirm_replace') != 'yes':
+            raise services_chess.ChessError("Rounds have been paired. Tick the box to start again and lose them.")
+        return services_chess.setup(players, int(request.form.get('rounds') or 0))
     try:
-        c = services_chess.setup(players, int(request.form.get('rounds') or 0))
-    except (services_chess.ChessError, ValueError) as exc:
+        c = _change(event_id, 'chess', change)
+    except (services_chess.ChessError, TournamentError, ValueError) as exc:
         flash(str(exc), "warning")
         return _c_back(event_id)
-    _c_save(event_id, c)
     log_action(db, "CHESS_SETUP", f"{session.get('user_id')} set up a {c['rounds_planned']}-round Swiss of "
                f"{len(c['players'])} players for {event_id}")
     flash(f"{len(c['players'])} players, {c['rounds_planned']} rounds. Pair round 1 when they're seated.", "success")
@@ -240,34 +300,88 @@ def chess_setup(event_id):
 @login_required
 def chess_pair(event_id):
     import services_chess
-    event = _staff(event_id, 'edit_event', 'manage_registrations')
+    from services_sports import TournamentError
+    _staff(event_id, 'edit_event', 'manage_registrations')
     try:
-        c = services_chess.pair_next(event.get('chess') or {'players': [], 'rounds': [], 'rounds_planned': 0})
-    except services_chess.ChessError as exc:
+        c = _change(event_id, 'chess', lambda now: services_chess.pair_next(
+            now or {'players': [], 'rounds': [], 'rounds_planned': 0}))
+    except (services_chess.ChessError, TournamentError) as exc:
         flash(str(exc), "warning")
         return _c_back(event_id)
-    _c_save(event_id, c)
-    flash(f"Round {len(c['rounds'])} is paired.", "success")
+    flash(f"Round {len(c['rounds'])} is paired." + (" There was no way left without a second meeting of some players."
+                                                    if services_chess.met_before(c) else ""), "success")
     return _c_back(event_id, f"round-{len(c['rounds'])}")
+
+
+@sport_events_bp.route('/chess/<event_id>/player', methods=['POST'])
+@login_required
+def chess_player(event_id):
+    """Take a player out of the next rounds, or let them back in (UPG-744)."""
+    import services_chess
+    from services_sports import TournamentError
+    _staff(event_id, 'edit_event', 'manage_registrations')
+    pid, back = request.form.get('player', ''), request.form.get('back') == '1'
+    try:
+        c = _change(event_id, 'chess', lambda now: services_chess.withdraw(now, pid, back))
+    except (services_chess.ChessError, TournamentError) as exc:
+        flash(str(exc), "warning")
+        return _c_back(event_id)
+    name = next(p['name'] for p in c['players'] if p['id'] == pid)
+    log_action(db, "CHESS_PLAYER", f"{session.get('user_id')} {'let' if back else 'took'} {name} "
+               f"{'back into' if back else 'out of'} {event_id}")
+    if back:
+        flash(f"{name} is back and is paired from the next round on.", "success")
+    else:
+        now_playing = bool(c['rounds']) and any(pid in (g['white'], g.get('black')) and g.get('black') and not g.get('result')
+                                                for g in c['rounds'][-1]['pairings'])
+        flash(f"{name} has withdrawn: no more rounds, and their points stay."
+              + (" Enter the result of the game they are in; if they left it, the other player wins."
+                 if now_playing else ""), "success")
+    return _c_back(event_id, 'who-plays' if c['rounds'] else 'players')
 
 
 @sport_events_bp.route('/chess/<event_id>/result', methods=['POST'])
 @login_required
 def chess_result(event_id):
     import services_chess
+    from services_sports import TournamentError
     event = _staff(event_id, 'edit_event', 'manage_registrations')
     rnd = request.form.get('round', '0')
+    clashes = []
+    fix = request.form.get('fix_board')          # one result of an earlier round, corrected (UPG-744)
+
+    def change(c):
+        if fix is not None:
+            return services_chess.record(c, rnd, fix, request.form.get('fix_result', ''))
+        saved = {str(g['board']): g.get('result') or '' for r in c.get('rounds') or [] if str(r['no']) == rnd
+                 for g in r['pairings']}
+        for board in [key[6:] for key in request.form if key.startswith('board_')]:
+            typed = request.form.get(f'board_{board}', '')
+            does = _what_changed(typed, request.form.get(f'was_board_{board}'), saved.get(board))
+            if does == 'set':
+                c = services_chess.record(c, rnd, board, typed)
+            elif does == 'clash':
+                clashes.append(_kept(f'Board {board}', saved.get(board)))
+        return c
     try:
-        c = event.get('chess') or {}
-        for key in request.form:
-            if key.startswith('board_'):
-                c = services_chess.record(c, rnd, key[6:], request.form.get(key, ''))
-    except services_chess.ChessError as exc:
+        _change(event_id, 'chess', change)
+    except (services_chess.ChessError, TournamentError) as exc:
         flash(str(exc), "warning")
         return _c_back(event_id, f'round-{rnd}')
-    _c_save(event_id, c)
-    log_action(db, "CHESS_RESULTS", f"{session.get('user_id')} entered round {rnd} of {event_id}")
-    flash(f"Round {rnd} results saved.", "success")
+    if fix is not None:
+        log_action(db, "CHESS_RESULTS", f"{session.get('user_id')} corrected round {rnd}, board {fix} of {event_id} "
+                   f"to {request.form.get('fix_result', '')}")
+        flash(f"Round {rnd}, board {fix} is corrected. The table follows; the rounds already paired stay as they are.",
+              "success")
+    else:
+        log_action(db, "CHESS_RESULTS", f"{session.get('user_id')} entered round {rnd} of {event_id}")
+        flash(f"Round {rnd} results saved.", "success")
+    if event.get('results_published'):          # the places everyone sees follow (UPG-742)
+        import services_leaderboard
+        if services_leaderboard.save_places(db, event_id):
+            flash("The published places changed with it.", "info")
+    for clash in clashes:
+        flash(clash, "warning")
     return _c_back(event_id, f'round-{rnd}')
 
 

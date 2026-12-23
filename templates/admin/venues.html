@@ -182,7 +182,7 @@
                 <span class="badge bg-secondary">{{ rooms|length }} Registered</span>
             </div>
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-hover align-middle mb-0 table-cards">
                     <thead class="table-dark">
                         <tr>
                             <th>Room Name</th>
@@ -198,7 +198,7 @@
                         {% if rooms %}
                             {% for r in rooms %}
                             <tr>
-                                <td class="fw-bold text-primary">{{ r.name }}</td>
+                                <td class="fw-bold text-primary tc-main">{{ r.name }}</td>
                                 <td><code>{{ r.room_number or '—' }}</code></td>
                                 <td>
                                     {% for b in buildings if b.id == r.building_id %}
@@ -221,11 +221,11 @@
                                         <span class="text-muted small">—</span>
                                     {% endfor %}
                                 </td>
-                                <td class="text-end">
+                                <td class="text-end tc-one">
                                     <form action="/admin/venues/room/{{ r.id }}/delete" method="POST" class="d-inline" data-h-submit="admin/venues:1" data-h-a0="{{ r.name }}">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Room">
-                                            <i class="fas fa-trash"></i>
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Room" aria-label="Delete {{ r.name }}">
+                                            <i class="fas fa-trash" aria-hidden="true"></i>
                                         </button>
                                     </form>
                                 </td>

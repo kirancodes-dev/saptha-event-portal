@@ -387,12 +387,12 @@
     <form method="POST" action="/tournament/{{ event.id }}/schedule/all" class="card-body pt-0" data-no-autofocus>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <p class="small text-muted mb-2">Fill in what you know and save once; empty is fine. The public fixtures and match pages show them, so everyone knows which match is when.</p>
-        <div class="table-responsive"><table class="table table-sm align-middle mb-2">
+        <div class="table-responsive"><table class="table table-sm align-middle mb-2 table-cards">
             <thead><tr><th scope="col">Match</th><th scope="col">Teams</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Venue</th></tr></thead>
             <tbody>
             {% for m in t.matches %}
             <tr data-date-row="{{ m.id }}">
-                <th scope="row" class="text-nowrap">{{ sports.match_no(m) }}<div class="small text-muted fw-normal">{{ sports.stage_name(m) }}</div></th>
+                <th scope="row" class="text-nowrap tc-main">{{ sports.match_no(m) }}<div class="small text-muted fw-normal">{{ sports.stage_name(m) }}</div></th>
                 <td class="small">{{ names.get(m.home, 'TBD') }} v {{ names.get(m.away, 'TBD') }}</td>
                 <td><input type="date" name="date-{{ m.id }}" value="{{ m.date or '' }}" class="form-control form-control-sm" aria-label="Date of {{ sports.match_no(m) }}" style="min-width:140px"></td>
                 <td><input type="time" name="time-{{ m.id }}" value="{{ m.time or '' }}" class="form-control form-control-sm" aria-label="Time of {{ sports.match_no(m) }}" style="min-width:100px"></td>
@@ -525,7 +525,7 @@
 </div>
 {% endif %}
 
-{% if t and sports.has_playoffs(t) and can_generate and not (t.matches|selectattr('stage', 'in', sports.KNOCKOUT_STAGES)|selectattr('status', 'equalto', 'played')|list) %}
+{% if t and sports.has_playoffs(t) and can_generate and not playoffs_on and not sports.playoff_results(t) %}
 {#- Undo the playoffs to correct the league (UPG-358) #}
 <div class="card mb-3" data-undo-playoffs>
     <div class="card-body d-flex flex-wrap gap-2 align-items-center justify-content-between">
@@ -788,6 +788,10 @@
                         <span class="match-postponed" data-postponed>Postponed</span>
                         {% elif m.status == 'live' %}
                         <span class="match-live">Live</span>
+                        {% elif m.called_off %}
+                        <span class="badge bg-secondary">Called off</span>
+                        {% elif m.no_result %}
+                        <span class="badge bg-secondary">No result: points shared</span>
                         {% else %}
                         <span class="badge {% if m.status == 'played' %}bg-success{% elif m.status == 'bye' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}">
                             {{ m.status|title }}
@@ -824,8 +828,11 @@
                         {% if live.get(m.id) %}<span class="live-dot">LIVE</span>{% endif %}
                     </div>
                     {% endif %}
-                    <details class="mb-2">
+                    {#- A refused result stays typed, with the reason beside it (UPG-728) #}
+                    {% set typed = refused.form if refused.match == m.id else {} %}
+                    <details class="mb-2"{% if typed %} open{% endif %}>
                         <summary class="small text-primary cursor-pointer">Enter / Update Result</summary>
+                        {% if typed %}<div class="alert alert-warning small py-2 px-3 mt-2 mb-0" data-refused-result><strong>Not saved:</strong> {{ refused.why }}</div>{% endif %}
                         {% if cricket and m.home and m.away %}
                         {% set ck = m.cricket or {} %}
                         <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/cricket/result" class="mt-2 p-2 border-top">
@@ -837,17 +844,17 @@
                             {% set inn = ck.get(side) or {} %}
                             <div class="row g-1 align-items-center mb-1">
                                 <div class="col-3 small text-truncate">{{ team(m[side], names) }}</div>
-                                <div class="col-3"><input type="number" min="0" max="999" name="{{ side }}_runs" class="form-control form-control-sm" value="{{ inn.runs if inn else '' }}" required aria-label="{{ names.get(m[side], m[side]) }} runs"></div>
-                                <div class="col-3"><input type="number" min="0" max="{{ rules.wickets }}" name="{{ side }}_wickets" class="form-control form-control-sm" value="{{ inn.wickets if inn else '' }}" required aria-label="{{ names.get(m[side], m[side]) }} wickets"></div>
-                                <div class="col-3"><input type="text" inputmode="decimal" name="{{ side }}_overs" class="form-control form-control-sm" value="{{ ((inn.balls // 6) ~ ('.' ~ (inn.balls % 6) if inn.balls % 6 else '')) if inn else '' }}" placeholder="{{ rules.overs }}" required aria-label="{{ names.get(m[side], m[side]) }} overs, as 9.4"></div>
+                                <div class="col-3"><input type="number" min="0" max="999" name="{{ side }}_runs" class="form-control form-control-sm" value="{{ typed.get(side ~ '_runs', inn.runs if inn else '') }}" required aria-label="{{ names.get(m[side], m[side]) }} runs"></div>
+                                <div class="col-3"><input type="number" min="0" max="{{ rules.wickets }}" name="{{ side }}_wickets" class="form-control form-control-sm" value="{{ typed.get(side ~ '_wickets', inn.wickets if inn else '') }}" required aria-label="{{ names.get(m[side], m[side]) }} wickets"></div>
+                                <div class="col-3"><input type="text" inputmode="decimal" name="{{ side }}_overs" class="form-control form-control-sm" value="{{ typed.get(side ~ '_overs', ((inn.balls // 6) ~ ('.' ~ (inn.balls % 6) if inn.balls % 6 else '')) if inn else '') }}" placeholder="{{ rules.overs }}" required aria-label="{{ names.get(m[side], m[side]) }} overs, as 9.4"></div>
                             </div>
                             {% endfor %}
                             <div class="row g-2 mt-1">
                                 <div class="col-6">
                                     <label class="form-label small mb-1" for="bf-{{ m.id }}">Batted first</label>
                                     <select id="bf-{{ m.id }}" name="first" class="form-select form-select-sm">
-                                        <option value="home" {% if ck.first != 'away' %}selected{% endif %}>{{ names.get(m.home, m.home) }}</option>
-                                        <option value="away" {% if ck.first == 'away' %}selected{% endif %}>{{ names.get(m.away, m.away) }}</option>
+                                        <option value="home" {% if typed.get('first', ck.first) != 'away' %}selected{% endif %}>{{ names.get(m.home, m.home) }}</option>
+                                        <option value="away" {% if typed.get('first', ck.first) == 'away' %}selected{% endif %}>{{ names.get(m.away, m.away) }}</option>
                                     </select>
                                 </div>
                                 {% if sports.knockout_match(t, m) %}
@@ -855,14 +862,14 @@
                                     <label class="form-label small mb-1" for="so-{{ m.id }}">If tied, super-over winner</label>
                                     <select id="so-{{ m.id }}" name="winner" class="form-select form-select-sm">
                                         <option value="">Not tied</option>
-                                        <option value="{{ m.home }}" {% if m.winner == m.home %}selected{% endif %}>{{ names.get(m.home, m.home) }}</option>
-                                        <option value="{{ m.away }}" {% if m.winner == m.away %}selected{% endif %}>{{ names.get(m.away, m.away) }}</option>
+                                        <option value="{{ m.home }}" {% if typed.get('winner', m.winner) == m.home %}selected{% endif %}>{{ names.get(m.home, m.home) }}</option>
+                                        <option value="{{ m.away }}" {% if typed.get('winner', m.winner) == m.away %}selected{% endif %}>{{ names.get(m.away, m.away) }}</option>
                                     </select>
                                 </div>
                                 {% endif %}
                             </div>
                             <div class="form-check mt-2">
-                                <input class="form-check-input" type="checkbox" name="reduced" value="yes" id="red-{{ m.id }}" {% if ck.reduced %}checked{% endif %}>
+                                <input class="form-check-input" type="checkbox" name="reduced" value="yes" id="red-{{ m.id }}" {% if (typed.reduced == 'yes' if typed else ck.reduced) %}checked{% endif %}>
                                 <label class="form-check-label small" for="red-{{ m.id }}">Overs were reduced (rain, light): an innings may have ended early</label>
                             </div>
                             <p class="small text-muted mb-1">Overs as 9.4 for 9 overs and 4 balls. {{ rules.overs }} overs a side, all out at {{ rules.wickets }} wickets.</p>
@@ -881,8 +888,8 @@
                             {% set s = m.sets[i - 1] if m.sets and m.sets|length >= i else none %}
                             <div class="row g-1 align-items-center mb-1">
                                 <div class="col-4 small">Set {{ i }}{% if i == rules.best_of and rules.best_of > 1 %} (to {{ rules.decider_points }}){% endif %}</div>
-                                <div class="col-4"><input type="number" min="0" max="99" name="set{{ i }}_home" class="form-control form-control-sm" value="{{ s.home if s else '' }}" aria-label="Set {{ i }}, {{ names.get(m.home, m.home) }}"></div>
-                                <div class="col-4"><input type="number" min="0" max="99" name="set{{ i }}_away" class="form-control form-control-sm" value="{{ s.away if s else '' }}" aria-label="Set {{ i }}, {{ names.get(m.away, m.away) }}"></div>
+                                <div class="col-4"><input type="number" min="0" max="99" name="set{{ i }}_home" class="form-control form-control-sm" value="{{ typed.get('set' ~ i ~ '_home', s.home if s else '') }}" aria-label="Set {{ i }}, {{ names.get(m.home, m.home) }}"></div>
+                                <div class="col-4"><input type="number" min="0" max="99" name="set{{ i }}_away" class="form-control form-control-sm" value="{{ typed.get('set' ~ i ~ '_away', s.away if s else '') }}" aria-label="Set {{ i }}, {{ names.get(m.away, m.away) }}"></div>
                             </div>
                             {% endfor %}
                             <p class="small text-muted mb-1">Leave the sets that weren't played empty.</p>
@@ -891,19 +898,19 @@
                             <div class="row g-2 align-items-end">
                                 <div class="col-4">
                                     <label class="form-label small mb-1 text-truncate d-block" for="hs-{{ m.id }}" title="{{ names.get(m.home, m.home) or 'Home' }}">{{ names.get(m.home, m.home) or 'Home' }} score</label>
-                                    <input type="number" min="0" id="hs-{{ m.id }}" name="home_score" class="form-control form-control-sm" value="{{ m.home_score if m.home_score is not none else 0 }}" required>
+                                    <input type="number" min="0" id="hs-{{ m.id }}" name="home_score" class="form-control form-control-sm" value="{{ typed.get('home_score', m.home_score if m.home_score is not none else 0) }}" required>
                                 </div>
                                 <div class="col-4">
                                     <label class="form-label small mb-1 text-truncate d-block" for="as-{{ m.id }}" title="{{ names.get(m.away, m.away) or 'Away' }}">{{ names.get(m.away, m.away) or 'Away' }} score</label>
-                                    <input type="number" min="0" id="as-{{ m.id }}" name="away_score" class="form-control form-control-sm" value="{{ m.away_score if m.away_score is not none else 0 }}" required>
+                                    <input type="number" min="0" id="as-{{ m.id }}" name="away_score" class="form-control form-control-sm" value="{{ typed.get('away_score', m.away_score if m.away_score is not none else 0) }}" required>
                                 </div>
                                 {% if sports.needs_winner(t, m) %}
                                 <div class="col-4">
                                     <label class="form-label small mb-1" for="tw-{{ m.id }}">If tied, winner</label>
                                     <select id="tw-{{ m.id }}" name="winner" class="form-select form-select-sm">
                                         <option value="">Auto (score)</option>
-                                        {% if m.home %}<option value="{{ m.home }}" {% if m.winner == m.home %}selected{% endif %}>{{ names.get(m.home, m.home) }}</option>{% endif %}
-                                        {% if m.away %}<option value="{{ m.away }}" {% if m.winner == m.away %}selected{% endif %}>{{ names.get(m.away, m.away) }}</option>{% endif %}
+                                        {% if m.home %}<option value="{{ m.home }}" {% if typed.get('winner', m.winner) == m.home %}selected{% endif %}>{{ names.get(m.home, m.home) }}</option>{% endif %}
+                                        {% if m.away %}<option value="{{ m.away }}" {% if typed.get('winner', m.winner) == m.away %}selected{% endif %}>{{ names.get(m.away, m.away) }}</option>{% endif %}
                                     </select>
                                 </div>
                                 {% if sports.tiebreak_on(t) %}
@@ -911,23 +918,23 @@
                                 <div class="col-4">
                                     <label class="form-label small mb-1" for="tbw-{{ m.id }}">Tie decided by</label>
                                     <select id="tbw-{{ m.id }}" name="tb_way" class="form-select form-select-sm">
-                                        {% for way, text in sports.TIEBREAK_WAYS.items() %}<option value="{{ way }}" {% if (m.tiebreak or {}).decided == way %}selected{% endif %}>{{ text|capitalize }}</option>{% endfor %}
+                                        {% for way, text in sports.TIEBREAK_WAYS.items() %}<option value="{{ way }}" {% if typed.get('tb_way', (m.tiebreak or {}).decided) == way %}selected{% endif %}>{{ text|capitalize }}</option>{% endfor %}
                                     </select>
                                 </div>
                                 <div class="col-4">
                                     <label class="form-label small mb-1" for="tbh-{{ m.id }}">Shootout: {{ names.get(m.home, m.home) or 'Home' }}</label>
-                                    <input type="number" min="0" id="tbh-{{ m.id }}" name="tb_home" class="form-control form-control-sm" value="{{ (m.tiebreak or {}).home if (m.tiebreak or {}).home is not none else '' }}">
+                                    <input type="number" min="0" id="tbh-{{ m.id }}" name="tb_home" class="form-control form-control-sm" value="{{ typed.get('tb_home', (m.tiebreak or {}).home if (m.tiebreak or {}).home is not none else '') }}">
                                 </div>
                                 <div class="col-4">
                                     <label class="form-label small mb-1" for="tba-{{ m.id }}">Shootout: {{ names.get(m.away, m.away) or 'Away' }}</label>
-                                    <input type="number" min="0" id="tba-{{ m.id }}" name="tb_away" class="form-control form-control-sm" value="{{ (m.tiebreak or {}).away if (m.tiebreak or {}).away is not none else '' }}">
+                                    <input type="number" min="0" id="tba-{{ m.id }}" name="tb_away" class="form-control form-control-sm" value="{{ typed.get('tb_away', (m.tiebreak or {}).away if (m.tiebreak or {}).away is not none else '') }}">
                                 </div>
                                 {% endif %}
                                 {% endif %}
                                 {% if t.rules %}
                                 <div class="col-12">
                                     <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" name="live" value="yes" id="live-{{ m.id }}" {% if m.status == 'live' %}checked{% endif %}>
+                                        <input class="form-check-input" type="checkbox" name="live" value="yes" id="live-{{ m.id }}" {% if (typed.live == 'yes' if typed else m.status == 'live') %}checked{% endif %}>
                                         <label class="form-check-label small" for="live-{{ m.id }}">Still being played (show it as a live score)</label>
                                     </div>
                                 </div>
@@ -984,6 +991,13 @@
                                     <option value="{{ m.away }}">{{ names.get(m.away, m.away) }}</option>
                                 </select>
                                 <button type="submit" class="btn btn-sm btn-outline-secondary">Give walkover</button>
+                            </form>
+                            {% endif %}
+                            {% if cricket and m.home and m.away and m.status not in ('played', 'bye') and not sports.knockout_match(t, m) %}
+                            {#- Rain stopped it for good (UPG-745) #}
+                            <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/cricket/no-result" data-confirm="End this match with no result? Each team gets the points of a tie, and the net run rate doesn't change.">
+                              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                              <button type="submit" class="btn btn-sm btn-outline-secondary w-100"><i class="fas fa-cloud-rain" aria-hidden="true"></i> Washed out: no result, share the points</button>
                             </form>
                             {% endif %}
                             {% if m.status not in ('played', 'bye', 'live') %}

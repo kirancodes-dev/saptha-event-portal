@@ -13,12 +13,14 @@
   .ev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--grid-gap); }
   .ev-desc--clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   @media (max-width: 991.98px) { .filter-bar { grid-template-columns: 1fr 1fr; } .filter-bar .search-box { grid-column: 1 / -1; } }
+  /* On a phone: what, when, where, how much and the button (UPG-716) */
+  @media (max-width: 575.98px) { .ev-desc--clamp { display: none; } #events-filter-form { padding: 12px 14px; } }
 </style>
 {% endblock %}
 
 {% block content %}
   <form method="GET" action="/events" class="panel mb-4" id="events-filter-form" role="search" aria-label="Filter events">
-    <div class="filter-bar">
+    <div class="filter-bar filters-short">
       <div class="search-box">
         <label for="ev-q" class="form-label">Search</label>
         <div class="position-relative">

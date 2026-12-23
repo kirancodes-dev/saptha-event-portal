@@ -76,7 +76,7 @@
 .score-box-lms__value small { font-size: var(--fs-sm); color: var(--text-subtle); }
 .score-box-lms__rank { font-weight: 800; color: var(--brand-gold-700); }
 .members-box { background: var(--surface-sunken); border: 1px solid var(--divider); border-radius: var(--radius-sm); padding: 8px 12px; }
-.past-card { background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.past-card { background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .past-card__title { font-weight: 700; color: var(--text-strong); }
 .past-card__meta { font-size: var(--fs-sm); color: var(--text-subtle); margin-top: 2px; }
 .discover-grid-lms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: var(--grid-gap); }
@@ -268,7 +268,7 @@
           </div>
 
           <div class="d-flex flex-wrap align-items-start gap-4 mb-3">
-            {% if reg.days_until is not none and 0 <= reg.days_until <= 1 %}
+            {% if reg.qr_open %}
             <div class="qr-box-lms">
               <img loading="lazy" src="/ticket/qr/{{ reg.id }}" alt="QR Code" data-h-error="participant/dashboard:8">
               <div class="qr-box-lms__id">{{ reg.get('reg_id', reg.id)[:20] }}</div>
@@ -276,7 +276,7 @@
             {% else %}
             <div class="qr-box-lms qr-box-lms--locked">
               <i class="fas fa-lock" aria-hidden="true"></i>
-              <div class="qr-box-lms__id">QR unlocks<br>1 day before</div>
+              <div class="qr-box-lms__id">{% if reg.ticket.key == 'over' %}The event<br>is over{% else %}QR opens<br>{{ reg.ticket.opens }}{% endif %}</div>
             </div>
             {% endif %}
 
@@ -317,6 +317,9 @@
           <div class="d-flex flex-wrap gap-2 pt-2 border-top" data-ticket-actions>
             {% if reg.hackathon_page %}
             <a href="/hackathon/{{ reg.event_id }}" class="btn btn-gold btn-sm" data-hackathon-page><i class="fas fa-code" aria-hidden="true"></i> Hackathon page</a>
+            {% endif %}
+            {% if reg.tournament_page %}
+            <a href="{{ reg.tournament_page.href }}" class="btn btn-gold btn-sm" data-tournament-page><i class="fas {{ reg.tournament_page.icon }}" aria-hidden="true"></i> {{ reg.tournament_page.label }}</a>
             {% endif %}
             {% for link in reg.tech_links or [] %}
             <a href="{{ link.href }}" class="btn btn-gold btn-sm" data-tech-link><i class="fas {{ link.icon }}" aria-hidden="true"></i> {{ link.label }}</a>
@@ -368,7 +371,10 @@
 
     <!-- ── PAST EVENTS & CERTIFICATES ── -->
     {% if completed_events %}
+    {#- On a phone, the last three; the rest at a tap, or with the "Past" tab (UPG-755) -#}
+    {% set more_past = (completed_events | length) > 4 %}
     <div id="past">
+     <div class="fold" id="pastList">
       <div class="portal-section-title">
         <i class="fas fa-history" aria-hidden="true"></i>
         <span>Past events</span>
@@ -377,7 +383,7 @@
 
       <div class="row g-3">
         {% for reg in completed_events %}
-        <div class="col-md-6 past-event-card" data-ticket="past" data-category="{{ reg.cat_key }}" data-cert="{{ 'true' if reg.cert_eligible else 'false' }}">
+        <div class="col-md-6 past-event-card{{ ' fold__part' if more_past and loop.index > 3 }}" data-ticket="past" data-category="{{ reg.cat_key }}" data-cert="{{ 'true' if reg.cert_eligible else 'false' }}">
           <div class="past-card">
             <div>
               <div class="past-card__title">{{ reg.event_title }}</div>
@@ -387,25 +393,32 @@
                 {% if reg.is_cancelled %}&nbsp;<span class="ticket-chip ticket-chip-cancelled">Cancelled</span>{% endif %}
               </div>
             </div>
-            <div class="d-flex gap-2">
+            {#- Each button says what it opens (UPG-732) #}
+            <div class="d-flex flex-wrap gap-2">
               {% if reg.hackathon_page %}
-              <a href="/hackathon/{{ reg.event_id }}" class="btn btn-sm btn-gold" data-hackathon-page title="Hackathon page" aria-label="Hackathon page for {{ reg.event_title }}"><i class="fas fa-code" aria-hidden="true"></i></a>
+              <a href="/hackathon/{{ reg.event_id }}" class="btn btn-sm btn-gold" data-hackathon-page title="Hackathon page" aria-label="Hackathon page for {{ reg.event_title }}"><i class="fas fa-code" aria-hidden="true"></i> Hackathon page</a>
+              {% endif %}
+              {% if reg.tournament_page %}
+              <a href="{{ reg.tournament_page.href }}" class="btn btn-sm btn-gold" data-tournament-page title="{{ reg.tournament_page.label }}" aria-label="{{ reg.tournament_page.label }}: {{ reg.tournament_page.say }} {{ reg.event_title }}"><i class="fas {{ reg.tournament_page.icon }}" aria-hidden="true"></i> {{ reg.tournament_page.label }}</a>
               {% endif %}
               {% if reg.cert_eligible %}
-              <a href="/participant/certificate/{{ reg.id }}" class="btn btn-sm btn-gold" title="Download certificate" aria-label="Download certificate for {{ reg.event_title }}"><i class="fas fa-certificate" aria-hidden="true"></i></a>
+              <a href="/participant/certificate/{{ reg.id }}" class="btn btn-sm btn-gold" title="Download certificate" aria-label="Certificate for {{ reg.event_title }}: download"><i class="fas fa-certificate" aria-hidden="true"></i> Certificate</a>
               {% endif %}
-              <a href="/ticket/{{ reg.id }}" class="btn btn-sm btn-outline-secondary" title="View ticket" aria-label="View ticket for {{ reg.event_title }}"><i class="fas fa-qrcode" aria-hidden="true"></i></a>
+              <a href="/ticket/{{ reg.id }}" class="btn btn-sm btn-outline-secondary" title="View ticket" aria-label="Ticket for {{ reg.event_title }}: view"><i class="fas fa-qrcode" aria-hidden="true"></i> Ticket</a>
             </div>
           </div>
         </div>
         {% endfor %}
       </div>
+      {% if more_past %}<button type="button" class="btn btn-secondary w-100 mt-3 fold-btn" data-h-click="base_classic:fold" aria-expanded="false" aria-controls="pastList"><span class="fold__more">Show all {{ completed_events|length }} past events</span><span class="fold__less">Show fewer past events</span></button>{% endif %}
+     </div>
     </div>
     {% endif %}
 
     <!-- ── DISCOVER UPCOMING EVENTS ── -->
     {% if upcoming_events %}
-    <div id="discover" class="mt-4">
+    {% set more_upcoming = (upcoming_events | length) > 4 %}
+    <div id="discover" class="mt-4 fold">
       <div class="portal-section-title">
         <i class="fas fa-compass" aria-hidden="true"></i>
         <span>Explore upcoming events</span>
@@ -414,7 +427,7 @@
 
       <div class="discover-grid-lms">
         {% for evt in upcoming_events %}
-        <div class="discover-card-lms">
+        <div class="discover-card-lms{{ ' fold__part' if more_upcoming and loop.index > 3 }}">
           <div>
             <div class="d-flex justify-content-between align-items-center mb-1">
               <span class="se-badge se-badge--brand se-badge--plain">{{ evt.category or 'General' }}</span>
@@ -434,14 +447,18 @@
         </div>
         {% endfor %}
       </div>
+      {% if more_upcoming %}<button type="button" class="btn btn-secondary w-100 mt-3 fold-btn" data-h-click="base_classic:fold" aria-expanded="false" aria-controls="discover"><span class="fold__more">Show all {{ upcoming_events|length }} upcoming events</span><span class="fold__less">Show fewer events</span></button>{% endif %}
     </div>
     {% endif %}
 
 
-<div class="portal-section-title" id="profile-section">
+<div class="fold" id="profile-section">
+<div class="portal-section-title">
   <i class="fas fa-id-badge" aria-hidden="true"></i>
   <span>Your profile and activity</span>
 </div>
+<button type="button" class="btn btn-secondary w-100 mb-3 fold-btn" data-h-click="base_classic:fold" aria-expanded="false" aria-controls="profile-section"><span class="fold__more">Show your profile, points and attendance</span><span class="fold__less">Hide your profile and activity</span></button>
+<div class="fold__part">
 {% set nm = (user_name or '').split('(')[0].strip() %}
 {% call ui.profile_hero(user_name or 'Student', user_email, current_avatar, lazy=True, short=True) %}
     <div class="portal-hero-meta-row">
@@ -498,6 +515,8 @@
     </div>
   </div>
 </section>
+</div>
+</div>
 
 {% if config.get('REFERRALS_ENABLED') %}{# hidden until payouts exist (UPG-105) #}
 <section class="panel mb-4" aria-label="Referrals">
@@ -583,6 +602,11 @@ document.querySelectorAll('.portal-filter-pills .seg__btn').forEach(function(btn
     var ticketsSection = document.getElementById('tickets-section');
     var pastSection = document.getElementById('past');
     var shown = 0;
+    if (pastSection) {   // a tab shows everything it counts, so nothing stays folded on a phone (UPG-755)
+      document.getElementById('pastList').classList.toggle('fold--open', filter !== 'all');
+      var foldBtn = pastSection.querySelector('.fold-btn');
+      if (foldBtn) { foldBtn.hidden = filter !== 'all'; foldBtn.setAttribute('aria-expanded', String(filter !== 'all')); }
+    }
     function show(card, yes) { card.style.display = yes ? '' : 'none'; if (yes) shown++; }
     document.querySelectorAll('.ticket-card-lms').forEach(function(t) {
       var cat = t.getAttribute('data-category');

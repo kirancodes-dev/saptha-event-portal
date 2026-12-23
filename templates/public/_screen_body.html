@@ -10,9 +10,10 @@
   data-team="{{ ts.toss.team_name }}" data-chose="{{ ts.toss.chose }}" data-logo-home="{{ logos.get(ts.home, '') }}" data-logo-away="{{ logos.get(ts.away, '') }}"
   data-name-home="{{ names.get(ts.home, '') }}" data-name-away="{{ names.get(ts.away, '') }}"></template>{% endif %}
 {#- A live match takes the whole width; the tables go under it (UPG-434) #}
-<div class="tv-grid{% if boards %} tv-grid--live{% endif %}">
+{% set aside = tables or raiders or defenders %}
+<div class="tv-grid{% if boards or playing %} tv-grid--live{% endif %}{% if not aside %} tv-grid--one{% endif %}">
   <section class="tv-left">
-    {% if boards %}
+    {% if boards or playing %}
       {% for b in boards %}
       {% set m, st = b.match, b.state %}
       <div class="tv-board" data-screen-board="{{ m.id }}">
@@ -52,6 +53,29 @@
         {% endif %}
       </div>
       {% endfor %}
+      {#- The live matches of every other sport (UPG-689): the score as its scorer taps it, side by side when there are several #}
+      {% if playing %}
+      <div class="tv-boards{% if playing|length > 1 %} tv-boards--many{% endif %}">
+        {% for b in playing %}
+        {% set m = b.match %}
+        <div class="tv-board{% if (b.home.score ~ '')|length > 3 or (b.away.score ~ '')|length > 3 %} tv-board--wide{% endif %}" data-screen-board="{{ m.id }}">
+          <div class="tv-board__meta"><span class="live-dot">LIVE</span> {{ sports.match_no(m) }} · {{ sports.stage_name(m) }}{% if m.venue %} · {{ m.venue }}{% endif %}</div>
+          <div class="tv-board__row">
+            {% for side in ('home', 'away') %}
+            {% if side == 'away' %}<div class="tv-board__middle"><div class="tv-board__phase">{{ b.say or 'v' }}</div></div>{% endif %}
+            <div class="tv-board__team">
+              {% if logos.get(m[side]) %}<img src="{{ logos[m[side]] }}" alt="" class="tv-board__logo" width="120" height="120">{% else %}<span class="tv-board__logo tv-board__initials" aria-hidden="true">{% for w in names.get(m[side], 'TBD').split()[:2] %}{{ w[0]|upper }}{% endfor %}</span>{% endif %}
+              <div class="tv-board__name">{{ names.get(m[side], 'TBD') }}</div>
+              <div class="tv-board__score" data-screen-score="{{ side }}">{{ b[side].score }}</div>
+              <div class="tv-board__split">{{ b[side].under }}</div>
+            </div>
+            {% endfor %}
+          </div>
+          {% if b.line %}<div class="tv-board__line" data-screen-line>{{ b.line }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
     {% else %}
       <div class="tv-cards">
         {% if champion %}
@@ -82,7 +106,7 @@
             {% endfor %}
           </div>
           {% set said = last_match|match_result(names, t) %}
-          {% if said %}<div class="tv-card__sub" data-screen-last-result>🏆 {{ said }}</div>{% endif %}
+          {% if said %}<div class="tv-card__sub" data-screen-last-result>{% if not last_match.no_result %}🏆 {% endif %}{{ said }}</div>{% endif %}
         </div>
         {% endif %}
       </div>
@@ -90,26 +114,27 @@
     {% if bracket and bracket.columns %}<div class="tv-panel tv-bracket">{% include "includes/bracket.html" %}</div>{% endif %}{#- no empty strip in a plain league (UPG-620) #}
   </section>
 
+  {% if aside %}
   <aside class="tv-right">
-    {% for pool, rows in (pool_tables or ([(None, table)] if table else [])) %}
-    <div class="tv-panel" data-screen-pool="{{ pool or '' }}">
-      <h2 class="tv-panel__title">{% if pool %}Pool {{ pool }}{% else %}Points table{% endif %}</h2>
-      <table class="tv-table">
-        <thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>L</th><th>{{ 'T' if kabaddi else 'D' }}</th><th>{{ 'SD' if kabaddi else 'GD' }}</th><th>Pts</th></tr></thead>
+    {#- A table for each pool or group, in the sport's own columns; a plain knockout has none (UPG-690) #}
+    {% for tab in tables %}
+    <div class="tv-panel" data-screen-pool="{{ tab.id }}">
+      <h2 class="tv-panel__title">{{ tab.title }}</h2>
+      <table class="tv-table" data-no-filter>
+        <thead><tr><th>#</th><th>Team</th>{% for letter in tab.letters %}<th>{{ letter }}</th>{% endfor %}</tr></thead>
         <tbody>
-          {% for row in rows %}
-          <tr{% if pool and t.format == 'league_knockout' and loop.index <= 2 %} class="tv-through"{% endif %}>
+          {% for row in tab.rows %}
+          <tr{% if loop.index <= tab.through %} class="tv-through"{% endif %}>
             <td>{{ loop.index }}</td>
             <td class="tv-table__team">{% if logos.get(row.id) %}<img src="{{ logos[row.id] }}" alt="" width="26" height="26">{% endif %}{{ row.name }}</td>
-            <td>{{ row.played }}</td><td>{{ row.won }}</td><td>{{ row.lost }}</td><td>{{ row.drawn }}</td>
-            <td>{{ row.for - row.against }}</td><td><strong>{{ row.points }}</strong></td>
+            {% for cell in row.cells %}<td>{% if loop.last %}<strong>{{ cell }}</strong>{% else %}{{ cell }}{% endif %}</td>{% endfor %}
           </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
     {% endfor %}
-    {% if pool_tables or table %}{% set key_compact = true %}{% include "includes/table_key.html" %}{% endif %}
+    {% if tables %}{% set key_compact = true %}{% include "includes/table_key.html" %}{% endif %}
     {% for title, rows, key in (('Top raiders', raiders, 'raid'), ('Top defenders', defenders, 'tackle')) %}
     {% if rows %}
     <div class="tv-panel" data-screen-leaders="{{ key }}">
@@ -125,5 +150,6 @@
     {% endif %}
     {% endfor %}
   </aside>
+  {% endif %}
 </div>
 {% endif %}

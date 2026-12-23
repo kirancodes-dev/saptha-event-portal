@@ -289,6 +289,27 @@ def _untouched(doc: dict) -> bool:
             and not doc.get('events') and not doc.get('result'))
 
 
+def _scored(doc: dict) -> bool:
+    """A point, raid, card or shootout raid is recorded; Start alone is not one."""
+    return bool(doc.get('log') or doc.get('events') or (doc.get('shootout') or {}).get('raids'))
+
+
+def started(db, event_id: str) -> set:
+    """The ids of the event's matches with something scored on their scorer (UPG-688)."""
+    docs = [snap.to_dict() or {} for snap in db.collection(COLLECTION).where('event_id', '==', event_id).stream()]
+    return {d.get('match_id') for d in docs if _scored(d)}
+
+
+def being_played(db, event_id: str) -> set:
+    """The ids of the event's matches with a score to lose on their scorer: a point
+    or raid recorded, past the first half, or the clock running (UPG-705). One only
+    started by mistake, its clock stopped again at 0-0, has none."""
+    docs = [snap.to_dict() or {} for snap in db.collection(COLLECTION).where('event_id', '==', event_id).stream()]
+    return {d.get('match_id') for d in docs
+            if d.get('log') or d.get('events') or d.get('phase') not in ('not_started', 'first_half')
+            or (d.get('clock') or {}).get('running')}
+
+
 def _other(side: str) -> str:
     return 'away' if side == 'home' else 'home'
 
@@ -1491,6 +1512,49 @@ def result_cleared(db, event_id: str, match_id: str) -> None:
             _save(db, event_id, match_id, doc)
 
 
+def _agrees(doc: dict, m: dict) -> bool:
+    """The live record's result is the one in the fixtures."""
+    r = doc.get('result') or {}
+    if doc.get('phase') != 'full_time' or r.get('winner') != m.get('winner'):
+        return False
+    if m.get('walkover') or r.get('walkover'):
+        return bool(m.get('walkover')) == bool(r.get('walkover'))
+    return ((r.get('home'), r.get('away'), r.get('tiebreak') or None)
+            == (m.get('home_score'), m.get('away_score'), m.get('tiebreak') or None))
+
+
+def follow_fixtures(db, event_id: str, tournament: dict) -> None:
+    """A result entered, corrected or given by walkover on the tournament page is
+    the result everywhere (UPG-695): the match's live record takes it, so the big
+    screen and the live page name the winner the bracket names. A match still
+    being scored ends with it, as with a final score typed on the scorer (UPG-463)."""
+    played = {m['id']: m for m in tournament.get('matches') or [] if m.get('status') == 'played'}
+    for snap in list(db.collection(COLLECTION).where('event_id', '==', event_id).stream()):
+        match_id = (snap.to_dict() or {}).get('match_id')
+        if match_id not in played:
+            continue
+        with _lock(doc_id(event_id, match_id)):
+            doc, m = get(db, event_id, match_id), played[match_id]
+            if not doc or _agrees(doc, m):
+                continue
+            if _untouched(doc):                    # opened and never used: the pages read the fixture
+                forget(db, event_id, [match_id])
+                continue
+            for key in ('raiding_now', 'raid_clock', 'break', 'shootout', 'final'):
+                doc.pop(key, None)
+            if not m.get('walkover'):              # a walkover has no score: the points made stay up
+                doc['final'] = {'home': m.get('home_score'), 'away': m.get('away_score')}
+            if doc.get('phase') != 'full_time':
+                doc['phase'] = 'full_time'
+                _stop_clock(doc)
+            doc['result'] = {'home': m.get('home_score'), 'away': m.get('away_score'), 'winner': m.get('winner'),
+                             'tiebreak': m.get('tiebreak'), 'walkover': bool(m.get('walkover')), 'called_off': bool(m.get('called_off')),
+                             'ts': (doc.get('result') or {}).get('ts') or _now()}
+            if not (doc.get('potm') or {}).get('chosen'):
+                doc['potm'] = player_of_the_match(doc)
+            _save(db, event_id, match_id, doc)
+
+
 def forget(db, event_id: str, match_ids=None) -> int:
     """Delete the live records of these matches (every match when None): the
     fixtures were made again, or the playoffs undone, so the ids mean other
@@ -1715,7 +1779,8 @@ def _result_text(doc: dict, names: dict) -> str:
         return ''
     return services_sports.result_text({'status': 'played', 'home': doc.get('home'), 'away': doc.get('away'),
                                         'home_score': r.get('home'), 'away_score': r.get('away'),
-                                        'winner': r.get('winner'), 'tiebreak': r.get('tiebreak')}, names)
+                                        'winner': r.get('winner'), 'tiebreak': r.get('tiebreak'),
+                                        'walkover': r.get('walkover'), 'called_off': r.get('called_off')}, names)
 
 
 def _stopped_for(doc: dict, names: dict) -> str:

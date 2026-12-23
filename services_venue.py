@@ -476,7 +476,7 @@ def seed_default_venues(db) -> Dict[str, int]:
 def calendar_times(event: Dict[str, Any]):
     """When the event starts and ends, in UTC, for every calendar link and file
     (UPG-660): its stored start and end, else its day with its time of day.
-    With no end it's given two hours."""
+    With no end it's given two hours, on its last day (UPG-746)."""
     from datetime import timedelta
 
     def moment(day, clock):
@@ -493,7 +493,13 @@ def calendar_times(event: Dict[str, Any]):
     end = (parse_to_utc(event["end_datetime"]) if event.get("end_datetime")
            else moment(event.get("end_date") or event.get("date"), event.get("end_time")) if event.get("end_time")
            else None)
-    return start, end if end and end > start else start + timedelta(hours=2)
+    if not end or end <= start:
+        end = start + timedelta(hours=2)
+    last_day = str(event.get("end_date") or "").strip()[:10]
+    closing = moment(last_day, event.get("end_time") or event.get("time")) if last_day else None
+    if closing and closing > end:                # it goes on after the day it starts
+        end = closing if event.get("end_time") else closing + timedelta(hours=2)
+    return start, end
 
 
 def get_google_calendar_url(event_data: Dict[str, Any]) -> str:

@@ -18,10 +18,11 @@ def _number(value):
     return int(value) if value == int(value) else value
 
 
-def compare(regs: list, judges: list, to_score: dict, out_of: float) -> dict:
+def compare(regs: list, judges: list, to_score: dict, out_of: float, stranded=()) -> dict:
     """`regs`: registration dicts carrying their `id`; `judges`: [{'email',
     'name'}] listed for the event; `to_score`: {email: ids that judge has to
-    mark now}; `out_of`: the criteria's marks added up."""
+    mark now}; `out_of`: the criteria's marks added up; `stranded`: ids whose
+    judge stands aside (UPG-166), still to be marked by somebody."""
     entries = {str(r['id']): r for r in regs if not _excluded(r)}
     marks, names = {}, {str(j['email']).strip().lower(): j.get('name') or j['email'] for j in judges}
     for reg_id, reg in entries.items():
@@ -69,7 +70,7 @@ def compare(regs: list, judges: list, to_score: dict, out_of: float) -> dict:
             apart.append({'id': reg_id, 'name': entrant(entries[reg_id]), 'spread': _number(spread),
                           'marks': [{'judge': j, 'mark': _number(m)} for m, j in sorted(got, key=lambda g: g[0])]})
     apart.sort(key=lambda a: (-a['spread'], a['name'].lower()))
-    waiting = set().union(*to_score.values()) if to_score else set()
+    waiting = set().union({str(i) for i in stranded if str(i) in entries}, *to_score.values())
     return {
         'judges': rows, 'apart': apart, 'out_of': _number(out_of), 'marks': len(every),
         'scored': len(by_entry), 'entries': len(waiting | set(by_entry)),

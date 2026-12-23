@@ -14,10 +14,13 @@ public listings:
 """
 from __future__ import annotations
 
+import ast
 import datetime
 import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
+
+from services_workflow import EVENT_DAY_STATUSES, acts_as
 
 # ── Groups and types ────────────────────────────────────────────────────────
 
@@ -94,6 +97,8 @@ CULTURAL_RUBRICS = {
                             ('Colour / shading', 10, ''), ('Relevance to theme', 10, '')),
 }
 PERFORMANCE_SIZES = ('Solo', 'Duo', 'Group')
+# People in one act: [fewest, most] (UPG-684). The wizard sets the team size from it.
+ACT_SIZES = {'Solo': [1, 1], 'Duo': [2, 2], 'Group': [2, 12]}
 
 
 def _f(name, label, kind='text', options=(), required=False, help='', placeholder=''):
@@ -130,6 +135,11 @@ TYPES: Dict[str, Dict[str, Any]] = {
     'fdp':            dict(name='Faculty development programme', group='learning', icon='fa-user-graduate',
                            category='Academic', blurb='Faculty-only training over one or more days.',
                            preset='workshop', audience=['faculty', 'external'],
+                           # Lecturers have no USN. The registration page asks them for designation
+                           # and institution itself (UPG-12), so only the department is added (UPG-711)
+                           leaves_out=['usn', 'laptop_os', 'github_or_portfolio'],
+                           asks=[{'id': 'department', 'type': 'text', 'label': 'Department',
+                                  'placeholder': 'e.g. Computer Science', 'required': True, 'options': [], 'help_text': ''}],
                            details=[_f('resource_persons', 'Resource persons', 'textarea',
                                        placeholder='One per line'),
                                     _f('sponsored_by', 'Sponsored by', placeholder='e.g. AICTE ATAL (optional)')]),
@@ -219,7 +229,11 @@ TYPES: Dict[str, Dict[str, Any]] = {
                                     _f('language', 'Language / theme', placeholder='Optional')]),
     'cultural_show':  dict(name='Cultural show / concert', group='cultural', icon='fa-music', category='Cultural',
                            blurb='A performance for an audience (pro-show, concert, play).', preset='cultural',
-                           details=[_f('performers', 'Performers / line-up', 'textarea')]),
+                           # the people who register come to watch (UPG-692, UPG-738)
+                           leaves_out=['performance_title', 'art_subgenre', 'audio_track_link', 'tech_requirements'],
+                           details=[_f('performers', 'Performers / line-up', 'textarea',
+                                       placeholder='e.g. Raga Trio',
+                                       help='One act per line, in the order they go on stage.')]),
 
     'fun_event':      dict(name='Fun event / treasure hunt', group='cultural', icon='fa-map-location-dot',
                            category='Cultural', blurb='Treasure hunt, games, minute-to-win-it and other fun events.',
@@ -351,6 +365,7 @@ def _sport_rosters():
 
 
 TYPES['sports_tournament']['sport_rosters'] = _sport_rosters()
+TYPES['cultural_competition']['act_sizes'] = ACT_SIZES
 
 # Events made before UPG-73 used these keys
 # UPG-531: the tools an event uses are the SPOC's to pick. Each type is only a
@@ -825,7 +840,37 @@ def id_variants(event_id) -> List[str]:
 
 # ── Listings ────────────────────────────────────────────────────────────────
 
-LISTED_STATUSES = ('active', 'published', 'registration_open', 'registration_closed', 'in_progress')
+def act_size_problem(event: Dict[str, Any]) -> str:
+    """What to fix when a cultural competition's "Solo or group" and its team
+    size don't agree (UPG-684), or ''. The form asks a solo singer for a team name
+    as long as teams can register."""
+    ev = event or {}
+    if ev.get('event_type') != 'cultural_competition':
+        return ''
+    size = (ev.get('details') or {}).get('performance_size')
+    limits = ev.get('limits') or {}
+    low, high = (limits.get('team_min') or 1, limits.get('team_max') or 1) if ev.get('is_team_event') else (1, 1)
+    if size == 'Solo' and ev.get('is_team_event'):
+        return (f"This is a solo contest, but teams of up to {high} can register and everyone is asked for a "
+                "team name. Choose Individuals with Edit, step 4.")
+    if size == 'Duo' and (low, high) != (2, 2):
+        return (f"This contest is for duos, but {'teams of ' + str(low) + '–' + str(high) if high > 1 else 'only one person'}"
+                " can register. Choose Teams of 2 to 2 with Edit, step 4.")
+    if size == 'Group' and high < 2:
+        return "This contest is for groups, but people can only register alone. Choose Teams with Edit, step 4."
+    return ''
+
+
+LISTED_STATUSES = EVENT_DAY_STATUSES      # a kind's own stages too (BLK-21)
+
+
+def in_programme(event: dict) -> bool:
+    """Whether a fest's programme shows this event: everything listed, and what
+    is already over, so its results can still be found (UPG-686)."""
+    ev = dict(event or {})
+    if acts_as(ev.get('status')) in ('evaluation', 'completed', 'certified'):
+        ev['status'] = 'published'
+    return is_listed(ev, is_admin=True)
 
 
 def is_listed(event: dict, *, viewer_dept: str = '', is_admin: bool = False, viewer_clubs=None) -> bool:
@@ -857,6 +902,21 @@ def is_listed(event: dict, *, viewer_dept: str = '', is_admin: bool = False, vie
 
 # ── Event → wizard values (editing, UPG-73) ─────────────────────────────────
 
+def prize_places(raw) -> Dict[str, str]:
+    """An event's prizes by place. An older event's own words are its first
+    prize, as its public page shows them; a group that a save had turned into
+    text ("{'1st': '5000'}") is read back (UPG-682)."""
+    if isinstance(raw, str):
+        text = raw.strip()
+        try:
+            raw = ast.literal_eval(text) if text.startswith('{') else None
+        except (ValueError, SyntaxError):
+            raw = None
+        if not isinstance(raw, dict):
+            raw = {'1st': text} if text else {}
+    return dict(raw) if isinstance(raw, dict) else {}
+
+
 def form_values(event: dict) -> Dict[str, Any]:
     """The wizard's field values for a saved event, so the same wizard edits it."""
     from services_event_tools import form_tools
@@ -865,7 +925,7 @@ def form_values(event: dict) -> Dict[str, Any]:
     spec = get_type(ev.get('event_type'))
     limits = ev.get('limits') or {}
     fees = ev.get('fees') or {}
-    prizes = ev.get('prizes') or {}
+    prizes = prize_places(ev.get('prizes'))
     organizer = ev.get('organizer') or {}
     contact = ev.get('contact') or {}
     placement = ev.get('placement') or {}
@@ -943,8 +1003,10 @@ def apply_preset(event_data: Dict[str, Any], spec: Dict[str, Any]) -> List[Dict[
         if preset.get(key):
             event_data[key] = preset[key]
     if preset.get('form_config') and not spec.get('fest'):
-        return BASE_FORM_FIELDS + [dict(f, id=f.get('id') or f.get('field_name'))
-                                   for f in preset['form_config'] if _fits(spec, f)]
+        if spec.get('leaves_out'):
+            event_data['form_chosen'] = True   # exactly this list: a USN isn't put back (UPG-711)
+        return ([f for f in BASE_FORM_FIELDS if _fits(spec, f)] + [dict(f) for f in spec.get('asks') or []]
+                + [dict(f, id=f.get('id') or f.get('field_name')) for f in preset['form_config'] if _fits(spec, f)])
     return []
 
 
@@ -955,6 +1017,8 @@ TEAM_ONLY_FIELDS = {'team_name', 'captain_contact', 'squad_size', 'player_roster
 
 def _fits(spec: Dict[str, Any], field: Dict[str, Any]) -> bool:
     fid = str(field.get('id') or field.get('field_name') or '')
+    if fid in (spec.get('leaves_out') or ()):   # not for this kind's people (UPG-711)
+        return False
     return not (spec.get('participation') == 'Individual' and fid in TEAM_ONLY_FIELDS)
 
 
@@ -970,7 +1034,7 @@ def suggested_questions(spec: Dict[str, Any]) -> List[Dict[str, Any]]:
     from services_templates import TemplateService
     preset = TemplateService.get_template(spec['preset']) or {}
     out = []
-    for f in preset.get('form_config') or []:
+    for f in (spec.get('asks') or []) + (preset.get('form_config') or []):
         fid = str(f.get('id') or f.get('field_name') or '')
         if not fid or fid in _NOT_SUGGESTED or not f.get('label') or not _fits(spec, f):
             continue

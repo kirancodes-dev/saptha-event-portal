@@ -403,17 +403,10 @@ def view_ticket(reg_id):
         flash("Unauthorised — this is not your ticket.", "danger")
         return redirect('/participant/dashboard')
 
-    # QR is only available from 1 day before the event onwards (staff can always preview)
-    show_qr = True
+    # The QR shows from the day before the event to its last day (UPG-683); staff can always preview
+    from services_registration_state import ticket_note, ticket_open
+    show_qr = is_staff or ticket_open(event)
     event_date_str = str(event.get('date', ''))[:10]
-    if not is_staff and event_date_str:
-        from datetime import date
-        try:
-            event_d = date.fromisoformat(event_date_str)
-            today_d = date.fromisoformat(datetime.datetime.now().strftime('%Y-%m-%d'))
-            show_qr = (event_d - datetime.timedelta(days=1)) <= today_d <= event_d
-        except ValueError:
-            show_qr = True
 
     # A cancelled registration has no entry QR, for the student or the staff (QA Q-29)
     import services_entry
@@ -445,6 +438,7 @@ def view_ticket(reg_id):
         'participant/ticket.html',
         ticket_guidelines=services_event_contact.guidelines(event),
         support_email=services_event_contact.support_email(event),
+        organiser=services_event_contact.organiser(event),
         reg=reg,
         reg_id=reg_id,
         event=event,
@@ -453,6 +447,7 @@ def view_ticket(reg_id):
         show_qr=show_qr,
         cancelled=cancelled,
         event_date=event_date_str,
+        ticket=ticket_note(event),
         placement_status=placement_status,
         round_status=round_status,
         wallet=wallet,
@@ -481,15 +476,9 @@ def _wallet_ticket(reg_id):
         abort(403)
     if str(reg.get('status') or '').lower() == 'cancelled':
         abort(404)
-    event_date = str(event.get('date', ''))[:10]
-    if not is_staff and event_date:
-        try:
-            event_d = datetime.date.fromisoformat(event_date)
-            today_d = datetime.date.fromisoformat(_ist_today())
-            if not (event_d - datetime.timedelta(days=1)) <= today_d <= event_d:
-                abort(403)   # the QR, and so the pass, opens the day before
-        except ValueError:
-            pass
+    from services_registration_state import ticket_open
+    if not is_staff and not ticket_open(event):
+        abort(403)   # the pass is there while the QR is (UPG-683)
     token = ticket_token_for(reg_id, reg)
     return reg, event, f"{_base_url()}/ticket/verify/{token}"
 
@@ -599,19 +588,15 @@ def qr_image(reg_id):
 
     if not (is_owner or is_staff):
         abort(403)
+    # A cancelled entry has no QR here either, for the student or the staff (UPG-723)
+    import services_entry
+    if services_entry.inactive(reg):
+        abort(403)
 
-    # Gate QR: only serve from 1 day before event onwards (staff can preview anytime)
-    if not is_staff and event_doc.exists:
-        event_date_str = str(event.get('date', ''))[:10]
-        if event_date_str:
-            try:
-                from datetime import date
-                event_d = date.fromisoformat(event_date_str)
-                today_d = date.today()
-                if not ((event_d - datetime.timedelta(days=1)) <= today_d <= event_d):
-                    abort(403)
-            except ValueError:
-                pass
+    # Served from the day before the event to its last day (UPG-683); staff can preview any time
+    from services_registration_state import ticket_open
+    if not is_staff and not ticket_open(event):
+        abort(403)
 
     # Generate cryptographically signed token for QR code
     token = ticket_token_for(reg_id, reg)

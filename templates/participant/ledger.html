@@ -41,7 +41,7 @@
             <span class="badge bg-secondary">{{ entries | length }} Records</span>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover align-middle mb-0 table-cards">
                 <thead class="table-light">
                     <tr>
                         <th scope="col">Event</th>
@@ -56,7 +56,7 @@
                 <tbody>
                     {% for entry in entries %}
                     <tr>
-                        <td>
+                        <td class="tc-main">
                             <strong>{{ entry.event_title }}</strong>
                             <div class="small text-muted">ID: {{ entry.reg_id }}</div>
                         </td>

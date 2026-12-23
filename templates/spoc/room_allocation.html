@@ -146,7 +146,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
            data-h-input="spoc/room_allocation:3" data-h-focus="spoc/room_allocation:4" data-h-blur="spoc/room_allocation:5">
   </div>
   <div style="overflow-x:auto;">
-    <table class="alloc-table" id="allocTable">
+    <table class="alloc-table table-cards" id="allocTable" data-no-filter>{#- it has its own search box (UPG-763) #}
       <thead>
         <tr><th>#</th><th>Team</th><th>People</th><th>Registered</th><th>Draft room</th><th>Final room</th></tr>
       </thead>
@@ -154,8 +154,8 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
         {% for reg in registrations %}
         {% set draft_room = plan.draft.get(reg.id) or '' %}
         <tr data-reg-row="{{ reg.id }}" data-search="{{ (reg.lead_name ~ ' ' ~ reg.lead_email ~ ' ' ~ (reg.team_name | own_team) ~ ' ' ~ draft_room ~ ' ' ~ (reg.assigned_room or '')) | lower }}">
-          <td style="color:#94a3b8;font-size:12px;">{{ loop.index }}</td>
-          <td>
+          <td class="tc-lead" style="color:#94a3b8;font-size:12px;">{{ loop.index }}</td>
+          <td class="tc-main">
             <div style="font-weight:600;color: var(--brand-ink);">{{ reg.team_name if reg.team_name and reg.team_name != 'Individual' else (reg.lead_name or '—') }}</div>
             <div style="font-size:11.5px;color:#94a3b8;">{{ reg.lead_name or '' }} · {{ reg.lead_email or '' }}{% if reg.status == 'pending_payment' %} · waiting for payment{% endif %}</div>
           </td>

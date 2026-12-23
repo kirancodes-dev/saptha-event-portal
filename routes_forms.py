@@ -1491,6 +1491,7 @@ def submit_form(event_id):
         import services_hackathon
         instructions = services_hackathon.registration_instructions(event_data, event_id)
         from services_event_contact import support_email   # "Questions? Write to ..." (UPG-242)
+        from services_registration_state import later_last_day, ticket_note
         login_email = ''
         if organiser == ADD_DESK:   # the ticket, and a link to set a password for a new account (UPG-33)
             if is_new_user:
@@ -1500,6 +1501,7 @@ def submit_form(event_id):
         elif is_new_user:
             login_email = _email_new_account(email, full_name, registration={
                 'event_title': event_data.get('title', ''), 'event_date': event_data.get('date', ''),
+                'last_day': later_last_day(event_data),
                 'venue': event_data.get('venue', ''), 'team_name': team_name if team_max > 1 else '',
                 'reg_id': reg_id, 'instructions': instructions,
                 'support_email': support_email(event_data)})
@@ -1510,7 +1512,8 @@ def submit_form(event_id):
                 venue=event_data.get('venue', ''),
                 cancel_url=cancel_url_for(reg_data),
                 instructions=instructions,
-                support_email=support_email(event_data),
+                support_email=support_email(event_data), ticket=ticket_note(event_data),
+                last_day=later_last_day(event_data),
             )
         # Each team member the lead listed hears they were added (UPG-48),
         # only when team members get emails (NOTIFY_TEAM_MEMBERS, UPG-152)
@@ -1527,7 +1530,8 @@ def submit_form(event_id):
                 send_registration_confirmed_email(
                     m_email, m.get('name') or 'Participant', event_data.get('title', ''),
                     event_date=event_data.get('date', ''), venue=event_data.get('venue', ''),
-                    added_by=full_name, team_name=team_name)
+                    added_by=full_name, team_name=team_name, ticket=ticket_note(event_data),
+                    last_day=later_last_day(event_data))
         if phone and reg_data.get('whatsapp_opt_in'):
             try:   # the template message, once per registration (UPG-147)
                 import services_whatsapp
@@ -1575,6 +1579,7 @@ def submit_form(event_id):
             'is_new_user': is_new_user,
             'user_email':  email,
             'login_email': login_email,   # 'sent', 'limit' or 'failed' for a new account (UPG-152)
+            'ticket': ticket_note(event_data),   # when its QR opens (UPG-713), and every day of the event (UPG-735)
         }
         finish_submission(sub_key, reg_id)
         return redirect('/registration/confirmed')

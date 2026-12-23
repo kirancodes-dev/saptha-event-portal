@@ -51,11 +51,11 @@
     <section class="panel mb-3">
       <h2 class="h6 fw-bold mb-2">Registrations <span class="se-badge se-badge--neutral ms-1">{{ regs|length }}</span></h2>
       {% if regs %}
-      <div class="table-responsive"><table class="table align-middle mb-0">
+      <div class="table-responsive"><table class="table align-middle mb-0 table-cards">
         <thead><tr><th scope="col">Event</th><th scope="col">Status</th><th scope="col">Attendance</th><th scope="col"><span class="visually-hidden">Ticket</span></th></tr></thead>
         <tbody>{% for r in regs %}
-          <tr><td>{{ r.event_title or r.event_id }}</td><td>{{ ui.status_badge(r.status) }}</td><td>{{ r.attendance or 'Pending' }}</td>
-            <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="/ticket/{{ r.id }}">Ticket</a></td></tr>
+          <tr><td class="tc-main">{{ r.event_title or 'Event' }}</td><td>{{ ui.status_badge(r.status) }}</td><td>{{ r.attendance or 'Pending' }}</td>
+            <td class="text-end tc-one"><a class="btn btn-sm btn-outline-primary" href="/ticket/{{ r.id }}">Ticket<span class="visually-hidden"> for {{ r.event_title or 'this event' }}</span></a></td></tr>
         {% endfor %}</tbody></table></div>
       {% else %}<p class="text-muted mb-0">No registrations.</p>{% endif %}
     </section>

@@ -280,7 +280,7 @@ TEMPLATES_CATALOG: Dict[str, Dict[str, Any]] = {
         "form_config": [
             {
                 "field_name": "experience_level",
-                "label": "Prior Experience with Subject",
+                "label": "How well do you know the subject already?",
                 "type": "select",
                 "required": True,
                 "options": ["Complete Beginner", "Intermediate (1-2 years)", "Advanced Practitioner"],

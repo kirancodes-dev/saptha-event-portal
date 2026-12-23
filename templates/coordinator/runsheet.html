@@ -28,9 +28,11 @@
   {% else %}
   <div class="card mb-4" style="max-width:920px;">
     <div class="card-header"><span><i class="fas fa-clipboard-list" aria-hidden="true"></i> The schedule, in time order</span></div>
-    {% if multi_day %}<p class="small text-subtle mb-0" style="padding:12px 20px 0;">This event runs for more than a day. The schedule has times, not days.</p>{% endif %}
+    {% if no_days %}<p class="small text-subtle mb-0" style="padding:12px 20px;">This event runs for more than a day, and not every item has a day yet.{% if may_edit %} Choose the days in <a href="/spoc/agenda/{{ event.id }}">the schedule builder</a>.{% endif %}</p>{% endif %}
     <div data-runsheet>
-      {% for item in sheet %}
+      {% for day, items in sheet | by_day %}
+      {% if day %}<h3 class="schedule-day" data-schedule-day>{{ day }}</h3>{% endif %}
+      {% for item in items %}
       {% set mine = item.owner and item.owner.strip().casefold() in me %}
       <div class="rs-item rs-item--{{ item.status }}{% if mine %} rs-item--mine{% endif %}" data-item="{{ item.id }}" data-status="{{ item.status }}">
         <div class="d-flex flex-wrap gap-3 align-items-start justify-content-between">
@@ -70,6 +72,7 @@
         </div>
       </div>
       {% endfor %}
+      {% endfor %}
     </div>
     {% if may_edit %}
     <p class="small text-subtle mb-0" style="padding:12px 20px;">
@@ -92,7 +95,7 @@
           <span class="text-subtle fw-normal small">· {{ items|length }} item{{ '' if items|length == 1 else 's' }}</span></div>
         <ul class="mb-0 small">
           {% for item in items %}
-          <li>{{ item.time }}{% if item.end %}–{{ item.end }}{% endif %} · {{ item.title }}{% if item.room %} · {{ item.room }}{% endif %}
+          <li>{% if item.day_label %}{{ item.day_label }}, {% endif %}{{ item.time }}{% if item.end %}–{{ item.end }}{% endif %} · {{ item.title }}{% if item.room %} · {{ item.room }}{% endif %}
             {% if item.status != 'planned' %} · {{ item.status_label }}{% endif %}</li>
           {% endfor %}
         </ul>

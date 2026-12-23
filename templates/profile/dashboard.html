@@ -46,12 +46,6 @@
             <span class="stat-pill-n">{{ stats.attended }}</span>
             <span class="stat-pill-l">Attended</span>
         </div>
-        {% if stats.avg_score is not none %}
-        <div class="stat-pill">
-            <span class="stat-pill-n">{{ stats.avg_score }}</span>
-            <span class="stat-pill-l">Avg Score</span>
-        </div>
-        {% endif %}
         {% if stats.top_rank %}
         <div class="stat-pill">
             <span class="stat-pill-n">
@@ -69,9 +63,6 @@
         {% endif %}
         {% if stats.attended >= 3 %}
         <span class="badge-chip green"><i class="fas fa-check-circle"></i> Regular Attendee</span>
-        {% endif %}
-        {% if stats.avg_score is not none and stats.avg_score >= 80 %}
-        <span class="badge-chip gold"><i class="fas fa-trophy"></i> High Scorer</span>
         {% endif %}
         {% if stats.top_rank == 1 %}
         <span class="badge-chip gold"><i class="fas fa-crown"></i> Champion</span>

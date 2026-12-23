@@ -29,10 +29,11 @@
 </div>
 
 <!-- Search: runs on the server, kept in the URL with the page (UPG-19) -->
-<form method="get" action="{{ request.path }}" class="panel resp-filter" role="search">
+<div>
+<form method="get" action="{{ request.path }}" class="panel resp-filter" role="search" data-live-search>
   <div class="resp-search">
     <label for="search-input" class="visually-hidden">Search by name or email</label>
-    <input type="search" id="search-input" name="q" value="{{ page.q }}" placeholder="Search by name or email…" class="form-control">
+    <input type="search" id="search-input" name="q" autocomplete="off" value="{{ page.q }}" placeholder="Search by name or email…" class="form-control">
   </div>
   <button type="submit" class="btn btn-outline-primary">Search</button>
   {% if page.q %}<a href="{{ request.path }}" class="btn btn-link">Clear</a>{% endif %}
@@ -41,7 +42,7 @@
 {% if submissions %}
 <div class="table-card">
   <div class="table-responsive">
-    <table class="table mb-0" id="responses-table">
+    <table class="table mb-0 table-cards" id="responses-table">
       <thead>
         <tr>
           <th scope="col">#</th>
@@ -59,9 +60,9 @@
       <tbody>
         {% for sub in submissions %}
         <tr>
-          <td class="resp-num">{{ page.first_index + loop.index0 }}</td>
+          <td class="resp-num tc-lead">{{ page.first_index + loop.index0 }}</td>
           <td class="resp-time">{{ sub.get('submitted_at','')|day }}</td>
-          <td class="fw-semibold">{{ sub.get('name','—') }}</td>
+          <td class="fw-semibold tc-main">{{ sub.get('name','—') }}</td>
           <td>{{ sub.get('email','—') }}</td>
           {% for field in schema.fields %}
             {% if field.id not in ('full_name','name','email') and field.type not in ('heading','paragraph','divider') %}
@@ -75,7 +76,7 @@
             </td>
             {% endif %}
           {% endfor %}
-          <td>
+          <td class="tc-one">
             <a href="/ticket/{{ sub.get('reg_id','') }}" class="btn btn-outline-primary btn-sm" title="View ticket" aria-label="View ticket for {{ sub.get('name','this response') }}">
               <i class="fas fa-ticket-alt" aria-hidden="true"></i>
             </a>
@@ -95,4 +96,5 @@
   {% endcall %}
 </div>
 {% endif %}
+</div>
 {% endblock %}

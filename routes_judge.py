@@ -46,6 +46,33 @@ def _ff(f, op, v):
     return FieldFilter(f, op, v)
 
 
+def read_marks(criteria, sent):
+    """({criterion: mark}, None), or (None, what's wrong with one). `sent(criterion)` is
+    the mark as it was typed; an empty box is 0. Half marks are kept, and a mark is
+    never changed without a word (UPG-712)."""
+    marks = {}
+    for c in criteria:
+        typed = sent(c)
+        try:
+            mark = float(str(typed if typed is not None else '').strip() or 0)
+        except ValueError:
+            mark = float('nan')
+        if mark != mark:
+            return None, f"{c['name']} needs a number, like 8 or 8.5."
+        if not 0 <= mark <= c['max_score']:
+            return None, f"Score for {c['name']} must be between 0 and {c['max_score']}"
+        if round(mark, 1) != mark:
+            return None, f"{c['name']} takes one decimal at most, like 8.5."
+        marks[c['name']] = _plain(mark)
+    return marks, None
+
+
+def _plain(number):
+    """8.0 as 8, 25.5 as 25.5 (and 0.1 + 0.2 as 0.3)."""
+    number = round(number, 1)
+    return int(number) if number == int(number) else number
+
+
 def normalize_criteria(raw_criteria):
     """
     Normalizes judging criteria into a consistent list of dictionaries:
@@ -97,6 +124,13 @@ def normalize_criteria(raw_criteria):
 
 
 NOT_JUDGED = "The organisers have switched judging off for this event."
+OLD_PAGE = "The judging criteria have changed since you opened this page. Reload it and mark again."
+
+
+def _from_an_old_page(scores, criteria) -> bool:
+    """The marks name none of the event's criteria, so each would be saved as 0 (UPG-701)."""
+    sent = set(scores) - {'csrf_token', 'remarks'}
+    return bool(sent) and not any(c[k] in sent for c in criteria for k in ('name', 'key', 'slug'))
 
 
 def _judged(event: dict) -> bool:
@@ -134,16 +168,17 @@ def judge_teams(event_id: str, event: dict, judge_email: str) -> list:
     assigned to this judge. In a submission round scored by judges: after
     the deadline, every team still in that submitted; a team assigned to a
     judge is that judge's only."""
+    import services_judge_conflicts   # nor one they said they know (UPG-166)
     import services_own_entry   # nobody marks their own entry (UPG-633)
     usn = services_own_entry.usn_of(db, judge_email)
 
-    def own(entry):
-        return services_own_entry.is_in(entry, judge_email, usn)
+    def not_theirs(entry):
+        return bool(services_judge_conflicts.why_not(entry, judge_email, usn))
 
     cur_round = event.get('active_round', 1)
     if finale_round(event):
         from services_rounds import round_teams
-        return [(t['id'], t['reg']) for t in round_teams(db, event_id, event) if not own(t['reg'])]
+        return [(t['id'], t['reg']) for t in round_teams(db, event_id, event) if not not_theirs(t['reg'])]
     sub_round = submission_round(event)
     if sub_round is not None:
         if sub_round['open']:
@@ -155,9 +190,11 @@ def judge_teams(event_id: str, event: dict, judge_email: str) -> list:
         for r in regs:
             d = r.to_dict() or {}
             if (d.get('is_eliminated') or not taking_part(d) or d.get('current_round', 1) != cur_round
-                    or r.id not in submitted or own(d)):
+                    or r.id not in submitted or not_theirs(d)):
                 continue
             mine = d.get('assigned_judge_email')
+            if services_judge_conflicts.has(d, mine):   # the judge it was given to stands aside: anyone's
+                mine = None
             if not event.get('open_hall_mode') and mine and mine != judge_email:
                 continue
             out.append((r.id, d))
@@ -169,7 +206,7 @@ def judge_teams(event_id: str, event: dict, judge_email: str) -> list:
     out = []
     for r in regs:
         d = r.to_dict() or {}
-        if d.get('is_eliminated') or not taking_part(d) or d.get('current_round', 1) != cur_round or own(d):
+        if d.get('is_eliminated') or not taking_part(d) or d.get('current_round', 1) != cur_round or not_theirs(d):
             continue
         # In normal mode, only show teams assigned to this judge
         if not event.get('open_hall_mode', False) and d.get('assigned_judge_email') != judge_email:
@@ -178,13 +215,33 @@ def judge_teams(event_id: str, event: dict, judge_email: str) -> list:
     return out
 
 
-def _own_entry_refusal(reg: dict):
-    """Why the signed-in judge can't mark this entry: they are in it (UPG-633)."""
-    import services_own_entry
+def nobody_yet(event: dict) -> str:
+    """What a judge with nobody to mark is told (UPG-713): when people appear
+    here and, from the event's first day, whom to ask."""
+    from services_event_contact import organiser
+    from services_registration_state import checkin_window, entry_word
+    sub_round = submission_round(event)
+    if sub_round is not None:
+        return "They appear here after the submission deadline." if sub_round['open'] else ''
+    if finale_round(event):
+        return ''
+    everyone = event.get('open_hall_mode')
+    comes = (f"{entry_word(event).capitalize()}s appear here once they are checked in"
+             + ('.' if everyone else ' and given to you.'))
+    window = checkin_window(event)
+    if window['key'] == 'before':
+        return f"{comes} Check-in opens on {window['first']}."
+    who = organiser(event).get('name') or 'the organiser'
+    return f"{comes} Ask {who} to check them in" + ('.' if everyone else ' and give them to you.')
+
+
+def _not_theirs_refusal(reg: dict) -> str:
+    """Why the signed-in judge can't mark this entry: they are in it (UPG-633)
+    or told the organiser they know it (UPG-166). '' when they can."""
+    import services_judge_conflicts
+    from services_own_entry import usn_of
     email = session.get('user_id')
-    if services_own_entry.is_in(reg, email, services_own_entry.usn_of(db, email)):
-        return services_own_entry.OWN_ENTRY
-    return None
+    return services_judge_conflicts.why_not(reg, email, usn_of(db, email))
 
 
 def _submission_round_refusal(event: dict, reg_id: str):
@@ -202,6 +259,28 @@ def _submission_round_refusal(event: dict, reg_id: str):
     return None
 
 
+LOCKED = "Scoring is locked by the SPOC for this round."
+NOT_IN_ROUND = "This team isn't in the current round, so it can't be scored."
+
+
+def marking_refusal(event: dict, reg: dict, reg_id: str, round_num: int = 0):
+    """(code, why, HTTP status) when `submit_score` below would refuse a mark for
+    this entry now, else None: for the API, so it refuses the same (UPG-759).
+    `round_num`: the round a request names, if any."""
+    from services_rounds import can_score, round_info
+    if not _judged(event):
+        return 'not_judged', NOT_JUDGED, 409
+    if event.get('scoring_locked'):
+        return 'locked', LOCKED, 403
+    current = round_info(event)['current']
+    if round_num and round_num != current:
+        return 'wrong_round', f"The event is in round {current}, so a mark for round {round_num} can't be saved.", 409
+    if not can_score(event, reg):
+        return 'wrong_round', NOT_IN_ROUND, 409
+    not_yet = _submission_round_refusal(event, reg_id)
+    return ('not_yet', not_yet, 409) if not_yet else None
+
+
 # =========================================================
 # 1. JUDGE DASHBOARD
 # =========================================================
@@ -214,31 +293,21 @@ def dashboard():
     user_role = session.get('role')
     my_events = []
 
-    JUDGING_STATUSES = {
-        'active', 'in_progress', 'evaluation', 'registration_open', 'registration_closed', 'published'
-    }
+    from services_workflow import LIVE_STATUSES as JUDGING_STATUSES   # a kind's own stages too (BLK-21)
 
     for e in db.collection('events').stream():
         data  = e.to_dict() or {}
         data['id'] = e.id
         status = str(data.get('status') or '').lower()
         if status in JUDGING_STATUSES and _judged(data) and can(session, 'score', data, db=db):
-            # Count scored / total teams for progress bar: the teams this
-            # judge scores now (UPG-298: a judged submission round counts
-            # the teams that submitted)
-            if submission_round(data) is not None or finale_round(data):
-                present = [d for _, d in judge_teams(e.id, data, email)]
-            else:
-                regs    = [r.to_dict() or {} for r in db.collection('registrations')
-                           .where(filter=_ff('event_id', '==', e.id)).stream()]
-                import services_own_entry
-                usn     = services_own_entry.usn_of(db, email)
-                present = [d for d in regs if d.get('attendance') == 'Present' and not d.get('is_eliminated')
-                           and not services_own_entry.is_in(d, email, usn)]
+            # Count scored / total teams for progress bar: the teams this judge
+            # scores now, as on the event's own page (UPG-298, UPG-680)
+            present = [d for _, d in judge_teams(e.id, data, email)]
             scored_by_me = sum(1 for d in present if email in (d.get('scores') or {}))
             data['teams_total']    = len(present)
             data['teams_scored']   = scored_by_me
             data['open_hall_mode'] = data.get('open_hall_mode', False)
+            data['nobody_yet'] = '' if present else nobody_yet(data)
             my_events.append(data)
 
     # where somebody is waiting for this judge's marks comes first, then by date (UPG-666)
@@ -268,7 +337,8 @@ def event_teams(event_id):
     if not _judged(event):
         flash(NOT_JUDGED, "info")
         return redirect('/judge/dashboard')
-    event['judging_criteria_normalized'] = normalize_criteria(event.get('judging_criteria'))
+    from services_cultural import marked_on   # as the printed sheet says (UPG-701)
+    event['judging_criteria_normalized'] = marked_on(event, db)
     judge_email = session.get('user_id')
     open_hall   = event.get('open_hall_mode', False)
 
@@ -281,14 +351,46 @@ def event_teams(event_id):
 
     teams.sort(key=lambda x: entrant(x).lower())
     import services_hackathon   # a link to each team's submission (UPG-194)
+    import services_judge_conflicts
     return render_template('judge/teams.html',
                             event=event, teams=teams,
+                            conflicts=services_judge_conflicts.for_judge(db, event_id, event, judge_email),   # UPG-166
                             # what the page's script uses: never the phones, or another judge's marks (UPG-665)
                             cards=[{k: t.get(k) for k in ('id', 'team_name', 'my_score')} for t in teams],
                             judge_email=judge_email,
                             open_hall=open_hall,
+                            nobody_yet='' if teams else nobody_yet(event),
                             is_hackathon=services_hackathon.has_form(event),
                             submission_round=submission_round(event))
+
+
+@judge_bp.route('/conflict/<event_id>', methods=['GET', 'POST'])
+@login_required
+@role_required(JUDGE_ROLES)
+def declare_conflict(event_id):
+    """A judge says they know an entry, so somebody else marks it (UPG-166). Its
+    own page: the scoring page names only the entries this judge marks."""
+    import services_judge_conflicts
+    from services_permission import can
+    doc = db.collection('events').document(event_id).get()
+    if not doc.exists:
+        abort(404)
+    event = dict(doc.to_dict() or {}, id=event_id)
+    if not can(session, 'score', event, db=db):
+        abort(403)
+    if not _judged(event):
+        flash(NOT_JUDGED, "info")
+        return redirect('/judge/dashboard')
+    email = session.get('user_id')
+    if request.method == 'GET':
+        return render_template('judge/conflict.html', event=event,
+                               conflicts=services_judge_conflicts.for_judge(db, event_id, event, email))
+    noted, message = services_judge_conflicts.declare(
+        db, event_id, event, request.form.get('entry'), email, session.get('name'), request.form.get('reason'))
+    if noted:
+        log_action(db, 'JUDGE_CONFLICT_NOTED', f"{email} for entry {request.form.get('entry')} in event {event_id}")
+    flash(message, "success" if noted else "warning")
+    return redirect(f"/judge/{'event' if noted else 'conflict'}/{event_id}")
 
 
 # =========================================================
@@ -317,11 +419,11 @@ def submit_score(reg_id):
             flash(NOT_JUDGED, "info")
             return redirect('/judge/dashboard')
         if event_doc.get('scoring_locked'):
-            flash("Scoring is locked by the SPOC for this round.", "danger")
+            flash(LOCKED, "danger")
             if request.is_json or 'json' in request.headers.get('Accept', ''):
-                return jsonify({'status': 'locked', 'message': 'Scoring is locked by the SPOC for this round.'}), 403
+                return jsonify({'status': 'locked', 'message': LOCKED}), 403
             return "locked", 403
-        own = _own_entry_refusal(reg_data)
+        own = _not_theirs_refusal(reg_data)
         if own:
             if request.is_json or 'json' in request.headers.get('Accept', ''):
                 return jsonify({'status': 'error', 'message': own}), 403
@@ -329,10 +431,9 @@ def submit_score(reg_id):
             return redirect(f'/judge/event/{event_id}')
         from services_rounds import can_score   # only teams still in this round (UPG-149)
         if not can_score(event_doc, reg_data):
-            message = "This team isn't in the current round, so it can't be scored."
             if request.is_json or 'json' in request.headers.get('Accept', ''):
-                return jsonify({'status': 'error', 'message': message}), 409
-            flash(message, "warning")
+                return jsonify({'status': 'error', 'message': NOT_IN_ROUND}), 409
+            flash(NOT_IN_ROUND, "warning")
             return redirect(f'/judge/event/{event_id}'), 409
         not_yet = _submission_round_refusal(event_doc, reg_id)   # UPG-298
         if not_yet:
@@ -341,36 +442,27 @@ def submit_score(reg_id):
             flash(not_yet, "warning")
             return redirect(f'/judge/event/{event_id}'), 409
 
-        norm_criteria = normalize_criteria(event_doc.get('judging_criteria'))
-
-        score_details = {}
-        total_score   = 0
-
         json_data = request.get_json(silent=True) or {}
         json_scores = json_data.get('scores') or {}
+        from services_cultural import marked_on
+        norm_criteria = marked_on(event_doc, db, given=json_scores or request.form)
+        if _from_an_old_page(json_scores or request.form, norm_criteria):
+            if request.is_json or 'json' in request.headers.get('Accept', ''):
+                return jsonify({'status': 'error', 'message': OLD_PAGE}), 409
+            flash(OLD_PAGE, "warning")
+            return redirect(f'/judge/event/{event_id}')
 
-        for c in norm_criteria:
-            c_name = c['name']
-            c_key = c['key']
-            c_slug = c['slug']
-            c_max = c['max_score']
+        def sent(c):
+            mark = json_scores.get(c['name'], json_scores.get(c['key'], json_scores.get(c['slug']))) if json_scores else None
+            return mark if mark is not None else request.form.get(c['key'], request.form.get(c['name'], request.form.get(c['slug'])))
 
-            val_raw = None
-            if json_scores:
-                val_raw = json_scores.get(c_name, json_scores.get(c_key, json_scores.get(c_slug)))
-            if val_raw is None:
-                val_raw = request.form.get(c_key, request.form.get(c_name, request.form.get(c_slug, 0)))
-
-            val = safe_int(val_raw, default=0)
-
-            if val < 0 or val > c_max:
-                if request.is_json or 'json' in request.headers.get('Accept', ''):
-                    return jsonify({'status': 'error', 'message': f"Score for {c_name} must be between 0 and {c_max}"}), 400
-                flash(f"Score for {c_name} must be between 0 and {c_max}.", "danger")
-                return redirect(f'/judge/event/{event_id}'), 400
-
-            score_details[c_name] = val
-            total_score += val
+        score_details, wrong = read_marks(norm_criteria, sent)
+        if wrong:
+            if request.is_json or 'json' in request.headers.get('Accept', ''):
+                return jsonify({'status': 'error', 'message': wrong}), 400
+            flash(wrong, "danger")
+            return redirect(f'/judge/event/{event_id}'), 400
+        total_score = _plain(sum(score_details.values()))
 
         # A judge's score is the criteria marks added up (UPG-309): 35 + 25 + 20 is 80, not 26.7.
         # It's stored as raw_total, which every reader takes first; `total` keeps the
@@ -442,7 +534,7 @@ def score_inline(reg_id):
         if event_doc.get('scoring_locked'):
             return jsonify({'status': 'locked',
                             'message': 'Scoring is locked by the SPOC for this round.'}), 403
-        own = _own_entry_refusal(reg_data)
+        own = _not_theirs_refusal(reg_data)
         if own:
             return jsonify({'status': 'error', 'message': own}), 403
         from services_rounds import can_score   # only teams still in this round (UPG-149)
@@ -453,27 +545,16 @@ def score_inline(reg_id):
         if not_yet:
             return jsonify({'status': 'error', 'message': not_yet}), 409
 
-        norm_criteria = normalize_criteria(event_doc.get('judging_criteria'))
+        from services_cultural import marked_on
+        norm_criteria = marked_on(event_doc, db, given=scores)
+        if _from_an_old_page(scores, norm_criteria):
+            return jsonify({'status': 'error', 'message': OLD_PAGE}), 409
 
-        score_details = {}
-        total = 0
-        for c in norm_criteria:
-            c_name = c['name']
-            c_key = c['key']
-            c_slug = c['slug']
-            c_max = c['max_score']
-
-            val_raw = scores.get(c_name, scores.get(c_key, scores.get(c_slug, 0)))
-            val = safe_int(val_raw, default=0)
-
-            if val < 0 or val > c_max:
-                return jsonify({
-                    'status': 'error',
-                    'message': f"Score for {c_name} must be between 0 and {c_max}"
-                }), 400
-
-            score_details[c_name] = val
-            total += val
+        score_details, wrong = read_marks(
+            norm_criteria, lambda c: scores.get(c['name'], scores.get(c['key'], scores.get(c['slug']))))
+        if wrong:
+            return jsonify({'status': 'error', 'message': wrong}), 400
+        total = _plain(sum(score_details.values()))
 
         # The judge's score is the marks added up, stored as raw_total (UPG-309);
         # `total` keeps the average per criterion it always held
@@ -498,7 +579,7 @@ def score_inline(reg_id):
         log_action(db, "SCORE_INLINE",
                    f"Judge {judge_email} scored {reg_id} (AJAX) — avg {avg}")
         return jsonify({'status': 'ok', 'avg': avg, 'total': total, 'out_of': out_of,
-                        'message': f'Score saved: {total} / {out_of}'})
+                        'scores': score_details, 'message': f'Score saved: {total} / {out_of}'})
 
     except Exception as exc:
         if getattr(exc, 'code', None) == 403:
@@ -521,7 +602,8 @@ def leaderboard(event_id):
     if not doc.exists or not may_see(dict(doc.to_dict() or {}, id=event_id), db=db):
         return jsonify({'status': 'error', 'message': "This leaderboard isn't yours to see."}), 403
     board = [{'team_name': row['team_name'], 'lead_name': row['lead_name'], 'score': row['score'],
-              'score_text': row['score_text'], 'judges': row['judges'], 'room': row['room'] or '—',
+              'score_text': row['score_text'], 'penalty_text': row['penalty_text'],
+              'judges': row['judges'], 'room': row['room'] or '—',
               'rank': row['rank'], 'tied': row['tied']}
              for row in for_event(db, event_id)]
 
@@ -536,9 +618,10 @@ def leaderboard(event_id):
 @role_required(JUDGE_ROLES)
 def speech_to_score():
     try:
+        import services_dictation
         body       = request.get_json() or {}
-        transcript = body.get('transcript', '').strip()
-        criteria   = body.get('criteria', ['Overall Score'])
+        transcript = str(body.get('transcript') or '').strip()
+        criteria   = normalize_criteria(body.get('criteria'))   # each with its own maximum (UPG-694)
 
         if not transcript:
             return jsonify({'status': 'error', 'message': 'No speech transcript received.'}), 400
@@ -549,21 +632,8 @@ def speech_to_score():
         if api_key:
             try:
                 from google import genai
-                import json
                 client = genai.Client(api_key=api_key)
-                prompt = (
-                    f"You are a speech-to-score parser for an event judging panel. Extract scores (out of 100) and remarks from this transcript: '{transcript}'.\n"
-                    f"The target criteria are: {criteria}.\n"
-                    f"Return ONLY a JSON object with this exact structure (no markdown fences, no prose):\n"
-                    f"{{\n"
-                    f"  \"scores\": {{\n"
-                    + ",\n".join([f"    \"{c}\": <int>" for c in criteria])
-                    + "\n  },\n"
-                    "  \"remarks\": \"<string: extracted remarks/comments>\"\n"
-                    "}\n"
-                )
-                response = services_gemini.ask(client, prompt)
-                raw = response.text.strip()
+                raw = services_gemini.ask(client, services_dictation.ask_for(transcript, criteria)).text.strip()
                 if raw.startswith('```'):
                     raw = raw.split('\n', 1)[1] if '\n' in raw else raw[3:]
                     raw = raw.rsplit('```', 1)[0].strip()
@@ -571,29 +641,9 @@ def speech_to_score():
             except Exception as e:
                 current_app.logger.error("Error in speech-to-score Gemini parser: %s", e)
 
-        if not result:
-            # Fallback regex-based parsing
-            import re
-            scores  = {}
-            remarks = ""
-            words   = transcript.lower()
-            for c in criteria:
-                pattern = rf"\b{re.escape(c.lower())}\b.*?(\d+)"
-                match   = re.search(pattern, words)
-                if not match:
-                    pattern = rf"(\d+)\s*(?:points|score)?\s*(?:for|on|in|to)?\s*\b{re.escape(c.lower())}\b"
-                    match   = re.search(pattern, words)
-                if match:
-                    val = int(match.group(1))
-                    if 0 <= val <= 100:
-                        scores[c] = val
-            remarks_match = re.search(r"(?:remarks|comments|comment|remark)\b\s*(?:is|are|was)?\s*(.*)", words, re.IGNORECASE)
-            if remarks_match:
-                remarks = remarks_match.group(1).strip()
-            else:
-                if not scores:
-                    remarks = transcript
-            result = {'scores': scores, 'remarks': remarks}
+        if not isinstance(result, dict) or not result:
+            result = services_dictation.read(transcript, criteria)
+        result = services_dictation.fit(result, criteria)
 
         return jsonify({'status': 'ok', 'result': result})
 

@@ -6,6 +6,7 @@ dashboard shows plain words ("Signed in") and the time in India
 ("15 Nov 2026, 05:05"). The full audit log page keeps every entry.
 """
 import datetime
+import re
 
 _IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 
@@ -87,6 +88,26 @@ def when_text(value) -> str:
     return f"{ts.day} {ts.strftime('%b %Y, %H:%M')}"
 
 
-def dashboard_feed(entries, limit=15):
-    """The dashboard's short list: newest first, without signing in and out."""
-    return [e for e in entries if (e.get('action') or '') not in ROUTINE][:limit]
+_ID = re.compile(r"(?P<before>\s*)(?P<id>[A-Za-z0-9][A-Za-z0-9_-]{4,})")
+
+
+def named(details, titles: dict) -> str:
+    """An entry's details with each event's title in place of its code (UPG-760);
+    the code just goes where the title is there already."""
+    text = str(details or '')
+
+    def word(m):
+        title = titles.get(m['id'])
+        if not title:
+            return m[0]
+        return '' if title in text else f"{m['before']}'{title}'"
+    return _ID.sub(word, text).strip()
+
+
+def dashboard_feed(entries, limit=15, titles=None):
+    """The dashboard's short list: newest first, without signing in and out,
+    events by their `titles` ({event id: title}). The audit log keeps the codes."""
+    shown = [e for e in entries if (e.get('action') or '') not in ROUTINE][:limit]
+    if not titles:
+        return shown
+    return [dict(e, details=named(e.get('details') or e.get('detail') or e.get('message'), titles)) for e in shown]

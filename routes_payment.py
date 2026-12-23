@@ -482,13 +482,14 @@ def _complete_registration(event_id, reg_data, payment_status='Paid',
         if held is None:
             event_ref.update({'registration_count': firestore.Increment(1)})
 
+        from services_registration_state import later_last_day
         event_title = event_data.get('title', 'Event')
         event_date  = event_data.get('date', '')
         venue       = event_data.get('venue', '')
 
         send_ticket_email_task.delay(
             to_email=email, name=name, event_title=event_title,
-            reg_id=reg_id, event_date=event_date, venue=venue,
+            reg_id=reg_id, event_date=event_date, venue=venue, last_day=later_last_day(event_data),
         )
         if is_paid(payment_status) and float(amount_paid or 0) > 0:
             send_payment_receipt_email_task.delay(  # UPG-30

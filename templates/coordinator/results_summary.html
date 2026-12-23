@@ -41,7 +41,6 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 .podium-team{font-family: var(--font-heading);font-size:14px;font-weight:700;color: var(--brand-ink);margin:0 0 2px;}
 .podium-lead{font-size:12px;color:#64748b;margin:0 0 6px;}
 .podium-score{font-family: var(--font-heading);font-size:26px;font-weight:800;color:var(--brand-gold);}
-.podium-score span{font-size:13px;color:var(--text-muted);}
 /* Section title */
 .sec-title{font-family: var(--font-heading);font-size:14.5px;font-weight:700;
   color: var(--brand-ink);margin:0 0 12px;display:flex;align-items:center;gap:8px;}
@@ -162,21 +161,21 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
       <span class="podium-medal m2"><i class="fas fa-medal" aria-hidden="true"></i><span class="visually-hidden">Rank 2</span></span>
       <p class="podium-team">{{ top3[1].team_name }}</p>
       {% if top3[1].lead_name != top3[1].team_name %}<p class="podium-lead">{{ top3[1].lead_name }}</p>{% endif %}
-      <div class="podium-score">{{ top3[1].avg_score }}<span>/100</span></div>
+      <div class="podium-score">{{ top3[1].score_text }}</div>
       {% endif %}
     </div>
     <div class="podium-card p1">
       <span class="podium-medal m1"><i class="fas fa-medal" aria-hidden="true"></i><span class="visually-hidden">Rank 1</span></span>
       <p class="podium-team">{{ top3[0].team_name }}</p>
       {% if top3[0].lead_name != top3[0].team_name %}<p class="podium-lead">{{ top3[0].lead_name }}</p>{% endif %}
-      <div class="podium-score">{{ top3[0].avg_score }}<span>/100</span></div>
+      <div class="podium-score">{{ top3[0].score_text }}</div>
     </div>
     <div class="podium-card p3">
       {% if top3|length >= 3 %}
       <span class="podium-medal m3"><i class="fas fa-medal" aria-hidden="true"></i><span class="visually-hidden">Rank 3</span></span>
       <p class="podium-team">{{ top3[2].team_name }}</p>
       {% if top3[2].lead_name != top3[2].team_name %}<p class="podium-lead">{{ top3[2].lead_name }}</p>{% endif %}
-      <div class="podium-score">{{ top3[2].avg_score }}<span>/100</span></div>
+      <div class="podium-score">{{ top3[2].score_text }}</div>
       {% endif %}
     </div>
   </div>
@@ -210,7 +209,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
         {% endif %}
       </div>
       <div class="d-flex align-items-center gap-12px" style="gap:12px;flex-shrink:0;">
-        <div class="sc-score-badge">{{ r.avg_score }}<span style="font-size:12px;color:var(--text-muted);">/100</span></div>
+        <div class="sc-score-badge">{{ r.score_text }}</div>
         <button class="btn-regen" title="Re-generate this team's summary"
                 data-h-click="coordinator/results_summary:3" data-h-a1="{{ r.reg_id }}" data-h-a2="{{ r.team_name }}">
           <i class="fas fa-redo"></i>

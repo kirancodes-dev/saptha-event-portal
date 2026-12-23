@@ -9,7 +9,7 @@ FDP completion; NSS / NCC extension hours.
 
 Who is eligible:
   * participation, completion and extension: people marked Present, and on a
-    multi-day event on at least the organiser's share of its days (default 80%);
+    multi-day event on as many of its days as the organiser asks (default 80%);
   * every member of a team, in their own name, by their own attendance;
   * positions: the podium of the event's published results (each member too);
   * staff and speakers: from the event, no attendance needed.
@@ -20,6 +20,7 @@ refuses a second, so issuing twice, or two runs at once, never duplicates one.
 The number is random (`new_number`), never derived from the person.
 """
 import datetime
+import hashlib
 import json
 import logging
 import os
@@ -46,6 +47,7 @@ TYPES = {
 }
 ATTENDED_TYPES = ('participation', 'completion', 'extension')
 POSITION_TYPES = ('winner', 'runner_up', 'position')
+RESULT_CORRECTED = ("The event's result was corrected.", "The tournament's result was corrected.")   # why revoked
 STAFF_TYPES = {'volunteer': 'volunteer', 'eventcoordinator': 'coordinator', 'coordinator': 'coordinator',
                'judge': 'judge', 'eventorganizer': 'organiser', 'organiser': 'organiser'}
 COMPLETION_EVENT_TYPES = ('workshop', 'fdp', 'orientation')
@@ -95,11 +97,55 @@ def event_days(event: dict) -> int:
     return (end - start).days + 1
 
 
+# On how many of a multi-day event's days someone must be checked in (UPG-343):
+# saved as a share of the days (`cert_min_attendance_pct`), so it still holds
+# when the event's dates change
+DAYS_NEEDED = {'any': 0, 'half': 50, 'most': DEFAULT_MIN_ATTENDANCE, 'every': 100}
+
+
+def _default_attendance(event: dict) -> int:
+    """A hackathon runs straight through its days, so one check-in is the whole
+    event; a second scan on day two never happens (UPG-338)."""
+    from services_hackathon import is_hackathon
+    return DAYS_NEEDED['any'] if is_hackathon(event) else DEFAULT_MIN_ATTENDANCE
+
+
 def min_attendance(event: dict) -> int:
     try:
-        return max(0, min(100, int(event.get('cert_min_attendance_pct', DEFAULT_MIN_ATTENDANCE))))
+        return max(0, min(100, int(event.get('cert_min_attendance_pct'))))
     except (TypeError, ValueError):
-        return DEFAULT_MIN_ATTENDANCE
+        return _default_attendance(event)
+
+
+def days_needed(event: dict, share: Optional[int] = None) -> int:
+    """The event's share of its days as a number of days, rounded up and never
+    under one: half of 3 days is 2, and 80% of 2 days is both."""
+    share = min_attendance(event) if share is None else share
+    return max(1, -(-event_days(event) * share // 100))
+
+
+def days_choices(event: dict) -> List[dict]:
+    """The SPOC's choices for a multi-day event, each with the number of days it
+    comes to; none for an event of one day."""
+    days = event_days(event)
+    if days <= 1:
+        return []
+    names = {'any': 'Any one day', 'half': 'Half the days', 'most': f'{DEFAULT_MIN_ATTENDANCE}% of the days',
+             'every': 'Every day'}
+    now, default = min_attendance(event), _default_attendance(event)
+    return [{'key': key, 'chosen': share == now,
+             'label': names[key] + ('' if key == 'any' else f': {days_needed(event, share)} of {days}')
+             + (' (default)' if share == default else '')} for key, share in DAYS_NEEDED.items()]
+
+
+def days_text(event: dict) -> str:
+    """'on 2 of the 3 days', for the line that says what was saved."""
+    days, needed = event_days(event), days_needed(event)
+    if days <= 1:
+        return ''
+    if min_attendance(event) == DAYS_NEEDED['any']:
+        return f'on any one of the {days} days'
+    return f'on all {days} days' if needed == days else f'on {needed} of the {days} days'
 
 
 def attended_enough(reg: dict, event: dict, member: Optional[dict] = None) -> bool:
@@ -110,16 +156,10 @@ def attended_enough(reg: dict, event: dict, member: Optional[dict] = None) -> bo
         present = str(reg.get('attendance') or '').strip().lower() == 'present'
     if not present:
         return False
-    days = event_days(event)
-    if days <= 1:
-        return True
-    # A hackathon runs straight through its days, so one check-in is the whole
-    # event; a second scan on day two never happens (UPG-338)
-    from services_hackathon import is_hackathon
-    if is_hackathon(event):
+    if event_days(event) <= 1:
         return True
     attended = len(set(reg.get('attendance_days') or [])) or 1
-    return attended * 100 >= min_attendance(event) * days
+    return attended >= days_needed(event)
 
 
 # ── Who gets the participation certificate, and how (UPG-310) ───────────────
@@ -242,9 +282,22 @@ def registered_people(db, event_id: str) -> List[dict]:
     return sorted(out, key=lambda p: p['name'].lower())
 
 
-def award(db, event_id: str, person: str, kind: str, note: str = '', actor: str = '') -> Optional[dict]:
+def _award_key(event_id: str, person: str, kind: str, note: str, title: str) -> str:
+    """The key a named award's certificate is kept under. The database keeps one
+    current certificate per key and type, so each award has a key of its own and a
+    person can win several (UPG-698). One issued before that is under the person's
+    own key and says the same: it stays, and isn't issued again."""
+    before = current(event_id, person, kind)
+    if before and (before['data'] or {}).get('phrase') == note[:160]:
+        return person
+    return person[:280] + '|award:' + hashlib.sha256(title.strip().casefold().encode()).hexdigest()[:16]
+
+
+def award(db, event_id: str, person: str, kind: str, note: str = '', actor: str = '',
+          title: str = '') -> Optional[dict]:
     """Award a merit or special-mention certificate to a registered person:
     issued once, emailed and audit-logged like any other. None if they have it.
+    An award with a `title` is issued once for that title, beside any other.
     The event's participation certificate can be given the same way, to
     someone the attendance rule left out, a winner say (UPG-341)."""
     from services_certificate_runs import ready_to_issue
@@ -266,8 +319,10 @@ def award(db, event_id: str, person: str, kind: str, note: str = '', actor: str 
     who = next((p for p in registered_people(db, event_id) if p['person_key'] == person), None)
     if who is None:
         raise CertificateError("Choose someone registered for this event.")
-    cert = issue_one(event_id, event, dict(who, cert_type=kind, note=' '.join(str(note or '').split()), **extras),
-                     actor)
+    note = ' '.join(str(note or '').split())
+    if title:
+        who = dict(who, person_key=_award_key(event_id, person, kind, note, title))
+    cert = issue_one(event_id, event, dict(who, cert_type=kind, note=note, **extras), actor)
     if cert:
         from utils import log_action
         log_action(db, "CERT_AWARDED", f"{actor}: {TYPES[kind]['title']} {cert['number']} to {who['name']} "
@@ -275,15 +330,20 @@ def award(db, event_id: str, person: str, kind: str, note: str = '', actor: str 
     return cert
 
 
-def award_entries(db, event_id: str, notes: Dict[str, str], kind: str, actor: str = '') -> tuple:
-    """The same award for everyone on each entry in `notes` ({registration id: the
-    certificate's line}). (issued, already had one); CertificateError when the
-    event can't issue yet."""
+def award_medals(db, event_id: str, notes: Dict[str, str], actor: str = '') -> tuple:
+    """A merit certificate for everyone on each entry in `notes` ({registration id:
+    the medals it won, as `services_athletics.medal_wording` writes them}). (issued,
+    already had one); CertificateError when the event can't issue yet. Someone with
+    another merit award already gets this one beside it (UPG-758)."""
+    from services_athletics import MEDAL_LINE
     issued = had = 0
     for person in registered_people(db, event_id):
         if person['reg_id'] not in notes:
             continue
-        if award(db, event_id, person['person_key'], kind, notes[person['reg_id']], actor):
+        own = current(event_id, person['person_key'], 'merit')
+        beside = own and not MEDAL_LINE.match((own['data'] or {}).get('phrase') or '')
+        if award(db, event_id, person['person_key'], 'merit', notes[person['reg_id']], actor,
+                 title='medals' if beside else ''):
             issued += 1
         else:
             had += 1
@@ -387,6 +447,37 @@ def claim(event_id: str, recipient: dict, data: dict, actor: str = '') -> Option
                 continue
             return None
     raise CertificateError("Couldn't make a unique certificate number.")
+
+
+def next_version(old: dict, was: str, actor: str = '', name: Optional[str] = None, position: Optional[int] = None,
+                 data: Optional[dict] = None) -> Optional[dict]:
+    """Replace the current version `old` of a certificate, whose status is still
+    `was`, by the next one with the same number; None when it changed meanwhile."""
+    import uuid
+    from sqlalchemy import update as sql_update
+    from models_pg import Certificate
+    with _session() as s, s.begin():
+        done = s.execute(sql_update(Certificate)
+                         .where(Certificate.id == uuid.UUID(old['id']), Certificate.is_current.is_(True),
+                                Certificate.status == was)
+                         .values(is_current=False, status='superseded')).rowcount
+        if done != 1:
+            return None
+        row = Certificate(number=old['number'], version=old['version'] + 1, is_current=True, status='valid',
+                          event_id=old['event_id'], person_key=old['person_key'], recipient_email=old['email'],
+                          recipient_name=(name or old['name'])[:300], reg_id=old['reg_id'], cert_type=old['cert_type'],
+                          position=position or old['position'],
+                          data_json=json.dumps(old['data'] if data is None else data, default=str),
+                          issued_by=actor or None)
+        s.add(row)
+        s.flush()
+        return _row_dict(row)
+
+
+def taken_back_by_a_correction(cert: dict) -> bool:
+    """Revoked because the event's result changed, not by an organiser's decision
+    about this person: owed again, it is issued again (UPG-360)."""
+    return cert['status'] == 'revoked' and cert.get('revoked_reason') in RESULT_CORRECTED
 
 
 def current(event_id: str, person: str, cert_type: str) -> Optional[dict]:
@@ -663,13 +754,21 @@ def require_signatories(event: dict, kind: Optional[str] = None) -> None:
 def issue_one(event_id: str, event: dict, recipient: dict, actor: str = '') -> Optional[dict]:
     """Issue this person's certificate of this type, once: None when they have it
     already. Only the run that created the record renders its PDF; a record a
-    failed run left without one is taken over after STALE_AFTER."""
-    cert = claim(event_id, recipient, wording(event, recipient), actor)
+    failed run left without one is taken over after STALE_AFTER. A place that is
+    theirs again after a corrected result gets the next version (UPG-360)."""
+    data = wording(event, recipient)
+    cert = claim(event_id, recipient, data, actor)
     if cert is None:
         existing = current(event_id, recipient['person_key'], recipient['cert_type'])
-        if not existing or existing.get('pdf_key') or not _take_over(existing['id']):
+        if existing and taken_back_by_a_correction(existing):
+            cert = next_version(existing, 'revoked', actor, name=str(recipient.get('name') or existing['name']),
+                                position=recipient.get('position'), data=data)
+            if cert is None:
+                return None
+        elif not existing or existing.get('pdf_key') or not _take_over(existing['id']):
             return None
-        cert = existing
+        else:
+            cert = existing
     try:
         cert = store_pdf(cert, render(event, cert))
     except Exception:
@@ -707,7 +806,8 @@ def _audit_issue(cert: dict, actor: str) -> None:
     try:
         from models import db
         from utils import log_action
-        log_action(db, "CERT_ISSUED", f"{actor or 'system'}: {cert['number']} ({cert['cert_type']}) to "
+        version = f" version {cert['version']}" if cert['version'] > 1 else ''
+        log_action(db, "CERT_ISSUED", f"{actor or 'system'}: {cert['number']}{version} ({cert['cert_type']}) to "
                                       f"{cert['name']} for event {cert['event_id']}")
     except Exception:
         logger.exception("Audit row for certificate %s not written", cert.get('number'))

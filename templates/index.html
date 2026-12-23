@@ -268,7 +268,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 {#- UPG-605: an act on stage right now (services_cultural.now_next) counts as live too. -#}
 {%- set on_stage = [] -%}
 {%- for ev in events -%}
-  {%- set st = ev.get('stage') -%}
+  {%- set st = stage_of(ev) -%}
   {%- if st is mapping and not tool_off(ev, 'running_order') -%}
     {%- for a in st.get('acts') or [] if a is mapping and a.get('status') == 'on_stage' -%}
       {%- if loop.first -%}

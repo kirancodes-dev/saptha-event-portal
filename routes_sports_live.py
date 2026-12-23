@@ -37,20 +37,32 @@ def _live_url(event_id, match_id):
     return f'/tournament/{event_id}/match/{match_id}/live'
 
 
-def _apply(event_id, match_id, change, back=None):
+def _score_url(event_id, match_id):
+    """Cricket's page opens at the score, so a phone needs no scrolling between balls (UPG-677)."""
+    return _live_url(event_id, match_id) + '#score'
+
+
+def _apply(event_id, match_id, change, back=None, typed=False):
     """Run `change(tournament)` on the tournament as saved now, under its lock (UPG-354:
-    two taps at once both count), and go back to the scorer; a refused tap is explained."""
+    two taps at once both count), and go back to the scorer; a refused tap is explained.
+    `typed`: a refused result form keeps what was typed (UPG-728)."""
     import services_sports
     _staff_event(event_id)
+    notes = []
     try:
-        t = services_sports.change(db, event_id, lambda cur, _event: change(cur))
+        t = services_sports.change(db, event_id, lambda cur, _event: change(cur), notes)
     except services_sports.TournamentError as exc:
         flash(str(exc), "warning")
+        if typed:
+            from routes_sports import keep_typed
+            keep_typed(event_id, match_id, exc)
         return redirect(back or _live_url(event_id, match_id))
+    for note in notes:                         # the knockout was drawn again (UPG-688)
+        flash(note, "info")
     m = services_sports._find(t['matches'], match_id)
     if m.get('status') == 'played':
         names = services_sports.names(t)
-        text = (m.get('cricket') or {}).get('summary') or (
+        text = 'no result, the points are shared' if m.get('no_result') else (m.get('cricket') or {}).get('summary') or (
             f"{names.get(m['winner'], m['winner'])} win {m['home_score']}-{m['away_score']}"
             if m.get('winner') else f"Drawn {m['home_score']}-{m['away_score']}")
         log_action(db, "MATCH_RESULT", f"{session.get('user_id')} finished {match_id} of {event_id} live: {text}")
@@ -62,6 +74,7 @@ def _apply(event_id, match_id, change, back=None):
 @login_required
 def live(event_id, match_id):
     import services_sport_cricket
+    import services_sport_live
     import services_sport_rules
     import services_sports
     event = _staff_event(event_id)
@@ -84,7 +97,7 @@ def live(event_id, match_id):
                                show_overs=services_sport_cricket.show_overs, other=services_sport_cricket.other)
     return render_template('spoc/tournament_live.html', event=event, t=t, m=m, rules=rules, names=names,
                            steps=services_sport_rules.increments(rules), knockout=knockout,
-                           taps=len(m.get('log') or []))
+                           taps=services_sport_live.taps(m))
 
 
 # ── Goals and points sports ─────────────────────────────────────────────────
@@ -117,7 +130,8 @@ def live_finish(event_id, match_id):
 @login_required
 def cricket_start(event_id, match_id):
     import services_sport_cricket
-    return _apply(event_id, match_id, lambda t: services_sport_cricket.start(t, match_id, request.form.get('first', '')))
+    return _apply(event_id, match_id, lambda t: services_sport_cricket.start(t, match_id, request.form.get('first', '')),
+                  back=_score_url(event_id, match_id))
 
 
 @sports_live_bp.route('/<event_id>/match/<match_id>/cricket/ball', methods=['POST'])
@@ -126,21 +140,23 @@ def cricket_ball(event_id, match_id):
     import services_sport_cricket
     return _apply(event_id, match_id, lambda t: services_sport_cricket.ball(
         t, match_id, request.form.get('runs', '0'), request.form.get('extra', ''),
-        request.form.get('wicket') == 'yes'))
+        request.form.get('wicket') == 'yes'), back=_score_url(event_id, match_id))
 
 
 @sports_live_bp.route('/<event_id>/match/<match_id>/cricket/undo', methods=['POST'])
 @login_required
 def cricket_undo(event_id, match_id):
     import services_sport_cricket
-    return _apply(event_id, match_id, lambda t: services_sport_cricket.undo(t, match_id))
+    return _apply(event_id, match_id, lambda t: services_sport_cricket.undo(t, match_id),
+                  back=_score_url(event_id, match_id))
 
 
 @sports_live_bp.route('/<event_id>/match/<match_id>/cricket/end-innings', methods=['POST'])
 @login_required
 def cricket_end_innings(event_id, match_id):
     import services_sport_cricket
-    return _apply(event_id, match_id, lambda t: services_sport_cricket.end_innings(t, match_id))
+    return _apply(event_id, match_id, lambda t: services_sport_cricket.end_innings(t, match_id),
+                  back=_score_url(event_id, match_id))
 
 
 @sports_live_bp.route('/<event_id>/match/<match_id>/cricket/finish', methods=['POST'])
@@ -148,7 +164,16 @@ def cricket_end_innings(event_id, match_id):
 def cricket_finish(event_id, match_id):
     import services_sport_cricket
     return _apply(event_id, match_id, lambda t: services_sport_cricket.finish_tie(
-        t, match_id, request.form.get('winner', '')))
+        t, match_id, request.form.get('winner', '')), back=_score_url(event_id, match_id))
+
+
+@sports_live_bp.route('/<event_id>/match/<match_id>/cricket/no-result', methods=['POST'])
+@login_required
+def cricket_no_result(event_id, match_id):
+    """Rain ended a league or group match for good: the points are shared (UPG-745)."""
+    import services_sport_cricket
+    return _apply(event_id, match_id, lambda t: services_sport_cricket.no_result(t, match_id),
+                  back=f'/tournament/{event_id}#{match_id}')
 
 
 @sports_live_bp.route('/<event_id>/match/<match_id>/cricket/result', methods=['POST'])
@@ -164,6 +189,10 @@ def cricket_result(event_id, match_id):
             raise services_sports.TournamentError("This tournament isn't cricket.")
         inns = {side: ck.innings(rules, request.form.get(f'{side}_runs'), request.form.get(f'{side}_wickets'),
                                  request.form.get(f'{side}_overs')) for side in ('home', 'away')}
-        return ck.record(t, match_id, request.form.get('first', ''), inns['home'], inns['away'],
-                         winner=request.form.get('winner', ''), reduced=request.form.get('reduced') == 'yes')
-    return _apply(event_id, match_id, change, back=f'/tournament/{event_id}#{match_id}')
+        first = request.form.get('first', '')
+        # Correcting a match whose first innings the scorer ended early: it stays ended (UPG-676)
+        was = services_sports._find(t.get('matches') or [], match_id).get('cricket') or {}
+        ended = ck.ended_early(was) and was.get('first') == first
+        return ck.record(t, match_id, first, inns['home'], inns['away'], winner=request.form.get('winner', ''),
+                         reduced=request.form.get('reduced') == 'yes', ended=ended)
+    return _apply(event_id, match_id, change, back=f'/tournament/{event_id}#{match_id}', typed=True)

@@ -200,6 +200,9 @@ DESKTOP_ONLY = '.auth-info-panel'
 # SPOC console shows Home with its event list; tapping an event opens that
 # event's panel (UPG-560; it used to be a phone-only list/overview switch).
 PHONE_TAP = {'/spoc/dashboard': '.home-row-main'}
+# The rest of a long list waits behind its "Show all" button on a phone (UPG-755):
+# each one is tapped, and what it opens has to be there and fit
+FOLDED = '.fold:not(.fold--open) > .fold-btn'
 
 
 def _measure(browser, html, path, width):
@@ -220,8 +223,13 @@ def _measure(browser, html, path, width):
         page.wait_for_timeout(300)
         measure = MEASURE.replace('DESKTOP_ONLY', repr(DESKTOP_ONLY))
         seen = page.evaluate(measure)
-        if width < 600 and path in PHONE_TAP:       # a phone sees both views, one after the other
-            page.click(PHONE_TAP[path])
+        folded = page.locator(FOLDED).count() if width < 600 else 0
+        if width < 600 and (folded or path in PHONE_TAP):       # a phone sees both views, one after the other
+            for _ in range(folded):
+                page.locator(FOLDED).first.click()
+            assert page.locator(FOLDED).count() == 0
+            if path in PHONE_TAP:
+                page.click(PHONE_TAP[path])
             page.wait_for_timeout(200)
             other = page.evaluate(measure)
             seen = dict(other, headings=seen['headings'] + other['headings'], fields=seen['fields'] + other['fields'],

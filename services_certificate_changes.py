@@ -9,7 +9,11 @@ stops being current (status "superseded"), the new one is drawn, stored with
 its SHA-256 and emailed. A rejected request changes nothing.
 
 Revocation: a reason is required; the certificate stays current with status
-"revoked", and the verification page shows it revoked with the date.
+"revoked", and the verification page shows it revoked with the date. Whoever
+may revoke it can restore it (UPG-360).
+
+A result corrected after the certificates are out: `out_of_date` names the ones
+that no longer match and `match_results` puts them right (UPG-750).
 
 `check_file` tells a verifier whether a PDF they hold is the current version
 of its number, a replaced one, or not one of ours. Every issue (UPG-124),
@@ -17,7 +21,6 @@ correction and revocation is audit-logged.
 """
 import datetime
 import hashlib
-import json
 import logging
 import uuid
 from typing import Optional
@@ -111,24 +114,12 @@ def new_version(number: str, actor: str, name: str) -> dict:
     """Replace the current version of `number` by a new one with this name:
     the same number, the next version, drawn, stored and emailed."""
     import services_certificates as certs
-    from sqlalchemy import update as sql_update
-    from models_pg import Certificate
     old = certs.by_number(number)
     if not old or old['status'] != 'valid':
         raise ChangeError("Only a valid, current certificate can be corrected.")
-    with certs._session() as s, s.begin():
-        done = s.execute(sql_update(Certificate)
-                         .where(Certificate.id == uuid.UUID(old['id']), Certificate.is_current.is_(True))
-                         .values(is_current=False, status='superseded')).rowcount
-        if done != 1:
-            raise ChangeError("The certificate changed meanwhile; try again.")
-        row = Certificate(number=old['number'], version=old['version'] + 1, is_current=True, status='valid',
-                          event_id=old['event_id'], person_key=old['person_key'], recipient_email=old['email'],
-                          recipient_name=name[:300], reg_id=old['reg_id'], cert_type=old['cert_type'],
-                          position=old['position'], data_json=json.dumps(old['data'], default=str), issued_by=actor or None)
-        s.add(row)
-        s.flush()
-        cert = certs._row_dict(row)
+    cert = certs.next_version(old, 'valid', actor, name=name)
+    if cert is None:
+        raise ChangeError("The certificate changed meanwhile; try again.")
     event_doc = _event(cert['event_id'])
     cert = certs.store_pdf(cert, certs.render(event_doc, cert))
     certs.deliver(cert)
@@ -157,6 +148,112 @@ def revoke(db, number: str, actor: str, reason: str) -> dict:
     _audit(db, "CERT_REVOKED", f"{actor}: {cert['number']} ({cert['name']}, {cert['cert_type']}, "
                                f"event {cert['event_id']}): {reason}")
     return certs.by_number(number)
+
+
+def restore(db, number: str, actor: str) -> dict:
+    """Make a revoked certificate valid again: the same version, the same file
+    (UPG-360). A place the published results no longer give stays revoked."""
+    import services_certificates as certs
+    cert = certs.by_number(number)
+    if not cert:
+        raise ChangeError("No such certificate.")
+    if cert['status'] != 'revoked':
+        raise ChangeError("That certificate isn't revoked.")
+    if cert['cert_type'] in certs.POSITION_TYPES and not any(
+            (r['person_key'], r['cert_type'], r.get('position')) == (cert['person_key'], cert['cert_type'], cert['position'])
+            for r in certs.recipients(db, cert['event_id'])):
+        raise ChangeError(f"The results don't give {cert['name']} this place now, so the certificate stays revoked.")
+    reason = cert.get('revoked_reason') or ''
+    certs.update(cert['id'], status='valid', revoked_at=None, revoked_by=None, revoked_reason=None)
+    _audit(db, "CERT_RESTORED", f"{actor}: {cert['number']} ({cert['name']}, {cert['cert_type']}, "
+                                f"event {cert['event_id']}), revoked before because: {reason}")
+    return certs.by_number(number)
+
+
+# ── Certificates a corrected result left behind (UPG-750) ───────────────────
+
+def _line(cert: dict) -> str:
+    return (cert.get('data') or {}).get('phrase') or ''
+
+
+def out_of_date(db, event_id: str, event: dict, owed: Optional[list] = None) -> list:
+    """The valid winner's, place and medal certificates the event's results no
+    longer give: [{'number', 'name', 'cert_type', 'was', 'now'}], `now` '' for a
+    person with no place left. [] while the results or places aren't known, and for
+    a tournament, whose corrected results replace them when published (UPG-359).
+    `owed`: the event's recipients, when the caller has them already."""
+    import services_athletics as ath
+    import services_certificates as certs
+    import services_sports
+    if services_sports.has_tournament(event):
+        return []
+    valid = [c for c in certs.for_event(event_id) if c['status'] == 'valid']
+    places = [c for c in valid if c['cert_type'] in certs.POSITION_TYPES]
+    medals = [c for c in valid if c['cert_type'] == 'merit' and ath.MEDAL_LINE.match(_line(c))]
+    out = []
+
+    def add(cert, was, now):
+        out.append({'number': cert['number'], 'name': cert['name'], 'cert_type': cert['cert_type'], 'was': was, 'now': now})
+
+    if places:
+        owed = certs.recipients(db, event_id, event) if owed is None else owed
+        now = {r['person_key']: r for r in owed if r['cert_type'] in certs.POSITION_TYPES}
+        for c in places if now else []:
+            r = now.get(c['person_key'])
+            if not r or (r['cert_type'], r['position']) != (c['cert_type'], c['position']):
+                add(c, _place(c['position'], c['cert_type']), _place(r['position'], r['cert_type']) if r else '')
+    meet = event.get('athletics') or {}
+    if medals and meet.get('disciplines') and not ath.unfinished(meet):
+        lines = ath.medal_wording(meet)
+        for c in medals:
+            line = lines.get(c['reg_id'], '')
+            if line[:160] != _line(c):
+                add(c, _medals(_line(c)), _medals(line))
+    return out
+
+
+def _place(position, cert_type: str) -> str:
+    from services_leaderboard import PLACE_TEXT
+    return PLACE_TEXT.get(position or {'winner': 1, 'runner_up': 2}.get(cert_type), 'A place')
+
+
+def _medals(line: str) -> str:
+    """'for winning gold in Long jump at' → 'gold in Long jump'."""
+    return line.removeprefix('for winning ').removesuffix(' at')
+
+
+def match_results(db, event_id: str, actor: str) -> tuple:
+    """Take back the certificates in `out_of_date` and issue the ones the results
+    give now: (taken back, being issued). Nothing is taken back while the event
+    can't issue. Nobody else's certificate changes."""
+    import services_athletics as ath
+    import services_certificate_runs as runs
+    import services_certificates as certs
+    event = _event(event_id)
+    wrong = out_of_date(db, event_id, event)
+    if not wrong:
+        raise ChangeError("Every certificate matches the results already.")
+    kinds = {c['cert_type'] for c in wrong}
+    medals, places = 'merit' in kinds, kinds - {'merit'}
+    problem = (places and runs.ready_to_issue(event, certs.POSITION_TYPES)) or (medals and runs.ready_to_issue(event, ['merit']))
+    if problem:
+        raise ChangeError(problem)
+    taken = issued = 0
+    for c in wrong:
+        try:
+            revoke(db, c['number'], actor, certs.RESULT_CORRECTED[0])
+            taken += 1
+        except ChangeError:                       # pressed twice, or revoked by someone else meanwhile
+            continue
+    if places:
+        held = {(c['person_key'], c['cert_type']) for c in certs.for_event(event_id)
+                if not certs.taken_back_by_a_correction(c)}
+        runs.start(db, event_id, actor, kinds=certs.POSITION_TYPES, reason='results corrected')
+        issued += sum(1 for r in certs.recipients(db, event_id, event) if r['cert_type'] in certs.POSITION_TYPES
+                      and (r['person_key'], r['cert_type']) not in held)
+    if medals:
+        issued += certs.award_medals(db, event_id, ath.medal_wording(event.get('athletics') or {}), actor)[0]
+    return taken, issued
 
 
 # ── Checking a file ─────────────────────────────────────────────────────────

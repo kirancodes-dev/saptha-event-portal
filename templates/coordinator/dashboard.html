@@ -114,6 +114,7 @@
                         <h3 class="ev-title m-0">{{ event.title }}</h3>
                     </div>
                     
+                    {% if event.people %}{#- a fest has no form or list of its own (UPG-709) -#}
                     <!-- Form type badge -->
                     <div class="mb-3">
                         {% if event.get('form_type') == 'custom' %}
@@ -130,6 +131,7 @@
                             </span>
                         {% endif %}
                     </div>
+                    {% endif %}
 
                     <div class="ev-meta mb-3">
                         <p class="text-muted small mb-1">
@@ -142,6 +144,7 @@
                         </p>
                     </div>
 
+                    {% if event.people %}
                     <div class="ev-counts mb-3">
                         <div class="text-center w-50">
                             <small class="ev-counts__label">Participants</small>
@@ -152,18 +155,54 @@
                             <span class="fw-bold fs-5">{{ event.staff|length }}</span>
                         </div>
                     </div>
+                    {% endif %}
 
                     <div class="mt-auto d-grid gap-2">
+                        {% if not event.people %}
+                        <a href="/event/{{ event.id }}" class="btn btn-primary" data-programme-link>
+                            <i class="fas fa-list-ul me-1" aria-hidden="true"></i> Events in this fest
+                        </a>
+                        {% endif %}
                         {#- A sports event: the matches, results and live scoring, on every status (UPG-387) -#}
-                        {% if event.get('tournament') or event.get('category') == 'Sports' %}
-                        <a href="/tournament/{{ event.id }}" class="btn btn-success" data-tournament-link>
-                            <i class="fas fa-stopwatch me-1" aria-hidden="true"></i> Matches &amp; live scoring
+                        {% if event.match_page %}
+                        <a href="{{ event.match_page.href }}" class="btn btn-success" data-tournament-link>
+                            <i class="fas fa-stopwatch me-1" aria-hidden="true"></i> {% if event.match_page.href.startswith('/tournament/') %}Matches &amp; live scoring{% else %}{{ event.match_page.label }}{% endif %}
                         </a>
                         {% endif %}
                         {% if event_live(event) %}{#- published to event day, not only the old `active` (UPG-626) -#}
 
+                            {% if event.people %}
+                            <!-- What is opened most, always on the card (UPG-719) -->
+                            <div class="btn-group w-100">
+                                <a href="/coordinator/registrations/{{ event.id }}"
+                                   class="btn btn-primary w-50">
+                                    <i class="fas fa-users me-1" aria-hidden="true"></i> View students
+                                </a>
+                                <a data-pick-columns href="/coordinator/export_excel/{{ event.id }}"
+                                   class="btn btn-outline-secondary w-50">
+                                    <i class="fas fa-file-excel me-1" aria-hidden="true"></i> Excel
+                                </a>
+                            </div>
+                            {% endif %}
+                            <a href="/coordinator/runsheet/{{ event.id }}" class="btn btn-outline-secondary w-100" data-runsheet-link>
+                                <i class="fas fa-clipboard-list me-1" aria-hidden="true"></i> Run sheet
+                            </a>
+                            {% if event.people %}
+                            <button type="button" class="btn btn-outline-secondary"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#broadcastModal{{ event.id }}">
+                                <i class="fas fa-bullhorn me-1" aria-hidden="true"></i> Broadcast message
+                            </button>
+                            {% endif %}
+
+                            {#- The rest: behind one button on a phone, all shown on a wider screen (UPG-719) #}
+                            <button type="button" class="btn btn-outline-secondary d-md-none collapsed" data-bs-toggle="collapse"
+                                    data-bs-target="#more-{{ event.id }}" aria-expanded="false" aria-controls="more-{{ event.id }}" data-more-tools>
+                                <i class="fas fa-ellipsis me-1" aria-hidden="true"></i> More for this event
+                            </button>
+                            <div class="collapse d-md-block" id="more-{{ event.id }}"><div class="d-grid gap-2">
                             {# Only for those who can edit the event; the builder refuses others (UPG-68) #}
-                            {% if event.can_edit_form %}
+                            {% if event.can_edit_form and event.people %}
                             <!-- ★ FORM BUILDER BUTTON ★ -->
                             <a href="/forms/builder/{{ event.id }}"
                                class="btn btn-primary">
@@ -188,48 +227,44 @@
                             </a>
                             {% endif %}
 
+                            {% if event.can_edit_form or event.people %}
                             <div class="btn-group w-100">
+                                {% if event.can_edit_form %}{#- saving is refused to the others (UPG-693) -#}
                                 <button type="button" class="btn btn-outline-secondary w-50"
                                         data-bs-toggle="modal"
                                         data-bs-target="#editModal{{ event.id }}">
                                     <i class="fas fa-edit" aria-hidden="true"></i> Edit
                                 </button>
+                                {% endif %}
+                                {% if event.people %}
                                 <a data-pick-columns href="/coordinator/export_registrations/{{ event.id }}"
                                    class="btn btn-outline-secondary w-50">
                                     <i class="fas fa-file-export" aria-hidden="true"></i> Export
                                 </a>
+                                {% endif %}
                             </div>
+                            {% endif %}
 
-                            <a href="/coordinator/runsheet/{{ event.id }}" class="btn btn-outline-secondary w-100 mt-1" data-runsheet-link>
-                                <i class="fas fa-clipboard-list me-1" aria-hidden="true"></i> Run sheet
-                            </a>
-
-                            <!-- View students + Export Excel — NEW -->
-                            <div class="btn-group w-100 mt-1 mb-1">
-                                <a href="/coordinator/registrations/{{ event.id }}"
-                                   class="btn btn-primary w-50">
-                                    <i class="fas fa-users me-1" aria-hidden="true"></i> View students
-                                </a>
-                                <a data-pick-columns href="/coordinator/export_excel/{{ event.id }}"
-                                   class="btn btn-outline-secondary w-50">
-                                    <i class="fas fa-file-excel me-1" aria-hidden="true"></i> Excel
-                                </a>
-                            </div>
+                            {% if event.people %}
                             <a href="/ticket/badges/{{ event.id }}.pdf" target="_blank" rel="noopener"
                                class="btn btn-outline-secondary w-100 mb-2">
                                 <i class="fas fa-id-badge me-1" aria-hidden="true"></i> Print name badges
                             </a>
+                            {% endif %}
                             <a href="/interact/{{ event.id }}/host"
                                class="btn btn-outline-secondary w-100 mb-2">
                                 <i class="fas fa-square-poll-vertical me-1" aria-hidden="true"></i> Live polls &amp; Q&amp;A
                             </a>
 
+                            {% if event.can_edit_form %}{#- the three that are refused to the others (UPG-714) -#}
                             <button type="button" class="btn btn-outline-primary"
                                     data-bs-toggle="modal"
                                     data-bs-target="#staffModal{{ event.id }}">
-                                <i class="fas fa-user-shield me-1" aria-hidden="true"></i> Appoint staff / judges
+                                <i class="fas fa-user-shield me-1" aria-hidden="true"></i> {{ 'Appoint staff / judges' if 'judging' in event.offers else 'Appoint staff' }}
                             </button>
+                            {% endif %}
 
+                            {% if 'judging' in event.offers %}{#- judges' tools, only where judges mark (UPG-709) -#}
                             <!-- AI judge matching button -->
                             <a href="/ai/match_page/{{ event.id }}"
                                class="btn btn-outline-primary">
@@ -238,14 +273,18 @@
                                 <span class="se-badge se-badge--success ms-1">Applied</span>
                                 {% endif %}
                             </a>
+                            {% endif %}
 
+                            {% if event.people %}
                             <div class="btn-group w-100">
+                                {% if 'judging' in event.offers %}
                                 <button type="button" class="btn btn-outline-secondary w-50"
                                         data-bs-toggle="modal"
                                         data-bs-target="#allocateModal{{ event.id }}">
                                     <i class="fas fa-network-wired" aria-hidden="true"></i> Allocate
                                 </button>
-                                <form method="POST" action="/coordinator/trigger_reminders/{{ event.id }}" class="w-50 m-0"
+                                {% endif %}
+                                <form method="POST" action="/coordinator/trigger_reminders/{{ event.id }}" class="{{ 'w-50' if 'judging' in event.offers else 'w-100' }} m-0"
                                       data-h-submit="coordinator/dashboard:6">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <button type="submit" class="btn btn-outline-secondary w-100">
@@ -253,26 +292,26 @@
                                     </button>
                                 </form>
                             </div>
+                            {% endif %}
+                            </div></div>
 
+                            {% if event.can_publish and 'rounds' in event.offers %}
                             <button type="button" class="btn btn-outline-danger mb-1"
                                     data-bs-toggle="modal"
                                     data-bs-target="#eliminateModal{{ event.id }}">
                                 <i class="fas fa-filter me-1" aria-hidden="true"></i> Next round / eliminate
                             </button>
+                            {% endif %}
 
-                            <button type="button" class="btn btn-outline-secondary mt-1"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#broadcastModal{{ event.id }}">
-                                <i class="fas fa-bullhorn me-1" aria-hidden="true"></i> Broadcast message
-                            </button>
-
+                            {% if event.can_publish and event.competes %}
                             <button type="button" class="btn btn-gold mt-2"
                                     data-bs-toggle="modal"
                                     data-bs-target="#publishModal{{ event.id }}">
                                 <i class="fas fa-trophy me-1" aria-hidden="true"></i> End event &amp; publish
                             </button>
+                            {% endif %}
 
-                        {% else %}
+                        {% elif event.people %}
                             {% if os.key == 'ended' %}
                             <a data-pick-columns href="/coordinator/export_registrations/{{ event.id }}"
                                class="btn btn-primary w-100 mb-2">
@@ -305,6 +344,7 @@
 
         <!-- ── MODALS FOR THIS EVENT ──────────────────────── -->
 
+        {% if event.can_publish and 'rounds' in event.offers %}
         <!-- Eliminate modal -->
         <div class="modal fade" id="eliminateModal{{ event.id }}" tabindex="-1">
             <div class="modal-dialog modal-dialog-centered">
@@ -322,7 +362,7 @@
                                     Current Active Round: {{ event.active_round | default(1) }} of {{ [event.total_rounds | default(1) | int, event.active_round | default(1) | int] | max }}
                                 </h6>
                                 <small class="text-muted">
-                                    Teams whose average judge score is at or above the cut-off advance to Round
+                                    Teams whose score is at or above the cut-off advance to Round
                                     {{ (event.active_round | default(1)) + 1 }}.
                                     Others are eliminated. Every round's scores are kept.
                                 </small>
@@ -344,7 +384,9 @@
                 </div>
             </div>
         </div>
+        {% endif %}
 
+        {% if 'judging' in event.offers %}
         <!-- Allocate modal -->
         <div class="modal fade" id="allocateModal{{ event.id }}" tabindex="-1">
             <div class="modal-dialog modal-lg modal-dialog-centered">
@@ -389,6 +431,8 @@
             </div>
         </div>
 
+        {% endif %}
+        {% if event.can_edit_form %}
         <!-- Edit modal -->
         <div class="modal fade" id="editModal{{ event.id }}" tabindex="-1">
             <div class="modal-dialog modal-xl modal-dialog-centered">
@@ -458,13 +502,15 @@
                                     {% endif %}
                                 </div>
                             </div>
+                            {% if 'judging' in event.offers %}
                             <div class="mb-3 p-3 bg-light border border-success rounded">
                                 <label class="form-label text-success">
                                     <i class="fas fa-balance-scale me-2"></i>Judging Criteria (Comma Separated)
                                 </label>
                                 <input aria-label="Judging Criteria (Comma Separated)" type="text" name="criteria" class="form-control border-success"
-                                       value="{{ event.judging_criteria | criteria_names }}" required>
+                                       value="{{ event.judging_criteria | criteria_names }}" {% if event.judging_criteria %}required{% endif %}>
                             </div>
+                            {% endif %}
                             <div class="mb-3">
                                 <label class="form-label text-primary">Overview</label>
                                 <textarea aria-label="Overview" name="overview" class="form-control" rows="3" required>{{ event.overview }}</textarea>
@@ -473,10 +519,16 @@
                                 <label class="form-label text-danger">Rules</label>
                                 <textarea aria-label="Rules" name="rules" class="form-control" rows="3">{{ event.rules }}</textarea>
                             </div>
-                            <div class="mb-3">
-                                <label class="form-label text-warning">Prizes</label>
-                                <textarea aria-label="Prizes" name="prizes" class="form-control" rows="2">{{ event.prizes }}</textarea>
+                            {% set prizes = event.prizes | prize_places %}
+                            <div class="row g-3 mb-3">
+                                {% for place in ('1st', '2nd', '3rd') %}
+                                <div class="col-md-4">
+                                    <label class="form-label text-warning" for="prize{{ loop.index }}-{{ event.id }}">{{ place }} prize</label>
+                                    <textarea id="prize{{ loop.index }}-{{ event.id }}" name="prize_{{ loop.index }}" class="form-control" rows="2">{{ prizes.get(place, '') }}</textarea>
+                                </div>
+                                {% endfor %}
                             </div>
+                            <input type="hidden" name="is_team_sent" value="1">
                             <div class="form-check form-switch mt-3">
                                 <input aria-label="Is team" class="form-check-input" type="checkbox" name="is_team"
                                        {% if event.is_team_event %}checked{% endif %}>
@@ -490,7 +542,9 @@
                 </div>
             </div>
         </div>
+        {% endif %}
 
+        {% if event.can_edit_form %}
         <!-- Staff modal -->
         <div class="modal fade" id="staffModal{{ event.id }}" tabindex="-1">
             <div class="modal-dialog modal-dialog-centered">
@@ -506,7 +560,7 @@
                                 <label class="form-label">Role</label>
                                 <select aria-label="Role" name="role" class="form-select">
                                     <option value="EventCoordinator">Event Coordinator (Scanner)</option>
-                                    <option value="Judge">Event Judge</option>
+                                    {% if 'judging' in event.offers %}<option value="Judge">Event Judge</option>{% endif %}
                                 </select>
                             </div>
                             <div class="mb-3">
@@ -525,7 +579,9 @@
                 </div>
             </div>
         </div>
+        {% endif %}
 
+        {% if event.people %}
         <!-- Broadcast modal -->
         <div class="modal fade" id="broadcastModal{{ event.id }}" tabindex="-1">
             <div class="modal-dialog modal-dialog-centered">
@@ -557,6 +613,9 @@
             </div>
         </div>
 
+        {% endif %}
+
+        {% if event.can_publish and event.competes %}
         <!-- Publish modal -->
         <div class="modal fade" id="publishModal{{ event.id }}" tabindex="-1">
             <div class="modal-dialog modal-dialog-centered">
@@ -566,6 +625,7 @@
                         <h2 class="h4 fw-bold">Conclude event?</h2>
                         <form action="/coordinator/publish_results/{{ event.id }}" method="POST">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            {% if event.unplaced %}{% include 'includes/publish_tick.html' %}{% endif %}
                             <button type="submit" class="btn btn-gold btn-lg w-100">
                                 Publish final results
                             </button>
@@ -584,6 +644,7 @@
                 </div>
             </div>
         </div>
+        {% endif %}
 
         {% else %}
         {% if page.q %}

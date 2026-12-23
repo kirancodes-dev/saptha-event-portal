@@ -73,7 +73,7 @@ body{
   padding:20px 24px 18px;text-align:center;
   border:1px solid var(--border);position:relative;
   transition:transform .3s ease;
-  flex:1;max-width:300px;
+  flex:1;min-width:0;max-width:300px;overflow-wrap:anywhere;
 }
 .podium-card.rank-1{
   border-color:rgba(255,215,0,.3);
@@ -107,7 +107,6 @@ body{
 .rank-1 .podium-score{color:var(--gold);}
 .rank-2 .podium-score{color:var(--silver);}
 .rank-3 .podium-score{color:var(--bronze);}
-.podium-score span{font-size:14px;font-weight:600;opacity:.7;margin-left:2px;}
 .judge-count{font-size:11px;color:var(--sub);margin-top:4px;}
 
 /* ── REST OF LEADERBOARD ─────────────────────────────────────── */
@@ -190,14 +189,13 @@ body{
   .hdr-right{gap:8px;}
   .round-pill,.live-badge{padding:4px 10px;font-size:11px;white-space:nowrap;}
   .podium-row{gap:8px;padding:16px 12px 10px;}
-  .podium-card{min-width:0;padding:12px 6px;border-radius:14px;overflow-wrap:anywhere;}
+  .podium-card{padding:12px 6px;border-radius:14px;}
   .podium-card.rank-1{transform:none;}
   .podium-medal{font-size:28px;}
   .podium-rank{font-size:10px;letter-spacing:.3px;margin-bottom:4px;}
   .podium-team{font-size:13.5px;}
   .podium-lead{margin-bottom:8px;}
   .podium-score{font-size:20px;}
-  .podium-score span{font-size:11px;}
   .board-wrap{overflow:visible;padding:0 12px 16px;}
   .board-row td,.board-table th{padding-left:6px;padding-right:6px;}
   .td-score{width:92px;}
@@ -257,7 +255,7 @@ body{
         <th class="td-rank">Rank</th>
         <th>Team / Participant</th>
         <th style="text-align:right;">Score</th>
-        <th class="td-judges" style="text-align:center;"><i class="fas fa-gavel"></i></th>
+        {% if judged %}<th class="td-judges" style="text-align:center;"><i class="fas fa-gavel"></i></th>{% endif %}
       </tr>
     </thead>
     <tbody id="boardBody"></tbody>
@@ -368,10 +366,12 @@ function render(data) {
       <div class="podium-rank">${escapeHtml((r.tied ? 'Joint ' : '') + (labels[r.rank] || ('Place ' + r.rank)))}</div>
       <div class="podium-team">${escapeHtml(r.team)}</div>
       <div class="podium-lead">${escapeHtml(r.lead)}</div>
-      <div class="podium-score">${escapeHtml(r.score_text)}<span>/100</span></div>
-      <div class="judge-count">${escapeHtml(r.judges)} judge${r.judges !== 1 ? 's' : ''}</div>
+      <div class="podium-score">${escapeHtml(r.score_text)}</div>
+      ${r.penalty_text ? `<div class="judge-count">${escapeHtml(r.penalty_text)}</div>` : ''}
+      {% if judged %}<div class="judge-count">${escapeHtml(r.judges)} judge${r.judges !== 1 ? 's' : ''}</div>{% endif %}
     </div>`).join('');
   document.getElementById('podiumRow').innerHTML = podHtml;
+  fitNames();
 
   // ── Rest of board (rank 4+) ──────────────────────────────────────────
   const rest = scored.slice(3);
@@ -389,13 +389,14 @@ function render(data) {
         </td>
         <td class="td-score">
           <div class="score-val">${escapeHtml(r.score_text)}</div>
+          ${r.penalty_text ? `<div class="judge-count">${escapeHtml(r.penalty_text)}</div>` : ''}
           <div class="score-bar-wrap">
             <div class="score-bar">
               <div class="score-bar-fill" style="width:${escapeHtml(barPct)}%"></div>
             </div>
           </div>
         </td>
-        <td class="td-judges">${escapeHtml(r.judges)}</td>
+        {% if judged %}<td class="td-judges">${escapeHtml(r.judges)}</td>{% endif %}
       </tr>`;
     }).join('');
     document.getElementById('boardBody').innerHTML = rowsHtml;
@@ -413,6 +414,19 @@ function render(data) {
 }
 
 // ── Utilities ─────────────────────────────────────────────────────────
+// A name wraps between its words: one long word gets smaller letters instead
+// of being cut in two (UPG-748); below 9px it is cut after all.
+function fitNames() {
+  document.querySelectorAll('.podium-team, .podium-lead').forEach(el => {
+    el.style.fontSize = '';
+    el.style.overflowWrap = 'normal';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth && size > 9) el.style.fontSize = (size -= 0.5) + 'px';
+    el.style.overflowWrap = '';
+  });
+}
+window.addEventListener('resize', fitNames);
+
 function toggleFS() {
   if (!document.fullscreenElement) document.documentElement.requestFullscreen();
   else document.exitFullscreen();

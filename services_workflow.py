@@ -62,15 +62,38 @@ PARTICIPANT_STATE_TRANSITIONS: Dict[str, List[str]] = {
 # Statuses in which an event can run on its day (scanners, walk-ins, self
 # check-in, reminders): every published state up to `in_progress`, plus the old
 # single `active` status. Not draft, pending approval, cancelled or completed.
-EVENT_DAY_STATUSES = ('published', 'registration_open', 'registration_closed', 'in_progress', 'active')
+_DAY = ('published', 'registration_open', 'registration_closed', 'in_progress', 'active')
+
+# Some kinds have stages of their own between registration and the finish
+# (services_templates). Each counts as the standard state it stands for, so an
+# event moved to one stays on the events page, in the scanner and with its
+# judges (BLK-21).
+OWN_STAGES = {
+    'team_formation': 'registration_open', 'submission_open': 'registration_open',
+    'roster_verification': 'registration_closed', 'bracket_fixtures_live': 'registration_closed',
+    'knockout_rounds': 'in_progress', 'finals': 'in_progress',
+    'judging_round_1': 'in_progress', 'pitch_finals': 'in_progress',
+    'audition_prelims': 'in_progress', 'stage_performance': 'in_progress', 'live_broadcasting': 'in_progress',
+    'judge_deliberation': 'evaluation', 'recording_processing': 'evaluation',
+}
+
+
+def acts_as(status) -> str:
+    """The standard state a status stands for: itself, unless it is a kind's own stage."""
+    key = str(status or '').strip().lower()
+    return OWN_STAGES.get(key, key)
+
+
+EVENT_DAY_STATUSES = _DAY + tuple(stage for stage, state in OWN_STAGES.items() if state in _DAY)
 
 # Statuses in which an event is still taking registrations.
-REGISTRATION_OPEN_STATUSES = ('registration_open', 'active')
+REGISTRATION_OPEN_STATUSES = ('registration_open', 'active') + tuple(
+    s for s, state in OWN_STAGES.items() if state == 'registration_open')
 
 
 # Published and not over: the event's tools are on. `active` is only the oldest
 # of these; an event published through the workflow never has it (UPG-626).
-LIVE_STATUSES = EVENT_DAY_STATUSES + ('evaluation',)
+LIVE_STATUSES = EVENT_DAY_STATUSES + ('evaluation',) + tuple(s for s, state in OWN_STAGES.items() if state == 'evaluation')
 
 
 def _status(event: Optional[Dict[str, Any]]) -> str:
@@ -90,6 +113,12 @@ def finish_move(event: Optional[Dict[str, Any]]) -> str:
     if status in LIVE_STATUSES and status != 'published':
         return 'finish'
     return 'reopen' if status in ('completed', 'certified', 'inactive') else ''
+
+
+def points_due(event: Optional[Dict[str, Any]]) -> bool:
+    """Finished without anyone ending it (by hand, by publishing the results, or
+    by the nightly job): its points and badges are still to be given (UPG-734)."""
+    return _status(event) in ('completed', 'certified') and not (event or {}).get('ended_at')
 
 
 def is_event_day_status(event: Optional[Dict[str, Any]]) -> bool:
@@ -121,6 +150,7 @@ class WorkflowEngine:
         Determine allowed target states for an event using its per-event workflow config,
         falling back to global EVENT_STATE_TRANSITIONS.
         """
+        from services_event_tools import stage_fits
         event_data = event_data or {}
         c_state = (current_state or event_data.get("status") or "draft").strip().lower()
 
@@ -143,6 +173,8 @@ class WorkflowEngine:
             stages = wf_cfg.get("stages")
             if isinstance(stages, list) and stages:
                 stages_lower = [str(s).strip().lower() for s in stages]
+                # A stage of a tool this event doesn't use is passed over (UPG-709)
+                stages_lower = [s for s in stages_lower if s == c_state or stage_fits(event_data, s)]
                 if c_state in stages_lower:
                     idx = stages_lower.index(c_state)
                     allowed = []
@@ -169,7 +201,7 @@ class WorkflowEngine:
                     return allowed
 
         # Fallback to global EVENT_STATE_TRANSITIONS
-        return list(EVENT_STATE_TRANSITIONS.get(c_state, []))
+        return [s for s in EVENT_STATE_TRANSITIONS.get(c_state, []) if stage_fits(event_data, s)]
 
     @classmethod
     def can_transition_event(
@@ -191,6 +223,8 @@ class WorkflowEngine:
             return True, f"Event is already in '{c_state}' state."
 
         allowed = cls.get_allowed_transitions(event_data=event_data, current_state=c_state)
+        if t_state == "registration_closed" and t_state not in allowed and (event_data or {}).get("is_fest"):
+            return False, "Nobody registers for a fest itself. Close registration on each of its events instead."
         if t_state not in allowed:
             return False, (
                 f"Invalid event transition: cannot move from '{c_state}' to '{t_state}'. "

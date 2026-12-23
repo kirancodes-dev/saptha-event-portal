@@ -16,6 +16,7 @@ from extensions import limiter
 import services_gemini
 import services_registration_state as registration_state
 import services_rooms
+import services_sessions
 from services_event_types import LISTED_STATUSES, is_listed
 
 logger     = logging.getLogger(__name__)
@@ -101,10 +102,11 @@ def ask():
             rooms_str  = ", ".join(rooms) if rooms else "None configured yet"
 
             # Format agenda
-            agenda_list = rows('agenda')
+            agenda_list = services_sessions.dated(evt)
             agenda_str  = ""
             if agenda_list:
-                agenda_items = [f"  * {item.get('time')}: {item.get('title')} - {item.get('desc', '')}" for item in agenda_list]
+                agenda_items = [f"  * {item['day_label'] + ', ' if item.get('day_label') else ''}{item.get('time')}: {item.get('title')} - {item.get('desc', '')}"
+                                for item in agenda_list]
                 agenda_str   = "\nSchedule/Agenda:\n" + "\n".join(agenda_items)
 
             context += (

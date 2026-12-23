@@ -20,12 +20,12 @@
   {% if not c.rounds %}
   <div class="empty-state border-0"><i class="fas fa-chess" aria-hidden="true"></i><h3>Round 1 not yet paired</h3><p>Pairings and standings appear here once the organisers pair the first round.</p></div>
   {% else %}
-  {% if chess.finished(c) %}<p><span class="se-badge se-badge--gold se-badge--plain fs-6"><i class="fas fa-trophy" aria-hidden="true"></i> Winner: {{ table[0].name }}</span></p>{% endif %}
+  {% if chess.finished(c) %}<p><span class="se-badge se-badge--gold se-badge--plain fs-6"><i class="fas fa-trophy" aria-hidden="true"></i> {% set first = table|selectattr('place', 'equalto', 1)|map(attribute='name')|list %}{{ 'Joint winners' if first|length > 1 else 'Winner' }}: {{ first|join(', ') }}</span></p>{% endif %}
   <h2 class="h5">Standings</h2>
   {{ standings(table, chess) }}
   {% for rnd in c.rounds|reverse %}
   <h2 class="h6 mt-4">Round {{ rnd.no }}</h2>
-  <div class="table-responsive"><table class="table table-sm align-middle table-tight mb-0">
+  <div class="table-responsive"><table class="table table-sm align-middle table-tight table-fit mb-0">
     <thead><tr><th scope="col">Board</th><th scope="col">White</th><th scope="col">Black</th><th scope="col">Result</th></tr></thead>
     <tbody>{% for g in rnd.pairings %}<tr>{{ pairing_row(g, names) }}<td>{% if g.black %}{{ g.result or 'Playing' }}{% else %}1-bye{% endif %}</td></tr>{% endfor %}</tbody>
   </table></div>

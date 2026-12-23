@@ -24,9 +24,51 @@
 .cd-fields fieldset{border:1px solid #e3e6ee;border-radius:6px;padding:.5rem .75rem;margin-bottom:.75rem}
 .cd-fields legend{font-size:.95rem;font-weight:600;float:none;width:auto;padding:0 .25rem;margin:0}
 .cd-fields .form-control,.cd-fields .form-select{min-width:0}
+.rc-order{width:90px}
+/* On a phone each row is a card: the words on the left, its buttons on the right,
+   where they were off the edge of the screen (UPG-761) */
+@media (max-width: 767.98px){
+  .row-cards thead{display:none}
+  .row-cards,.row-cards tbody{display:block}
+  .row-cards tr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:.75rem;padding:.6rem .75rem;border-bottom:1px solid var(--border)}
+  .row-cards tr:last-child{border-bottom:0}
+  .row-cards td{display:block;grid-column:1;border:0;padding:.05rem 0;overflow-wrap:anywhere}
+  .row-cards td.rc-main{font-weight:600}
+  .row-cards td.rc-act{grid-column:2;grid-row:1/span 3;align-self:center;text-align:right;max-width:9.5rem}
+  .row-cards tr:has(details[open]) td.rc-act{grid-column:1/-1;grid-row:auto;max-width:none;text-align:left}
+  .row-cards summary{padding:.35rem 0}
+  .row-cards tr.rc-sign{grid-template-columns:4rem minmax(0,1fr) auto}
+  .row-cards tr.rc-sign td{grid-column:2}
+  .row-cards tr.rc-sign td.rc-order{width:auto;grid-column:1;grid-row:1/span 2;align-self:center}
+  .row-cards tr.rc-sign td.rc-act{grid-column:3;grid-row:1/span 2}
+}
 </style>{% endblock %}
 
+{% macro revoke_form(cert) -%}
+{% if can_issue %}
+<details class="mt-1"><summary class="small">Revoke</summary>
+    <form method="POST" action="/certificates/events/{{ event.id }}/revoke" class="mt-1">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="number" value="{{ cert.number }}">
+        <label class="form-label small" for="revoke-{{ cert.number }}">Reason</label>
+        <input class="form-control form-control-sm" id="revoke-{{ cert.number }}" name="reason" required maxlength="500">
+        <button type="submit" class="btn btn-sm btn-outline-danger mt-1">Revoke certificate</button>
+    </form>
+</details>
+{% endif %}
+{%- endmacro %}
+{% macro restore_form(cert) -%}
+{% if cert.revoked_reason %}<span class="d-block small text-muted">{{ cert.revoked_reason }}</span>{% endif %}
+{% if can_issue %}
+<form method="POST" action="/certificates/events/{{ event.id }}/restore" class="mt-1">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="number" value="{{ cert.number }}">
+    <button type="submit" class="btn btn-sm btn-outline-secondary">Restore<span class="visually-hidden"> the certificate of {{ cert.name }}</span></button>
+</form>
+{% endif %}
+{%- endmacro %}
 {% block content %}
+{% include 'includes/certificates_out_of_date.html' %}
 {% if not ready and not design %}
 <div class="callout callout--warning mb-3" role="status">{{ missing }}</div>
 {% elif not ready %}
@@ -55,21 +97,31 @@
         {% if issue_problem %}<p class="small text-danger mt-2 mb-0" id="issue-problem">{{ issue_problem }}</p>{% endif %}
         <form method="POST" action="/certificates/events/{{ event.id }}/participation" class="mt-3 row g-2 align-items-end" data-cert-participation>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="col-md-5">
+            <div class="{{ 'col-md-4' if days_choices else 'col-md-5' }}">
                 <label class="form-label small" for="cert-who">Participation certificate goes to</label>
                 <select class="form-select form-select-sm" id="cert-who" name="who">
                     {% for k, label in cert_whos.items() if k != 'submitted' or has_form or cert_who == k %}
                     <option value="{{ k }}" {% if k == cert_who %}selected{% endif %}>{{ label }}</option>{% endfor %}
                 </select>
             </div>
-            <div class="col-md-4">
+            {% if days_choices %}
+            <div class="col-md-3">
+                <label class="form-label small" for="cert-days">Days needed</label>
+                <select class="form-select form-select-sm" id="cert-days" name="days" aria-describedby="cert-days-help">
+                    {% for c in days_choices %}
+                    <option value="{{ c.key }}" {% if c.chosen %}selected{% endif %}>{{ c.label }}</option>{% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            <div class="{{ 'col-md-3' if days_choices else 'col-md-4' }}">
                 <label class="form-label small" for="cert-delivery">Where they get it</label>
                 <select class="form-select form-select-sm" id="cert-delivery" name="delivery">
                     {% for k, label in cert_deliveries.items() %}
                     <option value="{{ k }}" {% if k == cert_delivery %}selected{% endif %}>{{ label }}</option>{% endfor %}
                 </select>
             </div>
-            <div class="col-md-3"><button type="submit" class="btn btn-sm btn-outline-primary">Save</button></div>
+            <div class="{{ 'col-md-2' if days_choices else 'col-md-3' }}"><button type="submit" class="btn btn-sm btn-outline-primary">Save</button></div>
+            {% if days_choices %}<p class="small text-muted mb-0" id="cert-days-help">Days needed is for “Checked in”: on how many of the event's {{ event_days }} days somebody must be checked in. A team's days are counted together.</p>{% endif %}
             <p class="small text-muted mb-0">Each person downloads theirs from My certificates{% if has_form %} and the {{ team_page_name(event) }}{% endif %}, and can share it on LinkedIn.</p>
         </form>
         <form method="POST" action="/certificates/events/{{ event.id }}/auto" class="mt-3 d-flex gap-2 align-items-center flex-wrap">
@@ -300,12 +352,12 @@
         <form method="POST" action="/certificates/events/{{ event.id }}/signatories/order">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="table-responsive">
-            <table class="table align-middle">
+            <table class="table align-middle row-cards">
                 <thead><tr><th scope="col">Order</th><th scope="col">Signatory</th><th scope="col">Signature</th>{% if can_edit %}<th scope="col"><span class="visually-hidden">Remove</span></th>{% endif %}</tr></thead>
                 <tbody>
                 {% for s in signatories %}
-                <tr>
-                    <td style="width:90px">
+                <tr class="rc-sign">
+                    <td class="rc-order">
                         <label for="order-{{ s.id }}" class="visually-hidden">Place of {{ s.name }}</label>
                         <input type="number" min="1" max="{{ max_signatories }}" class="form-control form-control-sm" id="order-{{ s.id }}"
                                name="order_{{ s.id }}" value="{{ s.order }}" {% if not can_edit %}disabled{% endif %}>
@@ -313,7 +365,7 @@
                     <td><strong>{{ s.name }}</strong><br><span class="text-muted small">{{ s.title }}</span></td>
                     <td>{% if s.image_key %}<img src="/certificates/events/{{ event.id }}/signatories/{{ s.id }}/image" alt="Signature of {{ s.name }}" style="max-height:48px;max-width:180px" loading="lazy">{% else %}<span class="text-muted">No signature</span>{% endif %}</td>
                     {% if can_edit %}
-                    <td class="text-end">
+                    <td class="text-end rc-act">
                         <button type="submit" class="btn btn-sm btn-outline-danger" formaction="/certificates/events/{{ event.id }}/signatories/{{ s.id }}/delete">Remove</button>
                     </td>
                     {% endif %}
@@ -421,26 +473,16 @@
         </div>
         {% if people or others %}
         <div class="table-responsive mt-2">
-        <table class="table table-sm align-middle">
+        <table class="table table-sm align-middle row-cards">
             <thead><tr><th scope="col">Name</th><th scope="col">Certificate</th><th scope="col">Number</th><th scope="col">Issued</th></tr></thead>
             <tbody>
             {% for p in people %}
             <tr>
-                <td>{{ p.name }}{% if p.team %}<br><span class="text-muted small">{{ p.team }}</span>{% endif %}</td>
+                <td class="rc-main">{{ p.name }}{% if p.team %}<br><span class="text-muted small">{{ p.team }}</span>{% endif %}</td>
                 <td>{{ p.type_title }}{% if p.position %} ({{ p.position }}){% endif %}</td>
                 <td>{% if p.cert %}<code>{{ p.cert.number }}</code>{% if p.cert.status == 'revoked' %} <span class="badge text-bg-danger">Revoked</span>{% endif %}{% else %}<span class="text-muted">Not yet</span>{% endif %}</td>
-                <td>{% if p.cert %}{{ p.cert.issued_at.strftime('%d %b %Y') if p.cert.issued_at else '' }}
-                    {% if can_issue and p.cert.status == 'valid' %}
-                    <details class="mt-1"><summary class="small">Revoke</summary>
-                        <form method="POST" action="/certificates/events/{{ event.id }}/revoke" class="mt-1">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <input type="hidden" name="number" value="{{ p.cert.number }}">
-                            <label class="form-label small" for="revoke-{{ p.cert.number }}">Reason</label>
-                            <input class="form-control form-control-sm" id="revoke-{{ p.cert.number }}" name="reason" required maxlength="500">
-                            <button type="submit" class="btn btn-sm btn-outline-danger mt-1">Revoke certificate</button>
-                        </form>
-                    </details>
-                    {% endif %}
+                <td class="rc-act">{% if p.cert %}{{ p.cert.issued_at.strftime('%d %b %Y') if p.cert.issued_at else '' }}
+                    {% if p.cert.status == 'valid' %}{{ revoke_form(p.cert) }}{% elif p.cert.status == 'revoked' %}{{ restore_form(p.cert) }}{% endif %}
                     {% elif can_issue and not issue_problem and not p.blocked %}
                     <form method="POST" action="/certificates/events/{{ event.id }}/issue_one">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -451,8 +493,10 @@
             {% endfor %}
             {% for c in others %}
             <tr>
-                <td>{{ c.name }}</td><td>{{ c.type_title }}</td><td><code>{{ c.number }}</code></td>
-                <td>{{ c.issued_at.strftime('%d %b %Y') if c.issued_at else '' }} <span class="text-muted small">(no longer owed)</span></td>
+                <td class="rc-main">{{ c.name }}</td><td>{{ c.type_title }}</td><td><code>{{ c.number }}</code>{% if c.status == 'revoked' %} <span class="badge text-bg-danger">Revoked</span>{% endif %}</td>
+                <td class="rc-act">{{ c.issued_at.strftime('%d %b %Y') if c.issued_at else '' }} <span class="text-muted small">({{ c.why }})</span>
+                    {% if c.status == 'valid' %}{{ revoke_form(c) }}
+                    {% elif c.status == 'revoked' and c.cert_type not in ('winner', 'runner_up', 'position') %}{{ restore_form(c) }}{% endif %}</td>
             </tr>
             {% endfor %}
             </tbody>

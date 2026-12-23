@@ -69,7 +69,9 @@
                 {% for e in items %}
                 <li class="d-flex flex-wrap justify-content-between gap-2 py-2 border-bottom">
                     <span><a href="/event/{{ e.id }}" class="fw-semibold">{{ e.title }}</a>{% if e.time %} <span class="text-muted small">· {{ e.time }}</span>{% endif %}{% if e.venue %} <span class="text-muted small">· {{ e.venue }}</span>{% endif %}</span>
-                    <a href="/event/{{ e.id }}" class="btn btn-sm btn-outline-primary">Details &amp; register</a>
+                    {#- UPG-686: an event that is over stays, with its results -#}
+                    {% if e.results_shown %}<a href="/results/{{ e.id }}" class="btn btn-sm btn-outline-primary">Results</a>
+                    {% else %}<a href="/event/{{ e.id }}" class="btn btn-sm btn-outline-primary">{{ 'Details & register' if reg_state_of(e).registerable else 'Details' }}</a>{% endif %}
                 </li>
                 {% endfor %}
             </ul>
@@ -149,7 +151,7 @@
         {% endif %}
 
         <!-- Cultural running order (UPG-599) -->
-        {% set _stage = event.get('stage') or {} %}
+        {% set _stage = stage_of(event) %}
         {% if _stage.get('acts') and not tool_off(event, 'running_order') %}
         <section class="panel" id="lineup">
             <h2 class="ev-section-title"><i class="fas fa-masks-theater" aria-hidden="true"></i>Line-up</h2>
@@ -177,8 +179,10 @@
         {% if event.get('agenda') %}
         <section class="panel">
             <h2 class="ev-section-title"><i class="fas fa-calendar-check" aria-hidden="true"></i>Event schedule</h2>
+            {% for day, items in schedule_of(event) | by_day %}
+            {% if day %}<h3 class="schedule-day" data-schedule-day>{{ day }}</h3>{% endif %}
             <div class="agenda-timeline">
-                {% for item in event.agenda %}
+                {% for item in items %}
                 <div class="agenda-item">
                     <span class="agenda-dot" aria-hidden="true"></span>
                     <div class="agenda-time">{{ item.time }}{% if item.end %}–{{ item.end }}{% endif %}</div>
@@ -190,6 +194,7 @@
                 </div>
                 {% endfor %}
             </div>
+            {% endfor %}
             {% if event.id and event.agenda | selectattr('id') | list %}
             <a href="/participant/agenda/{{ event.id }}" class="btn btn-outline-primary btn-sm mt-2">
                 <i class="far fa-star" aria-hidden="true"></i> Build my agenda</a>
@@ -262,9 +267,10 @@
             <div class="tl-item">
                 <div class="tl-icon" aria-hidden="true"><i class="fas fa-calendar-day"></i></div>
                 <div>
-                    <div class="tl-label">Event date</div>
-                    <div class="tl-val">{{ event.date | day }}</div>
-                    <div class="tl-sub">{{ event.time or "Time to be announced" }}</div>
+                    {% set more_days = event.end_date and event.end_date != event.date %}{#- UPG-713 -#}
+                    <div class="tl-label">Event date{{ 's' if more_days }}</div>
+                    <div class="tl-val">{{ event.date | day }}{% if more_days %} – {{ event.end_date | day }}{% endif %}</div>
+                    {% if not event.is_fest %}<div class="tl-sub">{{ event.time or "Time to be announced" }}</div>{% endif %}
                 </div>
             </div>
             {% if event.venue %}

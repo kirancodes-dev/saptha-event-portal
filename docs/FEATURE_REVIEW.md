@@ -72,6 +72,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | BLK-18 | Any Volunteer can mark attendance and open tickets at any event | DONE | Found while starting UPG-02 . services_permission.can gave the Volunteer session role check_in on every… |
 | BLK-19 | Registrant names run as HTML on staff pages (stored XSS) | DONE | Found while building UPG-02 . Registration stores the lead's name, the team name and member names exactly as… |
 | BLK-20 | Public answers in data form give away whole event records | DONE | Every data answer gives a list of what its reader may see; the whole event record only to whoever may edit it. |
+| BLK-21 | An event disappears at its kind's own stages | DONE | An event at any stage of its kind is still under way everywhere. |
 | UPG-33 | Account emails: walk-in passwords by email, reusable reset links | DONE | Found while building BLK-02 . |
 | UPG-34 | The legacy public registration route skips the "registration closed" check | DONE | Found while building BLK-02 . POST /participant/public_register/<event_id> (routes_participant.py:355), still… |
 | UPG-35 | Login and password-reset messages reveal whether an account exists | DONE | Found while building BLK-13 . BLK-13's throttle answers the same for known and unknown accounts, but other… |
@@ -205,7 +206,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-163 | Call for papers with reviewer scoring (conferences) | TODO | Paper/abstract submission, blind review by assigned reviewers, accept/reject emails, proceedings list. |
 | UPG-164 | Hackathon project gallery and a people's choice vote | TODO | A public gallery of submitted projects and a one-person-one-vote audience award. |
 | UPG-165 | Mentor office hours for hackathons | TODO | Mentors publish slots; teams book them; no-shows and load are visible to the organiser. |
-| UPG-166 | Judges declare conflicts of interest | TODO | Judges mark teams they know; those teams are scored by others and the ranking stays fair. |
+| UPG-166 | Judges declare conflicts of interest | DONE | A judge who knows a team says so; another judge marks it, and the organiser sees it. |
 | UPG-167 | Volunteer sign-up and shift rota | DONE | Students apply to volunteer; organisers approve and assign shifts; hours go to the ledger. |
 | UPG-168 | Event budget, expenses and approval | TODO | Budget, expenses with bills and budget against actual exist (UPG-504, UPG-511). Left: the budget approved with the event, and approval for overspending. |
 | UPG-169 | Sponsor tiers, deliverables and sponsor reports | TODO | Sponsors per event with tiers, logos on pages and certificates, and a post-event report for them. |
@@ -324,7 +325,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-282 | The one-request roster upload for scripts gets a dry run | TODO | `POST /admin/users/import_csv` checks like the page but writes at once. |
 | UPG-283 | Remove `CLOSED_STATUSES` from routes_forms.py | DONE | The unused list is gone. |
 | UPG-284 | The API's role checks use the role names accounts really have | DONE | The API asks for the roles accounts really have. |
-| UPG-285 | Schedule items have a day | TODO | Items have a time and no day, so on a multi-day event every clash is only a warning. |
+| UPG-285 | Schedule items have a day | DONE | A schedule item can have a day; rooms and people are checked for clashes day by day. |
 | UPG-286 | The data download and the deletion reach the remaining records | TODO | Session stars, live votes and questions, push subscriptions, submissions, exam attempts, waitlist, tickets, check-ins and uploaded files aren't reached. Needs D-15. |
 | UPG-287 | The `/pricing` page: remove it or replace it with real terms | TODO | `templates/marketing/pricing.html` (hidden by default) states invented prices, a platform fee and Stripe. Needs D-16. |
 | UPG-288 | Three public statements the code doesn't back | TODO | Only the notice's "retained for 5 years" is left; it waits on D-15. |
@@ -382,9 +383,9 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-340 | A team member opening the built-in certificate page sees the lead's name | DONE | The built-in certificate page shows the viewer's own name and checks their own attendance. |
 | UPG-341 | The SPOC gives one person the participation certificate by hand (a winner who wasn't checked in) | DONE | After issuing 560 participation certificates to those checked in, the owner had no way to give one to the winning teams, judged without a check-in. The Award row's Certificate list now has "Participation (your design)": it issues that person's participation certificate on the SPOC's design, once ("already has this certificate" otherwise), and touches no one else; the Award button no longer waits for a signatory when the design covers it (`services_certificates.py:245-275`, `routes_certificates.py:90-91`, `templates/certificates/manage.html:96`). |
 | UPG-342 | A tournament's result becomes the event's result | DONE | A tournament published no places, no result and owed no winner certificate. `services_sports.placings` gives 1st and 2nd from the final, 3rd from the third-place match (else both losing semi-finalists) or a finished league's top three; "Publish results" on the tournament page (and the SPOC's or coordinator's generic Publish on a tournament) writes each team's place, completes the event, emails the placed leads (place only), pushes, and starts position certificates (`services_sports.py:351-433`, `routes_sports.py:146-160`, `services_certificates.py:219-220`, `routes_spoc.py:1165`, `routes_coordinator.py:1352`). |
-| UPG-343 | "One check-in counts" for any multi-day event, as the SPOC's choice | TODO | UPG-338 made one check-in count on a hackathon only; a two-day tournament or fest still needs 80% of its days for a participation certificate. |
-| UPG-344 | A team's own tournament page (next match, schedule, results, table) | TODO | A sports team has only the public fixtures page; nothing shows "your next match: vs X, 3 pm, Court 2", like the hackathon page does. |
-| UPG-345 | Teams are told when fixtures come out, a match moves, or a result is in | TODO | Fixtures, schedule changes and results send nothing to the teams (`routes_sports.py` generate, schedule, result). |
+| UPG-343 | "One check-in counts" for any multi-day event, as the SPOC's choice | DONE | The organiser chooses how many days of a longer event earn a participation certificate. |
+| UPG-344 | A team's own tournament page (next match, schedule, results, table) | DONE | Every sports team has its own page: next match, results, place in the table, certificate. |
+| UPG-345 | Teams are told when fixtures come out, a match moves, or a result is in | DONE | Teams are told in the portal, and by push if they turned it on, about fixtures, times, results and playoffs. |
 | UPG-346 | Athletics results: heats and finals, times or distances, top 3 per discipline | DONE | Heats, finals, medals, and a certificate naming each winner's medals. |
 | UPG-347 | Cultural stage order: slots, report time, "Now on stage" screen | DONE | Running order with slots, stage times and a public line-up. |
 | UPG-348 | A cultural performer's own page: slot, status, place, certificate | DONE | A performer's page has their slot, status, place and certificate. |
@@ -399,7 +400,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-357 | A team renamed, replaced or added late; a match's teams changed | DONE | Teams card on the tournament page: rename; replace with another confirmed team (its results and live records move with it); add a late team to a league (a match against every team); "Fix this match" sets home and away of a match not yet played (a playoff seeding by toss), refused while it is scored live (`services_sports.py:479-563`, `services_live_match.py:304-333`, `routes_sports.py:196-257`, `templates/spoc/tournament.html:247-296`, `:400-435`). |
 | UPG-358 | The points rule changed, the playoffs undone | DONE | "Change the points rule" under the table re-ranks it from the results (before the playoffs); "Undo the playoffs" while none is played takes the playoff matches and their live records away, so the league can be corrected; making the fixtures again forgets the old live records (`services_sports.py:565-592`, `routes_sports.py:93-118`, `:259-287`, `templates/spoc/tournament.html:137-147`, `:227-245`). |
 | UPG-359 | Corrected results published again | DONE | When the fixtures no longer match the published places the result card says so and offers "Publish the corrected results": only the teams whose place changed are told, the old places' position certificates are revoked, the event's winners and ranks are rewritten; pressed with nothing changed it says so (`services_sports.py:686-783`, `routes_sports.py:289-304`, `templates/spoc/tournament.html:150-183`). |
-| UPG-360 | A team corrected back to a place it once had gets no certificate for it | TODO | A revoked certificate stays the person's current one for that type (`services_certificates.py:350-375`, `services_certificate_changes.py:146-162`), so a place taken away and given back can't be issued again, and nothing on a page restores it. |
+| UPG-360 | A team corrected back to a place it once had gets no certificate for it | DONE | A place given back gives its certificate back, as a new version; a revoked certificate can be restored from the page. |
 | UPG-361 | The NAAC daily reminder can go twice between midnight and 05:30 IST | DONE | Same fault as UPG-295. |
 | UPG-362 | The coordinator's dashboard calls upcoming events "Closed" and "Event concluded" | DONE | Each card's badge is the SPOC console's status (Opens soon, Registration open, Registration closed, Event over…); "Export final data" and "Event concluded" only once the event is over; no "Delete event" on the card. `templates/coordinator/dashboard.html:79-80,95,257-262,277-281`; tests `tests/test_coordinator_card_status.py` (2). |
 | UPG-363 | The welcome pop-up covers the page title on a phone | DONE | On a phone every message after an action ("Welcome back…" and the rest) sits at the bottom, above the bottom menu, and goes after 6 seconds; on a computer it stays top right, clear of the title. `static/css/global.css:1235-1245`; tests `tests/test_welcome_toast.py` (2, in Chromium). |
@@ -690,6 +691,98 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-668 | The organiser's steps showed on a performer's page, the line-up and the public fixtures | DONE | Each of the three has its own text. |
 | UPG-669 | The judges' marks page claimed to adjust scores and showed made-up reviews | DONE | The page before publishing compares the judges' real marks. |
 | UPG-670 | Four help boxes told the organiser to do things their page doesn't have | DONE | "How this page works" names only what is on its page. |
+| UPG-671 | A scorer's first page has no way to the matches | DONE | The scanner page's event card has a "Score matches" button for those who may score. |
+| UPG-672 | On a sets match the scoring buttons move after the first tap | DONE | The help box is below the board, with the sets scorer's own text. |
+| UPG-673 | On goals, points and cricket matches the scoring buttons move after the first tap | DONE | The help box is below the board on the goals, points and cricket scorers, each with its own text. |
+| UPG-674 | An event of more than one day leaves the scanner page after its first day | DONE | The scanner page keeps an event until its last day is over, under Today on each of its days. |
+| UPG-675 | A page-loading test fails depending on which tests ran before it | OPEN | It counts the pages' reads among whatever events other tests left behind. |
+| UPG-676 | A cricket match whose first innings was ended early can't be finished on the scorer | DONE | An innings ended with the button counts as over, so the chase can finish and the result is worked out. |
+| UPG-677 | On a small phone the cricket scorer has to scroll for every ball | DONE | On a phone the cricket buttons stay in place above the bottom bar, ball after ball. |
+| UPG-678 | The live scorer writes "goals entrys" and "points entrys" | DONE | The live scorer counts "1 tap so far", "4 taps so far". |
+| UPG-679 | Two public API leaderboards gave out the team lead's email and ranked their own way | DONE | They give places and scores only, ranked as the public board. |
+| UPG-680 | A judge's home page counted the whole event's teams | DONE | It counts the teams that judge marks. |
+| UPG-681 | The winner's badge could go to a team that was knocked out | DONE | Badges and points follow the published places. |
+| UPG-682 | Saving the Edit pop-up changed an event's prizes, description and pictures | DONE | Only what was edited is saved. |
+| UPG-683 | The entry QR disappeared after the first day of a longer event | DONE | It stays on the ticket on every day of the event. |
+| UPG-684 | "Solo or group" in the wizard set nothing | DONE | The choice sets who takes part and the team size. |
+| UPG-685 | People could register for a fest itself and got a ticket for nothing | DONE | A fest sends people to the events in it. |
+| UPG-686 | A fest's programme dropped its events once they were over | DONE | Finished events stay, with a link to their results. |
+| UPG-687 | A live score typed by hand was thrown away by the next tap | DONE | The live scorer carries on from the typed score. |
+| UPG-688 | A corrected group result left the wrong teams in the knockout | DONE | The knockout is drawn again, or the correction is refused with the reason. |
+| UPG-689 | The hall's big screen showed a live match only in kabaddi | DONE | A live board for every sport. |
+| UPG-690 | The big screen's points table was wrong outside a league | DONE | A table for each group, with the sport's own columns. |
+| UPG-691 | "Mark certificates done" takes an event's results page down | DONE | Published results stay public after "Mark certificates done". |
+| UPG-692 | A concert's audience is shown as its performers | DONE | A show's acts are the performers the organiser types; its audience never appears on the line-up. |
+| UPG-693 | An event coordinator sees an Edit button that always answers "403 Forbidden" | DONE | Coordinators see Edit only on events they may edit. |
+| UPG-694 | "Dictate Score" never works for a judge | DONE | Dictated marks fill in the right boxes, within each criterion's maximum. |
+| UPG-695 | A corrected kabaddi result keeps its old winner on the big screen and the live page | DONE | A corrected kabaddi result is the result on every board. |
+| UPG-696 | Backstage isn't told that an act without a check-in can't be marked | DONE | The stage page says which acts judges can't mark yet because they haven't checked in. |
+| UPG-697 | Teams are counted one person too many | DONE | The people in an entry are counted once, the lead included. |
+| UPG-698 | A person who wins two special awards gets one certificate | DONE | An act that wins two awards gets a certificate for each. |
+| UPG-699 | The public line-up keeps the old date after the event is postponed | DONE | The running order moves with the event when its day changes. |
+| UPG-700 | The ticket names an organiser who doesn't exist | DONE | The ticket names the event's own organiser and how to reach them. |
+| UPG-701 | With no criteria set, the printed score sheet and the judge's page don't agree | DONE | The printed score sheet and the judge's page ask for the same criteria. |
+| UPG-702 | An athletics heat corrected after the final is drawn leaves the old finalists in | DONE | Correcting a heat draws a final without marks again, and says so. |
+| UPG-703 | A shootout score that contradicts the winner is accepted | DONE | A shootout's score has to be one the chosen winner won. |
+| UPG-704 | Ending an event twice gives the points twice | DONE | Ending an event a second time gives nothing twice. |
+| UPG-705 | "Undo the playoffs" deletes a playoff match that is being played | DONE | The playoffs can't be undone while one of them is being played. |
+| UPG-706 | A match between two withdrawn teams stays "scheduled" | DONE | A match between two withdrawn teams is called off, and the group or league can finish. |
+| UPG-707 | Chess with more rounds than suggested can pair the same two players twice | DONE | In a chess event nobody meets the same opponent twice, however many rounds are planned. |
+| UPG-708 | Chess and athletics players have no way from their dashboard to the pairings or results | DONE | A chess player's or an athlete's ticket opens their event's pairings or results. |
+| UPG-709 | Tools that an event doesn't use are offered on its cards and console | DONE | Each event's card and console show only the tools that kind of event uses. |
+| UPG-710 | Results can be published before anything is marked | DONE | Publishing results before anyone is marked asks for a tick. |
+| UPG-711 | The faculty programme's form asks for a USN, a laptop and a GitHub page | DONE | Faculty programmes ask for the department, not a USN, a laptop or a GitHub page. |
+| UPG-712 | The marking page and the score boards leave out how a total was made | DONE | Score pages say how a total was made, penalties included, and half marks are kept. |
+| UPG-713 | Small wrong words on event pages and tickets | DONE | Event pages, tickets and judges' pages say what is true for that event on that day. |
+| UPG-714 | The coordinator's card had buttons that answered "403 Forbidden" | DONE | The card shows only the buttons that person may use. |
+| UPG-715 | "Live now" covered the registration state on an event's card | DONE | Both are readable. |
+| UPG-716 | The events page was many screens long on a phone | DONE | Events are short cards on a phone, with every filter in view. |
+| UPG-717 | Some steps of the organiser's first tour couldn't be read on a phone | DONE | Every step can be read and pressed. |
+| UPG-718 | The calendar named each event twice on a phone | DONE | Each event once, in plain words, with one filter box. |
+| UPG-719 | A coordinator's event card filled more than a phone's screen | DONE | The buttons used most stay; the rest are behind More. |
+| UPG-720 | The offline check-in test failed just after midnight | DONE | The test picks an earlier time within the same day. |
+| UPG-721 | A long team name ran into the next column on a small phone | DONE | Tables of up to ten columns and long names fit. |
+| UPG-723 | A cancelled entry's QR still opened at its own address | DONE | It is refused there too. |
+| UPG-724 | The button that closes a message was too small to press on a phone | DONE | It is 44 pixels wide and high. |
+| UPG-725 | A team that withdrew before the knockout was drawn was drawn all the same | DONE | Its opponent gets a walkover, and the page says so. |
+| UPG-726 | Athletics marks had to be entered by swiping sideways on a phone | DONE | Every box is on the screen. |
+| UPG-727 | The organiser's chess page opened with settings, not with what to do next | DONE | The next step is first. |
+| UPG-728 | A refused match result had to be typed again | DONE | What was typed stays, with the reason beside it. |
+| UPG-729 | Changing how many athletes go through left the old final | DONE | A final without marks is drawn again; one with marks is kept, with the reason. |
+| UPG-730 | A tie for the final's last lane left the organiser stuck | DONE | The page explains it and takes thousandths of a second. |
+| UPG-731 | What's new was one very long page | DONE | The two newest versions are open and the older ones fold. |
+| UPG-732 | Past events' buttons on the dashboard were icons only | DONE | Every button has words. |
+| UPG-733 | Two officials saving at the same moment could lose one's marks | DONE | Both keep what they typed. |
+| UPG-734 | Points and badges were lost when results were published before the event was ended | DONE | The console offers them until they are given. |
+| UPG-735 | Tickets, emails and the dashboard said the QR comes "1 day before", whatever the day | DONE | They name the day it opens and every day of the event. |
+| UPG-736 | A student's profile showed judges' marks | DONE | It shows places only. |
+| UPG-737 | A corrected judge's mark was rounded without a word, and 0 counted as not marked | DONE | Half marks are kept, others refused in words; 0 is a mark. |
+| UPG-738 | A show's audience was asked about its performance | DONE | Only performers are. |
+| UPG-739 | A second award given by hand replaced the first | DONE | Each award has its own certificate. |
+| UPG-740 | Some notices said what wasn't true | DONE | Results are announced only when somebody has a place; reminders name the right room. |
+| UPG-741 | The scanner page had a dark label on a dark page | DONE | It is light. |
+| UPG-742 | Chess and athletics winners were missing from the results | DONE | Their places are the results, and chess winners get their certificates. |
+| UPG-743 | Winners of tournaments, chess events and meets got the points for turning up only | DONE | They get the winner's points and badges. |
+| UPG-744 | A chess player who leaves can't be taken out, and an earlier round can't be corrected | DONE | A chess player can be withdrawn and come back, and an earlier round's result corrected. |
+| UPG-745 | A washed-out cricket match has no result to enter | DONE | A league match stopped by rain is saved as no result: the points are shared and the run rate stays. |
+| UPG-746 | The calendar file and the new-account email give only the first day of a longer event | DONE | Calendar files and the new-account email cover every day of a longer event. |
+| UPG-747 | The admin's event table offers Allocate Rooms, Next Round and Publish for every kind of event | DONE | The admin's event table shows only the kind's own buttons, and Publish asks when nobody is marked. |
+| UPG-748 | The projector board writes "/100" on every score and breaks long names | DONE | The big screen shows the event's own marks or points, and long names aren't cut. |
+| UPG-749 | A few words that don't fit are left | DONE | Five leftover words and answers put right. |
+| UPG-750 | Corrections after certificates are out don't reach the certificate | DONE | When a result is corrected, the page names the certificates that no longer match and one button puts them right. |
+| UPG-751 | People checked in after the points were given get none | DONE | Someone checked in after the points were given gets theirs too, once. |
+| UPG-752 | The two Publish buttons tell the winners differently | OPEN | The coordinator's emails the winners; the organiser's sends only a push, except for hackathons. |
+| UPG-753 | The API saves a mark to round 1 when no round is sent | DONE | A mark sent through the API without a round goes to the event's current round. |
+| UPG-754 | Three rare ways to lose or bend a tournament | DONE | A knockout can't be redrawn under a live match, a hand-made draw comes back, and a cricket result needs its innings. |
+| UPG-755 | Three staff and student pages are still very long on a phone | DONE | The admin's, students' and create pages are 3.5 to 4.7 phone screens; the rest opens with a tap. |
+| UPG-756 | Result summaries and the event report wrote other scores than the boards | DONE | Result summaries and the event report show the same scores and places as the boards. |
+| UPG-757 | An award given by mistake can't be revoked from the certificates page | DONE | An award given by mistake can be revoked from the certificates page. |
+| UPG-758 | An athlete who has another award gets no medal certificate | DONE | An athlete with another award still gets the medal certificate. |
+| UPG-759 | The API accepts marks the judge's page refuses | DONE | The API refuses the marks the judge's page refuses, and never moves an entry to another round. |
+| UPG-760 | The admin's activity list shows events by their code | DONE | The admin's activity list names events by their title. |
+| UPG-761 | On a phone, the buttons in many lists are off the side of the screen | DONE | On a phone, every list's buttons are on the screen: each row is a card. |
+| UPG-762 | The super admin's page about a person shows an event's code | DONE | The super admin's page about a person names their events. |
+| UPG-763 | Some lists have two search boxes, one under the other | DONE | A list has one search box, and it searches the whole list. |
 
 ## Open items
 
@@ -894,19 +987,6 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
   2. Test: only team leads book; a team holds at most one future slot.
   3. Test: removing a mentor ends their access and cancels their future bookings with a notice.
 - **Re-verified 2026-11-05 (rule 8, end of hackathon Phase 1, UPG-190/191/195/196/197; uncommitted on `57a5922`):** still TODO. In a portal-mode hackathon (UPG-195) booking notices go through `services_hackathon.notify`, not email; the team's page (UPG-196) is where a booking would show.
-
-#### UPG-166 — Judges declare conflicts of interest
-- **Status:** TODO
-- **Last verified:** 2026-11-02, on `57a5922` plus UPG-152's uncommitted work [C, market analysis 2026-11-02]
-- **Problem:** Market: fair-judging is standard on Devpost and enterprise awards tools. SapthaEvent's own journey table lists judge conflicts of interest as MISSING (archive, section 3, Judge).
-- **Who benefits:** judges, organisers, participants (trust in results).
-- **What to build:** before scoring, a judge can declare a conflict with any team (and mentors are conflicted with their teams, UPG-165); conflicted pairs can't be scored; ranking uses the average of the scores a team received so missing judges don't lower it; the organiser sees conflicts and reassigns.
-- **Effort:** S · **Depends on:** none · **Risk:** ranking change: the leaderboard (UPG-84) must use averages consistently everywhere.
-- **Acceptance criteria:**
-  1. Test: a conflicted judge's score for that team is refused.
-  2. Test: a team with 2 of 3 judges scoring ranks by the average, the same on every board and export.
-  3. Test: the organiser sees each declared conflict.
-- **Re-verified 2026-11-05 (rule 8, end of hackathon Phase 1, UPG-190/191/195/196/197; uncommitted on `57a5922`):** still TODO; the judging code is unchanged by Phase 1. UPG-194 (finale judging) should build on it.
 
 #### UPG-168 — Event budget, expenses and approval
 - **Status:** TODO
@@ -1134,6 +1214,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 #### UPG-201 — A paid hackathon in portal mode still emails the ticket and receipt
 - **Status:** TODO
 - **Last verified:** 2026-11-05, uncommitted on `57a5922` [C, found building UPG-195]
+- **Checked again** 2026-12-23 [C, end of the round on every kind of event]: still open; `routes_payment.py` sends the ticket and the receipt without asking `email_allowed`.
 - **Problem:** UPG-195 assumed the hackathon is free (owner's default). After a verified payment, `routes_payment.py:474-482` still sends the ticket email and the receipt, unchecked by `email_allowed`. A new account at a paid portal-mode hackathon gets three emails (the set-password email at submit, then the ticket and the receipt, which carry no "check the portal" instructions), as UPG-153 describes for every paid event.
 - **What to build:** in portal mode, after payment send one email: the receipt with the instructions block (and the set-password link for a new account, with UPG-153); no ticket email (the ticket is on the portal).
 - **Effort:** S · **Depends on:** UPG-153, UPG-30 (the same code) · **Risk:** the receipt is a finance record; keep its content.
@@ -1143,6 +1224,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 #### UPG-208 — The organiser's certificate correction can't change a certificate's email
 - **Status:** TODO
 - **Last verified:** 2026-11-09, uncommitted on `a700892` [C, found building UPG-207]
+- **Checked again** 2026-12-23 [C, end of the round on every kind of event]: still open; `new_version` (`services_certificate_changes.py:113`) changes the name only.
 - **Problem:** A correction (UPG-127) makes a new version with a new name only (`services_certificate_changes.new_version`, `services_certificate_changes.py:110`, keeps `recipient_email=old['email']` at `:126`). Since UPG-207 the team page refuses to change a member's email once a certificate was issued to it and sends the lead to the organiser, but the organiser can only revoke it and issue it again (a new number).
 - **What to build:** on the certificate page, the organiser corrects the email of a certificate (and of the team member it came from), keeping the number as a new version, emailing the new address, audit-logged.
 - **Effort:** S · **Depends on:** UPG-127, UPG-207 (DONE) · **Risk:** low.
@@ -1201,6 +1283,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 #### UPG-279 — The event popup, the open-events page and the student dashboard follow changes too
 - **Status:** TODO
 - **Last verified:** 2026-11-15, uncommitted on `a4809a8` [C]
+- **Checked again** 2026-12-23 [C, end of the round on every kind of event]: still open; none of the three pages has a live region.
 - **Problem:** Left by UPG-267. These three show UPG-266's state when loaded but have no live region, so they stay as they were until reloaded.
 - **Who benefits:** students and visitors with one of these pages open.
 - **What to build:** add the `data-live-event` regions and load `static/js/live-refresh.js` on them.
@@ -1238,20 +1321,10 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 - **Acceptance criteria:**
   1. Test: with `dry_run=1` nothing changes and the answer has the counts; without it, as today.
 
-#### UPG-285 — Schedule items have a day
-- **Status:** TODO
-- **Last verified:** 2026-11-15, uncommitted on `a4809a8` [C]
-- **Problem:** Left by UPG-272. An agenda item has a time but no day, so for an event longer than a day every room or owner clash can only be a warning (`services_runsheet.py:89`).
-- **Who benefits:** organisers of multi-day events.
-- **What to build:** an optional day on each item (within the event's dates); clash checks per day; the schedule pages grouped by day.
-- **Effort:** M · **Depends on:** UPG-272 (DONE) · **Risk:** medium (session check-in and "My agenda" read the same items).
-- **Acceptance criteria:**
-  1. Test: on a two-day event, the same room at the same time on one day is refused, on different days it saves with no warning.
-
 #### UPG-286 — The data download and the deletion reach the remaining records
 - **Status:** TODO
 - **Last verified:** 2026-11-15, uncommitted on `a4809a8` [C]
-- **Problem:** Left by UPG-274, listed in `docs/DATA_HANDLING.md` ("Not reached by the download or the deletion today"): session stars, live votes and questions, push subscriptions, session attendance, project submissions, exam attempts, waitlist entries, the `tickets` and `checkins` records, and uploaded files.
+- **Problem:** Left by UPG-274, listed in `docs/DATA_HANDLING.md` ("Not reached by the download or the deletion today"): session stars, live votes and questions, push subscriptions, session attendance, project submissions, exam attempts, waitlist entries, the `tickets` and `checkins` records, and uploaded files. Also (2026-12-23): a deleted judge's name and email stay in the marks they gave and in `judge_conflicts` (UPG-166).
 - **Who benefits:** anyone using their right to a copy or to deletion.
 - **What to build:** add each to `services_privacy.own_data` and `anonymise_account`, one collection at a time; what is kept for reports follows D-7 and D-15.
 - **Effort:** M · **Depends on:** D-15 for what must be kept · **Risk:** medium (deleting too much breaks event reports).
@@ -1293,6 +1366,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 #### UPG-292 — A calendar feed of the institution's public events
 - **Status:** TODO
 - **Last verified:** 2026-11-15, uncommitted on `a4809a8` [C]
+- **Checked again** 2026-12-23 [C, end of the round on every kind of event]: still open; the feeds are a person's own (`app.py:1535`) and an event's file (`app.py:1081`).
 - **Problem:** Found in UPG-271. A person has their own feed (`/calendar/feed.ics`) and each event has a file, but there is no one address a department or a notice board can subscribe to for every public event. `docs/INTEGRATIONS.md` says so.
 - **Who benefits:** departments, notice boards and students who want every event in their calendar.
 - **What to build:** `/calendar/public.ics`: the events the catalogue lists, nothing else.
@@ -1316,6 +1390,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 #### UPG-307 — The coordinator's room-and-judge allocation and AI judge matching skip the room draft
 - **Status:** TODO
 - **Last verified:** 2026-11-17, `fb20296` [C]
+- **Checked again** 2026-12-23 [C, end of the round on every kind of event]: still open; `/coordinator/allocate_rooms` is at `routes_coordinator.py:1262`, and both still write `assigned_room` straight onto registrations.
 - **Problem:** Found while planning UPG-306 (the owner kept these out of it). `/coordinator/allocate_rooms` (`routes_coordinator.py:1202-1235` after UPG-317; `:1164-1198` before) shuffles teams into rooms with a judge each, and AI judge matching (`routes_ai_matching.py:363-392`) labels each judge's teams with a room; both write `assigned_room` straight onto registrations, so teams see it at once, with none of UPG-306's draft, final check or choice of email and website, and a later UPG-306 "Allocate final" overwrites them. Not run.
 - **Who benefits:** SPOCs and coordinators running judged rooms.
 - **What to build:** decide first (owner): either both write into UPG-306's draft (judges carried with the room) and go out through "Allocate final", or they stay as they are and the allocation page says so.
@@ -1338,24 +1413,10 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 
 ### Found on 2026-11-21 (building UPG-359)
 
-#### UPG-360 — A team corrected back to a place it once had gets no certificate for it
-- **Status:** TODO
-- **Last verified:** 2026-11-21, on `57778db` plus this change [C]
-- **Problem:** Publishing corrected results (UPG-359) revokes the old places' position certificates. A revoked certificate stays the person's current one for its type (the unique current-certificate index; `services_certificates.claim` returns None, `services_certificates.py:350-375`; `services_certificate_changes.revoke`, `:146-162`). If a later correction gives the team its old place back (winner → runner-up → winner), the winner's certificate can't be issued again, and no page restores a revoked certificate.
-- **Who benefits:** the SPOC correcting a result twice, and the team.
-- **What to build:** when a place is owed again and the person's current certificate of that type is revoked, issue a new version (or restore it with a note), and a "Restore" button for a revoked certificate on the certificates page (the SPOC or Super Admin).
-- **Depends on:** none.
-- **Acceptance criteria:**
-  1. Test: published, corrected, corrected back: the team's winner certificate is valid again.
-  2. Test: the SPOC restores a revoked certificate from the page; a student can't.
-
-### Easy to use everywhere (owner, 2026-11-21)
-
-The owner asked to "make the full portal user friendly" and chose: walk every role's main pages on a phone and a computer, write each problem down, fix them starting with those most people meet. Walked on 2026-11-21 in Chromium at 390 px and 1280 px as a visitor, student, SPOC, coordinator, judge and Super Admin (about 20 pages each width, with a measuring script: page width, tap-target size, text size, unlabelled fields, codes and raw dates). UPG-373 (a What's new page with versions, the owner's request the same day) came first. Order agreed: UPG-362, UPG-363, UPG-364, UPG-365, UPG-366, UPG-367, UPG-368, UPG-297 (a)–(g), UPG-369, UPG-370, UPG-371, UPG-372.
-
 #### UPG-398 — A result counts the moment it's saved, with no approval or reason
 - **Status:** TODO
 - **Last verified:** 2026-11-21, on `642ed1e` [T]
+- **Checked again** 2026-12-23 [C, end of the round on every kind of event]: still open; since UPG-345 a corrected result also tells both teams, and since UPG-688 it can draw the knockout again.
 - **Problem:** From the owner's "PKL-style kabaddi league" spec, sent on 21 Nov 2026 as a reference while UPG-391 to UPG-395 were built (the fixture PDF itself already matches UPG-381 to UPG-386, M-01 to M-31). A coordinator's result (typed or at full time) goes straight into the tables; corrections are audited with who and when but not why, and there is no "awaiting approval" or "cancelled" state.
 - **Fix:** Optional approval: a result waits for the SPOC before the tables count it; a correction asks for a reason; Cancelled as a match state.
 - **Acceptance criteria:** to be written when it's picked; each part above needs a test.
@@ -1364,6 +1425,7 @@ The owner asked to "make the full portal user friendly" and chose: walk every ro
 #### UPG-399 — No team page or player profile
 - **Status:** TODO
 - **Last verified:** 2026-12-22, on `c335e5d` [C]
+- **Checked again** 2026-12-23 [C, end of the round on every kind of event]: half done: a signed-in team has its own tournament page since UPG-344 (`templates/participant/team_tournament.html`: next match, results, place in the table). Left: the public team page.
 - **Problem:** From the owner's "PKL-style kabaddi league" spec, sent on 21 Nov 2026 as a reference while UPG-391 to UPG-395 were built (the fixture PDF itself already matches UPG-381 to UPG-386, M-01 to M-31). Public pages are the fixtures (with every player's points since UPG-395), the live board and the big screen; a team or a player has no page of their own.
 - **Built since (UPG-424):** a player's public profile, `/players/<code>`. The team page is left.
 - **Fix:** A public team page (squad, logo, results, pool place) and a player profile (matches and points).
@@ -1397,6 +1459,7 @@ The owner asked to "make the full portal user friendly" and chose: walk every ro
 #### UPG-412 — Teams level on the table are ordered by name
 - **Status:** TODO
 - **Last verified:** 2026-11-22, on `c6d62e2` [C]
+- **Checked again** 2026-12-23 [C, end of the round on every kind of event]: still open; the sort is at `services_sports.py:1852`. It holds for every goals and points sport, not only kabaddi; volleyball and the other sets sports go by wins, set ratio and point ratio, and cricket by net run rate, before the name.
 - **Problem:** From the owner's review on 22 Nov 2026 of PKL mode against the PKL rulebook (the owner chose PKL over the WKF rulebook they sent for now). The table orders by points, score difference, points scored, then the team's name (`services_sports.py:1148`, `standings`), so two teams level on all three are split alphabetically, which can decide who reaches the semi-finals. PKL breaks such a tie by the match between them, then a toss (check). The numbers marked (check) come from the PKL rules as known when the item was written (the web could not be searched that day): confirm them against the official PKL rulebook before building, as UPG-396 was.
 - **Fix:** After points, score difference and points scored: the match between the level teams, then a toss the SPOC records on the tournament page; until it is recorded the table marks the teams as level.
 - **Acceptance criteria:** to be written when it's picked; each part above needs a test.
@@ -1445,6 +1508,7 @@ The owner asked to "make the full portal user friendly" and chose: walk every ro
 #### UPG-429 — The boards don't show the jersey name
 - **Status:** TODO
 - **Last verified:** 2026-11-22, uncommitted on `6c85b4f` [C]
+- **Checked again** 2026-12-23 [C, end of the round on every kind of event]: still open for the scorer's buttons, the boxes, raid by raid and the score sheet; the team details on the live page show it (`templates/public/live_match.html:147`).
 - **Problem:** Found building UPG-427 (the owner chose the field only). A player's jersey name is saved (`jersey_name`) but the scorer's buttons, the in and out boxes, the line-ups, raid by raid and the score sheet show the registered name.
 - **Fix:** Show "#7 ARJUN" (the jersey name in capitals) where a player is shown by jersey number when there is one; the profile keeps the full name.
 - **Acceptance criteria:** to be written when it's picked; each part above needs a test.
@@ -1484,36 +1548,6 @@ The owner asked to "make the full portal user friendly" and chose: walk every ro
 
 The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, starting with a Kabaddi tournament run like a professional kabaddi league. Order agreed ("go"): UPG-342, UPG-350, UPG-351, UPG-352, UPG-344, UPG-345, UPG-343, then UPG-346 to UPG-349. UPG-342, UPG-350, UPG-351 and UPG-352 are done (archived).
 
-#### UPG-344 — A team's own tournament page
-- **Status:** TODO
-- **Last verified:** 2026-11-20, on `98b036b` [C]
-- **Problem:** A sports team has only the public fixtures page; nothing tells the team its own next match.
-- **What to build:** `/tournament/<event_id>/team` for the lead and members: next match (opponent, date, time, court, live link), all its matches and results, its place in the table, its players' stats, its place and certificate once results are out; a "Tournament" button on the student dashboard's ticket for a sports event.
-- **Depends on:** UPG-342, UPG-350.
-- **Acceptance criteria:**
-  1. Test: a member sees their team's next match and results; another team's player sees their own; a stranger is refused.
-  2. Test: the dashboard's ticket for a tournament links the page.
-
-#### UPG-345 — Teams are told about fixtures, changes and results
-- **Status:** TODO
-- **Last verified:** 2026-11-20, on `98b036b` [C]
-- **Problem:** `routes_sports.py` generate, schedule and result notify nobody.
-- **What to build:** an in-portal notification and a browser push to the teams concerned: fixtures out (all teams), a match scheduled or moved (both teams), a result (both teams), playoffs made (the qualified teams). No email (the daily email limit).
-- **Depends on:** UPG-344.
-- **Acceptance criteria:**
-  1. Test: each of the four sends to exactly the teams concerned, once.
-
-#### UPG-343 — "One check-in counts" for any multi-day event
-- **Status:** TODO
-- **Last verified:** 2026-11-20, on `98b036b` [C]
-- **Problem:** UPG-338 made one check-in count on a hackathon only. A two-day tournament or fest still needs 80% of its days (`DEFAULT_MIN_ATTENDANCE`) for a participation certificate; `cert_min_attendance_pct` has no setting on any page.
-- **What to build:** on the Certificates page, for a multi-day event: "Days needed: any one day / half the days / 80% (default) / every day", saved as `cert_min_attendance_pct`; a hackathon defaults to any one day.
-- **Depends on:** none.
-- **Acceptance criteria:**
-  1. Test: each choice changes who is owed on a two-day tournament; only the SPOC may change it.
-
-### Found on the sports, cultural and SPOC work (2026-12-16 to 2026-12-18)
-
 #### UPG-525 — Indexes for the team lookup at registration
 - **Status:** OPEN
 - **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [C]
@@ -1526,6 +1560,7 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 #### UPG-526 — The organiser dashboard reads every registration of every event
 - **Status:** OPEN
 - **Last verified:** 2026-12-17, branch `claude/simple-menu-and-gaps` [T]
+- **Checked again** 2026-12-23 [C, end of the round on every kind of event]: still open; it is one read for all the events since UPG-619 (`routes_spoc.py:69`), and still grows with the teams.
 - **Problem:** Found by the UPG-523 load test. `routes_spoc.dashboard` loads every registration of every event the SPOC can see to count them, sum the money and build the charts (`routes_spoc.py:79`). After UPG-523 that is one query per event, not per team, but the time still grows with the teams: about 0.4 ms each, 0.3 s for 900 teams alone and a median of 1.7 s while 50 people registered at once.
 - **Since UPG-619 (2026-12-22):** the rows of all events come in one query instead of one per event, so the number of queries no longer grows; the rows themselves are still all read.
 - **What to build:** counts and totals by SQL (`COUNT`, `SUM` grouped by event) for the cards and charts; load the full rows only for the event that is open.
@@ -1701,6 +1736,7 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 #### UPG-667 — Any coordinator can send a notice with their own text and link to any address through the API
 - **Status:** OPEN
 - **Last verified:** 2026-12-22, on `c335e5d` [C]
+- **Checked again** 2026-12-23 [C, end of the round on every kind of event]: still open; the route is at `routes_api_v1.py:1380`.
 - **Problem:** Found while doing UPG-284. `POST /api/v1/notifications/trigger` sends a template notice, on the portal and by email, to the address in the request with the name, text and link in the request. It asks only for a coordinator's (or an admin's) API token: not for an event, nor whether the person has anything to do with one. A coordinator of one small event could send mail that looks official to anyone. Nothing on the site calls the route.
 - **Who benefits:** everyone who trusts mail from the portal.
 - **What to build:** the request must name an event the caller manages, and the recipient must be registered for it or on its staff; the link must be on this site. Or remove the route, since nothing uses it.
@@ -1708,6 +1744,27 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 - **Acceptance criteria:**
   1. Test: without an event, for an event the caller doesn't manage, or to somebody with no part in it, the request is refused and nothing is sent.
   2. Test: the organiser of an event can still send to a person registered for it.
+
+#### UPG-675 — A page-loading test fails depending on which tests ran before it
+- **Status:** OPEN
+- **Last verified:** 2026-12-22, on `b2bc3d2` [R]
+- **Problem:** Found in the full runs for UPG-671 and UPG-672. `tests/test_page_loading.py::test_the_busiest_pages_ask_the_same_number_of_questions_as_the_portal_grows` counts each page's database reads, adds 12 events and counts again, on top of the events other tests left in the shared test database. (a) The admin dashboard reads registrations for 500 events at a time (`services_batch.CHUNK`), so when the 12 events take the total past 500 it needs another batch: with 490 events before, 11 reads became 14; with 100, 11 stayed 11. Both full runs failed on this. (b) On GitHub (pull request 67) the home page's count differed, 100 against 1: it asks once for each unfinished tournament (`services_live_match.watchable`), then remembers the answers. (a) is only the test; (b) is also a real cost on a home page with many unfinished tournaments.
+- **Who benefits:** whoever reads the test results; visitors of the home page for (b).
+- **What to build:** the test measures against its own events only, or allows one more batch for each 500; the home page reads the live matches of all its tournaments together.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. The test passes with 0, 490 and 600 other events, and with 100 unfinished tournaments, in the database before it.
+  2. Test: the home page asks the same number of questions with 1 and with 20 unfinished tournaments, on the first visit too.
+
+#### UPG-752 — The two Publish buttons tell the winners differently
+- **Status:** OPEN
+- **Last verified:** 2026-12-23, on `b2bc3d2` with this round's work on top [C]
+- **Problem:** Found by the technical walk. The Publish button on the coordinator's dashboard emails the first three; the one on the results page sends a browser push only, except for a hackathon.
+- **Who benefits:** winners.
+- **What to build:** one way for both. Email uses the daily limit, so the owner decides which.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: both buttons tell the same people the same way, once.
 
 ## Open decisions
 
@@ -1730,6 +1787,7 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 | D-21 | **Will SapthaEvent be offered to other colleges?** Multi-college isolation is described but untested, and there is a pricing page with no billing. Proposed: decide before any second college; if yes, UPG-579 moves up and onboarding and billing become items. | UPG-579 | Open (2026-12-20). |
 | D-24 | **UPG-524: how many registrations an hour from one address?** The form allows 200 submits an hour per IP, and a college Wi-Fi is one IP. Proposed: 3,000 an hour per address and 5 a minute per email address, set in admin settings. | UPG-524 | **Taken as proposed (2026-12-22)**, while the owner asked for no more questions: 3,000 an hour per address, 5 a minute per email. Set with `REGISTRATION_ADDRESS_LIMIT` and `REGISTRATION_EMAIL_LIMIT`; tell the agent to change them. |
 | D-25 | **Who may see teams' hackathon projects before the results?** The project pipeline (`/hackathon/pipeline/<id>`) and each project's page (title, solution, links; no marks) are open to everyone once the event is published. Proposed: keep the pipeline open, and show a project's details only to its team, the judges and the organisers until the results are published. | none yet | Open (2026-12-22) |
+| D-26 | **UPG-692: where do a show's acts come from?** People register for a concert to watch it, but its running order and public line-up take them as performers. Proposed: a show's acts are the performers the organiser types, in the wizard or on the stage page; registrations stay the audience and never appear on the line-up. A competition stays as it is. | UPG-692 | **Taken as proposed (2026-12-23)**, while the owner asked not to be stopped with questions; built in UPG-692. Tell the agent to change it. |
 
 *Decided decisions: `docs/archive/FEATURE_REVIEW_DONE.md` ("Decisions needed").*
 
@@ -1737,23 +1795,23 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 
 | Date | Commit | Item ID | What changed |
 |---|---|---|---|
-| 2026-12-22 | (on `f40d679`) | UPG-659 | from the second start on a SQLite file the log showed a database error about an index that was already there; it no longer does. Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-215, UPG-379, UPG-375 | a cancelled or unpaid entry could still be marked present by three of the ways in, a second day went unrecorded, and a two-day event left its coordinators' page on day 2. One rule for every way in now. Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-454, UPG-474, UPG-475 | live scoring: two phones scored the same match twice, taps made offline were lost on a reload, and a half left running showed "511:15". One phone scores at a time, taps are kept, the clock stops. Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-221 | the walk-in desk skipped the event's own questions, the seat count and the right fee, and emailed a QR the scanner refuses. It now uses the event's own form and the gate's check-in; a full event registers nobody. Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-524 | registration allows 3,000 an hour from one address and 5 a minute for one email (D-24's proposal, taken while the owner asked for no more questions); both are settings. Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-276, UPG-200, UPG-290, UPG-283 | drafts were readable through the calendar file, a name could put a link in the SPOC's email, and tickets had a fallback key in the code. All closed. Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-311, UPG-188, UPG-223, UPG-430, UPG-428 | event forms: saving details reset the judges' marks to 100 each, a waitlist promotion ignored group fees, and hand-added USN and phone questions weren't saved as the lead's. Corrected. Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-401, UPG-406, UPG-458, UPG-411 | sports: teams that share a name are pointed out, late players give a jersey number, a typed event id finds the live match, and a sheet can't mix two pools unnoticed. Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-303, UPG-247, UPG-390, UPG-340, UPG-575 | the waitlist names people, a cancelled entry says so, a member's certificate has their own name, and a certificate goes on a LinkedIn profile in one tap. Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-660 | every event's Google Calendar link said 2:30 to 11:30 PM. **The live site does this until the next deploy.** Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-661 | teams that hadn't paid were drawn into fixtures, contests and judging. They hold their seat and nothing more. Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-662, UPG-666 | about 30 pages called every solo entrant "Individual"; they show the person's name. Judges' pages say participants on a solo event. Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-664, UPG-665 | the project board crashed once a project was sent, and a judge's page held phone numbers and other judges' marks. Both corrected. Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-284 | the API asked for two roles no account has; it now asks for the real ones. 4 new tests. Not deployed. |
-| 2026-12-22 | (on `c335e5d`) | UPG-346, UPG-347, UPG-348, UPG-349, UPG-580 | an athletics meet ends with a certificate for each medal winner, naming their medals; a performer's page shows their place and certificate; a tournament and a cultural competition are tested from the wizard to the certificate. 4 new tests, and 2 for the filtered list. Not deployed. |
 | 2026-12-22 | (on `c335e5d`) | UPG-668 | a student who also coordinates an event was told to set the running order on their own performance page; that page, the line-up and the public fixtures have their own help. 1 new test. Not deployed. |
 | 2026-12-22 | (on `c335e5d`) | UPG-669 | the page that compares judges said it had adjusted the scores and hadn't, and showed made-up student reviews. It now counts the real marks on the event's own scale. 7 new tests. **The live site very likely shows the old page until the next deploy** (not checked there). Not deployed. |
 | 2026-12-22 | (on `c335e5d`) | UPG-670 | four "How this page works" boxes named steps their page doesn't have. 1 new test. Not deployed. |
 | 2026-12-22 | (on `c335e5d`) | UPG-154, UPG-202, UPG-203, UPG-210, UPG-277, UPG-289, UPG-293, UPG-295, UPG-296, UPG-314, UPG-327, UPG-332, UPG-333, UPG-361, UPG-445, UPG-446, UPG-663 | items whose fault was already gone, or was in the test itself, checked against the code and closed; missing tests added. Not deployed. |
 | 2026-12-22 | (on `c335e5d`) | UPG-567, UPG-581 | the two code lines are one: every test of both passes on both databases, and the README and the feature list say what is there today. Full pytest: 3,193 on SQLite and 3,201 on PostgreSQL 17 pass. In the full runs one browser test failed on PostgreSQL (the score came a moment after "3 taps sent from before", UPG-475); it is fixed, with a test of its own, and every test file that touches live scoring passed again on both. Not deployed. |
+| 2026-12-22 | (on `b2bc3d2`) | UPG-671, UPG-672 | a scorer signs in to a page with a "Score matches" button, and on volleyball, badminton and the other sets sports the +1 buttons stay in place after the first tap; that page's help has its own words. Found on the way: UPG-673, UPG-674, UPG-675. 9 new tests. Full pytest on SQLite: 3,201 passed; on PostgreSQL 17: 3,209 passed. One test failed in both, `test_page_loading.py`'s count of the admin page's reads; it passes on its own, and the last commit's code does the same (UPG-675). Not deployed. |
+| 2026-12-22 | (on `b2bc3d2`) | UPG-673, UPG-674 | on football, basketball, cricket and the other goals and points sports the scoring buttons stay in place after the first tap, and the help there has its own words; an event of more than one day stays on the scanner page until its last day is over. Found on the way: UPG-676, UPG-677, UPG-678. 21 new tests. Full pytest on SQLite: 3,221 passed; on PostgreSQL 17: 3,229 passed. Two tests failed in both runs: the README's count, which still had the number from before UPG-671 (corrected; it passes now), and the dashboard check that is open as UPG-675. Not deployed. |
+| 2026-12-23 | (on `b2bc3d2`) | BLK-21 | an event moved to a stage of its own kind (Fixtures live, Finals, On stage) left the events page, the scanner, its judges and its participants' dashboards. Every stage counts as one of the general ones now. 32 new tests. **The live site (v1.25) does this until the next deploy.** Not deployed. |
+| 2026-12-23 | (on `b2bc3d2`) | UPG-676, UPG-677, UPG-678, UPG-687, UPG-703, UPG-728 | scoring: a chase can finish after an innings ended early; the cricket buttons stay in place on a phone; a typed live score is kept; a shootout has to fit its winner; a refused result stays typed. Not deployed. |
+| 2026-12-23 | (on `b2bc3d2`) | UPG-344, UPG-345, UPG-688, UPG-695, UPG-705, UPG-706, UPG-725 | tournaments: a page for each team, notices about fixtures, times and results, and a draw that follows corrected results and withdrawn teams. Not deployed. |
+| 2026-12-23 | (on `b2bc3d2`) | UPG-689, UPG-690 | the hall's big screen shows a live board for every sport and a table for each group. Not deployed. |
+| 2026-12-23 | (on `b2bc3d2`) | UPG-702, UPG-707, UPG-708, UPG-726, UPG-727, UPG-729, UPG-730, UPG-733, UPG-742, UPG-743 | chess and athletics: finals follow the heats, nobody meets twice, two officials can save at once, the pages fit a phone, and winners are named in the results, with their certificates, points and badges. Not deployed. |
+| 2026-12-23 | (on `b2bc3d2`) | UPG-684, UPG-685, UPG-686, UPG-692, UPG-696, UPG-698, UPG-699, UPG-701, UPG-738, UPG-739 | cultural events and fests: a show lists the performers the organiser types and never its audience (D-26), the paper score sheet and the judge's page agree, a second award has its certificate, and a fest leads to its events. Not deployed. |
+| 2026-12-23 | (on `b2bc3d2`) | UPG-166, UPG-680, UPG-694, UPG-712, UPG-736, UPG-737 | judging: a judge who knows a team says so and another marks it; dictated marks work; totals name their penalties; a student's profile no longer shows judges' marks (**the live site's profile page does**). Not deployed. |
+| 2026-12-23 | (on `b2bc3d2`) | UPG-343, UPG-681, UPG-691, UPG-704, UPG-710, UPG-734, UPG-740 | results and certificates: results stay public after the certificates are done, points are given once and can still be given after publishing, and publishing with nobody marked asks for a tick. Not deployed. |
+| 2026-12-23 | (on `b2bc3d2`) | UPG-285, UPG-682, UPG-693, UPG-697, UPG-709, UPG-711, UPG-713, UPG-714 | for organisers and coordinators: only the tools and buttons that fit, schedule items with a day, and an Edit pop-up that changes only what was edited (**the live site's still rewrites prizes and descriptions**). Not deployed. |
+| 2026-12-23 | (on `b2bc3d2`) | UPG-679, UPG-683, UPG-700, UPG-715 to UPG-721, UPG-723, UPG-724, UPG-731, UPG-732, UPG-735, UPG-741 | for students: the entry QR stays on every day (**the live site hides it after day one**), tickets say what is true and whom to ask, no private details in two API lists, and shorter pages on a phone. Found on the way: UPG-744 to UPG-755. Not deployed. |
+| 2026-12-23 | (on `b2bc3d2`) | UPG-744, UPG-745, UPG-754 | sports: a chess player can leave and come back, an earlier round can be corrected, a rained-off league match has a result, and a knockout draw is safe from three rare faults. Not deployed. |
+| 2026-12-23 | (on `b2bc3d2`) | UPG-360, UPG-750, UPG-751, UPG-757, UPG-758 | certificates and points follow corrected results: one button puts the certificates right, a revoked one can be restored, and latecomers get their points once. Not deployed. |
+| 2026-12-23 | (on `b2bc3d2`) | UPG-746, UPG-747, UPG-748, UPG-749, UPG-753, UPG-755, UPG-756, UPG-759, UPG-760, UPG-761, UPG-762, UPG-763 | three long phone pages cut to under 5 screens, every list's buttons on a phone's screen, one search box per list, calendar files for every day of an event, the same scores on every board and report, and the API refuses what the judge's page refuses. The last full runs found two faults in this round's own new tests (one left matches live for the tests after it, one searched for a name that other names contain); both are put right and run again. Not deployed. Full pytest on SQLite: 3,900 passed; on PostgreSQL 17: 3,908 passed. |

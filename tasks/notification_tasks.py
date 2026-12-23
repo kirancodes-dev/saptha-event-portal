@@ -118,3 +118,26 @@ def send_whatsapp_template(self, log_id: str, number: str, template: str, values
     except Exception as exc:
         logger.warning("WhatsApp template %s not sent: %s", template, exc)
         raise self.retry(exc=exc)
+
+
+@celery.task(
+    bind=True,
+    queue='email',
+    max_retries=3,
+    default_retry_delay=60,
+    name='tasks.notification_tasks.push_match_notices',
+)
+def push_match_notices(self, key: str, link: str, notices: list):
+    """A tournament save's news as browser pushes (UPG-345): [[emails, title, body, kind], …],
+    once each per key however often this runs, to those who haven't turned pushes off."""
+    from models import db
+    from services_automation import NotificationAutomationEngine
+    from services_push import send_once
+    try:
+        for i, (emails, title, body, kind) in enumerate(notices):
+            for email in emails:
+                if NotificationAutomationEngine.check_user_preferences(db, email, 'push', kind):
+                    send_once(db, email, f'match_{key}_{i}', title, body, link)
+    except Exception as exc:
+        logger.warning("Match pushes not all sent: %s", exc)
+        raise self.retry(exc=exc)

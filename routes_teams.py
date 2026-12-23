@@ -177,11 +177,13 @@ def join_team():
     import services_hackathon   # none for a portal-only event (UPG-195)
     if notify_team_members() and services_hackathon.email_allowed(event, 'team'):
         try:
+            from services_registration_state import later_last_day, ticket_note
             from utils_email import send_registration_confirmed_email
             send_registration_confirmed_email(
                 me, member['name'] or 'Participant', event.get('title', ''),
                 event_date=event.get('date', ''), venue=event.get('venue', ''),
-                added_by=reg.get('lead_name') or 'Your team lead', team_name=reg.get('team_name', ''))
+                added_by=reg.get('lead_name') or 'Your team lead', team_name=reg.get('team_name', ''),
+                ticket=ticket_note(event), last_day=later_last_day(event))
         except Exception:
             pass
     flash(f"You joined {reg.get('team_name')}. Your ticket is on the team page.", "success")

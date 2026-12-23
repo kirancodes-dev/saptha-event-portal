@@ -68,8 +68,8 @@ _MEMBER_VIEW_KEYS = ('reg_id', 'event_id', 'event_title', 'team_name', 'status',
 
 
 # Left out of the lead's own copy too: who judged the team and what each judge
-# gave, which a team never sees (UPG-336), and the codes in confirmation links (BLK-20)
-_NOT_THEIRS = ('scores', 'final_score', 'assigned_judge_email', 'ai_summary')
+# gave, which a team never sees (UPG-336), nor who said they know it (UPG-166), and the codes in confirmation links (BLK-20)
+_NOT_THEIRS = ('scores', 'final_score', 'assigned_judge_email', 'ai_summary', 'judge_conflicts')
 
 
 def _own_view(reg: dict, email: str) -> dict:

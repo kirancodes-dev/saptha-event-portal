@@ -134,6 +134,14 @@ def _process_lock(event_id):
 
 
 @contextlib.contextmanager
+def one_at_a_time(event_id: str):
+    """One change to an event's fixtures, meet or chess rounds at a time, on every
+    copy of the app. Read what you change inside it (UPG-354, UPG-733)."""
+    with _process_lock(event_id), _tournament_lock(event_id):
+        yield
+
+
+@contextlib.contextmanager
 def _tournament_lock(event_id: str):
     """A lease in the shared counter table (one conditional UPDATE takes it),
     so two copies of the app never change one tournament at once."""
@@ -168,17 +176,42 @@ def _tournament_lock(event_id: str):
                       .values(sold=0))
 
 
-def change(db, event_id: str, fn) -> dict:
+def change(db, event_id: str, fn, notes: list = None) -> dict:
     """Read the event's tournament afresh, apply `fn(tournament, event)` (which
     returns the new tournament or raises TournamentError) and save it, all under
-    the lock. Returns the saved tournament."""
-    with _process_lock(event_id), _tournament_lock(event_id):
+    the lock. Returns the saved tournament. `notes` collects what else the change
+    did, to be told to the person (the knockout drawn again, UPG-688). Once it is
+    saved, the teams concerned are told what is new for them (UPG-345)."""
+    import services_match_notices as match_notices
+    news = []
+    with one_at_a_time(event_id):
         ref = db.collection('events').document(event_id)
         snap = ref.get()
         event = dict(snap.to_dict() or {}, id=event_id)
-        t = fn(event.get('tournament') or {}, event)
-        ref.update({'tournament': t})
-        return t
+        before = event.get('tournament') or {}
+        t = fn(before, event)
+        kabaddi = t.get('format') == 'groups' and is_kabaddi(t)
+        if kabaddi:                            # its matches being played are kept apart from the fixtures
+            import services_live_match as live
+        after = knockout_after(before, t, live.started(db, event_id) if kabaddi else ())
+        redrawn = _knockout_matches_of(after) != _knockout_matches_of(t)
+        try:
+            told, news = match_notices.news(event, before, after)
+            after = dict(after, told=told)
+        except Exception:
+            log.exception("What to tell the teams of %s couldn't be worked out", event_id)
+        ref.update({'tournament': after})
+        if redrawn:
+            if kabaddi:                        # opened for scoring, not started: made again with the new teams
+                live.forget(db, event_id, {m['id'] for m in after['matches'] if m.get('stage') == 'knockout'})
+            if notes is not None:
+                notes.append(KNOCKOUT_REDRAWN)
+    try:                                       # outside the lock; a notice that fails never undoes the save
+        if news:
+            match_notices.send(db, event, news)
+    except Exception:
+        log.exception("The teams of %s weren't all told", event_id)
+    return after
 
 
 def confirmed_teams(db, event_id: str) -> list:
@@ -514,6 +547,10 @@ def result_text(m: dict, names: dict, kabaddi: bool = True, rules: dict = None) 
     if (m or {}).get('status') != 'played':
         return ''
     win, home, away = m.get('winner'), m.get('home_score'), m.get('away_score')
+    if m.get('called_off'):
+        return "Called off: both teams withdrew"
+    if m.get('no_result'):
+        return "No result: points shared"
     if m.get('walkover') and win:
         return f"{names.get(win, '')} won by walkover"
     if home is None or away is None:
@@ -671,6 +708,7 @@ def make_playoffs(tournament: dict, size: int = 4, third_place: bool = None) -> 
         elim.update(next=final['id'], next_side='away')
     elif size == 2:
         new('final', rnd, seeds[0], seeds[1])
+    _settle_withdrawn(t, matches)              # a team that pulled out after the league doesn't play (UPG-725)
     t['matches'] = matches
     t['playoffs'] = {'size': size, 'seeds': seeds}
     return t
@@ -748,7 +786,8 @@ def record_result(tournament: dict, match_id: str, home_score: int, away_score: 
         raise TournamentError("Scores can't be negative.")
     if live:
         _reopen(t, matches, m)
-        for key in ('walkover', 'tiebreak', 'postponed', 'played_at'):
+        # The taps so far (`log`) go too: the scorer counts on from this score (UPG-687)
+        for key in ('walkover', 'no_result', 'called_off', 'tiebreak', 'postponed', 'played_at', 'log'):
             m.pop(key, None)
         m.update(home_score=home_score, away_score=away_score, status='live', winner=None)
         t['matches'] = matches
@@ -757,6 +796,7 @@ def record_result(tournament: dict, match_id: str, home_score: int, away_score: 
         raise TournamentError(f"A {rules['name'].lower()} match can't end level: enter the score after extra time.")
     m.update(home_score=home_score, away_score=away_score, status='played', played_at=_stamp())
     m.pop('walkover', None)
+    m.pop('no_result', None)
     m.pop('postponed', None)                   # played after all (UPG-394)
     m.pop('tiebreak', None)
     if home_score == away_score and needs_winner(t, m):
@@ -765,6 +805,8 @@ def record_result(tournament: dict, match_id: str, home_score: int, away_score: 
                                   else "It's a tie: choose who goes through.")
         tb = dict(tiebreak or {})
         way = tb.get('decided') if tb.get('decided') in TIEBREAK_WAYS else 'tiebreak'
+        if way == 'shootout':
+            _check_shootout(t, m, tb.get('home'), tb.get('away'), winner)
         m['tiebreak'] = {'decided': way, 'home': tb.get('home'), 'away': tb.get('away')}
         win = winner                           # decided on penalties, a tie-break, …; the tie-breaker's winner
     else:                                      # takes the win in a league too (UPG-396)
@@ -772,12 +814,29 @@ def record_result(tournament: dict, match_id: str, home_score: int, away_score: 
     if knockout_match(t, m):
         _check_next(matches, m, win)
         m['winner'] = win
+        m.pop('called_off', None)
         _advance(matches, m)
         _settle_withdrawn(t, matches)
     else:
         m['winner'] = win
+        m.pop('called_off', None)
     t['matches'] = matches
     return t
+
+
+def _check_shootout(t, m, home, away, winner):
+    """A shootout's score, when it is given, is one the chosen winner won (UPG-703)."""
+    if home is None and away is None:
+        return
+    if home is None or away is None:
+        raise TournamentError("Enter both teams' shootout scores, or leave both empty.")
+    if home == away:
+        raise TournamentError("A level shootout has no winner: correct its score, or choose golden raid or coin toss.")
+    won = m['home'] if home > away else m['away']
+    if won != winner:
+        named = names(t)
+        raise TournamentError(f"The shootout score says {named.get(won, won)} won it, but {named.get(winner, winner)} "
+                              "is chosen as the winner. Correct the score or the winner.")
 
 
 def _check_next(matches, m, win):
@@ -786,7 +845,8 @@ def _check_next(matches, m, win):
     for key in ('next', 'loser_next'):
         if m.get(key):
             nxt = _find(matches, m[key])
-            if nxt.get('status') in ('played', 'live') and m.get('winner') and m['winner'] != win:
+            sent = m.get('winner') or m.get('called_off')      # a match called off sent nobody on (UPG-706)
+            if nxt.get('status') in ('played', 'live') and sent and m.get('winner') != win:
                 raise TournamentError(f"{stage_name(nxt)} (match {nxt['id'].upper()}) "
                                       f"{'is already played' if nxt['status'] == 'played' else 'has started'} with the "
                                       "team that went through. Clear that result first, then correct this one.")
@@ -815,7 +875,7 @@ def _reopen(t, matches, m):
 
 
 def _drop_score(m):
-    for key in ('walkover', 'tiebreak', 'sets', 'log', 'cricket'):
+    for key in ('walkover', 'no_result', 'called_off', 'tiebreak', 'sets', 'log', 'cricket'):
         m.pop(key, None)
 
 
@@ -869,11 +929,13 @@ def clear_result(tournament: dict, match_id: str) -> dict:
         raise TournamentError("This match has no result yet.")
     if m.get('stage') == 'league' and has_playoffs(t):
         raise TournamentError("The playoffs were made from the league table. Undo the playoffs first.")
-    if m.get('stage') == 'group' and any(knockout_match(t, x) and x.get('status') in ('played', 'live') for x in matches):
+    if m.get('stage') == 'group' and any(knockout_match(t, x) and _begun(t, x) for x in matches):
         raise TournamentError("The knockout was drawn from the group tables and has started. Clear its results first.")
     _take_back(matches, m)
     m.update(home_score=None, away_score=None, winner=None, status='scheduled')
     _drop_score(m)
+    if {m.get('home'), m.get('away')} <= withdrawn(t):       # nobody is left to play it (UPG-706)
+        _settle_withdrawn(t, matches)
     t['matches'] = matches
     return t
 
@@ -907,22 +969,52 @@ def withdrawn(tournament: dict) -> set:
 
 def _settle_withdrawn(t, matches):
     """Every match still to play against a withdrawn team is a walkover to
-    the other team (a knockout's next round included, as teams reach it)."""
-    out = {x['id'] for x in t.get('teams') or [] if x.get('withdrawn')}
+    the other team (a knockout's next round included, as teams reach it). With
+    both teams withdrawn the match is called off (UPG-706): over, won by nobody
+    and in no table; in a knockout the team waiting for its winner goes on."""
+    out = withdrawn(t)
     changed = True
     while out and changed:
         changed = False
         for m in matches:
-            if m.get('status') != 'scheduled' or not m.get('home') or not m.get('away'):
+            if m.get('status') != 'scheduled':
                 continue
             if m.get('stage') == 'league' and has_playoffs(dict(t, matches=matches)):
                 continue
-            gone = [side for side in ('home', 'away') if m[side] in out]
-            if len(gone) == 1:
-                win = m['away'] if gone[0] == 'home' else m['home']
-                m.update(home_score=None, away_score=None, status='played', winner=win, walkover=True)
-                _advance(matches, m)
-                changed = True
+            gone = [side for side in ('home', 'away') if (m[side] in out if m.get(side) else _nobody_left(matches, m, side))]
+            here = [side for side in ('home', 'away') if m.get(side) and side not in gone]
+            if not gone or len(gone) + len(here) < 2:         # both play, or a team is still to come
+                continue
+            m.update(home_score=None, away_score=None, status='played', winner=m[here[0]] if here else None, walkover=True)
+            if not here:
+                m['called_off'] = True
+            _advance(matches, m)
+            changed = True
+
+
+def _begun(t, m) -> bool:
+    """A knockout match with a score or a result of its own. A walkover given
+    because a team withdrew is neither: nobody played, and a draw made again
+    gives it again (UPG-725)."""
+    if m.get('status') != 'played':
+        return m.get('status') == 'live'
+    return not (m.get('walkover') and (m.get('called_off') or _loser(m) in withdrawn(t)))
+
+
+def through_by_withdrawal(tournament: dict) -> str:
+    """What to say after the knockout or the playoffs are drawn: which team in
+    them has withdrawn, so its opponent goes through without playing (UPG-725)."""
+    by_name = names(tournament)
+    return ' '.join(f"{by_name.get(_loser(m), _loser(m))} withdrew, so {by_name.get(m['winner'], m['winner'])} "
+                    f"get a walkover in {match_no(m)}." for m in tournament.get('matches') or []
+                    if knockout_match(tournament, m) and m.get('walkover') and _loser(m) in withdrawn(tournament))
+
+
+def _nobody_left(matches, m, side):
+    """No team comes to this side of a knockout match: the match that sends one is over and sent nobody."""
+    return any((x.get('next') == m['id'] and x.get('next_side') == side and not x.get('winner'))
+               or (x.get('loser_next') == m['id'] and x.get('loser_side') == side and not _loser(x))
+               for x in matches if x.get('status') == 'played')
 
 
 def withdraw(tournament: dict, team_id: str) -> dict:
@@ -1104,14 +1196,31 @@ def set_points(tournament: dict, points: dict, tiebreak: bool = None) -> dict:
     return t
 
 
-def undo_playoffs(tournament: dict) -> dict:
+def playoffs_being_played(tournament: dict, playing=()) -> list:
+    """The playoff matches with a score now: live in the fixtures, or among
+    `playing`, the ids on kabaddi's own scorer (UPG-705)."""
+    return [m for m in tournament.get('matches') or [] if m.get('stage') in KNOCKOUT_STAGES
+            and (m.get('status') == 'live' or m.get('id') in playing)]
+
+
+def playoff_results(tournament: dict) -> bool:
+    """A playoff match has a result of its own, so the playoffs stay (UPG-358, UPG-725)."""
+    return any(m.get('stage') in KNOCKOUT_STAGES and m.get('status') == 'played' and _begun(tournament, m)
+               for m in tournament.get('matches') or [])
+
+
+def undo_playoffs(tournament: dict, playing=()) -> dict:
     """Take the playoffs away (none of them played yet), so the league can be
-    corrected and the playoffs made again (UPG-358)."""
+    corrected and the playoffs made again (UPG-358). `playing`: see
+    playoffs_being_played."""
     t, matches = _copy(tournament)
     if not has_playoffs(t):
         raise TournamentError("There are no playoffs to undo.")
-    if any(m.get('stage') in KNOCKOUT_STAGES and m.get('status') == 'played' for m in matches):
+    if playoff_results(t):
         raise TournamentError("A playoff match has a result. Clear the playoff results first (the final first).")
+    on = playoffs_being_played(t, playing)
+    if on:
+        raise TournamentError(f"{match_no(on[0])} is being played, so the playoffs stay: its score would be lost.")
     t['matches'] = [m for m in matches if m.get('stage') not in KNOCKOUT_STAGES]
     t.pop('playoffs', None)
     return t
@@ -1155,7 +1264,7 @@ def up_next(tournament: dict, live=()) -> 'dict | None':
 def last_result(tournament: dict) -> 'dict | None':
     """The match most recently given a result (UPG-392)."""
     played = [(m.get('played_at') or '', i, m) for i, m in enumerate(tournament.get('matches') or [])
-              if m.get('status') == 'played']
+              if m.get('status') == 'played' and not m.get('called_off')]
     return max(played, key=lambda x: (x[0], x[1]))[2] if played else None
 
 
@@ -1697,11 +1806,15 @@ def standings(tournament: dict, pool: str = None) -> list:
                           **({'sets_won': 0, 'sets_lost': 0} if sets_sport else {}))
             for t in tournament.get('teams') or []}
     for m in tournament.get('matches') or []:
-        if m.get('status') != 'played' or m['home'] not in rows or m['away'] not in rows:
+        if m.get('status') != 'played' or m.get('called_off') or m['home'] not in rows or m['away'] not in rows:
             continue
         if knockout_match(tournament, m) or (group and m.get('group') != group):
             continue
         h, a = rows[m['home']], rows[m['away']]
+        if m.get('no_result'):                # washed out: the points of a tie each, no runs (UPG-745)
+            for row in (h, a):
+                row['played'] += 1; row['drawn'] += 1; row['points'] += pts['draw']  # noqa: E702
+            continue
         if m.get('walkover'):                 # a win and a loss, no score (UPG-356)
             win, lose = (h, a) if m.get('winner') == m['home'] else (a, h)
             wp, lp = (rules_mod.match_points(rules, rules_mod.sets_to_win(rules), 0, pts) if sets_sport
@@ -1765,7 +1878,8 @@ def table_key(tournament: dict) -> dict:
     if t.get('rules') and rules['kind'] == 'sets':
         return _key(*_sets_key(rules, pts))
     if rules_mod.is_cricket(rules):
-        return _key([('P', 'played'), ('W', 'won'), ('D', 'tied'), ('L', 'lost'),
+        shared = 'tied or no result' if any(m.get('no_result') for m in t.get('matches') or []) else 'tied'
+        return _key([('P', 'played'), ('W', 'won'), ('D', shared), ('L', 'lost'),
                      ('NRR', 'net run rate (runs an over scored minus runs an over given away)'),
                      ('Pts', f"points: a win {pts['win']}, a tie {pts['draw']}, a loss {pts['loss']}")],
                     [('Runs', 'runs scored'), ('Agst', 'runs conceded')],
@@ -1865,26 +1979,92 @@ def qualifiers_slots(tournament: dict) -> list:
     return [seeded[s - 1] if s <= len(seeded) else None for s in seed_positions(size)]
 
 
-def make_knockout(tournament: dict) -> dict:
-    """Add the knockout to a 'groups' tournament once every group match is played."""
+def make_knockout(tournament: dict, playing=()) -> dict:
+    """Add the knockout to a 'groups' tournament once every group match is played.
+    `playing`: matches with a score the fixtures don't say (kabaddi's live matches)."""
     if tournament.get('format') != 'groups':
         raise TournamentError("Only groups then knockout has a knockout to draw.")
     if not group_stage_done(tournament):
         raise TournamentError("Enter every group match first.")
     t = dict(tournament)
     matches = [dict(m) for m in t.get('matches') or []]
-    if any(m.get('stage') == 'knockout' and m.get('status') in ('played', 'live') for m in matches):
+    if any(m.get('stage') == 'knockout' and (_begun(t, m) or m['id'] in playing) for m in matches):
         raise TournamentError("The knockout has started; it can't be drawn again.")
+    t.pop('drawn_from', None)
     matches = [m for m in matches if m.get('stage') != 'knockout']
+    t['matches'] = matches + _knockout_matches(t, max(_num(m['id']) for m in matches))
+    return t
+
+
+def _knockout_matches(t: dict, start: int) -> list:
+    """The knockout drawn from the group tables as they stand, numbered from m{start + 1}."""
     slots = qualifiers_slots(t)
-    ko = _bracket(slots, start=max(_num(m['id']) for m in matches),
-                  third_place=bool(t.get('third_place')) and len([s for s in slots if s]) >= 4)
+    ko = _bracket(slots, start=start, third_place=bool(t.get('third_place')) and len([s for s in slots if s]) >= 4)
     for m in ko:
         if third_place_match(m):
             m['third_place'] = True
         m['stage'] = 'knockout'
-    t['matches'] = matches + ko
-    return t
+    _settle_withdrawn(t, ko)                   # a team that pulled out after the groups doesn't play (UPG-725)
+    return ko
+
+
+KNOCKOUT_REDRAWN = ("This changed the group tables, so the knockout was drawn again from them: check who meets whom. "
+                    "Its dates and places are as they were.")
+
+
+KNOCKOUT_HAS_STARTED = ("The knockout was drawn from the group tables and has started, so who goes through can't "
+                        "change now. Clear its results first, and take back the points of a match being scored.")
+
+
+def _group_results(tournament: dict) -> list:
+    """What happened in the group matches, by side and not by team: a team replaced
+    in the fixtures keeps its results, so nothing happened."""
+    keys = ('id', 'status', 'home_score', 'away_score', 'walkover', 'tiebreak', 'sets', 'cricket')
+    return [[m.get(k) for k in keys] + [m.get('winner') and m['winner'] == m.get('home')]
+            for m in tournament.get('matches') or [] if m.get('stage') == 'group']
+
+
+def _knockout_matches_of(t: dict) -> list:
+    return [m for m in t.get('matches') or [] if m.get('stage') == 'knockout']
+
+
+def knockout_after(before: dict, after: dict, playing=()) -> dict:
+    """`after`, with its knockout still the group tables' (UPG-688). When a group
+    result entered, corrected or given away changes who meets whom, the knockout
+    is drawn again, keeping its match numbers, dates and places. Once one of its
+    matches is played or being played it stays as it is, and a change that would
+    send another team through is refused. A change that leaves the draw as it was
+    returns `after` itself, the organiser's own changes to the knockout included.
+    While a group result is taken back, `drawn_from` keeps whom the tables had sent
+    through, so a draw changed by hand stays when the same teams go through again (UPG-754).
+    `playing`: matches started that the fixtures don't say (kabaddi's live matches)."""
+    ko = _knockout_matches_of(after)
+    if after.get('format') != 'groups' or not ko or _group_results(before) == _group_results(after):
+        return after
+    was_done, done = group_stage_done(before), group_stage_done(after)
+    if not done and not was_done:
+        return after                           # a group match is still to be played, as before
+    started = any(_begun(after, m) or m['id'] in playing for m in ko)
+    if not done:                               # a group match goes back to being played
+        if started:
+            raise TournamentError(KNOCKOUT_HAS_STARTED)
+        return dict(after, drawn_from=qualifiers_slots(before))   # the draw waits for its result
+    first = [m for m in ko if m['round'] == 1]
+    drawn = (qualifiers_slots(before) if was_done else after.get('drawn_from')
+             or [m[side] for m in first for side in ('home', 'away')])
+    if 'drawn_from' in after:
+        after = {k: v for k, v in after.items() if k != 'drawn_from'}
+    now = qualifiers_slots(after)
+    if started:
+        if set(drawn) != set(now):
+            raise TournamentError(KNOCKOUT_HAS_STARTED)
+        return after
+    if [set(drawn[i:i + 2]) for i in range(0, len(drawn), 2)] == [set(now[i:i + 2]) for i in range(0, len(now), 2)]:
+        return after
+    fresh = _knockout_matches(after, min(_num(m['id']) for m in ko) - 1)
+    for new, old in zip(fresh, ko):
+        new.update({k: old[k] for k in ('date', 'time', 'venue', 'postponed') if old.get(k)})
+    return dict(after, matches=[m for m in after['matches'] if m.get('stage') != 'knockout'] + fresh)
 
 
 def match_no(m: dict) -> str:
@@ -2102,7 +2282,7 @@ def _revoke_old_places(db, event_id: str, reg_ids: set, actor: str) -> int:
         count = 0
         for cert in certs.for_event(event_id):
             if cert['cert_type'] in certs.POSITION_TYPES and cert['status'] == 'valid' and cert['reg_id'] in reg_ids:
-                changes.revoke(db, cert['number'], actor, "The tournament's result was corrected.")
+                changes.revoke(db, cert['number'], actor, certs.RESULT_CORRECTED[0])
                 count += 1
         return count
     except Exception:

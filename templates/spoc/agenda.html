@@ -20,6 +20,23 @@
             <div class="row-num">{{ number }}</div>
             <div class="row g-2 flex-grow-1">
               <input type="hidden" name="sid[]" value="{{ item.id or '' }}">
+              {% if days %}
+              {#- Which of the event's days (UPG-285); a day the event no longer has stays shown until it is changed -#}
+              <div class="col-12">
+                {% if days|length > 31 %}
+                <input aria-label="Day of the event, as a number (optional)" type="number" min="1" max="{{ days|length }}" name="day[]"
+                       value="{{ item.day or '' }}" placeholder="Day" class="form-control form-control-sm" style="width:100px;">
+                {% else %}
+                <select aria-label="Day" name="day[]" class="form-select form-select-sm" style="max-width:228px;">
+                  <option value="">No day</option>
+                  {% for number, label in days %}
+                  <option value="{{ number }}"{% if item.day == number %} selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                  {% if item.day and item.day > days|length %}<option value="{{ item.day }}" selected>Day {{ item.day }} (not a day of the event)</option>{% endif %}
+                </select>
+                {% endif %}
+              </div>
+              {% endif %}
               <div class="col-auto">
                 <input aria-label="Start time" type="time" name="time[]" value="{{ item.time or '' }}"
                        class="form-control form-control-sm" style="width:110px;" required>
@@ -109,8 +126,8 @@
         Who is responsible and the note are for the event's staff: they appear on the run sheet, never on the
         public page. Participants see the time, the room, and a <strong>Delayed</strong> or
         <strong>Cancelled</strong> mark.
-        {% if multi_day %}This event runs for more than a day and the schedule has times, not days, so two
-        items in one room at one time are a warning here, not an error.
+        {% if multi_day %}Give each item its day: the schedule is then shown day by day, and two items can't
+        use the same room at the same time on one day. Without a day, two items in one room at one time are only a warning.
         {% else %}Two items can't use the same room at the same time.{% endif %}
       </p>
       <div style="padding:20px;" id="rows-container">
@@ -133,7 +150,7 @@
           </label>
         </div>
         <p class="small text-subtle mb-0 mt-1">
-          When a time or room changes, or an item is added, removed, delayed or cancelled, the change is posted
+          When a {{ 'day, time' if days else 'time' }} or room changes, or an item is added, removed, delayed or cancelled, the change is posted
           to the event's announcements and sent to each registered person as a notification on this site.
           No email is sent. Changes to who is responsible, notes, seats and hours are never announced.
         </p>

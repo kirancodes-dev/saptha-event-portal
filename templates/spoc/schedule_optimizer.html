@@ -1,7 +1,7 @@
 {% extends "base_classic.html" %}
 {#- What clashes in the event's schedule, counted from what the portal holds (UPG-629). -#}
 {% block title %}Timetable check — {{ event.title }}{% endblock %}
-{% block page_title %}Schedule &amp; Timetable Optimizer{% endblock %}
+{% block page_title %}Timetable check{% endblock %}
 {% block page_sub %}{{ event.title }}{% if event.date %} · {{ event.date|day }}{% endif %} · rooms and students needed in two places at once{% endblock %}
 {% block page_actions %}<a href="/spoc/agenda/{{ event.id }}" class="btn btn-primary"><i class="fas fa-pen" aria-hidden="true"></i> Change the schedule</a>
 <a href="/spoc/dashboard#event-{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Console</a>{% endblock %}
@@ -25,9 +25,11 @@
   </div>
 
   <div class="card mb-4" style="max-width:920px;">
-    <div class="card-header"><span><i class="fas fa-calendar-days" aria-hidden="true"></i> Optimized Agenda Timeline</span></div>
-    {% if not plan.one_day %}<p class="small text-subtle mb-0" style="padding:12px 20px 0;">This event runs for more than a day and the schedule has times, not days, so two items at one time may be on different days. No other times are suggested.</p>{% endif %}
-    {% for item in plan['items'] %}
+    <div class="card-header"><span><i class="fas fa-calendar-days" aria-hidden="true"></i> The schedule, in order of time</span></div>
+    {% if plan.no_days %}<p class="small text-subtle mb-0" style="padding:12px 20px;">This event runs for more than a day and not every item has a day, so two items at one time may be on different days. Choose the days in <a href="/spoc/agenda/{{ event.id }}">the schedule</a> to check them day by day.</p>{% endif %}
+    {% for day, items in plan['items'] | by_day %}
+    {% if day %}<h3 class="schedule-day" data-schedule-day>{{ day }}</h3>{% endif %}
+    {% for item in items %}
     <div class="tt-item{% if item.notes %} tt-item--clash{% endif %}" data-item="{{ item.id }}">
       <div class="tt-time">{{ item.when }}</div>
       <div>
@@ -37,6 +39,7 @@
         {% if item.free %}<div class="small mt-1" data-free><i class="fas fa-circle-check" aria-hidden="true"></i> {{ item.room }} is free {{ item.free }}. <a href="/spoc/agenda/{{ event.id }}">Change the time</a></div>{% endif %}
       </div>
     </div>
+    {% endfor %}
     {% else %}
     <div style="padding:24px;" data-no-schedule>
       <p class="mb-2"><strong>This event has no schedule yet.</strong></p>

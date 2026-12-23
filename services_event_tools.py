@@ -15,6 +15,7 @@ has one, or else what its kind showed.
 
     event_tools(event)   the tools an event uses, in order
     uses(event, key)     whether it uses one
+    offered(event)       the tools its card and console offer (UPG-709)
     chosen(event)        the saved list, or None for an event made before
     updates(keys)        what to save on the event for these ticks
 """
@@ -183,13 +184,67 @@ def form_tools(event: Optional[dict]) -> List[str]:
     return [k for k in event_tools(ev) if k != 'judging' or judged]
 
 
+def judged(event: Optional[dict]) -> bool:
+    """Whether judges mark this event. The boards of one that nobody judges (its
+    marks come from a test, the stage or nowhere) say nothing of judges (UPG-710)."""
+    return 'judging' in form_tools(event)
+
+
+# ── What its card and its console offer ─────────────────────────────────────
+
+def offered(event: Optional[dict]) -> List[str]:
+    """The tools the coordinator's card and the organiser's console offer for
+    this event (UPG-709): its ticks. One made before the ticks is offered what
+    its kind starts with, what an older tick asked for and what it already
+    holds; one of no known kind is offered everything, as before."""
+    saved = chosen(event)
+    if saved is not None:
+        return saved
+    from services_event_steps import used
+    from services_event_types import get_type
+    ev = event or {}
+    if get_type(str(ev.get('event_type') or ''))['key'] == 'custom':
+        return event_tools(ev)
+    return clean(used(ev) + (['judging'] if judged(ev) else []))
+
+
+def takes_people(event: Optional[dict], registered: int = 0) -> bool:
+    """False for a fest: people register for the events in it (UPG-685), so it
+    has no list, door or rooms of its own. True for one that somehow has people."""
+    return bool(registered) or not (event or {}).get('is_fest')
+
+
+# The stages that belong to a tool. An event without the tool passes over them:
+# a show has no "Audition prelims", a talk no "Start judging" (UPG-709)
+STAGE_TOOL = {
+    'audition_prelims': 'rounds', 'stage_performance': 'running_order', 'judge_deliberation': 'judging',
+    'submission_open': 'submissions', 'judging_round_1': 'judging', 'pitch_finals': 'judging',
+    'roster_verification': 'fixtures', 'bracket_fixtures_live': 'fixtures', 'knockout_rounds': 'fixtures',
+    'finals': 'fixtures', 'evaluation': 'judging',
+}
+
+
+def stage_fits(event: Optional[dict], stage: str) -> bool:
+    """Whether this event passes through a stage: always, unless it is a tool's
+    and the event doesn't use the tool, or a fest's registration."""
+    from services_event_types import get_type
+    if stage == 'registration_closed' and (event or {}).get('is_fest'):
+        return False   # nobody registers for a fest itself, so there is nothing to close (UPG-749)
+    tool = STAGE_TOOL.get(str(stage or ''))
+    if tool is None:
+        return True
+    if chosen(event) is None and get_type(str((event or {}).get('event_type') or ''))['key'] == 'custom':
+        return True   # nothing says which tools it uses
+    return tool in offered(event)
+
+
 # ── Where each tool opens ───────────────────────────────────────────────────
 
 def console_links(event: dict) -> List[Dict[str, str]]:
     """The organiser's page of each tool, for the event's panel."""
     ev = event or {}
     eid = str(ev.get('id') or '')
-    tools = event_tools(ev)
+    tools = offered(ev)
     out: List[Dict[str, str]] = []
 
     def add(key, label, href, icon):
@@ -202,8 +257,7 @@ def console_links(event: dict) -> List[Dict[str, str]]:
     elif 'problems' in tools:
         add('problems', "Problem statements and each team's choice", f'/spoc/hackathon/{eid}', 'fa-lightbulb')
     if chosen(ev) is None:   # made before the ticks: one link to all its tech tools, as it had
-        import services_tech
-        if services_tech.tools(ev):
+        if {'test', 'challenges', 'quizmaster', 'scores_import'} & set(tools):
             add('tech', 'Tech tools: online test, challenges, stage scoring', f'/tech/{eid}/tools', 'fa-microchip')
     else:
         for key, label, href in (
@@ -230,16 +284,26 @@ def console_links(event: dict) -> List[Dict[str, str]]:
     return out
 
 
+def fixtures_page(event: dict) -> Optional[Dict[str, str]]:
+    """The one page a coordinator scores this event on: its matches when it has
+    a draw, or else its kind's own page (heats, chess). None without fixtures."""
+    pages = [link for link in console_links(event) if link['key'] == 'fixtures']
+    if (event or {}).get('tournament') and pages:
+        return pages[0]
+    return pages[-1] if pages else None
+
+
 def public_pages(event: dict) -> List[Dict[str, str]]:
     """The pages of an event's tools that anyone can open now: fixtures, the
     running order, results and the boards. One list for the home page, the
     category pages and the event's own page."""
+    import services_cultural
     import services_tech
     ev = event or {}
     eid = str(ev.get('id') or '')
 
     def held(field, part):
-        value = ev.get(field)
+        value = services_cultural.stage_of(ev) if field == 'stage' else ev.get(field)   # a show's own acts (UPG-738)
         return isinstance(value, dict) and bool(value.get(part))
 
     pages = (('tournament', 'matches', 'fixtures', 'Fixtures, scores and table', f'/tournament/fixtures/{eid}', 'fa-trophy'),
@@ -249,3 +313,22 @@ def public_pages(event: dict) -> List[Dict[str, str]]:
     out = [{'label': label, 'href': href, 'icon': icon} for field, part, tool, label, href, icon in pages
            if held(field, part) and not unticked(ev, tool)]
     return out + services_tech.public_links(ev)
+
+
+def players_page(event: Optional[dict]) -> Optional[dict]:
+    """The page the ticket of someone playing in the event opens, once it is made:
+    their team's tournament page (UPG-344), or the pairings of a chess event and
+    the heats of an athletics meet (UPG-708). {'label', 'href', 'icon', 'say'}."""
+    ev = event or {}
+    eid = str(ev.get('id') or '')
+    if unticked(ev, 'fixtures'):
+        return None
+    for field, part, label, href, icon, say in (
+            ('tournament', 'matches', 'Tournament', f'/tournament/{eid}/team', 'fa-trophy', 'Your matches and results in'),
+            ('chess', 'players', 'Pairings', f'/chess/standings/{eid}', 'fa-chess', 'Pairings and standings of'),
+            ('athletics', 'disciplines', 'Heats and results', f'/athletics/results/{eid}', 'fa-stopwatch',
+             'Heats and results of')):
+        value = ev.get(field)
+        if isinstance(value, dict) and value.get(part):
+            return {'label': label, 'href': href, 'icon': icon, 'say': say}
+    return None

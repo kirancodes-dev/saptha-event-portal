@@ -26,6 +26,47 @@
     {{ ui.stat_tile('fa-arrows-left-right', check.apart|length, 'Big differences') }}
 </div>
 
+{#- Entries a judge said they know: who marks them instead (UPG-166) -#}
+{% if conflicts %}
+<div class="card mb-4" data-judge-conflicts><div class="card-body">
+    <h2 class="h5">Judges who know {{ 'an entry' if word == 'participant' else 'a team' }}</h2>
+    <p class="text-muted small">They don't mark it. Its score is the average of the marks it does get, so it loses nothing.</p>
+    <ul class="mk-list">
+        {% for c in conflicts %}
+        <li data-conflict="{{ c.id }}">
+            <strong>{{ c.judge }}</strong> doesn't mark <strong>{{ c.entry }}</strong>
+            <div class="text-muted small">{% if c.reason %}{{ c.reason }} · {% endif %}told you on {{ c.at | ist }}</div>
+            {% if c.markers %}<div class="small">Marked by {{ c.markers|join(', ') }}</div>
+            {% elif event.results_published %}<div class="small">No other judge was given it.</div>
+            {% else %}<div class="mt-1"><span class="se-badge se-badge--warning">Nobody marks it now</span>
+                {%- if not c.can_take %} <span class="small">Add another judge from the event on your console.</span>{% endif %}</div>{% endif %}
+            {% if not event.results_published %}
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                {% if c.can_take %}
+                <form method="post" action="/spoc/judging/conflict/{{ event.id }}/give" class="d-flex flex-wrap gap-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="entry" value="{{ c.id }}">
+                    <select class="form-select w-auto" name="judge" required aria-label="Judge who marks {{ c.entry }}">
+                        <option value="">Choose a judge</option>
+                        {% for j in c.can_take %}<option value="{{ j.email }}">{{ j.name }}</option>{% endfor %}
+                    </select>
+                    <button class="btn btn-primary">Give it to them</button>
+                </form>
+                {% endif %}
+                <form method="post" action="/spoc/judging/conflict/{{ event.id }}/remove">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="entry" value="{{ c.id }}">
+                    <input type="hidden" name="judge" value="{{ c.email }}">
+                    <button class="btn btn-secondary" data-confirm="Let {{ c.judge }} mark {{ c.entry }} again?">It was a mistake</button>
+                </form>
+            </div>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+</div></div>
+{% endif %}
+
 {% if not check.judges %}
 <div class="card"><div class="card-body">
     {{ ui.empty_state('fa-gavel', 'No judges yet', 'Add the judges from the event on your console. Their marks show here as they give them.') }}

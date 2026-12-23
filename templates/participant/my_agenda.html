@@ -2,7 +2,7 @@
 {#- My agenda (UPG-159): the sessions this person starred, with a calendar file. -#}
 {% block title %}My agenda — {{ event.title }}{% endblock %}
 {% block page_title %}My agenda{% endblock %}
-{% block page_sub %}{{ event.title }}{% if event.date %} · {{ event.date[:10]|day }}{% endif %}{% endblock %}
+{% block page_sub %}{{ event.title }}{% if event.date %} · {{ event.date[:10]|day }}{% if event.end_date and event.end_date[:10] != event.date[:10] %} to {{ event.end_date[:10]|day }}{% endif %}{% endif %}{% endblock %}
 {% block page_actions %}
   {% if mine %}<a href="/participant/agenda/{{ event.id }}.ics" class="btn btn-primary"><i class="fas fa-calendar-plus" aria-hidden="true"></i> Add to calendar (.ics)</a>{% endif %}
   <a href="/event/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Event page</a>
@@ -28,13 +28,19 @@
     </form>
   </li>
 {% endmacro %}
+{% macro session_list(sessions, starred) %}
+    {% for day, items in sessions | by_day %}
+    {% if day %}<h3 class="schedule-day" data-schedule-day>{{ day }}</h3>{% endif %}
+    <ul class="list-group list-group-flush">
+      {% for s in items %}{{ session_row(s, starred) }}{% endfor %}
+    </ul>
+    {% endfor %}
+{% endmacro %}
 {% block content %}
   <section class="card mb-4" style="max-width:820px;" id="my-agenda">
     <div class="card-header"><i class="fas fa-star" aria-hidden="true"></i> Sessions you're going to</div>
     {% if mine %}
-    <ul class="list-group list-group-flush">
-      {% for s in mine %}{{ session_row(s, True) }}{% endfor %}
-    </ul>
+    {{ session_list(mine, True) }}
     {% else %}
     <p class="text-muted p-3 mb-0">You haven't added any sessions yet. Add them from the schedule below.</p>
     {% endif %}
@@ -43,9 +49,7 @@
   {% if others %}
   <section class="card" style="max-width:820px;" id="all-sessions">
     <div class="card-header"><i class="fas fa-calendar-check" aria-hidden="true"></i> The rest of the schedule</div>
-    <ul class="list-group list-group-flush">
-      {% for s in others %}{{ session_row(s, False) }}{% endfor %}
-    </ul>
+    {{ session_list(others, False) }}
   </section>
   {% endif %}
 {% endblock %}

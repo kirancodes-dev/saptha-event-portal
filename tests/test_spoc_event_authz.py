@@ -104,7 +104,7 @@ def test_the_owner_still_manages_their_event(two_spocs):
     assert client_a.get(f'/spoc/judging/audit/{event_a}').status_code == 200
     assert client_a.post(f'/spoc/reassign_room/{event_a}/{reg_a}', json={'room': 'Lab 2'}).get_json()['room'] == 'Lab 2'
 
-    client_a.post(f'/spoc/publish_results/{event_a}')
+    client_a.post(f'/spoc/publish_results/{event_a}', data={'no_marks': 'yes'})   # nobody is marked (UPG-710)
     event = db.collection('events').document(event_a).get().to_dict()
     assert event['status'] == 'completed' and event['results_published'] is True
 

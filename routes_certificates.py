@@ -67,8 +67,10 @@ def manage(event_id):
                    type_title=certs.TYPES[r['cert_type']]['title'], blocked=not certs.can_issue_type(event, r['cert_type']))
               for r in owed]
     owed_keys = {(r['person_key'], r['cert_type']) for r in owed}
-    others = [dict(c, type_title=certs.TYPES.get(c['cert_type'], {}).get('title', c['cert_type']))
-              for key, c in issued.items() if key not in owed_keys]     # issued earlier, no longer owed
+    # Awards, given by hand, and certificates issued earlier to people who are no longer owed one
+    others = [dict(c, type_title=certs.TYPES.get(c['cert_type'], {}).get('title', c['cert_type']),
+                   why=(c.get('data') or {}).get('phrase') or 'award' if c['cert_type'] in certs.AWARD_TYPES
+                   else 'given by hand, or no longer owed') for key, c in issued.items() if key not in owed_keys]
     event_runs = [dict(runs.progress(r), id=r['id'], started_at=r.get('started_at', ''), reason=r.get('reason', ''))
                   for r in runs.for_event(db, event_id)[:5]]
     return render_template('certificates/manage.html', event=event, signatories=signatories,
@@ -79,6 +81,7 @@ def manage(event_id):
                            can_issue=_can(event, 'issue_certificates'), issue_problem=runs.ready_to_issue(event),
                            auto_issue=event.get('cert_auto_issue') is not False, runs=event_runs,
                            cert_who=certs.who_gets(event), cert_whos=certs.WHO, cert_deliveries=certs.DELIVERY,
+                           days_choices=certs.days_choices(event), event_days=certs.event_days(event),
                            cert_delivery=certs.delivery(event) or ('email' if certs.emails_certificates(event_id) else 'portal'),
                            has_form=_has_form(event),
                            running=any(r['status'] in ('queued', 'running') for r in event_runs),
@@ -86,6 +89,8 @@ def manage(event_id):
                            base_title=certs.attendance_type(event).capitalize(),
                            base_owed=sum(1 for p in people if p['cert_type'] == certs.attendance_type(event)),
                            corrections=changes.for_event(db, event_id),
+                           certs_out_of_date=changes.out_of_date(db, event_id, event, owed)
+                           if _can(event, 'issue_certificates') else [],
                            registered=certs.registered_people(db, event_id),
                            base_kind=certs.attendance_type(event),
                            award_problem=runs.ready_to_issue(event, certs.AWARD_TYPES + (certs.attendance_type(event),)),
@@ -564,18 +569,26 @@ def auto_issue(event_id):
 @certificates_bp.route('/events/<event_id>/participation', methods=['POST'])
 @login_required
 def participation(event_id):
-    """Who gets the participation certificate, and the portal only or email too (UPG-310)."""
+    """Who gets the participation certificate, on how many of a multi-day event's
+    days they must come (UPG-343), and the portal only or email too (UPG-310)."""
     from utils import log_action
     import services_certificates as certs
-    _event_or_abort(event_id, 'issue_certificates')
+    event = _event_or_abort(event_id, 'issue_certificates')
     who = request.form.get('who', '')
     how = request.form.get('delivery', '')
-    if who not in certs.WHO or how not in certs.DELIVERY:
+    days = request.form.get('days', '') if certs.event_days(event) > 1 else ''
+    if who not in certs.WHO or how not in certs.DELIVERY or (days and days not in certs.DAYS_NEEDED):
         flash("Choose who gets the certificate and how it reaches them.", 'danger')
         return _back(event_id)
-    db.collection('events').document(event_id).update({'cert_who': who, 'cert_delivery': how})
-    log_action(db, "CERT_PARTICIPATION", f"{session.get('user_id')}: {who}, {how} for event {event_id}")
-    flash(f"Participation certificates: {certs.WHO[who].lower()}, {certs.DELIVERY[how].lower()}.", 'success')
+    chosen = {'cert_who': who, 'cert_delivery': how}
+    if days:
+        chosen['cert_min_attendance_pct'] = certs.DAYS_NEEDED[days]
+    db.collection('events').document(event_id).update(chosen)
+    on_days = certs.days_text(dict(event, **chosen)) if who == 'present' else ''
+    log_action(db, "CERT_PARTICIPATION", f"{session.get('user_id')}: {' '.join((who, on_days)).strip()}, {how} "
+                                         f"for event {event_id}")
+    flash(f"Participation certificates: {' '.join((certs.WHO[who].lower(), on_days)).strip()}, "
+          f"{certs.DELIVERY[how].lower()}.", 'success')
     return _back(event_id)
 
 
@@ -632,7 +645,11 @@ def mine():
                  event_title=(c['data'] or {}).get('event_title') or 'Event', verify=certs.verify_url(c['number']),
                  pending=changes.pending_for(db, c['number']))
             for c in certs.for_person([session.get('user_id', '')])]
-    for c in rows:   # a revoked one has nothing to add (UPG-575)
+    for c in rows:
+        phrase = (c['data'] or {}).get('phrase')
+        own_words = c['cert_type'] in certs.AWARD_TYPES and phrase != certs.TYPES[c['cert_type']]['phrase']
+        c['award_line'] = phrase if own_words else ''      # which award, when there are two (UPG-698)
+        # a revoked one has nothing to add (UPG-575)
         c['linkedin_add'] = certs.linkedin_add_url(c, c['type_title'], c['event_title']) if c['status'] == 'valid' else ''
     return render_template('certificates/mine.html', certificates=rows)
 
@@ -739,6 +756,39 @@ def revoke(event_id):
     return _back(event_id)
 
 
+@certificates_bp.route('/events/<event_id>/restore', methods=['POST'])
+@login_required
+def restore(event_id):
+    """Make a revoked certificate valid again (UPG-360)."""
+    import services_certificate_changes as changes
+    import services_certificates as certs
+    _event_or_abort(event_id, 'issue_certificates')
+    cert = certs.by_number(str(request.form.get('number', '')).strip().upper())
+    if not cert or cert['event_id'] != event_id:
+        abort(404)
+    try:
+        changes.restore(db, cert['number'], session.get('user_id', ''))
+        flash(f"Certificate {cert['number']} of {cert['name']} is valid again.", 'success')
+    except changes.ChangeError as exc:
+        flash(str(exc), 'danger')
+    return _back(event_id)
+
+
+@certificates_bp.route('/events/<event_id>/match_results', methods=['POST'])
+@login_required
+def match_results(event_id):
+    """Take back the certificates a corrected result left wrong and issue the right ones (UPG-750)."""
+    import services_certificate_changes as changes
+    import services_certificates as certs
+    _event_or_abort(event_id, 'issue_certificates')
+    try:
+        taken, issued = changes.match_results(db, event_id, session.get('user_id', ''))
+        flash(f"{taken} certificate{'' if taken == 1 else 's'} taken back, {issued} issued for the corrected results.", 'success')
+    except (changes.ChangeError, certs.CertificateError) as exc:
+        flash(str(exc), 'warning')
+    return _back(event_id)
+
+
 # ── Lists, exports and counts (UPG-128) ─────────────────────────────────────
 
 SEARCH_FIELDS = ('name', 'number', 'type_title', 'cert_type')
@@ -803,13 +853,17 @@ def award(event_id):
     """Award a merit or special-mention certificate to a registered person (UPG-142)."""
     import services_certificates as certs
     _event_or_abort(event_id, 'issue_certificates')
-    kind = request.form.get('kind', '')
+    kind, person = request.form.get('kind', ''), request.form.get('person', '')
+    note = ' '.join(request.form.get('note', '').split())
     try:
-        cert = certs.award(db, event_id, request.form.get('person', ''), kind, request.form.get('note', ''),
-                           session.get('user_id', ''))
+        # A second award for something else is a certificate of its own (UPG-739)
+        another = kind in certs.AWARD_TYPES and note and certs.current(event_id, person, kind)
+        cert = certs.award(db, event_id, person, kind, note, session.get('user_id', ''), title=note if another else '')
         title = certs.TYPES.get(kind, {}).get('title', 'Certificate')
         flash(f"{title} {cert['number']} issued to {cert['name']}." if cert else
-              "That person already has this certificate.", 'success' if cert else 'info')
+              "That person already has this certificate. For another award, type what it is for under Wording."
+              if kind in certs.AWARD_TYPES else "That person already has this certificate.",
+              'success' if cert else 'info')
     except certs.CertificateError as exc:
         flash(str(exc), 'danger')
     return _back(event_id)

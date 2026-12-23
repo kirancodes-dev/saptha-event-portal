@@ -17,8 +17,16 @@
       </tbody>
     </table>
   </div>
+  {% elif medals %}
+  {% for d in medals %}
+  <h2 class="h6{{ ' mt-4' if not loop.first }}">{{ d.name }}</h2>
+  <ul class="list-unstyled mb-0" data-medals>
+    {% for m in d.medals %}<li><strong>{{ m.medal|capitalize }}:</strong> {{ m.name }}{% if m.team %} <span class="text-muted">· {{ m.team }}</span>{% endif %}</li>{% endfor %}
+  </ul>
+  {% endfor %}
   {% else %}
   <p class="mb-0 text-muted">The results are published, but no ranks were given for this event.</p>
   {% endif %}
+  {% if page %}<p class="mt-3 mb-0"><a href="{{ page.href }}"><i class="fas {{ page.icon }}" aria-hidden="true"></i> {{ page.label }}</a></p>{% endif %}
 </section>
 {% endblock %}

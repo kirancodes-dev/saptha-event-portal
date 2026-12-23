@@ -1,11 +1,16 @@
 {% extends "base_classic.html" %}
 {#- The courtside scorer for a sets match (UPG-590): one tap per rally point, works on a phone, no script. -#}
+{% set page_help_key = 'sets-match' %}
 {% block title %}Score {{ m.label or m.id }} — {{ event.title }}{% endblock %}
 {% block page_title %}{{ rules.name }} · {{ m.label or ('Round ' ~ m.round) }}{% endblock %}
 {% block page_sub %}{{ event.title }} · Match {{ m.id|upper }}{% if m.venue %} · {{ m.venue }}{% endif %} · best of {{ rules.best_of }}{% endblock %}
 {% block page_actions %}
 <a href="/tournament/{{ event.id }}#{{ m.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> All matches</a>
 {% endblock %}
+
+{#- The help goes below the board: it is open on a first visit and folded after the first tap, and
+    above the board that moved the +1 buttons from under the scorer's finger (UPG-672) -#}
+{% block page_help %}{% endblock %}
 
 {% block content %}
 <div class="scorer">
@@ -60,5 +65,6 @@
   </div>
   {% endif %}
   <p class="small text-muted mt-3">Each tap saves at once and shows on the public fixtures page. A set ends by itself at {{ rules.set_points }}{% if rules.best_of > 1 %} ({{ rules.decider_points }} in the deciding set){% endif %} with a {{ rules.win_by }}-point lead, and the match ends when a side has won {{ rules.best_of // 2 + 1 }} set{{ 's' if rules.best_of > 1 }}.</p>
+  {% if m.status != 'played' %}{% include 'includes/page_help.html' %}{% endif %}
 </div>
 {% endblock %}

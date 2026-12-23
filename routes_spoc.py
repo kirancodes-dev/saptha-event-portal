@@ -144,7 +144,7 @@ def dashboard():
         'spoc/dashboard.html',
         events=events,
         still_open=still_open,
-        stage_meaning=services_spoc_panel.MEANING,      # under each stage button (UPG-253)
+        stage_meanings=services_spoc_panel.meanings,    # under each stage button (UPG-253)
         stage_action=services_spoc_panel.action_label,  # the button's words (UPG-559)
         stage_quiet=services_spoc_panel.QUIET,          # back to draft, cancel, archive: under More
         page=paginate_events(events, default_status='active'),   # sidebar and panels: 25 a page; stats use every event (UPG-19)
@@ -410,7 +410,8 @@ def create_event():
             'organizer': {
                 'name': session.get('name'),
                 'email': session.get('user_id'),
-                'phone': contact.get('phone') or profile_phone,
+                # The box shows the profile's number; emptied, no number is shown (UPG-749)
+                'phone': contact.get('phone') or ('' if 'contact_phone' in request.form else profile_phone),
                 'group_link': contact.get('group_link', ''),
             },
             'created_at': datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -511,8 +512,14 @@ def _review_checklist(ev, sub_events):
         from services_event_tools import chosen
         ticks = chosen(ev)
         judged = (ev.get('competitive') and spec['group'] != 'sports') if ticks is None else 'judging' in ticks
+        from services_event_types import act_size_problem
+        if act_size_problem(ev):   # UPG-684
+            items.append(('warning', act_size_problem(ev)))
         if judged and not ev.get('judging_criteria'):
-            items.append(('warning', 'No judging criteria yet: judges will score without a rubric.'))
+            from services_cultural import standard_criteria
+            usual = ', '.join(c['name'] for c in standard_criteria(ev))   # UPG-701
+            items.append(('info', f'No judging criteria typed, so judges mark on the usual set: {usual}.') if usual
+                         else ('warning', 'No judging criteria yet: judges will score without a rubric.'))
         named = (ev.get('details') or {})
         if spec['group'] == 'learning' and not (named.get('speaker') or named.get('trainer')
                                                 or named.get('resource_persons')) and spec['details']:
@@ -524,7 +531,8 @@ def _review_checklist(ev, sub_events):
         if (ev.get('event_mode') in ('online', 'hybrid')) and not ev.get('online_link'):
             items.append(('warning', 'No online meeting link yet. Add it before the event day.'))
         if not (ev.get('organizer') or {}).get('phone'):
-            items.append(('info', 'No contact phone: participants will only see your email.'))
+            sees = 'your email and the group link' if (ev.get('organizer') or {}).get('group_link') else 'your email'
+            items.append(('info', f'No contact phone: participants see {sees}, and no number to call.'))
     return items
 
 
@@ -550,12 +558,13 @@ def review_event(event_id):
         p_doc = db.collection('events').document(ev['parent_event_id']).get()
         parent = dict(p_doc.to_dict() or {}, id=p_doc.id) if p_doc.exists else None
     from services_event_types import type_label
+    from services_spoc_panel import own_stage_labels
     import services_approval
     import services_event_tools as event_tools
     import services_reach
     # A list the organiser typed that couldn't be saved comes back to be fixed (UPG-270)
     typed = session.pop('invited_typed', None) or {}
-    return render_template('spoc/review_event.html', ev=ev, spec=get_type(ev.get('event_type')),
+    return render_template('spoc/review_event.html', ev=ev, own_stages=own_stage_labels(), spec=get_type(ev.get('event_type')),
                            type_label=type_label, invited_text=services_reach.invited_text(ev),
                            invited_typed=typed.get('text') if typed.get('event_id') == event_id else None,
                            checklist=_review_checklist(ev, sub_events), sub_events=sub_events,
@@ -605,7 +614,7 @@ def event_setup(event_id):
     contact = data.pop('contact')
     data.pop('parent_event_id', None)
     organizer = dict(ev.get('organizer') or {})
-    organizer.update(phone=contact.get('phone') or organizer.get('phone', ''),
+    organizer.update(phone=contact.get('phone') or ('' if 'contact_phone' in request.form else organizer.get('phone', '')),
                      group_link=contact.get('group_link', ''))
     from services_event_tools import drop_unasked
     if 'features' in data and 'tools' not in data:   # a form with the five older ticks: they decide
@@ -620,6 +629,8 @@ def event_setup(event_id):
             updates['room_name'] = (rdoc.to_dict() or {}).get('name')
             if not updates.get('venue'):
                 updates['venue'] = updates['room_name']
+    from services_cultural import moved_stage
+    updates.update(moved_stage(ev, updates))   # the running order goes with the event (UPG-699)
     db.collection('events').document(event_id).update(updates)
     if sorted(updates.get('coordinators') or []) != sorted(ev.get('coordinators') or []):   # UPG-630
         services_staff.refresh(db, *services_staff.people(ev), *services_staff.people(updates))
@@ -727,6 +738,7 @@ def publish_event(event_id):
 @login_required
 @role_required('ClubSPOC')
 def transition_event(event_id):
+    import services_spoc_panel
     target_state = request.form.get('target_state')
     actor_id = session.get('user_id')
 
@@ -751,7 +763,8 @@ def transition_event(event_id):
             actor_id=actor_id,
             metadata={'source': 'spoc_ui'}
         )
-        flash(f"Event advanced to '{target_state.replace('_', ' ').title()}'.", "success")
+        words = services_spoc_panel.status_badge(dict(ev_data, status=target_state))[0]
+        flash(f"Done. The event now shows as: {words}.", "success")
         if target_state == 'cancelled' and any(
                 float((r.to_dict() or {}).get('amount_paid') or 0) > 0
                 for r in db.collection('registrations').where('event_id', '==', event_id).stream()):
@@ -862,9 +875,10 @@ def event_results(event_id):
         abort(403)
 
     # 2. One ranking for every board (UPG-84): scored teams ranked, the rest listed apart
-    from services_leaderboard import for_event, podium
+    from services_leaderboard import for_event, no_places, podium
     rows = for_event(db, event_id, include_unscored=True)
     leaderboard = [r for r in rows if r['rank'] is not None]
+    event['unplaced'] = '' if leaderboard else no_places(event, [])
     unscored = [r for r in rows if r['rank'] is None]
     scores = [r['score'] for r in leaderboard]
     summary = {
@@ -874,7 +888,8 @@ def event_results(event_id):
         'judges': max((r['judges'] for r in leaderboard), default=0),
         'max': max(scores, default=0),
     }
-    return render_template('spoc/results.html', event=event, leaderboard=leaderboard,
+    import services_event_tools
+    return render_template('spoc/results.html', event=event, leaderboard=leaderboard, judged=services_event_tools.judged(event),
                            unscored=unscored, podium=podium(leaderboard), summary=summary)
 
 
@@ -1082,6 +1097,10 @@ def _late_checkin(event_id, event, reg_id, reg, override=False):
     db.collection('registrations').document(reg_id).update(updates)
     log_action(db, "LATE_CHECKIN", f"{who} marked {reg_id} ({team or name}) present after the event"
                                    + (" (not on the entry list)" if off_list else ""))
+    try:
+        _points_for_latecomers(event_id)       # the others have theirs since the event ended (UPG-751)
+    except Exception:
+        current_app.logger.exception("Points for %s, marked present late, weren't given", reg_id)
     return jsonify({'status': 'success', 'message': 'Marked present after the event', 'name': name, 'team': team,
                     'members': len(members), 'checkin_time': stamp}), 200
 
@@ -1091,9 +1110,17 @@ def _late_checkin(event_id, event, reg_id, reg, override=False):
 @login_required
 @role_required('ClubSPOC')
 def end_event(event_id):
-    ended = _event_or_abort(event_id, 'edit_event')  # BLK-17
-    if str((ended or {}).get('status') or '').lower() in ('draft', 'pending_approval', 'cancelled'):
+    from services_idempotency import claim_submission
+    from services_workflow import points_due
+    from utils_pagination import ENDED_STATUSES
+    before = _event_or_abort(event_id, 'edit_event') or {}  # BLK-17
+    status = str(before.get('status') or '').lower()
+    if status in ('draft', 'pending_approval', 'cancelled'):
         flash("This event hasn't run, so it can't be ended.", "warning")   # UPG-626
+        return redirect(f'/spoc/dashboard#event-{event_id}')
+    late = points_due(before)      # finished by its results or by hand, so its points are still to come (UPG-734)
+    if status in ENDED_STATUSES and not late:   # an old tab or a second click (UPG-704)
+        flash("This event is over already, so nothing was changed.", "info")
         return redirect(f'/spoc/dashboard#event-{event_id}')
     try:
         template_id = request.form.get('template_id', 1)
@@ -1104,7 +1131,7 @@ def end_event(event_id):
         issued_by = request.form.get('issued_by', '').strip() or 'Dean of Student Affairs'
 
         db.collection('events').document(event_id).update({
-            'status': 'completed',
+            'status': status if late else 'completed',
             'ended_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
             'cert_template_id': template_id,
             'cert_issued_by': issued_by,
@@ -1117,38 +1144,64 @@ def end_event(event_id):
             note = f"{run['total']} certificates are being issued."
         except services_certificates.CertificateError as exc:
             note = f"Certificates weren't issued: {exc}"
-        _award_achievements(event_id)
-        flash(f"Event ended and achievements awarded. {note}", "success")
+        # Points are given once, also when the event was opened again by mistake or two requests cross (UPG-704)
+        if not before.get('ended_at') and claim_submission(f'event-points:{event_id}'):
+            db.collection('events').document(event_id).update({'points_by_person': True})
+            _award_achievements(event_id)
+            flash(f"{'Points and badges are given' if late else 'Event ended and achievements awarded'}. {note}", "success")
+        else:
+            more = _points_for_latecomers(event_id)
+            flash("Event ended. Points and badges were given the first time"
+                  + (f"; {more} {'person' if more == 1 else 'people'} checked in since got theirs now" if more else '')
+                  + f". {note}", "success")
     except Exception as e:
         flash(f"Error ending event: {e}", "danger")
     return redirect('/spoc/dashboard')
 
 
-def _award_achievements(event_id: str):
+def _points_for_latecomers(event_id: str) -> int:
+    """People marked present after the event's points were given get theirs (UPG-751).
+    An event ended before each entry kept whether it had its points is left as it is."""
+    event = db.collection('events').document(event_id).get().to_dict() or {}
+    return _award_achievements(event_id) if event.get('points_by_person') else 0
+
+
+def _award_achievements(event_id: str) -> int:
     """
     Compute final rankings and write XP + badges to each participant's
-    user document. Safe to call multiple times — uses set(merge=True).
+    user document, once for each entry (UPG-751). Returns how many got theirs now.
     """
+    from services_idempotency import claim_submission
     event_doc = db.collection('events').document(event_id).get()
     if not event_doc.exists:
-        return
+        return 0
+    given = 0
+
+    def due(entry):
+        """Not given yet, and no other request is giving them at this moment."""
+        return not entry['given'] and claim_submission(f"points:{entry['id']}")
+
     event = event_doc.to_dict() or {}
     category = event.get('category', 'General')
 
     regs = list(db.collection('registrations')
                   .where('event_id', '==', event_id).stream())
 
-    # Build ranked list of scored attendees
+    # The places everyone sees (UPG-681): the published ones, else the boards' own ranking
+    from services_export import _ranks
+    from services_leaderboard import played_places, score_of
+    from services_cultural import marked_on
+    entries = [(r.id, r.to_dict() or {}) for r in regs]
+    places = _ranks(entries) or played_places(db, event_id, event)   # matches, chess games and finals too (UPG-743)
+    out_of = sum(c['max_score'] for c in marked_on(dict(event, id=event_id), db)) or 100
     scored = []
-    for r in regs:
-        d = r.to_dict() or {}
-        scores_map = d.get('scores', {})
-        if not scores_map or d.get('attendance') != 'Present':
+    for reg_id, d in entries:
+        score = score_of(d)[0]
+        if (score is None and not places.get(reg_id)) or d.get('attendance') != 'Present':
             continue
-        avg = round(sum(float(s.get('total', 0)) for s in scores_map.values()) / len(scores_map), 1)
-        scored.append({'email': d.get('lead_email', ''), 'score': avg, 'reg_id': r.id})
+        scored.append({'email': d.get('lead_email', ''), 'score': score, 'rank': places.get(reg_id),
+                       'id': reg_id, 'given': d.get('points_given')})
 
-    scored.sort(key=lambda x: -x['score'])
     top_10_pct_idx = max(1, int(len(scored) * 0.1))
 
     _CAT_BADGE = {
@@ -1158,10 +1211,10 @@ def _award_achievements(event_id: str):
         'Management': ('💼', 'Management Champion'),
     }
 
-    for rank_0, entry in enumerate(scored):
-        rank = rank_0 + 1
+    for entry in scored:
+        rank = entry['rank']       # None: knocked out, or not placed in the published results
         email = entry['email']
-        if not email:
+        if not email or not due(entry):
             continue
 
         xp = 100  # base for attending + scored
@@ -1178,11 +1231,11 @@ def _award_achievements(event_id: str):
         elif rank == 3:
             xp += 200
             new_badges.append(('🥉', 'Bronze Finish'))
-        elif rank <= top_10_pct_idx + 3:
+        elif rank and rank <= top_10_pct_idx + 3:
             xp += 150
             new_badges.append(('⭐', 'Top Performer'))
 
-        if entry['score'] >= 99:
+        if entry['score'] is not None and entry['score'] >= 0.99 * out_of:
             new_badges.append(('🎯', 'Perfect Score'))
 
         user_ref  = db.collection('users').document(email)
@@ -1210,14 +1263,16 @@ def _award_achievements(event_id: str):
             'events_attended': events_attended,
             'badges':          existing_badges,
         }, merge=True)
+        db.collection('registrations').document(entry['id']).update({'points_given': True})
+        given += 1
 
     # Award participation XP to attendees who weren't scored
-    for r in regs:
-        d = r.to_dict() or {}
+    marked = {e['email'] for e in scored}
+    for reg_id, d in entries:
         if d.get('attendance') != 'Present':
             continue
         email = d.get('lead_email', '')
-        if not email or any(e['email'] == email for e in scored):
+        if not email or email in marked or not due({'id': reg_id, 'given': d.get('points_given')}):
             continue
         user_ref = db.collection('users').document(email)
         snap = user_ref.get()
@@ -1226,6 +1281,9 @@ def _award_achievements(event_id: str):
             'xp':              int(ex.get('xp', 0) or 0) + 50,
             'events_attended': int(ex.get('events_attended', 0) or 0) + 1,
         }, merge=True)
+        db.collection('registrations').document(reg_id).update({'points_given': True})
+        given += 1
+    return given
 
 
 # --- 8. LIVE ANNOUNCEMENTS ---
@@ -1320,19 +1378,20 @@ def manage_agenda(event_id):
     event = event_doc.to_dict() or {}
     event['id'] = event_id
     problems, typed = [], None
+    dates = services_sessions.event_dates(event)      # more than one: an item can have a day (UPG-285)
 
     if request.method == 'POST':
         # Each item is a session with an ID, and optionally an end, room,
         # capacity and hours, for session check-in (UPG-159); and a status,
         # an owner and a staff note for the run sheet (UPG-272)
         rows = []
-        agenda = services_sessions.parse_agenda(request.form, rows)
+        agenda = services_sessions.parse_agenda(request.form, rows, days=len(dates))
         fields = runsheet.read_staff_fields(request.form, agenda, rows)
-        problems, warnings = runsheet.check(agenda, fields, one_day=not runsheet.multi_day(event))
+        problems, warnings = runsheet.check(agenda, fields, one_day=not runsheet.multi_day(event), days=len(dates))
         if not problems:
             actor = session.get('user_id', '')
             warnings += runsheet.elsewhere(db, event_id, event, agenda)
-            sentences = runsheet.changes(event.get('agenda') or [], agenda)
+            sentences = runsheet.changes(services_sessions.dated(event), services_sessions.dated(event, agenda))
             db.collection('events').document(event_id).update({'agenda': agenda})
             runsheet.save_staff_fields(db, event_id, fields, actor)
             flash("Schedule saved!", "success")
@@ -1351,12 +1410,16 @@ def manage_agenda(event_id):
     fields = runsheet.staff_fields(db, event_id)
     items = typed if typed is not None else [dict(i, **fields.get(str(i.get('id') or ''), {}))
                                              for i in event.get('agenda') or [] if isinstance(i, dict)]
+    if typed is None:      # day by day; a day the event no longer has is still shown, to be changed
+        items.sort(key=lambda i: i.get('day') or len(dates) + 1)
     wrong = {sid for p in problems for sid in p['ids']}
     people = sorted({str(m.get('name') or m.get('email') or '').strip() for m in event.get('staff') or []
                      if isinstance(m, dict)} - {''})
     return render_template('spoc/agenda.html', event=event, items=items, problems=problems, wrong=wrong,
                            statuses=[(k, runsheet.STATUS_LABELS[k]) for k in services_sessions.STATUSES],
-                           people=people, multi_day=runsheet.multi_day(event)), (400 if problems else 200)
+                           people=people, multi_day=runsheet.multi_day(event),
+                           days=[(n, services_sessions.day_label(n, day)) for n, day in enumerate(dates, 1)]
+                           if len(dates) > 1 else []), (400 if problems else 200)
 
 
 # --- 11. PUBLISH RESULTS ---
@@ -1393,6 +1456,11 @@ def publish_results(event_id):
         except services_sports.TournamentError as exc:
             flash(str(exc), 'warning')
         return redirect(f'/spoc/results/{event_id}')
+    import services_leaderboard
+    waits = services_leaderboard.needs_tick(db, event_id, request.form)
+    if waits:
+        flash(waits, 'warning')
+        return redirect(f'/spoc/results/{event_id}')
     try:
         # Mark event as "Ended" and "Results Published"
         db.collection('events').document(event_id).update({
@@ -1400,6 +1468,10 @@ def publish_results(event_id):
             'results_published': True
         })
         flash("Results have been published to the student portal!", "success")
+        from services_workflow import points_due
+        if points_due(db.collection('events').document(event_id).get().to_dict()):
+            flash("One thing is left: points, badges and certificates. On your console, open the event's "
+                  "certificates tab and press “Give points and send certificates”.", "info")
         # Places on each registration, judge-scored or played (a tournament's podium)
         from services_leaderboard import for_event
         for row in for_event(db, event_id):
@@ -1423,13 +1495,20 @@ def publish_results(event_id):
 
 
 def _push_results(event_id):
-    """Results are out: a push to each registrant's browsers, once (UPG-157)."""
+    """Results are out: a push to each registrant's browsers, once (UPG-157).
+    None when there is nothing to go and see: no places, and no chess or
+    athletics table (UPG-740)."""
     try:
         import services_push
-        ev = (db.collection('events').document(event_id).get().to_dict() or {})
+        from services_event_tools import players_page
+        from services_leaderboard import for_event
+        ev = dict(db.collection('events').document(event_id).get().to_dict() or {}, id=event_id)
+        page = players_page(ev)
+        if not page and not any(row['rank'] is not None for row in for_event(db, event_id)):
+            return
         title = ev.get('title', 'Event')
         services_push.push_to_registrants(db, event_id, 'results', f"Results are out: {title}",
-                                          "See where your team placed.", f"/event/{event_id}")
+                                          "See where you placed.", page['href'] if page else f"/event/{event_id}")
     except Exception:
         current_app.logger.warning("Results push failed for %s", event_id, exc_info=True)
 
@@ -1460,11 +1539,12 @@ def ai_report(event_id):
     att_pct     = round(attended / registered * 100) if registered else 0
 
     # The shared ranking (UPG-84)
-    from services_leaderboard import rank as _rank
+    from services_leaderboard import rank as _rank, score_text
     judge_emails = set()
     for r in regs:
         judge_emails.update(((r.to_dict() or {}).get('scores') or {}).keys())
     scored_rows = [{'team': row['team'], 'lead': row['lead_name'], 'score': row['score'],
+                    'score_text': row['score_text'], 'penalty_text': row['penalty_text'], 'tied': row['tied'],
                     'judges': row['judges'], 'attended': row['attended'], 'rank': row['rank']}
                    for row in _rank([dict(r.to_dict() or {}, id=r.id) for r in regs])]
     max_sc = scored_rows[0]['score'] if scored_rows else 100
@@ -1480,8 +1560,8 @@ def ai_report(event_id):
         'attended':      attended,
         'attendance_pct': att_pct,
         'judges_count':  len(judge_emails),
-        'avg_score':     avg_sc,
-        'top_score':     top_sc,
+        'avg_score':     score_text(avg_sc),   # as the boards write them, "83" (UPG-756)
+        'top_score':     score_text(top_sc),
     }
 
     # ── Gemini narrative ─────────────────────────────────────────────
@@ -1491,9 +1571,10 @@ def ai_report(event_id):
         datetime.timezone(datetime.timedelta(hours=5, minutes=30))
     ).strftime('%d %b %Y, %I:%M %p IST')
 
+    import services_event_tools
     return render_template(
         'spoc/ai_report.html',
-        event=event,
+        event=event, judged=services_event_tools.judged(event),
         stats=stats,
         top3=top3,
         leaderboard=scored_rows,
@@ -1505,6 +1586,7 @@ def ai_report(event_id):
 def _generate_ai_narrative(event: dict, stats: dict, top10: list) -> str:
     """Ask Gemini to write a human-like event debrief."""
     from flask import current_app
+    from services_event_tools import judged
     api_key = current_app.config.get('GEMINI_API_KEY', '')
     top_names = ', '.join(r['team'] for r in top10[:5]) if top10 else 'N/A'
 
@@ -1513,8 +1595,8 @@ def _generate_ai_narrative(event: dict, stats: dict, top10: list) -> str:
         f"<strong>{stats['attended']}</strong> participants present out of "
         f"{stats['registered']} registered ({stats['attendance_pct']}% attendance). "
         f"The event saw strong competition across all teams, with an average score of "
-        f"<strong>{stats['avg_score']}</strong>/100 and a top score of "
-        f"<strong>{stats['top_score']}</strong>/100.</p>"
+        f"<strong>{stats['avg_score']}</strong> and a top score of "
+        f"<strong>{stats['top_score']}</strong>.</p>"
         f"<p>Standout performers included: <strong>{top_names}</strong>.</p>"
         f"<p>Overall the event was a success. The organisers are encouraged to review "
         f"the score distribution and gather feedback to improve future editions.</p>"
@@ -1536,8 +1618,8 @@ def _generate_ai_narrative(event: dict, stats: dict, top10: list) -> str:
             f"Date: {registration_state.day_text(event.get('date'))}\nVenue: {event.get('venue','')}\n"
             f"Registered: {stats['registered']}, Attended: {stats['attended']} "
             f"({stats['attendance_pct']}%)\n"
-            f"Scores — Average: {stats['avg_score']}, Top: {stats['top_score']}, "
-            f"Judges: {stats['judges_count']}\n"
+            f"Scores — Average: {stats['avg_score']}, Top: {stats['top_score']}"
+            f"{', Judges: ' + str(stats['judges_count']) if judged(event) else ''}\n"
             f"Top performers: {top_names}\n\n"
             f"Paragraph 1: Summarise the event and overall participation. "
             f"Paragraph 2: Analyse the scoring — competitiveness, standout teams, patterns. "
@@ -1780,7 +1862,8 @@ def edit_event(event_id):
     if updates:
         # A new day or time moves the stored start and end and the room with it (UPG-651)
         from services_venue import clash_after, move_booking, moved_times, notify_event_details_changed
-        updates = {**moved_times(event, updates), **updates}
+        from services_cultural import moved_stage
+        updates = {**moved_times(event, updates), **moved_stage(event, updates), **updates}   # and the running order (UPG-699)
         clash = clash_after(db, event_id, event, updates)
         if clash:
             flash(clash, 'danger')
@@ -2237,27 +2320,23 @@ def round_panel(event_id):
     cur_round      = info['current']
     scoring_locked = event.get('scoring_locked', False)
 
+    # The places, ties and penalties the results page shows (UPG-712)
+    from services_leaderboard import rank
+    regs = {str(t['id']): t['reg'] for t in services_rounds.round_teams(db, event_id, event)}
     leaderboard = []
-    for t in services_rounds.round_teams(db, event_id, event):
-        d = t['reg']
+    for row in rank([dict(reg, id=reg_id) for reg_id, reg in regs.items()], include_unscored=True):
+        d = regs[row['id']]
         leaderboard.append({
-            'id':            t['id'],
-            'team_name':     registration_state.entrant(d, '—'),
-            'lead_name':     d.get('lead_name', '—'),
-            'lead_email':    d.get('lead_email', ''),
+            **row,
             'assigned_room': d.get('assigned_room', '—'),
-            'score':         t['score'],
             'attendance':    d.get('attendance', 'Pending'),
-            'judge_count':   t['judges'],
+            'judge_count':   row['judges'],
             'marks':         services_hackathon_eval.judge_marks(d),   # the SPOC changes them here too (UPG-337)
         })
 
-    leaderboard.sort(key=lambda x: (-(x['score'] or -9999), x['team_name']))
-    for i, row in enumerate(leaderboard):
-        row['rank'] = i + 1
-
+    import services_event_tools
     return render_template('spoc/round_panel.html',
-                           event=event,
+                           event=event, judged=services_event_tools.judged(event),
                            leaderboard=leaderboard,
                            cur_round=cur_round,
                            round_info=info,
@@ -2509,7 +2588,8 @@ def _judges_of(event) -> list:
 def judging_audit(event_id):
     _event_or_abort(event_id, 'view_analytics')  # BLK-17
     import services_marks_check
-    from routes_judge import judge_teams, normalize_criteria
+    from routes_judge import judge_teams
+    from services_cultural import marked_on
     from services_registration_state import entry_word
     doc = db.collection('events').document(event_id).get()
     if not doc.exists:
@@ -2520,11 +2600,41 @@ def judging_audit(event_id):
     regs = [dict(r.to_dict() or {}, id=r.id)
             for r in db.collection('registrations').where('event_id', '==', event_id).stream()]
     judges = _judges_of(event)
+    import services_judge_conflicts
+    from routes_judge import finale_round, submission_round
+    everyone = bool(finale_round(event) or event.get('open_hall_mode'))
     to_score = {j['email']: [reg_id for reg_id, _ in judge_teams(event_id, event, j['email'])] for j in judges}
-    out_of = sum(c['max_score'] for c in normalize_criteria(event.get('judging_criteria')))
+    out_of = sum(c['max_score'] for c in marked_on(event, db))
+    conflicts = services_judge_conflicts.for_organiser(
+        db, regs, judges, everyone=everyone, if_free=submission_round(event) is not None)
+    stranded = [c['id'] for c in conflicts if c['here'] and not c['markers']]
     return render_template('spoc/judging_audit.html', event=FirebaseWrapper(event_id, event),
-                           check=services_marks_check.compare(regs, judges, to_score, out_of),
-                           word=entry_word(event))
+                           check=services_marks_check.compare(regs, judges, to_score, out_of, stranded),
+                           conflicts=conflicts, word=entry_word(event))
+
+
+@spoc_bp.route('/judging/conflict/<event_id>/<step>', methods=['POST'])
+@login_required
+@role_required('ClubSPOC')
+def judge_conflict(event_id, step):
+    """An entry a judge said they know (UPG-166): `give` it to another judge, or
+    `remove` a conflict noted by mistake."""
+    event = _event_or_abort(event_id, 'manage_registrations')
+    if step not in ('give', 'remove'):
+        abort(404)
+    import services_judge_conflicts
+    entry, judge = request.form.get('entry'), request.form.get('judge')
+    if event.get('results_published'):
+        done, message = False, "The results are out, so this can't be changed now."
+    elif step == 'give':
+        done, message = services_judge_conflicts.hand_over(db, event_id, event, _judges_of(event), entry, judge)
+    else:
+        done, message = services_judge_conflicts.take_back(db, event_id, event, entry, judge)
+    if done:
+        log_action(db, 'JUDGE_CONFLICT_HANDED_OVER' if step == 'give' else 'JUDGE_CONFLICT_REMOVED',
+                   f"Entry {entry} in event {event_id}: {judge}")
+    flash(message, "success" if done else "warning")
+    return redirect(f'/spoc/judging/audit/{event_id}')
 
 
 # =========================================================

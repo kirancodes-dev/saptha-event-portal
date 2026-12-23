@@ -60,6 +60,7 @@ let tourOpenedEvent = false;  // the tour itself opened an event to show its tab
 function startTour() {
   currentTourStep = 0;
   tourOpenedEvent = false;
+  document.body.classList.add('tour-on');
   document.getElementById('tour-overlay').style.display = 'block';
   document.getElementById('tour-tooltip').style.display = 'block';
   setTimeout(() => {
@@ -70,9 +71,10 @@ function startTour() {
 }
 
 function exitTour() {
+  document.body.classList.remove('tour-on');
   document.getElementById('tour-overlay').style.opacity = '0';
   document.getElementById('tour-tooltip').style.opacity = '0';
-  document.querySelectorAll('.tour-highlight').forEach(el => el.classList.remove('tour-highlight'));
+  document.querySelectorAll('.tour-highlight').forEach(el => el.classList.remove('tour-highlight', 'tour-highlight--bare'));
   setTimeout(() => {
     document.getElementById('tour-overlay').style.display = 'none';
     document.getElementById('tour-tooltip').style.display = 'none';
@@ -89,6 +91,17 @@ function skipTourStep(back) {
     return;
   }
   showTourStep(back);
+}
+
+function seeThrough(colour) { return /^(transparent|rgba\(.*, 0\))$/.test(colour); }
+
+// The colour a step's words were chosen for: the nearest box behind them that has one (UPG-717)
+function colourBehind(el) {
+  for (let box = el.parentElement; box; box = box.parentElement) {
+    const colour = getComputedStyle(box).backgroundColor;
+    if (!seeThrough(colour)) return colour;
+  }
+  return '';
 }
 
 function showTourStep(back) {
@@ -130,8 +143,12 @@ function showTourStep(back) {
   // A tab opens only when its own step is shown
   if (step.requiresEvent && el.dataset.tab) switchTab(el.dataset.tab, el);
 
-  document.querySelectorAll('.tour-highlight').forEach(x => x.classList.remove('tour-highlight'));
+  document.querySelectorAll('.tour-highlight').forEach(x => x.classList.remove('tour-highlight', 'tour-highlight--bare'));
   el.classList.add('tour-highlight');
+  const own = getComputedStyle(el);   // after the line above, which ends any change of colour under way
+  const bare = own.backgroundImage === 'none' && seeThrough(own.backgroundColor);
+  el.classList.toggle('tour-highlight--bare', bare);
+  if (bare) el.style.setProperty('--tour-behind', colourBehind(el));
   
   document.getElementById('tour-title').textContent = step.title;
   document.getElementById('tour-content').textContent = step.content;

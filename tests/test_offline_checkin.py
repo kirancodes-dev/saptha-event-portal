@@ -64,7 +64,10 @@ def test_a_time_that_cannot_be_believed_is_ignored(gate, value):
 def test_the_first_check_in_to_reach_the_server_is_the_record(gate):
     d = gate
     reg_id, token = _cu._registration(d)
-    earlier = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=30)).isoformat()
+    # half an hour ago, but today: just after midnight that would be yesterday, another day of the event (UPG-720)
+    now = datetime.datetime.now(IST)
+    earlier = max(now - datetime.timedelta(minutes=30), now.replace(hour=0, minute=0, second=0, microsecond=0))
+    earlier = earlier.astimezone(datetime.timezone.utc).isoformat()
 
     # device B (the owner, online) checks the person in; device A scanned earlier but was offline
     assert _cu._scan(d['owner'], token, d['event_id']).get_json()['status'] == 'success'

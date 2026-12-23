@@ -44,6 +44,11 @@ def totals(log: list) -> tuple:
     return home, away
 
 
+def taps(m: dict) -> int:
+    """How many taps the match has; a typed live score isn't one (UPG-687)."""
+    return sum(1 for e in m.get('log') or [] if not e.get('typed'))
+
+
 def _with_log(tournament: dict, match_id: str, log: list) -> dict:
     """Save the log and the live score (or put the match back to not started)."""
     t = dict(tournament)
@@ -71,11 +76,9 @@ def add(tournament: dict, match_id: str, side: str, amount) -> dict:
     if amount not in allowed:
         raise TournamentError(f"{rules['name']} scores in steps of " + ', '.join(f'+{a}' for a in allowed) + '.')
     log = list(m.get('log') or [])
-    if not log and m.get('status') == 'live' and (m.get('home_score') or m.get('away_score')):
-        # A live score typed in the result form: keep it as the starting point
-        log = [{'side': 'home', 'n': int(m.get('home_score') or 0)},
-               {'side': 'away', 'n': int(m.get('away_score') or 0)}]
-        log = [e for e in log if e['n']]
+    if not log and m.get('status') == 'live':
+        # A live score typed in the result form is what the taps count from (UPG-687)
+        log = [{'side': s, 'n': int(m.get(f'{s}_score') or 0), 'typed': True} for s in ('home', 'away')]
     if len(log) >= MAX_LOG:
         raise TournamentError("This match has too many taps to keep; enter the final score in the result form.")
     log.append({'side': side, 'n': amount})
@@ -86,6 +89,9 @@ def undo(tournament: dict, match_id: str) -> dict:
     """Take back the last tap."""
     _rules, m = _check(tournament, match_id)
     log = list(m.get('log') or [])
+    if m.get('status') == 'live' and (not log or log[-1].get('typed')):      # UPG-687
+        raise TournamentError("This score was typed in, not tapped, so there is no tap to take back. "
+                              "Type the right score in the result form on the matches page.")
     if not log:
         raise TournamentError("There's nothing to take back.")
     log.pop()

@@ -83,6 +83,56 @@ def test_a_league_football_draw_is_shared_in_the_table():
     assert [r['points'] for r in rows] == [1, 1] and all(r['drawn'] == 1 for r in rows)
 
 
+# ── UPG-687: a live score typed over the taps is the score from then on ──────
+
+def _score(t, mid):
+    m = _m(t, mid)
+    return m['home_score'], m['away_score'], m['status']
+
+
+def _tapped(t, mid, *sides):
+    for side in sides:
+        t = lv.add(t, mid, side, 1)
+    return t
+
+
+@pytest.mark.parametrize('sport', ['football', 'basketball'])
+def test_a_live_score_typed_over_the_taps_is_what_the_next_tap_and_the_end_count_from(sport):
+    t = sp.generate(_teams(2), 'league', sport=sport)
+    mid = t['matches'][0]['id']
+    t = _tapped(t, mid, 'home', 'home', 'away')
+    t = sp.record_result(t, mid, 4, 1, live=True)            # the SPOC corrects it while it is played
+    assert _score(lv.finish(t, mid), mid) == (4, 1, 'played')
+    t = lv.add(t, mid, 'home', 1)
+    assert _score(t, mid) == (5, 1, 'live')
+    t = sp.record_result(t, mid, 3, 1, live=True)            # and typed once more, lower
+    assert _score(lv.add(t, mid, 'away', 1), mid) == (3, 2, 'live')
+    assert _score(lv.finish(lv.add(t, mid, 'away', 1), mid), mid) == (3, 2, 'played')
+
+
+@pytest.mark.parametrize('typed', [(4, 1), (0, 3), (0, 0)])
+def test_undo_takes_back_the_taps_after_a_typed_score_and_never_the_typed_score(typed):
+    t = sp.generate(_teams(2), 'league', sport='football')
+    mid = t['matches'][0]['id']
+    t = sp.record_result(_tapped(t, mid, 'home', 'away'), mid, *typed, live=True)
+    with pytest.raises(sp.TournamentError, match='typed'):
+        lv.undo(t, mid)                                      # no tap since: nothing to take back
+    t = _tapped(t, mid, 'home', 'away')
+    t = lv.undo(lv.undo(t, mid), mid)
+    assert _score(t, mid) == (*typed, 'live')
+    with pytest.raises(sp.TournamentError, match='typed'):
+        lv.undo(t, mid)
+    assert lv.taps(_m(t, mid)) == 0                          # what the scorer's page counts
+
+
+def test_a_finished_match_put_back_to_live_goes_on_from_the_typed_score():
+    t = sp.generate(_teams(2), 'league', sport='football')
+    mid = t['matches'][0]['id']
+    t = lv.finish(_tapped(t, mid, 'home'), mid)
+    t = sp.record_result(t, mid, 2, 2, live=True)
+    assert _score(lv.add(t, mid, 'away', 1), mid) == (2, 3, 'live')
+
+
 # ── UPG-614: cricket ───────────────────────────────────────────────────────
 
 CR = rules_mod.rules_for('cricket')
@@ -203,6 +253,87 @@ def test_net_run_rate_ranks_teams_level_on_points_and_counts_all_out_as_full_ove
     assert t2['nrr'] == pytest.approx((50 + 81) / (10 + 6) - (150 + 80) / 20, abs=1e-3)
 
 
+# ── UPG-676: a first innings ended early, with "End the first innings now" ─
+
+W = 'wicket'
+
+
+def _ended_early(balls, chase=(), fmt='knockout'):
+    """A match of 2 overs and 3 wickets: home bat, the scorer ends their innings after `balls`, then `chase`."""
+    t = sp.generate(_teams(2), fmt, sport='cricket', rule_choices={'overs': '2', 'wickets': '3'},
+                    points={'win': 2, 'draw': 1, 'loss': 0})
+    mid = t['matches'][0]['id']
+    t = ck.start(t, mid, 'home')
+    for b in balls:
+        t = ck.ball(t, mid, 0 if b == W else b, wicket=b == W)
+    t = ck.end_innings(t, mid)
+    for b in chase:
+        t = ck.ball(t, mid, 0 if b == W else b, wicket=b == W)
+    return t, mid
+
+
+@pytest.mark.parametrize('chase,winner,said', [
+    ([6, 1], 'away', 'won by 3 wickets (10 balls left)'),       # passes the target of 7
+    ([1, W, W, W], 'home', 'won by 5 runs'),                    # all out
+    ([1] + [0] * 11, 'home', 'won by 5 runs'),                  # out of overs
+])
+@pytest.mark.parametrize('fmt', ['knockout', 'league'])
+def test_the_chase_ends_the_match_after_a_first_innings_ended_early(fmt, chase, winner, said):
+    t, mid = _ended_early([4, 2], chase[:-1], fmt)
+    assert _m(t, mid)['status'] == 'live'                       # not before the last ball
+    t, mid = _ended_early([4, 2], chase, fmt)
+    m = _m(t, mid)
+    assert m['status'] == 'played' and m['winner'] == m[winner]
+    assert m['cricket']['summary'] == f"{sp.names(t)[m[winner]]} {said}"
+    assert len(m['cricket']['log']) == 2 + 1 + len(chase)       # every ball is kept
+
+
+@pytest.mark.parametrize('chase', [[6, W, W, W], [6] + [0] * 11])
+def test_a_level_chase_after_an_innings_ended_early_waits_for_the_super_over(chase):
+    t, mid = _ended_early([4, 2], chase)
+    m = _m(t, mid)
+    assert m['status'] == 'live' and m['cricket']['summary'] == 'Match tied'
+    with pytest.raises(sp.TournamentError):
+        ck.finish_tie(t, mid)                                   # a knockout needs its winner
+    t = ck.finish_tie(t, mid, winner=m['away'])
+    m = _m(t, mid)
+    assert m['status'] == 'played' and m['winner'] == m['away'] and 'super over' in m['cricket']['summary']
+
+
+def test_a_level_league_match_after_an_innings_ended_early_is_shared():
+    t, mid = _ended_early([4, 2], [6, W, W, W], 'league')
+    t = ck.finish_tie(t, mid)
+    assert _m(t, mid)['status'] == 'played' and _m(t, mid)['winner'] is None
+    assert [r['points'] for r in sp.standings(t)] == [1, 1]
+
+
+@pytest.mark.parametrize('first,chase,home_nrr', [
+    # 12 off the 3 balls bowled; the chase is bowled out for 5, so it counts its full 2 overs
+    ([4, 4, 4], [4, 1, W, W, W], 12 / (3 / 6) - 5 / 2),
+    # 6 off 2 balls; the chase passes it with 7 off 2 balls
+    ([4, 2], [6, 1], 6 / (2 / 6) - 7 / (2 / 6)),
+    # 6 off 2 balls; the chase makes 1 in its full 2 overs
+    ([4, 2], [1] + [0] * 11, 6 / (2 / 6) - 1 / 2),
+    # ended before a ball was bowled: no overs to count for that side
+    ([], [1], 0 - 1 / (1 / 6)),
+])
+def test_the_net_run_rate_after_an_innings_ended_early_counts_the_overs_bowled(first, chase, home_nrr):
+    t, mid = _ended_early(first, chase, 'league')
+    m = _m(t, mid)
+    assert m['status'] == 'played'
+    nrr = {r['id']: r['nrr'] for r in sp.standings(t)}
+    assert nrr[m['home']] == pytest.approx(home_nrr, abs=1e-3)
+    assert nrr[m['away']] == pytest.approx(-home_nrr, abs=1e-3)
+
+
+def test_taking_back_the_early_end_puts_the_first_innings_on_again():
+    t, mid = _ended_early([4, 2], [1])
+    t = ck.undo(ck.undo(t, mid), mid)                           # the ball of the chase, then the early end
+    m = _m(t, mid)
+    assert ck.replay(t['rules'], 'home', m['cricket']['log'])['now'] == 1
+    assert not ck.ended_early(m['cricket'])
+
+
 # ── Through the pages ──────────────────────────────────────────────────────
 
 @pytest.fixture
@@ -271,6 +402,34 @@ def test_cricket_set_up_result_form_and_live_scorer_through_the_pages(cup):
                            data={'runs': '4'}).status_code == 403
 
 
+def test_an_innings_ended_early_through_the_pages_and_its_correction(cup):
+    """UPG-676: the coordinator's last ball ends the match, and the result form corrects it as it stands."""
+    d, eid = cup, cup['event_id']
+    d['owner'].post(f'/tournament/{eid}/generate', data={'sport': 'cricket', 'format': 'league', 'overs': '5'})
+    mid = _tour(d)['matches'][0]['id']
+    at = f'/tournament/{eid}/match/{mid}'
+    d['coord'].post(f'{at}/cricket/start', data={'first': 'away'})
+    d['coord'].post(f'{at}/cricket/ball', data={'runs': '4'})
+    d['coord'].post(f'{at}/cricket/end-innings')
+    page = d['coord'].post(f'{at}/cricket/ball', data={'runs': '6'}, follow_redirects=True).get_data(as_text=True)
+    assert 'Match over' in page and "innings isn" not in page
+    m = _m(_tour(d), mid)
+    assert m['status'] == 'played' and m['winner'] == m['home']
+    assert m['cricket']['summary'].endswith('won by 10 wickets (29 balls left)')
+    assert 'won by 10 wickets' in d['app'].test_client().get(f'/tournament/fixtures/{eid}').get_data(as_text=True)
+
+    form = {'home_runs': '5', 'home_wickets': '1', 'home_overs': '0.2',
+            'away_runs': '4', 'away_wickets': '0', 'away_overs': '0.1', 'first': 'away'}
+    for runs, balls_left in (('5', 28), ('6', 28)):                   # corrected twice, "overs reduced" not ticked
+        d['owner'].post(f'{at}/cricket/result', data=dict(form, home_runs=runs))
+        m = _m(_tour(d), mid)
+        assert m['home_score'] == int(runs) and m['cricket']['summary'].endswith(f'won by 9 wickets ({balls_left} balls left)')
+        assert m['cricket']['reduced'] is False
+    # It was away's innings that was ended early: home's can't be unfinished
+    d['owner'].post(f'{at}/cricket/result', data=dict(form, first='home', away_runs='9'))
+    assert _m(_tour(d), mid)['cricket']['first'] == 'away' and _m(_tour(d), mid)['away_score'] == 4
+
+
 def test_football_live_scorer_through_the_pages(cup):
     d, eid = cup, cup['event_id']
     d['owner'].post(f'/tournament/{eid}/generate', data={'sport': 'football', 'format': 'league'})
@@ -290,3 +449,22 @@ def test_football_live_scorer_through_the_pages(cup):
     assert d['owner'].get(f'/tournament/{eid}').status_code == 200
     assert d['other'].post(f'/tournament/{eid}/match/{mid}/live/add',
                            data={'side': 'home', 'n': '1'}).status_code == 403
+
+
+def test_a_typed_live_score_is_kept_by_the_scorer_through_the_pages(cup):
+    d, eid = cup, cup['event_id']                            # UPG-687
+    d['owner'].post(f'/tournament/{eid}/generate', data={'sport': 'football', 'format': 'league'})
+    mid = _tour(d)['matches'][0]['id']
+    url = f'/tournament/{eid}/match/{mid}'
+    for side in ('home', 'home', 'away'):
+        d['coord'].post(f'{url}/live/add', data={'side': side, 'n': '1'})
+    d['owner'].post(f'{url}/result', data={'home_score': '4', 'away_score': '1', 'live': 'yes'})
+    page = d['coord'].get(f'{url}/live').get_data(as_text=True)
+    assert 'End the match at 4-1' in page and '0 taps so far' in page
+    page = d['coord'].post(f'{url}/live/undo', follow_redirects=True).get_data(as_text=True)
+    assert 'typed in, not tapped' in page and 'End the match at 4-1' in page
+    d['coord'].post(f'{url}/live/add', data={'side': 'home', 'n': '1'})
+    page = d['coord'].get(f'{url}/live').get_data(as_text=True)
+    assert 'End the match at 5-1' in page and '1 tap so far' in page
+    d['coord'].post(f'{url}/live/finish')
+    assert _score(_tour(d), mid) == (5, 1, 'played')

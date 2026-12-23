@@ -17,6 +17,7 @@
 {% block page_actions %}<a href="/event/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Event details</a>{% endblock %}
 {% block content %}
 {% set acts = stage.acts or [] %}
+{% set timed = acts|selectattr('slot')|list %}{#- a show's acts can be in order with no time each (UPG-692) -#}
 {% if awards %}
 <div class="panel mb-3">
   <h2 class="h5"><i class="fas fa-award text-warning" aria-hidden="true"></i> Special awards</h2>
@@ -46,11 +47,11 @@
   <div class="table-responsive">
   <table class="table align-middle">
     <caption class="visually-hidden">Running order</caption>
-    <thead><tr><th scope="col">#</th><th scope="col">Time</th><th scope="col">Act</th><th scope="col">Status</th></tr></thead>
+    <thead><tr><th scope="col">#</th>{% if timed %}<th scope="col">Time</th>{% endif %}<th scope="col">Act</th><th scope="col">Status</th></tr></thead>
     <tbody>
     {% for a in acts %}
       <tr class="{% if a.status == 'on_stage' %}table-success{% elif a.status in ('done', 'no_show') %}text-muted{% endif %}">
-        <td>{{ loop.index }}</td><td>{{ a.slot or '—' }}</td><td><strong>{{ a.name }}</strong></td>
+        <td>{{ loop.index }}</td>{% if timed %}<td>{{ a.slot or '—' }}</td>{% endif %}<td><strong>{{ a.name }}</strong></td>
         <td>{% if a.status == 'on_stage' %}<span class="se-badge se-badge--gold se-badge--plain">On stage</span>{% elif a.status == 'done' %}Performed{% elif a.status == 'no_show' %}Did not perform{% else %}Waiting{% endif %}</td>
       </tr>
     {% endfor %}

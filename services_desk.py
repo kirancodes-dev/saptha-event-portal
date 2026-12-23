@@ -62,12 +62,14 @@ def email_ticket(event: dict, reg_id: str, email: str, name: str) -> bool:
     import services_hackathon
     if not services_hackathon.email_allowed(event, 'ticket'):
         return False
+    from services_registration_state import later_last_day
     from tasks.email_tasks import ticket_qr_png
     from utils import venue_label
     from utils_email import send_ticket_email
     try:
         return bool(send_ticket_email(email, name, event.get('title', 'Event'), reg_id, qr_bytes=ticket_qr_png(reg_id),
-                                      event_date=event.get('date', ''), venue=venue_label(event)))
+                                      event_date=event.get('date', ''), venue=venue_label(event),
+                                      last_day=later_last_day(event)))
     except Exception:   # they are registered and in; the ticket is on their page too
         logger.warning('The desk could not email the ticket of %s', reg_id, exc_info=True)
         return False

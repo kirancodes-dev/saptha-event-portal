@@ -433,11 +433,13 @@ def _tell(db, reg_id: str, event: dict, member: dict) -> str:
     from services_recipients import notify_team_members
     if notify_team_members() and hk.email_allowed(event, 'team'):
         try:
+            from services_registration_state import later_last_day, ticket_note
             from utils_email import send_registration_confirmed_email
             send_registration_confirmed_email(
                 member['email'], member['name'], title, event_date=event.get('date', ''),
                 venue=event.get('venue', ''), added_by=reg.get('lead_name') or 'Your team lead',
-                team_name=reg.get('team_name', ''))
+                team_name=reg.get('team_name', ''), ticket=ticket_note(event),
+                last_day=later_last_day(event))
             return 'email'
         except Exception:
             return 'failed'

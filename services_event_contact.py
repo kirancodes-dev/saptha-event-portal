@@ -13,11 +13,11 @@ MAX_LINES = 12
 LINE_MAX = 300
 _EMAIL = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 
+# True of any event, not only one in a laboratory (UPG-713)
 DEFAULT_GUIDELINES = [
     "Report to the venue 15 minutes before the start time.",
     "Carry your college ID card for physical verification.",
     "Set mobile screen brightness to maximum for QR scanning.",
-    "No food or beverages allowed inside the laboratories.",
 ]
 
 
@@ -46,6 +46,16 @@ def valid_email(value: str) -> bool:
 def support_email(event: dict) -> str:
     value = str((event or {}).get('support_email') or '').strip().lower()
     return value if value and valid_email(value) else ''
+
+
+def organiser(event: dict) -> dict:
+    """Who runs the event, as its page says: {'name', 'email', 'phone'}, or {}
+    when it names nobody (UPG-700)."""
+    who = (event or {}).get('organizer')
+    if not isinstance(who, dict):
+        who = {'name': who or ''}
+    out = {k: str(who.get(k) or '').strip() for k in ('name', 'email', 'phone')}
+    return out if any(out.values()) else {}
 
 
 def support_text(event: dict) -> str:

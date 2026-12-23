@@ -10,7 +10,8 @@
 {% if not event.results_published %}
 <form class="m-0" action="/spoc/publish_results/{{ event.id }}" method="POST">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <button type="submit" class="btn btn-gold"{% if not leaderboard %} disabled title="No team has been scored yet"{% endif %}>
+  {% if event.unplaced %}{% include 'includes/publish_tick.html' %}{% endif %}
+  <button type="submit" class="btn btn-gold"{% if not leaderboard and event.tournament %} disabled title="The places aren't known yet"{% endif %}>
     <i class="fas fa-bullhorn" aria-hidden="true"></i> Publish results
   </button>
 </form>
@@ -58,6 +59,7 @@
     <div class="place">{{ 'Joint ' if row.tied }}{{ names.get(row.rank, 'Place ' ~ row.rank) }}</div>
     <div class="team">{{ row.team_name }}</div>
     <div class="score">{{ row.score_text }}</div>
+    {% if row.penalty_text %}<div class="lead">{{ row.penalty_text }}</div>{% endif %}
     <div class="lead">{{ row.lead_name }}</div>
   </div>
   {% endfor %}
@@ -77,7 +79,7 @@
           <th class="ps-4" scope="col">Rank</th>
           <th scope="col">Team / participant</th>
           <th scope="col">Lead email</th>
-          <th scope="col">Judges</th>
+          {% if judged %}<th scope="col">Judges</th>{% endif %}
           <th class="text-end pe-4 score-col" scope="col">Score</th>
         </tr>
       </thead>
@@ -87,15 +89,16 @@
           <td class="ps-4 rank-cell{{ ' top' if row.rank <= 3 }}">{% if row.rank == 1 %}<i class="fas fa-crown text-gold me-1" aria-hidden="true"></i>{% endif %}{% if row.tied %}<span title="Shared place">={{ row.rank }}</span>{% else %}{{ row.rank }}{% endif %}</td>
           <td>
             <div class="fw-bold">{{ row.team_name }}</div>
-            <div class="small text-muted">{{ row.lead_name }}{% if row.members %} · {{ row.members + 1 }} people{% endif %}</div>
+            <div class="small text-muted">{{ row.lead_name }}{% if row.people > 1 %} · {{ row.people }} people{% endif %}</div>
           </td>
           <td class="text-muted small">{{ row.lead_email }}</td>
-          <td><span class="se-badge se-badge--neutral se-badge--plain">{{ row.judges }} judge{{ 's' if row.judges != 1 }}</span></td>
+          {% if judged %}<td><span class="se-badge se-badge--neutral se-badge--plain">{{ row.judges }} judge{{ 's' if row.judges != 1 }}</span></td>{% endif %}
           <td class="pe-4">
             <div class="score-line">
               <span class="score-bar" aria-hidden="true"><span style="width: {{ ((row.score / summary.max) * 100)|round|int if summary.max else 0 }}%"></span></span>
               <span class="score-num">{{ row.score_text }}</span>
             </div>
+            {% if row.penalty_text %}<div class="small text-muted text-end">{{ row.penalty_text }}</div>{% endif %}
           </td>
         </tr>
         {% endfor %}
@@ -103,21 +106,21 @@
     </table>
   </div>
   {% else %}
-  {{ ui.empty_state('fa-gavel', 'No scores yet', 'Teams appear here as judges score them.') }}
+  {{ ui.empty_state('fa-ranking-star', 'No scores yet', 'Teams appear here once they have a score.') }}
   {% endif %}
 </div>
 
 {% if unscored %}
 <details class="panel mb-3">
   <summary class="fw-semibold">Not scored yet · {{ unscored|length }}</summary>
-  <p class="small text-muted mt-2 mb-2">Registered and not eliminated, but no judge has scored them. They aren't ranked.</p>
+  <p class="small text-muted mt-2 mb-2">Registered and not eliminated, but without a score. They aren't ranked.</p>
   <ul class="unscored-list">
     {% for row in unscored %}<li>{{ row.team_name }}{% if row.lead_name and row.lead_name != row.team_name %} <span class="text-muted">· {{ row.lead_name }}</span>{% endif %}</li>{% endfor %}
   </ul>
 </details>
 {% endif %}
 
-<p class="small text-muted">A team's score is the average of its judges' scores. Equal scores share a place (shown with “=”).</p>
+<p class="small text-muted">{% if judged %}A team's score is the average of its judges' scores. {% endif %}Equal scores share a place (shown with “=”).</p>
 
 <div class="mt-3 mb-5">
   {% set share_title = "Results are live for " ~ event.title ~ " at Sapthagiri NPS University! #SapthaEvent" %}

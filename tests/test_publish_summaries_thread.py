@@ -80,7 +80,7 @@ def test_a_failing_summary_job_is_logged_and_raises_nothing_in_the_thread(real_a
         raise RuntimeError('model unavailable')
     monkeypatch.setattr(routes_ai_matching, 'generate_summaries', broken)
 
-    resp = owner.post(f'/coordinator/publish_results/{event_id}')
+    resp = owner.post(f'/coordinator/publish_results/{event_id}', data={'no_marks': 'yes'})   # nobody is marked (UPG-710)
     assert resp.status_code == 302
     assert started
     for t in started:

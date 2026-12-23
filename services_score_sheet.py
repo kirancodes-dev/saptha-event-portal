@@ -90,7 +90,9 @@ def sheet_data(event: dict, match: dict, doc: dict, names: dict, numbers: dict) 
                         'raid': pts['raid'], 'tackle': pts['tackle'], 'total': pts['raid'] + pts['tackle']})
     totals = live.score(doc)
     result = doc.get('result') or {}
-    sh = live.shootout_state(doc, names) if doc.get('shootout') or result.get('tiebreak') else None
+    sh = live.shootout_state(doc, names) if doc.get('shootout') else None
+    if not sh and result.get('tiebreak'):                 # typed in, not raided on the scorer (UPG-695)
+        sh = dict(result['tiebreak'], winner='home' if result.get('winner') == doc.get('home') else 'away')
     potm = live._potm(doc, names)
     if potm and not potm.get('jersey'):
         potm['jersey'] = (numbers.get(doc.get(potm['team'])) or {}).get(potm['name'], '')
@@ -205,7 +207,9 @@ def render(data: dict) -> bytes:
     story.append(board)
 
     lines = []
-    if data['winner']:
+    if data['winner'] and data['result'].get('walkover'):
+        lines.append(f"<b>Result:</b> {_x(data['winner'])} won by walkover")
+    elif data['winner']:
         lines.append(f"<b>Result:</b> {_x(data['winner'])} won {data['totals']['home']}–{data['totals']['away']}")
     elif not data['provisional']:
         lines.append(f"<b>Result:</b> tied {data['totals']['home']}–{data['totals']['away']}")
@@ -261,9 +265,9 @@ def render(data: dict) -> bytes:
     if data['tiebreak']:
         sh = data['tiebreak']
         way = services_sports.TIEBREAK_WAYS.get(sh.get('decided'), 'tie-breaker')
-        text = f"{_x(home)} {sh['home']} – {sh['away']} {_x(away)}"
+        text = f"{_x(home)} {sh['home']} – {sh['away']} {_x(away)}" if sh.get('home') is not None else ''
         if sh.get('winner'):
-            text += f" · {_x(data['teams'][sh['winner']])} won the {_x(way)}"
+            text += f"{' · ' if text else ''}{_x(data['teams'][sh['winner']])} won the {_x(way)}"
         story.append(Paragraph('Tie-breaker', head))
         story.append(Paragraph(text, normal))
         for line_text in sh.get('lines') or []:

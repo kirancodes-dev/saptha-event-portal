@@ -13,3 +13,15 @@
   <button type="submit" class="btn btn-primary"><i class="fas fa-search" aria-hidden="true"></i> Find a player</button>
 </form>
 {%- endmacro %}
+
+{#- Each player's points in the matches scored live, best first (UPG-395, UPG-344) #}
+{% macro points_table(rows, links) -%}
+<div class="table-responsive"><table class="table table-sm align-middle mb-0 mt-1">
+  <thead><tr><th>Player</th><th>Raid</th><th>Tackle</th><th>Total</th><th>Matches</th><th>Super 10s</th><th>High 5s</th></tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr><td>{% if r.jersey %}<span class="jersey-no" data-jersey>#{{ r.jersey }}</span> {% endif %}<strong>{{ player_name(links, r.team_id, r.player) }}</strong></td><td>{{ r.raid }}</td><td>{{ r.tackle }}</td><td><strong>{{ r.total }}</strong></td><td>{{ r.matches }}</td><td>{{ r.super_10 }}</td><td>{{ r.high_5 }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{%- endmacro %}

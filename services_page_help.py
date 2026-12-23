@@ -6,7 +6,9 @@ for and two or three short steps. The layout shows it folded under the page
 title; it opens by itself the first time someone sees that page
 (static/js/page-help.js remembers it in the browser).
 
-`help_for(path, role)` returns {'key', 'purpose', 'steps'} or None. Students and
+`help_for(path, role)` returns {'key', 'purpose', 'steps'} or None. Where one path
+serves two different pages, the template sets `page_help_key` to pick its own
+text from NAMED (UPG-672). Students and
 signed-out visitors get none: these are organiser pages. A page made for the
 audience or a performer has its own text, never the organiser's (UPG-668).
 """
@@ -66,7 +68,7 @@ PAGES = [
       'Use the buttons on a row to approve, move off the waitlist or edit that entry.',
       'Download the list from the top of the page when you need it offline.']),
     ('results', rf'/spoc/results/{_EID}',
-     'The ranking from the judges\' marks, ready to publish.',
+     'The ranking from the marks, ready to publish.',
      ['The places come from the marks by themselves. Check that Not scored yet is 0.',
       'Publish results shows them to participants and on the Results page.']),
     ('cert-designer', rf'/certificates/events/{_EID}/designer',
@@ -128,6 +130,7 @@ PAGES = [
     ('judging-audit', rf'/spoc/judging/audit/{_EID}',
      'Check the judges\' marks before you publish the results.',
      ['See who hasn\'t finished, and where the judges are far apart. Ask those judges first.',
+      'If a judge knows an entry, they say so on their own page and it shows here. Give that entry to another judge.',
       'This page only compares. To correct a mark before the results are out, press Change a mark.']),
     ('judge-match', rf'/spoc/judging/matchmaker/{_EID}',
      'Match judges to entries.',
@@ -178,16 +181,48 @@ PAGES = [
      ['Keep this page open during the test to see how each person is doing.']),
 ]
 
+# Texts a page asks for by name, because its path doesn't tell which page it is:
+# a kabaddi match and a volleyball match are both scored on .../score (UPG-672)
+NAMED = {
+    'sets-match': (
+        'Score this match rally by rally.',
+        ['Press +1 under the team that won the rally. It saves at once, and the public page shows it.',
+         'Pressed the wrong side? Press Undo a point under that team.',
+         'Each set, and the match, ends by itself when a team has won it.']),
+    # Goals and points sports, and cricket before and after the toss (UPG-673)
+    'live-match': (
+        'Score this match as it is played.',
+        ['When a side scores, press the + button under its name. It saves at once, and the public page shows it.',
+         'After the first tap, two more buttons come up. Undo the last tap takes back a mistake.',
+         'When the match is over, press End match and save the result.']),
+    'cricket-toss': (
+        'Say who bats first, then score ball by ball.',
+        ['After the toss, press the button of the side that will bat first. The scoring buttons come next.']),
+    'cricket-match': (
+        'Score this match ball by ball.',
+        ['After each ball, press its runs, Wicket, Wide +1 or No-ball +1. It saves at once.',
+         'Pressed the wrong one? Press Undo the last ball.',
+         'Overs, the target and the result are worked out for you. An innings ends by itself at the last wicket or over.']),
+    # A concert or a play: nobody enters and nobody is marked (UPG-692)
+    'show-stage': (
+        'Who performs, and who is on stage now.',
+        ['List the acts in the order they go on stage.',
+         'On the day, press Call when an act goes on. The public line-up follows by itself.']),
+}
+
 _COMPILED = [(k, re.compile(rf'^{pat}/?$'), purpose, steps) for k, pat, purpose, steps in PAGES]
 
 STAFF_ROLES = ('ClubSPOC', 'SPOC', 'UnitAdmin', 'EventOrganizer', 'EventCoordinator', 'Coordinator',
                'SuperAdmin', 'Super Admin', 'Admin', 'UniversityAdmin', 'IQACCoordinator', 'DepartmentAdmin')
 
 
-def help_for(path, role):
-    """The help for the page at `path`, or None."""
+def help_for(path, role, key=None):
+    """The help for the page at `path`, or for the page called `key`, or None."""
     if role not in STAFF_ROLES or not path:
         return None
+    if key in NAMED:
+        purpose, steps = NAMED[key]
+        return {'key': key, 'purpose': purpose, 'steps': list(steps)}
     for key, rx, purpose, steps in _COMPILED:
         if rx.match(path):
             return {'key': key, 'purpose': purpose, 'steps': list(steps)}

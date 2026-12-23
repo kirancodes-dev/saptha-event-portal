@@ -25,7 +25,7 @@ import logging
 
 from google.cloud import firestore   # a pinned requirement; the adapter honours its sentinels
 
-from services_leaderboard import score_of
+from services_leaderboard import penalty_of, penalty_text, score_of
 from services_registration_state import entrant, taking_part
 
 log = logging.getLogger(__name__)
@@ -89,7 +89,8 @@ def history(db, event_id: str) -> list:
                 r['absent'] += 1
             else:
                 r['eliminated'] += 1
-            r['rows'].append({'team': name, 'score': entry.get('score'), 'result': result})
+            r['rows'].append({'team': name, 'score': entry.get('score'), 'result': result,
+                              'penalty_text': penalty_text(entry.get('penalty'))})
     out = []
     for n in sorted(by_round):
         r = by_round[n]
@@ -146,10 +147,10 @@ def advance(db, *, event_id: str, event: dict, mode: str, top_n=0, cutoff=None,
     absent = [t for t in teams if t['score'] is None and not t['present']]
 
     if not scored:
-        return {**refused, 'message': "No team has a score in this round yet. Judges must score before you advance."}
+        return {**refused, 'message': "No team has a score in this round yet. Teams need scores before you advance."}
     if present_unscored and not eliminate_unscored:
         return {**refused, 'message': f"{len(present_unscored)} present team(s) have no score yet. Wait for "
-                                      "the judges, or tick “eliminate unscored teams”."}
+                                      "their scores, or tick “eliminate unscored teams”."}
 
     if mode == 'top_n':
         n = _int(top_n, 0)
@@ -236,6 +237,8 @@ def _apply(db, teams, results, cur, nxt, actor, scores=None, kind=''):
         entry = {'round': cur, 'score': t['score'] if scores is None else scores.get(t['id']),
                  'judges': t['judges'], 'scores': reg.get('scores') or {}, 'result': result,
                  'at': now, 'by': actor}
+        if scores is None and t['score'] is not None and penalty_of(reg):
+            entry['penalty'] = penalty_of(reg)   # named beside the round's score (UPG-712)
         if kind:
             entry['kind'] = kind
         past = [h for h in (reg.get('round_history') or []) if isinstance(h, dict)]

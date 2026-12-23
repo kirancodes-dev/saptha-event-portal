@@ -194,6 +194,7 @@ class EvaluationEngine:
         2. In rubric mode: higher score on highest-weighted primary criterion.
         3. Earlier submission timestamp.
         """
+        import services_leaderboard
         event_doc = db.collection("events").document(event_id).get()
         if not event_doc.exists:
             return []
@@ -218,13 +219,14 @@ class EvaluationEngine:
             r["id"] = d.id
 
             scores = r.get("scores", {})
-            if not scores:
+            if not scores or services_leaderboard._excluded(r):
                 continue
 
             if round_num is not None and r.get("current_round") != round_num:
                 continue
 
-            avg_score = float(r.get("score_average", 0.0) or 0.0)
+            # The average every board shows: `score_average` is only written by this engine (UPG-679)
+            avg_score = services_leaderboard.score_of(r)[0] or 0.0
 
             # Find primary criterion score for tie breaking
             primary_score = 0.0

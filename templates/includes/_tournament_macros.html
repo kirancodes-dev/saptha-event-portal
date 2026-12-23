@@ -11,10 +11,11 @@
 {%- endif -%}
 {%- endmacro %}
 
-{#- `diff`: what the difference is called (table_key); `through`: how many go on, marked #}
-{% macro standings(rows, kind, caption='', logos={}, diff='GD', through=0) -%}
+{#- `diff`: what the difference is called (table_key); `through`: how many go on, marked;
+    `mine`: the reader's own team, marked; `draw`: Drawn, or Tied in kabaddi #}
+{% macro standings(rows, kind, caption='', logos={}, diff='GD', through=0, mine='', draw='Drawn') -%}
 <div class="table-responsive">
-  <table class="table table-striped align-middle mb-0 table-tight points-table">
+  <table class="table table-striped align-middle mb-0 table-tight points-table{{ ' points-table--wide' if kind == 'sets' or (rows and rows[0].nrr_show is defined) }}">
     {% if caption %}<caption class="visually-hidden">{{ caption }}</caption>{% endif %}
     <thead>
       <tr>
@@ -22,7 +23,7 @@
         <th scope="col">Team</th>
         <th scope="col"><abbr title="Played">P</abbr></th>
         <th scope="col"><abbr title="Won">W</abbr></th>
-        {% if kind != 'sets' %}<th scope="col"><abbr title="Drawn">D</abbr></th>{% endif %}
+        {% if kind != 'sets' %}<th scope="col"><abbr title="{{ draw }}">{{ draw[0] }}</abbr></th>{% endif %}
         <th scope="col"><abbr title="Lost">L</abbr></th>
         {% if kind == 'sets' %}
         <th scope="col"><abbr title="Sets won">SW</abbr></th>
@@ -43,7 +44,7 @@
     </thead>
     <tbody>
       {% for row in rows %}
-      <tr{% if loop.index <= through %} class="pool-row--through" title="Goes through if it ended now"{% endif %}>
+      <tr{% if loop.index <= through or mine and row.id == mine %} class="{{ 'pool-row--through' if loop.index <= through }}{{ ' table-mine' if mine and row.id == mine }}"{% endif %}{% if loop.index <= through %} title="Goes through if it ended now"{% endif %}>
         <td>{{ loop.index }}</td>
         <td>{% if logos.get(row.id) %}<img src="{{ logos[row.id] }}" alt="" class="team-logo me-1" width="24" height="24">{% endif %}<strong>{{ row.name }}</strong></td>
         <td>{{ row.played }}</td>

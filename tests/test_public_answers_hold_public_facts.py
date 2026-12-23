@@ -38,7 +38,8 @@ def d(real_app):
         'event_id': event, 'lead_email': lead, 'lead_name': 'Facts Student', 'team_name': 'Facts Team', 'status': 'confirmed',
         'final_score': 61.5, 'final_rank': 3, 'form_answers': {'emergency_contact': 'hidden-to-members'},
         'members': [{'name': 'Mate', 'email': member, 'confirm_nonce': 'hidden-code'}],
-        'scores': {'hidden-judge@test.local': {'total': 61.5, 'judge_name': 'hidden-judge', 'details': {'hidden-criterion': 9}}}})
+        'scores': {'hidden-judge@test.local': {'total': 61.5, 'judge_name': 'hidden-judge', 'details': {'hidden-criterion': 9}}},
+        'judge_conflicts': {'hidden-judge@test.local': {'name': 'hidden-judge', 'reason': 'hidden-note'}}})   # UPG-166
     db.collection('users').document(lead).update({'totp_secret': 'hidden-secret'})
     yield {'app': app, 'db': db, 'event': event, 'title': title, 'spoc': spoc, 'lead': lead, 'member': member, 'reg': reg,
            'owner': client}

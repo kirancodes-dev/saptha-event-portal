@@ -15,12 +15,11 @@ import datetime
 from typing import Optional
 
 import services_entry
+from services_workflow import LIVE_STATUSES
 
 PERIODS = {'7': 7, '30': 30, '90': 90, '365': 365, 'all': None}
 PERIOD_LABELS = {'7': 'Last 7 days', '30': 'Last 30 days', '90': 'Last 90 days',
                  '365': 'Last 12 months', 'all': 'All time'}
-# Statuses in which an event is visible and running (UPG-43 workflow, plus legacy 'active')
-LIVE_STATUSES = {'published', 'registration_open', 'registration_closed', 'in_progress', 'evaluation', 'active'}
 DONE_STATUSES = {'completed', 'certified'}
 WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 PARTICIPANT_LABELS = {'student': 'Students', 'faculty': 'Faculty', 'external': 'External'}

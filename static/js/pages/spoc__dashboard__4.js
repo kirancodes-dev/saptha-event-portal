@@ -197,31 +197,35 @@ function buildPaletteCommands() {
     var activeCard = document.getElementById('card-' + activeEventId);
     var activeTitle = activeCard ? activeCard.dataset.title : 'Selected Event';
     
-    paletteItems.push({
+    // Only what the open event's own panel offers: a talk has no judges, a fest no door (UPG-709)
+    var openPanel = document.getElementById('detail-panel-' + activeEventId);
+    var offers = function(selector) { return !!(openPanel && openPanel.querySelector(selector)); };
+
+    if (offers('a[href^="/spoc/export_csv/"]')) paletteItems.push({
       type: 'context',
       title: `[${activeTitle}] Download the list (CSV)`,
       icon: 'fa-file-csv',
       action: function() { window.location.href = '/spoc/export_csv/' + activeEventId; }
     });
-    paletteItems.push({
+    if (offers('a[href^="/spoc/results/"]')) paletteItems.push({
       type: 'context',
       title: `[${activeTitle}] Scores and leaderboard`,
       icon: 'fa-tv',
       action: function() { window.open('/live/' + activeEventId, '_blank'); }
     });
-    paletteItems.push({
+    if (offers('a[href^="/spoc/scan/"]')) paletteItems.push({
       type: 'context',
       title: `[${activeTitle}] Check people in`,
       icon: 'fa-qrcode',
       action: function() { window.location.href = '/spoc/scan/' + activeEventId; }
     });
-    paletteItems.push({
+    if (offers('[data-email-everyone]')) paletteItems.push({
       type: 'context',
       title: `[${activeTitle}] Email everyone who registered`,
       icon: 'fa-paper-plane',
       action: function() { openBlastModal(activeEventId, activeTitle); }
     });
-    paletteItems.push({
+    if (offers('[data-add-judges]')) paletteItems.push({
       type: 'context',
       title: `[${activeTitle}] Add judges`,
       icon: 'fa-gavel',
@@ -233,7 +237,7 @@ function buildPaletteCommands() {
         }
       }
     });
-    paletteItems.push({
+    if (offers('a[href^="/spoc/room_allocation/"]')) paletteItems.push({
       type: 'context',
       title: `[${activeTitle}] Set up rooms`,
       icon: 'fa-building',

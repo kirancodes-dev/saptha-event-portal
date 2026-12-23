@@ -45,6 +45,10 @@ class AthleticsError(ValueError):
     pass
 
 
+class TooManyThrough(AthleticsError):
+    """A tie for the last place through leaves more athletes than the final has lanes (UPG-730)."""
+
+
 def _int(value, default=0):
     try:
         return int(str(value).strip())
@@ -160,9 +164,16 @@ def show_mark(value, kind: str) -> str:
         return f"{value:.2f} m"
     whole = int(value // 60)
     secs = value - whole * 60
+    digits = 2 if abs(secs - round(secs, 2)) < 0.0005 else 3      # a photo finish's thousandths stay (UPG-730)
+    shown = f"{secs:0{digits + 3}.{digits}f}"
     if whole >= 60:
-        return f"{whole // 60}:{whole % 60:02d}:{secs:05.2f}"
-    return f"{whole}:{secs:05.2f}" if whole else f"{secs:.2f}"
+        return f"{whole // 60}:{whole % 60:02d}:{shown}"
+    return f"{whole}:{shown}" if whole else f"{secs:.{digits}f}"
+
+
+def typed_as(e: dict, kind: str) -> tuple:
+    """An entry's (mark, status) as the marks form shows them in its boxes."""
+    return show_mark(e.get('mark'), kind).replace(' m', ''), str(e.get('status') or '')
 
 
 def _better_key(kind):
@@ -198,7 +209,7 @@ def record_marks(meet: dict, disc_id: str, round_index: int, heat_no: int, marks
         raise AthleticsError("No such heat.") from None
     if rnd['stage'] == 'heats' and len(d['rounds']) > round_index + 1 and \
             any(e.get('mark') is not None or e.get('status') for h in d['rounds'][-1]['heats'] for e in h['entries']):
-        raise AthleticsError("The final has results; heats can't change now.")
+        raise AthleticsError("The final has marks, so its heats can't change now. Take the final's marks out first.")
     for e in heat['entries']:
         if e['id'] not in marks:
             continue
@@ -234,6 +245,12 @@ def settings(meet: dict, disc_id: str, lanes, advance_place, advance_time, entra
         raise AthleticsError("A track has 2 to 12 lanes.")
     if ap < 1 or at < 0 or ap + at > lanes:
         raise AthleticsError("At least one goes through from each heat, and the final can't be bigger than the lanes.")
+    if d['rounds'] and d['rounds'][0]['stage'] == 'heats' and \
+            (lanes, ap, at) != (d['lanes'], d['advance_place'], d['advance_time']):      # (UPG-729)
+        _fits_the_final(len(d['rounds'][0]['heats']), ap, at, lanes)
+        if len(d['rounds']) > 1 and _any_mark(d['rounds'][1:]):
+            raise AthleticsError("The final has marks, so who goes through can't change now. "
+                                 "Take the final's marks out first.")
     d.update(lanes=lanes, advance_place=ap, advance_time=at)
     if entrants is not None:
         if d['rounds']:
@@ -241,6 +258,16 @@ def settings(meet: dict, disc_id: str, lanes, advance_place, advance_time, entra
         known = set(meet.get('people') or {})
         d['entrants'] = [x for x in entrants if x in known]
     return meet
+
+
+def _any_mark(rounds: list) -> bool:
+    return any(e.get('mark') is not None or e.get('status') for r in rounds for h in r['heats'] for e in h['entries'])
+
+
+def _fits_the_final(heats: int, by_place: int, by_time: int, lanes: int) -> None:
+    if by_place * heats + by_time > lanes:
+        raise AthleticsError(f"{heats} heats with {by_place} through from each and {by_time} "
+                             f"fastest losers is more than {lanes} lanes in the final; lower them.")
 
 
 def draw(meet: dict, disc_id: str) -> dict:
@@ -256,9 +283,7 @@ def draw(meet: dict, disc_id: str) -> dict:
         d['rounds'] = [{'stage': 'final', 'heats': [_heat(1, ids, d['lanes'], d['kind'])]}]
         return meet
     count = math.ceil(len(ids) / d['lanes'])
-    if d['advance_place'] * count + d['advance_time'] > d['lanes']:
-        raise AthleticsError(f"{count} heats with {d['advance_place']} through from each and {d['advance_time']} "
-                             f"fastest losers is more than {d['lanes']} lanes in the final; lower them.")
+    _fits_the_final(count, d['advance_place'], d['advance_time'], d['lanes'])
     buckets = [[] for _ in range(count)]
     for i, x in enumerate(ids):            # snake: 1 2 3 3 2 1 …
         lap, pos = divmod(i, count)
@@ -280,8 +305,22 @@ def qualifiers(d: dict) -> list:
                 rest.append(e)
     key = _better_key('track')
     out = [(e['id'], 'Q') for e in sorted(q_place, key=key)]
-    out += [(e['id'], 'q') for e in sorted(rest, key=key)[:d['advance_time']]]
+    by_time = min(d['advance_time'], max(d['lanes'] - len(out), 0))      # a tie by place takes its lane first (UPG-730)
+    out += [(e['id'], 'q') for e in sorted(rest, key=key)[:by_time]]
     return out
+
+
+def _tied_out(meet: dict, d: dict) -> str:
+    """Who shares the last place through, when they don't all fit in the final (UPG-730)."""
+    people = meet.get('people') or {}
+    ties = []
+    for h in d['rounds'][0]['heats']:
+        ranked = [e for e in ranking(h, 'track') if e['place'] is not None and e['place'] <= d['advance_place']]
+        if len(ranked) > d['advance_place']:
+            last = [e for e in ranked if e['place'] == ranked[-1]['place']]
+            names = [people.get(e['id'], {}).get('name') or e['id'] for e in last]
+            ties.append(f"{', '.join(names[:-1])} and {names[-1]} have the same time in heat {h['no']}")
+    return '; '.join(ties)
 
 
 def make_final(meet: dict, disc_id: str) -> dict:
@@ -291,18 +330,45 @@ def make_final(meet: dict, disc_id: str) -> dict:
         raise AthleticsError("This event goes straight to its final.")
     if not all(heat_done(h) for h in d['rounds'][0]['heats']):
         raise AthleticsError("Enter every heat's marks (or DNS/DNF/DQ) first.")
-    if len(d['rounds']) > 1 and any(e.get('mark') is not None or e.get('status')
-                                    for e in d['rounds'][1]['heats'][0]['entries']):
+    if len(d['rounds']) > 1 and _any_mark(d['rounds'][1:]):
         raise AthleticsError("The final has results; it can't be drawn again.")
     q = qualifiers(d)
     if len(q) < 2:
         raise AthleticsError("Fewer than 2 athletes have a time to go through.")
+    if len(q) > d['lanes']:
+        tied = _tied_out(meet, d)
+        raise TooManyThrough(f"{len(q)} athletes go through but the final has {d['lanes']} lanes" + (
+            f": {tied}. Enter their times to a thousandth of a second (11.304), or lower how many go through."
+            if tied else ". Lower how many go through."))
     final = _heat(1, [x for x, _ in q], d['lanes'], 'track')
     marks = dict(q)
     for e in final['entries']:
         e['qualified'] = marks[e['id']]
     d['rounds'] = d['rounds'][:1] + [{'stage': 'final', 'heats': [final]}]
     return meet
+
+
+def follow_heats(meet: dict, disc_id: str) -> tuple:
+    """(the meet, what to tell the person): a final drawn from the heats is drawn
+    again when a corrected heat changes who runs in it or in which lane, as the
+    knockout after the groups is (UPG-702, UPG-688). A final with marks stays as
+    it is; while a heat is open again the final waits."""
+    d = find(meet, disc_id)
+    if len(d['rounds']) < 2 or _any_mark(d['rounds'][1:]) or not all(heat_done(h) for h in d['rounds'][0]['heats']):
+        return meet, ''
+    try:
+        again = make_final(meet, disc_id)
+    except TooManyThrough as exc:              # a tie to settle first (UPG-730)
+        out = _copy(meet)
+        find(out, disc_id)['rounds'] = d['rounds'][:1]
+        return out, f"{exc} Until then the final was taken away."
+    except AthleticsError:                     # nobody is left to run it
+        out = _copy(meet)
+        find(out, disc_id)['rounds'] = d['rounds'][:1]
+        return out, "Fewer than 2 athletes have a time now, so the final was taken away."
+    if find(again, disc_id)['rounds'][1] == d['rounds'][1]:
+        return meet, ''
+    return again, "This changed the final, so it was drawn again from the heats: check its athletes and their lanes."
 
 
 def final_results(d: dict) -> list:
@@ -336,9 +402,25 @@ def medal_table(meet: dict) -> list:
     return sorted(rows.values(), key=lambda r: (-r['gold'], -r['silver'], -r['bronze'], r['name']))
 
 
+def winners(meet: dict) -> list:
+    """[{'name', 'medals': [{'medal', 'place', 'id', 'name', 'team'}]}] for each event whose final is entered."""
+    people = (meet or {}).get('people') or {}
+    out = []
+    for d in (meet or {}).get('disciplines') or []:
+        medals = [{'medal': e['medal'], 'place': e['place'], 'id': e['id'],
+                   'name': people.get(e['id'], {}).get('name') or e['id'], 'team': people.get(e['id'], {}).get('team') or ''}
+                  for e in final_results(d) if e['medal']]
+        if medals:
+            out.append({'name': d['name'], 'medals': medals})
+    return out
+
+
 def unfinished(meet: dict) -> list:
     """The names of the events whose final isn't fully entered yet."""
     return [d['name'] for d in meet.get('disciplines') or [] if not final_results(d)]
+
+
+MEDAL_LINE = re.compile(r'^for winning .*\b(gold|silver|bronze)\b.* at$')     # a line `medal_wording` wrote
 
 
 def medal_wording(meet: dict, limit: int = 160) -> dict:
@@ -376,5 +458,4 @@ def progress(d: dict) -> str:
 
 
 def has_marks(d: dict) -> bool:
-    return any(e.get('mark') is not None or e.get('status')
-               for r in d.get('rounds') or [] for h in r['heats'] for e in h['entries'])
+    return _any_mark(d.get('rounds') or [])

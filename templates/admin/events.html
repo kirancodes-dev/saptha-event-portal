@@ -1,11 +1,11 @@
 {% extends "base_classic.html" %}
 {#- Every event, in every status, from every SPOC (UPG-75). -#}
 {% set app_active = 'events' %}
-{%- set labels = {'draft': ('Draft', 'neutral'), 'pending_approval': ('Waiting for approval', 'warning'),
+{%- set labels = dict({'draft': ('Draft', 'neutral'), 'pending_approval': ('Waiting for approval', 'warning'),
     'published': ('Published', 'info'), 'registration_open': ('Registration open', 'success'),
     'registration_closed': ('Registration closed', 'neutral'), 'in_progress': ('Happening now', 'success'),
     'evaluation': ('Judging', 'info'), 'active': ('Live', 'success'), 'completed': ('Completed', 'neutral'),
-    'certified': ('Certified', 'neutral'), 'cancelled': ('Cancelled', 'danger'), 'archived': ('Archived', 'neutral')} -%}
+    'certified': ('Certified', 'neutral'), 'cancelled': ('Cancelled', 'danger'), 'archived': ('Archived', 'neutral')}, **own_stages) -%}
 {% block title %}All events | Admin{% endblock %}
 {% block page_title %}All events{% endblock %}
 {% block page_sub %}Every event on the portal, whoever created it and whatever its status.{% endblock %}
@@ -60,8 +60,9 @@
   {% endfor %}
 </div>
 
-<form method="get" action="/admin/events" class="panel ae-filter" role="search">
-  <div class="grow"><label class="form-label" for="ae-q">Search</label><input class="form-control" id="ae-q" name="q" value="{{ page.q }}" placeholder="Title, venue, SPOC email, kind…"></div>
+<div>{#- the search and its list: live-filter.js swaps this part as you type (UPG-763) #}
+<form method="get" action="/admin/events" class="panel ae-filter" role="search" data-live-search>
+  <div class="grow"><label class="form-label" for="ae-q">Search</label><input class="form-control" id="ae-q" name="q" type="search" autocomplete="off" value="{{ page.q }}" placeholder="Title, venue, SPOC email, kind…"></div>
   <div><label class="form-label" for="ae-status">Status</label>
     <select class="form-select" id="ae-status" name="status"><option value="">Any</option>{% for st in statuses %}<option value="{{ st }}" {{ 'selected' if status == st }}>{{ labels.get(st, (st, ''))[0] }}</option>{% endfor %}</select></div>
   <div><label class="form-label" for="ae-kind">Kind</label>
@@ -131,5 +132,6 @@
 {% else %}
 <div class="panel">{% from "includes/ui.html" import empty_state %}{{ empty_state('fa-calendar-xmark', 'No events match', 'Try another status or search.') }}</div>
 {% endif %}
+</div>
 {% endblock %}
 {% block handler_scripts %}{{ super() }}<script src="/static/js/live-refresh.js"></script><script src="/static/js/handlers/admin__events.js"></script>{% endblock %}

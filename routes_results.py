@@ -35,4 +35,6 @@ def results_event(event_id):
     ev, rows = services_results.event_results(db, event_id, dept, is_admin)
     if ev is None:
         abort(404)
-    return render_template('results/event.html', ev=ev, rows=rows)
+    from services_event_tools import public_pages
+    page = next((p for p in public_pages(ev) if p['icon'] in ('fa-trophy', 'fa-stopwatch', 'fa-chess')), None)   # UPG-742
+    return render_template('results/event.html', ev=ev, rows=rows, medals=[] if rows else services_results.medals(ev), page=page)

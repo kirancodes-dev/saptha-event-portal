@@ -27,7 +27,7 @@
 {% include "includes/og_sports.html" %}
 {% endblock %}
 {% block content %}
-{% from "includes/players.html" import player_name, search_box %}
+{% from "includes/players.html" import player_name, points_table, search_box %}
 {#- Where the big screen's QR code lands: the matches being played first (UPG-402) #}
 {% set playing = (t.matches or [])|selectattr('id', 'in', live)|list if t and live else [] %}
 {% if playing %}
@@ -126,14 +126,7 @@
   {% for team_name, team_id, rows in team_players %}
   <details class="mb-2" {% if loop.first %}open{% endif %} data-team-player-list="{{ team_id }}">
     <summary class="fw-semibold">{% if logos.get(team_id) %}<img src="{{ logos[team_id] }}" alt="" class="team-logo me-1" width="20" height="20">{% endif %}{{ team_name }} <span class="text-muted small">· {{ rows|length }} player{{ '' if rows|length == 1 else 's' }}</span></summary>
-    <div class="table-responsive"><table class="table table-sm align-middle mb-0 mt-1">
-      <thead><tr><th>Player</th><th>Raid</th><th>Tackle</th><th>Total</th><th>Matches</th><th>Super 10s</th><th>High 5s</th></tr></thead>
-      <tbody>
-        {% for r in rows %}
-        <tr><td>{% if r.jersey %}<span class="jersey-no" data-jersey>#{{ r.jersey }}</span> {% endif %}<strong>{{ player_name(player_links, team_id, r.player) }}</strong></td><td>{{ r.raid }}</td><td>{{ r.tackle }}</td><td><strong>{{ r.total }}</strong></td><td>{{ r.matches }}</td><td>{{ r.super_10 }}</td><td>{{ r.high_5 }}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
+    {{ points_table(rows, player_links) }}
   </details>
   {% endfor %}
 </div>

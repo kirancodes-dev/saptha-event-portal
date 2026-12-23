@@ -12,7 +12,7 @@
         <div class="card h-100">
             <div class="card-body">
                 <h2 class="h6 mb-1">{{ c.type_title }}{% if c.position %} ({{ c.position }}){% endif %}</h2>
-                <p class="mb-1"><strong>{{ c.event_title }}</strong></p>
+                <p class="mb-1">{% if c.award_line %}{{ c.award_line }} {% endif %}<strong>{{ c.event_title }}</strong></p>
                 <p class="text-muted small mb-3">No. <code>{{ c.number }}</code>{% if c.version > 1 %} · version {{ c.version }}{% endif %}{% if c.issued_at %} · issued {{ c.issued_at.strftime('%d %b %Y') }}{% endif %}</p>
                 {% if c.status == 'revoked' %}
                 <p class="text-danger small mb-0">This certificate was revoked{% if c.revoked_at %} on {{ c.revoked_at.strftime('%d %b %Y') }}{% endif %}.</p>

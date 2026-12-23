@@ -10,6 +10,10 @@ function addRow() {
   var empty = container.querySelector('[data-empty]');
   if (empty) empty.remove();
   var blank = document.getElementById('agenda-row-template').content.cloneNode(true);
+  // on an event longer than a day it starts on the day of the row above (UPG-285)
+  var above = container.querySelectorAll('[name="day[]"]');
+  var day = blank.querySelector('[name="day[]"]');
+  if (day && above.length) day.value = above[above.length - 1].value;
   container.appendChild(blank);
   renumberRows();
   if (window.SE_bindHandlers) window.SE_bindHandlers(container);

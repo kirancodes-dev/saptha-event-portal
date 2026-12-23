@@ -56,6 +56,8 @@ def dashboard():
 
         events_ref = list(events_ref)
         import services_batch   # one read for all the events' registrations (UPG-619)
+        import services_event_tools as event_tools
+        from services_leaderboard import no_places
         regs_of = services_batch.by_field(db, 'registrations', 'event_id', [e.id for e in events_ref])
         for e in events_ref:
             d       = e.to_dict()
@@ -76,6 +78,11 @@ def dashboard():
                 1 for r in regs
                 if not r.get('is_eliminated', False) and r.get('scores')
             )
+            d['unplaced'] = no_places(d, regs)   # publishing asks first (UPG-710)
+            # Only the tools this event uses, as on the coordinator's card (UPG-747)
+            d['offers'] = event_tools.offered(d)
+            d['competes'] = event_tools.competing(d['offers'])
+            d['people'] = event_tools.takes_people(d, len(regs))
             events.append(d)
 
         # User stats — role breakdown
@@ -103,7 +110,8 @@ def dashboard():
                       .limit(80).stream())
             # Without signing in and out, 15 newest (UPG-297 (a))
             from services_activity import dashboard_feed
-            audit_log = dashboard_feed([l.to_dict() for l in logs])
+            audit_log = dashboard_feed([l.to_dict() for l in logs],
+                                       titles={d.id: str((d.to_dict() or {}).get('title') or '') for d in events_ref})
         except Exception:
             pass
 
@@ -1581,6 +1589,7 @@ def _events_index():
 def all_events():
     from utils_pagination import paginate_items
     from services_event_types import GROUPS, TYPES
+    from services_spoc_panel import own_stage_labels
     from services_workflow import WorkflowEngine
     status = (request.args.get('status') or '').strip().lower()
     kind = (request.args.get('kind') or '').strip()
@@ -1597,8 +1606,9 @@ def all_events():
         ev['next_states'] = WorkflowEngine.get_allowed_transitions(event_data=ev)
     spocs = sorted((d.id for d in db.collection('users').stream()
                     if _role_name(d.to_dict() or {}) in ('ClubSPOC', 'SPOC')), key=str.lower)
+    own = own_stage_labels()
     return render_template('admin/events.html', page=page, events=page.items, pending=pending, counts=counts,
-                           statuses=EVENT_STATUSES, status=status, kind=kind, groups=GROUPS, types=TYPES,
+                           statuses=EVENT_STATUSES + tuple(s for s in own if counts[s]), own_stages=own, status=status, kind=kind, groups=GROUPS, types=TYPES,
                            spocs=spocs, current_page='events')
 
 
@@ -1752,6 +1762,11 @@ def user_detail(email):
         rd = dict(r.to_dict() or {}, id=r.id)
         regs.append(rd)
     regs.sort(key=lambda r: str(r.get('registered_at') or ''), reverse=True)
+    import services_batch
+    events = services_batch.documents(db, 'events', [r.get('event_id') for r in regs])
+    for r in regs:      # the event's name as it is now, never its code (UPG-762)
+        r['event_title'] = ((events.get(str(r.get('event_id') or '')) or {}).get('title') or r.get('event_title')
+                            or 'An event that is no longer here')
     owned = sorted([dict(d.to_dict() or {}, id=d.id) for d in
                     db.collection('events').where('spoc_id', '==', email).stream()],
                    key=lambda e: str(e.get('date') or ''), reverse=True)

@@ -60,11 +60,11 @@
         {% if sessions %}
         <!-- Session mode (UPG-159): scan people into one agenda session -->
         <div class="mb-3">
-            <label for="scanMode" class="form-label small fw-bold">Scanning for</label>
+            <label for="scanMode" class="form-label small fw-bold text-white">Scanning for</label>
             <select id="scanMode" class="form-select" data-scan-mode>
                 <option value="">Event entry</option>
                 {% for s in sessions %}
-                <option value="{{ s.id }}">Session: {{ s.time }} {{ s.title }}{% if s.room %} ({{ s.room }}){% endif %}{% if s.capacity %} · {{ s.capacity }} seats{% endif %}</option>
+                <option value="{{ s.id }}">Session: {% if s.day_label %}{{ s.day_label }}, {% endif %}{{ s.time }} {{ s.title }}{% if s.room %} ({{ s.room }}){% endif %}{% if s.capacity %} · {{ s.capacity }} seats{% endif %}</option>
                 {% endfor %}
             </select>
         </div>

@@ -9,7 +9,12 @@
  *    without JavaScript and is hidden otherwise; Enter still works.
  * 2. Every other table with more than five rows gets a small filter box
  *    above it that hides the rows that don't match. A table marked
- *    data-no-filter is left alone.
+ *    data-no-filter is left alone. Where the page's own search box carries
+ *    data-filters="<table id>", that box does it, so a list never has two
+ *    (UPG-763); Enter still asks the server for the whole list.
+ * 3. A table marked .table-cards is a list of cards on a phone (UPG-761):
+ *    each cell gets its column's heading, and an empty one is marked so that
+ *    it takes no line there. static/css/global.css draws the cards.
  * No inline code, so the strict CSP holds.
  */
 (function () {
@@ -89,7 +94,8 @@
         .then(function () { region.removeAttribute('aria-busy'); });
     }
 
-    input.addEventListener('input', debounce(search, 250));
+    // data-live-wait: a longer pause for a list that is heavy to read (UPG-763)
+    input.addEventListener('input', debounce(search, Number(form.getAttribute('data-live-wait')) || 250));
     // Enter still loads the page the usual way, which also scrolls to the list
     form.addEventListener('submit', function () { asked++; });
   }
@@ -99,24 +105,27 @@
 
   function setupTable(table) {
     if (table.__seFilter || table.hasAttribute('data-no-filter')) return;
-    if (table.closest('[data-live-region]')) return;
+    if (table.closest('[data-live-region], .fc')) return;   // nor inside the calendar's own list (UPG-718)
     var body = table.tBodies[0];
     if (!body || body.rows.length < MIN_ROWS) return;
     table.__seFilter = true;
     var holder = table.closest('.table-responsive') || table;
     var bar = document.createElement('div');
     bar.className = 'table-filter d-flex align-items-center gap-2 mb-2';
-    var input = document.createElement('input');
-    input.type = 'search';
-    input.className = 'form-control form-control-sm';
-    input.placeholder = 'Type to filter';
-    input.autocomplete = 'off';
-    var caption = table.caption ? table.caption.textContent.trim() : '';
-    input.setAttribute('aria-label', caption ? 'Filter: ' + caption : 'Filter this table');
+    var own = table.id ? document.querySelector('input[data-filters="' + table.id + '"]') : null;
+    var input = own || document.createElement('input');
+    if (!own) {
+      input.type = 'search';
+      input.className = 'form-control form-control-sm';
+      input.placeholder = 'Type to filter';
+      input.autocomplete = 'off';
+      var caption = table.caption ? table.caption.textContent.trim() : '';
+      input.setAttribute('aria-label', caption ? 'Filter: ' + caption : 'Filter this table');
+      bar.appendChild(input);
+    } else { bar.hidden = true; bar.classList.remove('d-flex'); bar.classList.add('px-3', 'pt-2'); }
     var count = document.createElement('span');
     count.className = 'small text-muted';
     count.setAttribute('aria-live', 'polite');
-    bar.appendChild(input);
     bar.appendChild(count);
     holder.parentNode.insertBefore(bar, holder);
     input.addEventListener('input', function () {
@@ -128,12 +137,40 @@
         row.hidden = !hit;
         if (hit) shown++;
       });
-      count.textContent = q ? shown + ' of ' + rows.length : '';
+      count.textContent = !q ? '' : own ? shown + ' of the ' + rows.length + ' on this page. Press Enter to search them all.'
+        : shown + ' of ' + rows.length;
+      if (own) { bar.hidden = !q; bar.classList.toggle('d-flex', !!q); }
+      var fold = table.closest('.fold');   // a match among the folded rows shows too (UPG-755)
+      var button = fold && fold.querySelector('.fold-btn');
+      if (button) {
+        fold.classList.toggle('fold--open', !!q);
+        button.setAttribute('aria-expanded', String(!!q));
+        button.hidden = !!q;
+      }
+    });
+  }
+
+  // ── 3. Cards on a phone: each cell says which column it is ──────────────
+  function labelCells(table) {
+    var heads = table.tHead && table.tHead.rows[0] ? table.tHead.rows[0].cells : [];
+    Array.prototype.forEach.call(table.tBodies, function (body) {
+      Array.prototype.forEach.call(body.rows, function (row) {
+        Array.prototype.forEach.call(row.cells, function (cell, i) {
+          if (cell.colSpan > 1) return;               // a line across the whole table
+          var head = heads[i] && !heads[i].querySelector('.visually-hidden')
+            ? heads[i].textContent.replace(/\s+/g, ' ').trim() : '';
+          if (head && !cell.hasAttribute('data-label')) cell.setAttribute('data-label', head);
+          var text = cell.textContent.trim();
+          cell.classList.toggle('tc-empty', (!text || text === '—') &&
+            !cell.querySelector('a, button, input, select, textarea, img, svg, i'));
+        });
+      });
     });
   }
 
   function setupTables(root) {
     Array.prototype.forEach.call((root || document).querySelectorAll('table'), setupTable);
+    Array.prototype.forEach.call((root || document).querySelectorAll('table.table-cards'), labelCells);
   }
 
   function start() {

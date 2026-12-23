@@ -9,7 +9,7 @@ from services_entry import inactive
 from services_event_types import is_listed
 from services_registration_state import entrant, own_team
 
-SHOWN_AFTER = ('completed', 'closed', 'ended', 'archived')
+SHOWN_AFTER = ('completed', 'certified', 'closed', 'ended', 'archived')   # certified: its certificates are done (UPG-691)
 TOP = 3
 
 
@@ -19,6 +19,18 @@ def _visible(ev, viewer_dept='', is_admin=False):
     status = str(ev.get('status') or '').strip().lower()
     probe = dict(ev, status='published') if status in SHOWN_AFTER else ev
     return is_listed(probe, viewer_dept=viewer_dept, is_admin=is_admin)
+
+
+def medals(ev):
+    """An athletics meet's medal winners by event; [] for anything else, or
+    before a final is entered (UPG-742)."""
+    import services_athletics
+    return services_athletics.winners(ev.get('athletics') or {})
+
+
+def _golds(ev):
+    """The first events' gold medallists, as rows of the results list."""
+    return [{'rank': 1, 'name': f"{d['name']}: {m['name']}"} for d in medals(ev) for m in d['medals'] if m['place'] == 1][:TOP]
 
 
 def _name(reg):
@@ -56,7 +68,7 @@ def results_list(db, viewer_dept='', is_admin=False, query=''):
             continue
         out.append({'id': ev['id'], 'title': ev.get('title') or ev.get('name') or 'Event',
                     'date': str(ev.get('end_date') or ev.get('date') or ''),
-                    'category': ev.get('category') or '', 'top': ranking(db, ev['id'], TOP)})
+                    'category': ev.get('category') or '', 'top': ranking(db, ev['id'], TOP) or _golds(ev)})
     out.sort(key=lambda e: e['date'], reverse=True)
     return out
 

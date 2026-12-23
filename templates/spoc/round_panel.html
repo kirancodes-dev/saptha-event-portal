@@ -3,7 +3,7 @@
 {% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
 {% block title %}Round {{ cur_round }} of {{ round_info.total }} — {{ event.title }}{% endblock %}
 {% block page_title %}Round {{ cur_round }} of {{ round_info.total }}{% if round_info.is_final and round_info.multi %} · Final{% endif %}{% endblock %}
-{% block page_sub %}{{ event.title }} · {{ leaderboard | length }} active participants · {{ leaderboard | selectattr('score') | list | length }} scored{% if scoring_locked %} · <span class="se-badge se-badge--warning"><i class="fas fa-lock" aria-hidden="true"></i> Scoring locked</span>{% endif %}{% endblock %}
+{% block page_sub %}{{ event.title }} · {{ leaderboard | length }} active participants · {{ leaderboard | rejectattr('score', 'none') | list | length }} scored{% if scoring_locked %} · <span class="se-badge se-badge--warning"><i class="fas fa-lock" aria-hidden="true"></i> Scoring locked</span>{% endif %}{% endblock %}
 {% block page_actions %}<a href="/spoc/room_allocation/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-door-open" aria-hidden="true"></i> Rooms</a><a href="/spoc/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Console</a>{% endblock %}
 {% block extra_css %}
 <style>
@@ -56,7 +56,8 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 <!-- Flash messages -->
 
 
-<!-- LOCK BANNER -->
+<!-- LOCK BANNER: it stops the judges, so an event without judges has none (UPG-710) -->
+{% if judged %}
 <div class="lock-banner {{ 'lock-on' if scoring_locked else 'lock-off' }}">
   <i class="fas fa-{{ 'lock' if scoring_locked else 'lock-open' }} fa-lg"></i>
   <div style="flex:1;">
@@ -74,9 +75,10 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
     </button>
   </form>
 </div>
+{% endif %}
 
 <!-- STATS -->
-{% set scored_count = leaderboard | selectattr('score') | list | length %}
+{% set scored_count = leaderboard | rejectattr('score', 'none') | list | length %}
 {% set present_count = leaderboard | selectattr('attendance','equalto','Present') | list | length %}
 <div class="row g-3 mb-3">
   <div class="col-6 col-md-3">
@@ -109,29 +111,29 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 <div class="card" style="padding:0;overflow:hidden;">
   <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid #f1f5f9;">
     <div class="section-title mb-0"><i class="fas fa-trophy" style="color:var(--brand-gold);"></i>Round {{ cur_round }} Standings</div>
-    <div style="font-size:12px;color:#94a3b8;">Auto-ranked by average judge score</div>
+    <div style="font-size:12px;color:#94a3b8;">Highest score first</div>
   </div>
   <div style="overflow-x:auto;">
-    <table class="board-table">
+    <table class="board-table table-cards">
       <thead>
         <tr>
           <th>Rank</th>
           <th>Team / Name</th>
           <th>Room</th>
           <th>Avg Score</th>
-          <th>Judges</th>
+          {% if judged %}<th>Judges</th>{% endif %}
           <th>Attendance</th>
         </tr>
       </thead>
       <tbody>
         {% for row in leaderboard %}
         <tr>
-          <td>
+          <td class="tc-lead">
             <span class="rank-badge {{ 'rank-1' if row.rank==1 else ('rank-2' if row.rank==2 else ('rank-3' if row.rank==3 else 'rank-n')) }}">
-              {{ row.rank }}
+              {% if row.tied %}<span title="Shared place">={{ row.rank }}</span>{% else %}{{ row.rank or '—' }}{% endif %}
             </span>
           </td>
-          <td>
+          <td class="tc-main">
             <div style="font-weight:600;color: var(--brand-ink);">{{ row.team_name }}</div>
             {% if row.lead_name != row.team_name %}
             <div style="font-size:11.5px;color:#94a3b8;">{{ row.lead_name }}</div>
@@ -146,7 +148,8 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
           </td>
           <td>
             {% if row.score is not none %}
-            <span class="score-pill">{{ row.score }}</span>
+            <span class="score-pill">{{ row.score_text }}</span>
+            {% if row.penalty_text %}<div style="font-size:12px;color:#64748b;">{{ row.penalty_text }}</div>{% endif %}
             {% else %}
             <span class="no-score">Not scored</span>
             {% endif %}
@@ -164,7 +167,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
             </form>
             {% endfor %}
           </td>
-          <td style="color:#64748b;font-size:12.5px;">{{ row.judge_count }} judge{{ 's' if row.judge_count != 1 }}</td>
+          {% if judged %}<td style="color:#64748b;font-size:12.5px;">{{ row.judge_count }} judge{{ 's' if row.judge_count != 1 }}</td>{% endif %}
           <td>
             <span class="{{ 'att-present' if row.attendance == 'Present' else 'att-pending' }}">
               <i class="fas fa-{{ 'check-circle' if row.attendance == 'Present' else 'clock' }} me-1"></i>
@@ -189,7 +192,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 <div class="advance-card" id="final-round">
   <div class="section-title"><i class="fas fa-flag-checkered" style="color:var(--brand-gold);"></i>{% if round_info.multi %}Final round{% else %}One-round event{% endif %}</div>
   <p style="font-size:13px;color:#475569;margin-bottom:14px;">
-    {% if round_info.multi %}Round {{ cur_round }} is the last of {{ round_info.total }} rounds. {% endif %}When the judges have scored, publish the results: the ranking uses this round's scores.
+    {% if round_info.multi %}Round {{ cur_round }} is the last of {{ round_info.total }} rounds. {% endif %}When everyone is scored, publish the results: the ranking uses this round's scores.
   </p>
   <a href="/spoc/results/{{ event.id }}" class="btn-action btn-blue"><i class="fas fa-trophy"></i> Go to results</a>
 </div>
@@ -198,7 +201,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
   <div class="section-title"><i class="fas fa-arrow-circle-right" style="color:#15803d;"></i>Advance to Round {{ cur_round + 1 }} of {{ round_info.total }}</div>
   <p style="font-size:13px;color:#475569;margin-bottom:18px;">
     Select how teams go through. Teams tied at the cut all go through. This round's scores are kept in the round history,
-    and judges start the next round with a clean sheet. Every team is emailed its result.
+    and the next round starts with a clean sheet. Every team is emailed its result.
   </p>
 
   <div class="d-flex gap-2 mb-4" id="modeTabs">
@@ -240,7 +243,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
         <input aria-label="Advance everyone with score ≥ cutoff" type="number" name="cutoff" id="cutoffInput" value="50" min="0" max="100" step="0.1"
                style="width:120px;padding:9px 12px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:14px;font-weight:700;outline:none;"
                data-h-focus="spoc/round_panel:7" data-h-blur="spoc/round_panel:8">
-        <span style="font-size:13px;color:#64748b;">points (average across judges)</span>
+        <span style="font-size:13px;color:#64748b;">points</span>
       </div>
       <p style="font-size:12px;color:#94a3b8;margin-top:8px;">
         Preview:
@@ -271,7 +274,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 <div style="background:#fffbeb;border:1.5px solid #fde68a;border-radius:12px;padding:18px 20px;margin-bottom:20px;">
   <i class="fas fa-exclamation-triangle me-2" style="color:#d97706;"></i>
   <strong style="color:#92400e;">No scored participants yet.</strong>
-  <span style="color:#78350f;font-size:13px;"> Judges must score participants before you can advance the round.</span>
+  <span style="color:#78350f;font-size:13px;"> Participants need scores before you can advance the round.</span>
 </div>
 {% endif %}
 
@@ -288,7 +291,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
         <thead><tr><th>Team</th><th>Score</th><th>Result</th></tr></thead>
         <tbody>
           {% for row in r.top %}
-          <tr><td>{{ row.team }}</td><td>{{ row.score if row.score is not none else '—' }}</td>
+          <tr><td>{{ row.team }}</td><td>{{ row.score if row.score is not none else '—' }}{% if row.penalty_text %} <span style="font-size:12px;color:#64748b;">{{ row.penalty_text }}</span>{% endif %}</td>
               <td>{{ {'qualified': 'Went through', 'absent': 'Absent'}.get(row.result, 'Not qualified') }}</td></tr>
           {% endfor %}
         </tbody>
@@ -323,7 +326,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 {% include "layouts/_bootstrap_js.html" %}
 <script nonce="{{ csp_nonce() }}">
 // Score data for cutoff preview
-const scores = {{ leaderboard | map(attribute='score') | select | list | tojson }};
+const scores = {{ leaderboard | rejectattr('score', 'none') | map(attribute='score') | list | tojson }};
 
 function switchMode(mode, btn) {
   document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));

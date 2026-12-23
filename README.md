@@ -26,7 +26,7 @@
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.1-00185e?style=flat-square&logo=sqlalchemy&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-ready-00185e?style=flat-square&logo=postgresql&logoColor=white)
 ![Apache ECharts](https://img.shields.io/badge/Apache_ECharts-5.5-c69d67?style=flat-square&logo=apacheecharts&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-3193_passing-c69d67?style=flat-square&logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-3900_passing-c69d67?style=flat-square&logo=pytest&logoColor=white)
 ![Cloud Run](https://img.shields.io/badge/Cloud_Run-live-00185e?style=flat-square&logo=googlecloud&logoColor=white)
 ![Razorpay](https://img.shields.io/badge/Razorpay-test_mode-c69d67?style=flat-square&logo=razorpay&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-c69d67?style=flat-square)
@@ -50,8 +50,9 @@
 | ⏱️ **First visit** | The site sleeps when nobody is using it, so the first page can take about 10 seconds to wake it up. |
 | 🩺 **Health** | [`/health/ready`](https://saptha-967997581752.asia-south1.run.app/health/ready) answers `{"ready": true}` when the app and its database are up. |
 
-> The live site runs the last released version, **1.25**. This repository is ahead of it: version **1.26** (every kind of
-> event with its own tools, five roles, new organiser console) goes live with the next deploy.
+> The live site runs version **1.26** (every kind of event with its own tools, five roles, new organiser console).
+> This repository is ahead of it: version **1.27** (sports, cultural and technical events checked from start to finish,
+> and easier on a phone) goes live with the next deploy.
 
 Hosted on Google Cloud: Cloud Run for the app, Cloud SQL (PostgreSQL 16) for the data, Secret Manager for
 every secret, Cloud Storage for uploads and Cloud Scheduler for reminders. Accounts are created by the
@@ -338,8 +339,10 @@ To put it on a server for real, follow [`docs/DEPLOY.md`](docs/DEPLOY.md). For a
 
 ## Quality
 
-**3193 pass** of the project&rsquo;s automated tests, on SQLite and again on PostgreSQL 17 (full runs on
-22 December 2026; 9 are skipped because they need a setting or a system the run didn&rsquo;t have, and none fail).
+**3900 pass** of the project&rsquo;s automated tests on SQLite, and 3908 on PostgreSQL 17 (full runs on
+23 December 2026; 9 are skipped on SQLite and 1 on PostgreSQL, because they need a setting or a system the run
+didn&rsquo;t have). A check that counts the dashboard&rsquo;s database reads can fail when other tests have
+left data behind it; it is open as UPG-675 in the review file.
 They drive the real app on a real database, and the page tests use a real browser at phone and computer sizes.
 
 Each kind of event is taken from creation to certificate by

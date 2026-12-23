@@ -74,7 +74,8 @@ def made(event: dict, tool: str) -> bool:
         return (_holds(ev, 'tournament', 'matches') or _holds(ev, 'athletics', 'disciplines')
                 or _holds(ev, 'chess', 'players'))
     if tool == 'running_order':
-        return _holds(ev, 'stage', 'acts')
+        import services_cultural
+        return bool(services_cultural.stage_of(ev).get('acts'))
     if tool == 'placement':
         return bool(ev.get('placement'))
     if tool == 'judging':
@@ -174,7 +175,8 @@ def _on_the_day(event: dict, tool: str, pages: Dict[str, str]) -> Step:
 def next_steps(event_id: str, event: dict, current: str) -> List[Step]:
     """[(label, href, why)] for the "What to do now" card, the first one first."""
     from routes_forms import team_limits
-    from services_event_tools import chosen, competing
+    from services_event_tools import competing, offered
+    from services_event_types import LISTED_STATUSES
     ev = dict(event or {}, id=event_id)
     regs = f"/coordinator/registrations/{event_id}"
     tools = used(ev)
@@ -184,6 +186,13 @@ def next_steps(event_id: str, event: dict, current: str) -> List[Step]:
         set_up = [step for _, step in to_do]
         waiting = {tool for tool, _ in to_do}
 
+    if ev.get('is_fest') and current == 'after':   # its list, door, marks and certificates are its events' (UPG-709)
+        return [('Events in this fest', f"/spoc/event/{event_id}/review", "Each one has its own results and certificates.")]
+    if ev.get('is_fest') and current in ('draft', 'open', 'closed', 'day') and ev.get('status') in LISTED_STATUSES:
+        # UPG-685: a fest has no registration to open; its events have
+        return [('Events in this fest', f"/spoc/event/{event_id}/review", "Add its events, and publish each one."),
+                ('Share the link', f"/spoc/event/{event_id}/share", "Links and QR codes to post."),
+                ('Edit the details', f"/spoc/event/{event_id}/setup", "Name, dates and place.")]
     if current == 'draft':
         published = str(ev.get('status') or '').strip().lower() == 'published'
         undated = 'date' in ev and not str(ev['date'] or '').strip()   # a copy or a template's event (UPG-586)
@@ -193,7 +202,8 @@ def next_steps(event_id: str, event: dict, current: str) -> List[Step]:
                 ('Open registration' if published else 'Review and publish',
                  f"/spoc/event/{event_id}/review", "Check every detail, then make it live."),
                 ('Edit the details', f"/spoc/event/{event_id}/setup", "Date, venue, limits, fees."),
-                ('Build the registration form', f"/forms/builder/{event_id}", "The questions people answer."),
+                *([] if ev.get('is_fest') else
+                  [('Build the registration form', f"/forms/builder/{event_id}", "The questions people answer.")]),
                 *set_up[:MOST_TOOLS]]
     if current == 'open':
         return [('Registrations', regs, "Who has registered, and their teams."),
@@ -224,7 +234,7 @@ def next_steps(event_id: str, event: dict, current: str) -> List[Step]:
                  ('Feedback', f"/feedback/analytics/{event_id}", "What people said.")]
         if 'placement' in tools:
             steps.insert(0, ('Offers', pages['placement'], "Who was selected, and for what."))
-        if chosen(ev) is None or competing(tools):
+        if competing(offered(ev)):
             steps.insert(0, ('Results', f"/spoc/results/{event_id}", "Scores and winners."))
         return steps
     return []
@@ -281,18 +291,22 @@ def _test_step(event: dict, now: datetime.datetime) -> Dict[str, Any]:
 def _day_step(event: dict, tools: List[str], reg: dict, now: datetime.datetime, over: bool) -> Dict[str, Any]:
     """The event itself: the matches, the stage, the selection rounds or simply the day."""
     from services_rounds import status_for
+    from services_workflow import acts_as
     lead = next((t for t in tools if t in _DAY), '')
     label = _DAY.get(lead, 'Event day')
     first, _ = _dates(event)
     round_now = status_for(event, reg)
     state = ('done' if over else
-             'current' if str(event.get('status') or '') == 'in_progress' or (first and now.astimezone(IST).date() >= first)
+             'current' if acts_as(event.get('status')) == 'in_progress' or (first and now.astimezone(IST).date() >= first)
              else 'upcoming')
     note = round_now['label'] + '.' if round_now and state != 'upcoming' else ''
     if lead and state == 'upcoming':
-        ready = made(event, lead)
+        import services_cultural
+        ready, watching = made(event, lead), services_cultural.is_show(event)   # a show's audience has no turn (UPG-692)
         note = {'fixtures': "The fixtures are out." if ready else "The fixtures will be shown on the event's page.",
-                'running_order': "The running order is out." if ready else "Your turn is shown once the order is made.",
+                'running_order': "The running order is out." if ready else
+                                 "The running order will be shown on the event's page." if watching else
+                                 "Your turn is shown once the order is made.",
                 }.get(lead, '')
     return _step('day', label, state, note, _day_text(event))
 

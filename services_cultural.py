@@ -30,22 +30,28 @@ of `cultural_competition` share one stage flow. It is kept on the event as
 * Special awards (Best choreography, Best costume, …) name an act each; they
   show on the public line-up once the organiser shows them, and can be given
   as special-mention certificates (services_certificates.award).
+
+A show (a concert, a play) has the same stage, but people register to watch it:
+its acts are the performers the organiser types (`details.performers`, one act a
+line), never its registrations (UPG-692). `stage_of` is the stage to read.
 """
 from __future__ import annotations
 
 import datetime
+import hashlib
 import math
 import random
 import re
 import secrets
 from typing import Optional
 
-from services_registration_state import taking_part
+from services_registration_state import people_count, taking_part
 
 STATUSES = ('waiting', 'on_stage', 'done', 'no_show')
 STATUS_NAMES = {'waiting': 'Waiting', 'on_stage': 'On stage', 'done': 'Performed', 'no_show': 'No-show'}
 ORDER_METHODS = {'draw': 'Draw of lots', 'registration': 'Registration order', 'manual': 'By hand'}
 MAX_ACTS = 300
+MAX_PERFORMERS_TEXT = 2000      # as the wizard keeps of a detail field
 SUGGESTED_AWARDS = ('Best choreography', 'Best costume', 'Best vocalist', 'Best instrumentalist',
                     'Best actor', 'Best actress', 'Best script', 'Best direction', 'Best stage presence',
                     "Audience's choice", 'Best newcomer')
@@ -112,7 +118,7 @@ def display_name(reg: dict, reg_id: str = '') -> str:
 
 
 def performers(db, event_id: str) -> list:
-    """[{'id', 'name', 'members', 'performance', 'registered_at', 'penalty'}] for every
+    """[{'id', 'name', 'members', 'people', 'performance', 'registered_at', 'penalty'}] for every
     registration taking part (UPG-661), in registration order."""
     rows = []
     for d in db.collection('registrations').where('event_id', '==', event_id).stream():
@@ -121,10 +127,64 @@ def performers(db, event_id: str) -> list:
             continue
         members = [m.get('name') for m in (r.get('members') or []) if isinstance(m, dict) and m.get('name')]
         rows.append({'id': d.id, 'name': display_name(r, d.id), 'lead': r.get('lead_name') or '',
-                     'members': members, 'performance': r.get('performance') or {},
+                     'members': members, 'people': people_count(r), 'performance': r.get('performance') or {},
                      'registered_at': str(r.get('registered_at') or ''), 'penalty': r.get('penalty') or 0,
                      'attendance': r.get('attendance') or ''})
     return sorted(rows, key=lambda p: (p['registered_at'], p['id']))
+
+
+def is_show(event: dict) -> bool:
+    """People register for a show to watch it (UPG-692)."""
+    return str((event or {}).get('event_type') or '') == 'cultural_show'
+
+
+def typed_performers(event: dict) -> list:
+    """A show's acts, as `performers` gives a competition's: one for each line the
+    organiser typed. An act's id comes from its name, so it keeps its place and
+    times when the list around it changes."""
+    rows, seen = [], {}
+    for line in str(((event or {}).get('details') or {}).get('performers') or '').splitlines():
+        name = ' '.join(line.split())[:150]
+        if not name:
+            continue
+        key = name.casefold()
+        seen[key] = seen.get(key, 0) + 1
+        rows.append({'id': 'p' + hashlib.sha256(f'{key}|{seen[key]}'.encode()).hexdigest()[:12], 'name': name,
+                     'lead': '', 'members': [], 'performance': {}, 'registered_at': '', 'penalty': 0,
+                     'attendance': ''})
+    return rows
+
+
+def acts_from(db, event: dict) -> list:
+    """Who can be in the event's running order: a show's typed performers, else
+    everyone who registered to perform."""
+    return typed_performers(event) if is_show(event) else performers(db, event['id'])
+
+
+def stage_of(event: dict) -> dict:
+    """The event's stage. A show's has only the acts the organiser typed: orders
+    made before UPG-692 named the people who had registered to watch."""
+    stage = (event or {}).get('stage')
+    if not isinstance(stage, dict):
+        return {}
+    if not is_show(event):
+        return stage
+    typed = {p['id'] for p in typed_performers(event)}
+    return dict(stage, acts=[a for a in stage.get('acts') or [] if a.get('id') in typed],
+                awards=[w for w in stage.get('awards') or [] if w.get('id') in typed])
+
+
+def moved_stage(event: dict, updates: dict) -> dict:
+    """{'stage': …} when `updates` moves the event to another day: its running
+    order moves as many days and keeps its times (UPG-699). {} when the day stays,
+    or the running order has no day of its own."""
+    stage = (event or {}).get('stage')
+    try:
+        was, now, day = (datetime.date.fromisoformat(str(d or '')[:10]) for d in (
+            event.get('date'), updates.get('date'), stage.get('date')))
+    except (AttributeError, ValueError):
+        return {}
+    return {'stage': dict(stage, date=(day + (now - was)).isoformat())} if now != was else {}
 
 
 # ── Running order ───────────────────────────────────────────────────────────
@@ -161,6 +221,27 @@ def build(performers_: list, method: str, *, seed: str = '', date: str = '', sta
     stage.update({'order_method': method, 'seed': seed if method == 'draw' else '',
                   'acts': [_act(by_id[i]) for i in ids]})
     return schedule(stage, date=date, start=start, minutes=minutes, changeover=changeover)
+
+
+def show_order(event: dict, names: str, *, date: str = '', start: str = '', minutes=0) -> tuple:
+    """A show's (performers text, stage) from the organiser's list: the list is the
+    order. Acts already in it keep their status and times. Without minutes per
+    act the acts are in order, with no time each."""
+    lines = [' '.join(line.split()) for line in str(names or '').splitlines()]
+    text = '\n'.join(line for line in lines if line)
+    if len(text) > MAX_PERFORMERS_TEXT:
+        raise StageError(f"That list is too long: keep it under {MAX_PERFORMERS_TEXT} characters.")
+    people = typed_performers({'details': {'performers': text}})
+    if not people:
+        raise StageError("Enter who is performing, one act per line.")
+    if len(people) > MAX_ACTS:
+        raise StageError(f"A running order holds up to {MAX_ACTS} acts.")
+    stage = stage_of(event)
+    old = {a['id']: a for a in stage.get('acts') or []}
+    acts = [dict(old.get(p['id']) or _act(p), name=p['name']) for p in people]
+    timed = _number(minutes, 0, 0, 120) > 0
+    return text, schedule(dict(stage, order_method='manual', seed='', acts=acts), date=date,
+                          start=start if timed else '', minutes=minutes, changeover=0)
 
 
 def _clock(text: str) -> Optional[datetime.datetime]:
@@ -379,19 +460,46 @@ def can_edit_entry(reg: dict, user_id: str) -> bool:
 
 # ── Judges' score sheet ─────────────────────────────────────────────────────
 
-def criteria(event: dict) -> list:
-    """[(name, max)] the judges score: the event's own criteria, else the discipline's suggested set."""
-    rows = []
-    for c in (event or {}).get('judging_criteria') or []:
-        if isinstance(c, dict) and c.get('name'):
-            rows.append((str(c['name']), _number(c.get('max_score') or c.get('max') or 10, 10, 0, 1000)))
-        elif isinstance(c, str) and c.strip():
-            rows.append((c.strip(), 10.0))
-    if rows:
-        return rows
-    from services_event_types import CULTURAL_RUBRICS
-    return [(r[0], float(r[1])) for r in CULTURAL_RUBRICS.get(discipline(event), [])] or [
-        ('Performance', 10.0), ('Creativity', 10.0), ('Stage presence', 10.0)]
+def standard_criteria(event: dict) -> list:
+    """What a cultural contest is marked on when the organiser typed no criteria:
+    its discipline's set, as the wizard's "Use a standard rubric" gives it. [] for
+    any other event."""
+    from services_event_types import CULTURAL_RUBRICS, TYPES
+    contest = (event or {}).get('event_type') == 'cultural_competition'
+    rows = CULTURAL_RUBRICS.get(discipline(event)) or (TYPES['cultural_competition']['rubric'] if contest else [])
+    return [{'name': name, 'max_score': top, 'description': about} for name, top, about in rows]
+
+
+def _marks(regs) -> list:
+    """Every judge's marks on these entries, earlier rounds' too."""
+    held = [m for reg in regs for m in [reg.get('scores')] + [
+        past.get('scores') for past in reg.get('round_history') or [] if isinstance(past, dict)]]
+    return [mark for m in held if isinstance(m, dict) for mark in m.values() if isinstance(mark, dict)]
+
+
+def marked_on(event: dict, db=None, given=()) -> list:
+    """The criteria the event is marked on, as `normalize_criteria` gives them: one
+    answer for the judge's page and the printed sheet (UPG-701). With none typed it
+    is the standard set, unless marks were already given on something else: they
+    keep the one "Overall Score" they had. `given`: what a mark being saved names,
+    which decides when it is the first."""
+    from routes_judge import normalize_criteria
+    typed, standard = event.get('judging_criteria'), standard_criteria(event)
+    if typed or not standard:
+        return normalize_criteria(typed)
+    names = {c['name'] for c in standard}
+    marks = _marks(r.to_dict() or {} for r in db.collection('registrations').where(
+        'event_id', '==', event['id']).stream()) if db is not None else []
+    if marks:
+        overall = not any(names & set(mark.get('details') or {}) for mark in marks)
+    else:
+        overall = bool({'Overall Score', 'score_overall_score', 'overall_score'} & set(given))
+    return normalize_criteria(None if overall else standard)
+
+
+def criteria(event: dict, db=None) -> list:
+    """[(name, max)] for the printed sheet: what the judge's page asks for."""
+    return [(c['name'], float(c['max_score'])) for c in marked_on(event, db)]
 
 
 # ── Special awards ──────────────────────────────────────────────────────────

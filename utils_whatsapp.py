@@ -236,17 +236,18 @@ def send_staff_appointment_whatsapp(phone: str, name: str, role: str,
 
 def send_room_assignment_whatsapp(phone: str, lead_name: str,
                                    event_title: str, room: str,
-                                   judge_name: str, report_time: str = '') -> bool:
+                                   judge_name: str = '', report_time: str = '') -> bool:
     """
     Sent to team lead when room/judge assignment is done by SPOC.
     """
     time_line = f"\n⏰ Report by: {report_time}" if report_time else ''
+    judge_line = f"\n👨‍⚖️ *Judge:* {judge_name}" if judge_name else ''   # not every event has judges (UPG-740)
     body = (
         f"📍 *Room Assignment — {event_title}*\n\n"
         f"Hi {lead_name},\n"
         f"Your team has been assigned:\n\n"
-        f"🏠 *Room:* {room}\n"
-        f"👨‍⚖️ *Judge:* {judge_name}"
+        f"🏠 *Room:* {room}"
+        f"{judge_line}"
         f"{time_line}\n\n"
         f"Please report on time. Good luck! 🍀"
     )
@@ -270,7 +271,7 @@ def send_elimination_whatsapp(phone: str, lead_name: str,
 
 
 def send_result_whatsapp(phone: str, lead_name: str, event_title: str,
-                          rank: int, score: "float | None") -> bool:
+                          rank: int, score: "float | str | None") -> bool:
     """
     Sent to top-3 winners when SPOC publishes final results.
     """

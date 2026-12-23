@@ -50,7 +50,7 @@ KEEP = (
     'activity_points', 'activity_hours', 'naac_category',
     'workflow_config', 'evaluation_config', 'notification_rules', 'certificate_config',
     # certificates
-    'cert_style', 'cert_who', 'cert_auto_issue', 'cert_delivery',
+    'cert_style', 'cert_who', 'cert_min_attendance_pct', 'cert_auto_issue', 'cert_delivery',
     # the registration form's settings (its questions are in event_forms)
     'form_type', 'form_chosen', 'form_member_fields', 'form_title', 'form_desc',
 )

@@ -787,11 +787,13 @@ def set_judge_mark(db, event_id: str, event: dict, reg_id: str, judge: str, scor
         return False, f"That judge hasn't scored {team}."
     out_of = _judges_max(event)
     try:
-        value = round(float(str(score).strip()), 1)
+        value = float(str(score).strip())
     except (TypeError, ValueError):
         return False, f"A mark is a number from 0 to {out_of:g}."
     if not 0 <= value <= out_of:
         return False, f"A mark is a number from 0 to {out_of:g}."
+    if round(value, 1) != value:   # never changed without a word (UPG-737)
+        return False, "A mark takes one decimal at most, like 8.5."
     value = int(value) if value == int(value) else value
     n = len(normalize_criteria(event.get('judging_criteria'))) or 1
     average = round(value / n, 1)

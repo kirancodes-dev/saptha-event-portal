@@ -10,6 +10,7 @@ Nothing is changed here; the organiser changes the schedule in its editor.
 from typing import Dict, List, Optional, Tuple
 
 import services_runsheet as runsheet
+from services_sessions import dated
 from services_workflow import LIVE_STATUSES
 
 DAY_START, DAY_END, STEP = 8 * 60, 21 * 60, 15   # suggested times: 8 am to 9 pm, on the quarter hour
@@ -84,9 +85,9 @@ def _free_start(length: int, start: int, taken: List[Tuple[int, int]]) -> Option
 
 
 def plan(db, event_id: str, event: dict) -> dict:
-    agenda = [dict(i, id=str(i.get('id') or f'row{n}')) for n, i in enumerate(event.get('agenda') or [])
-              if isinstance(i, dict) and i.get('title')]
-    agenda.sort(key=lambda i: (runsheet.minutes(i.get('time')) is None, runsheet.minutes(i.get('time')) or 0))
+    agenda = [dict(i, id=str(i.get('id') or f'row{n}')) for n, i in enumerate(dated(event)) if i.get('title')]
+    agenda.sort(key=lambda i: (not i.get('day'), i.get('day') or 0,
+                               runsheet.minutes(i.get('time')) is None, runsheet.minutes(i.get('time')) or 0))
     one_day = not runsheet.multi_day(event)
     problems, warnings = runsheet.check(agenda, runsheet.staff_fields(db, event_id), one_day=one_day)
     outside = runsheet.elsewhere(db, event_id, event, agenda)
@@ -95,17 +96,19 @@ def plan(db, event_id: str, event: dict) -> dict:
     for clash in clashes:
         for sid in clash['ids']:
             notes.setdefault(sid, []).append(clash['message'])
-    if one_day:
-        _suggest(agenda, problems, outside, runsheet.rooms_elsewhere(db, event_id, event) if clashes else [])
+    if problems or outside:                          # both are certain: the day is known
+        _suggest(agenda, problems, outside, runsheet.rooms_elsewhere(db, event_id, [i['on'] for i in agenda if i.get('on')]))
     events, students, registered = student_clashes(db, event_id, event)
     return {'items': [dict(i, notes=notes.get(i['id'], []), when=runsheet._when(i)) for i in agenda],
             'clashes': len(clashes), 'no_clash': sum(1 for i in agenda if i['id'] not in notes),
-            'events': events, 'students': students, 'registered': registered, 'one_day': one_day}
+            'events': events, 'students': students, 'registered': registered,
+            'no_days': not one_day and any(not i.get('day') for i in agenda)}
 
 
 def _suggest(agenda: List[dict], problems: List[dict], outside: List[dict], others: List[dict]) -> None:
-    """Give each item whose room is taken a time when it is free. Of two items
-    of this event the later one moves; a suggested item counts as moved."""
+    """Give each item whose room is taken a time when it is free that day. Of two
+    items of this event the later one moves; a suggested item counts as moved.
+    An item without a day may be on that day, so its time is kept clear too."""
     by_id = {i['id']: i for i in agenda}
     at = {i['id']: runsheet._span(i) for i in agenda if runsheet.status_of(i) != 'cancelled'}
     moving = [c['ids'][-1] for c in problems if len(c['ids']) == 2] + [c['ids'][0] for c in outside]
@@ -113,9 +116,10 @@ def _suggest(agenda: List[dict], problems: List[dict], outside: List[dict], othe
         item, span = by_id[sid], at.get(sid)
         if not span:
             continue
-        room = runsheet._room(item)
-        taken = [s for other, s in at.items() if other != sid and s and runsheet._room(by_id[other]) == room]
-        taken += [s for s in (runsheet._span(o) for o in others if runsheet._room(o) == room) if s]
+        room, on = runsheet._room(item), item.get('on')
+        taken = [s for other, s in at.items() if other != sid and s and runsheet._room(by_id[other]) == room
+                 and by_id[other].get('on') in (on, None)]
+        taken += [s for s in (runsheet._span(o) for o in others if runsheet._room(o) == room and o['on'] == on) if s]
         length = max(span[1] - span[0], STEP)
         start = _free_start(length, span[0], [(a, max(b, a + STEP)) for a, b in taken])
         if start is not None:

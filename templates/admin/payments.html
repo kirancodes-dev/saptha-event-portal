@@ -14,18 +14,18 @@
         <p>The payment went through but the registration couldn't be completed (the event filled up, the payer was
            already registered, or an error). Register them by hand, or refund them.</p>
         <div class="table-responsive">
-            <table class="table">
+            <table class="table table-cards">
                 <thead><tr><th scope="col">Event</th><th scope="col">Payer</th><th scope="col">Amount</th>
                     <th scope="col">Payment</th><th scope="col">Why</th><th scope="col"><span class="visually-hidden">Refund</span></th></tr></thead>
                 <tbody>
                 {% for o in orders %}
                     <tr>
-                        <td>{{ o.event_title }}</td>
+                        <td class="tc-main fw-semibold">{{ o.event_title }}</td>
                         <td>{{ o.email }}</td>
                         <td>{{ o.amount|rupees }}</td>
                         <td><code>{{ o.payment_id }}</code><br><small>{{ o.paid_at|day }}</small></td>
                         <td>{{ o.failure_reason or '—' }}</td>
-                        <td>
+                        <td class="tc-act">
                             <form method="POST" action="/admin/payments/{{ o.id }}/refund">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <label class="small"><input type="checkbox" name="confirm" value="yes" required>
@@ -56,7 +56,7 @@
         {% set search_label = 'Search by name, email, USN, registration or event' %}
         {% include "includes/list_search.html" %}
         <div class="table-responsive">
-            <table class="table">
+            <table class="table table-cards">
                 <thead><tr><th scope="col">Registration</th><th scope="col">Event</th><th scope="col">Name</th>
                     <th scope="col">Payment</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
                 <tbody>
@@ -67,11 +67,11 @@
                         <td>{{ r.lead_name }}<br><small>{{ r.lead_email }}</small></td>
                         <td>{{ r.payment_status }} · {{ (r.amount_paid or 0)|rupees }}</td>
                         <td>{{ r.status }}</td>
-                        <td>
+                        <td class="tc-act">
                             {% if (r.status or '')|lower != 'cancelled' %}
-                            <form method="POST" action="/admin/registrations/{{ r.doc_id }}/mark">
+                            <form method="POST" action="/admin/registrations/{{ r.doc_id }}/mark" class="d-flex flex-wrap gap-1 align-items-center">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <input type="text" name="reason" placeholder="Reason" required aria-label="Reason">
+                                <input type="text" name="reason" placeholder="Reason" required aria-label="Reason" class="form-control form-control-sm" style="flex:1 1 8rem;min-width:8rem">
                                 <button type="submit" name="action" value="refunded" class="btn btn-sm btn-outline-secondary">Mark refunded</button>
                                 <button type="submit" name="action" value="cancelled" class="btn btn-sm btn-outline-danger">Cancel</button>
                             </form>

@@ -329,6 +329,9 @@ app.jinja_env.filters['team'] = registration_state.team_label   # UPG-377
 app.jinja_env.filters['own_team'] = registration_state.own_team   # UPG-303
 app.jinja_env.filters['entrant'] = registration_state.entrant     # UPG-662
 app.jinja_env.filters['entry_word'] = registration_state.entry_word   # UPG-666
+import services_sessions as _sessions                           # noqa: E402
+app.jinja_env.globals.update(schedule_of=_sessions.dated)      # UPG-285
+app.jinja_env.filters['by_day'] = _sessions.by_day
 import services_payment_state as _payment_state                 # noqa: E402
 app.jinja_env.filters['payment'] = _payment_state.label       # UPG-642
 app.jinja_env.tests['paid'] = _payment_state.is_paid
@@ -337,6 +340,8 @@ app.jinja_env.filters['action_words'] = _activity.action_text   # UPG-297 (a)
 app.jinja_env.filters['ist'] = _activity.when_text
 from services_criteria import names_text as _criteria_names  # noqa: E402  (UPG-311)
 app.jinja_env.filters['criteria_names'] = _criteria_names
+from services_event_types import prize_places as _prize_places  # noqa: E402  (UPG-682)
+app.jinja_env.filters['prize_places'] = _prize_places
 
 
 def _organiser_status(event):
@@ -347,10 +352,13 @@ def _organiser_status(event):
 app.jinja_env.globals.update(organiser_status=_organiser_status)
 app.jinja_env.globals.update(event_live=__import__('services_workflow').is_live,            # UPG-626
                              finish_move=__import__('services_workflow').finish_move,
+                             points_due=__import__('services_workflow').points_due,
+                             no_places=__import__('services_leaderboard').NO_PLACES,           # UPG-742
                              live_statuses=__import__('services_workflow').LIVE_STATUSES)
 app.jinja_env.globals.update(tool_off=__import__('services_event_tools').unticked,          # UPG-583
                              has_prizes=__import__('services_event_tools').has_prizes,
-                             public_pages=__import__('services_event_tools').public_pages)
+                             public_pages=__import__('services_event_tools').public_pages,
+                             stage_of=__import__('services_cultural').stage_of)          # UPG-692
 def _checkin_staff_key():
     """A key for the signed-in account that says nothing about it: the offline
     check-in queue on a shared phone belongs to the account that scanned (UPG-269)."""
@@ -587,15 +595,15 @@ app.jinja_env.globals['side_menu'] = _side_menu
 app.jinja_env.globals['side_menu_current'] = _services_menu.current_href
 
 
-def _page_help(role, path):
+def _page_help(role, path, key=None):
     """ "How this page works" for organiser pages (UPG-561)."""
     try:
         import services_page_help
         import services_staff
         from flask import session
-        found = services_page_help.help_for(path, role)
+        found = services_page_help.help_for(path, role, key)
         if not found and 'EventCoordinator' in services_staff.of_session(session):   # they coordinate an event (UPG-630)
-            found = services_page_help.help_for(path, 'EventCoordinator')
+            found = services_page_help.help_for(path, 'EventCoordinator', key)
         return found
     except Exception:
         return None
@@ -1143,18 +1151,8 @@ def event_details(event_id):
         event.setdefault('overview',           '')
         event.setdefault('rules',              '')
         prizes_val = event.get('prizes')
-        if isinstance(prizes_val, str):
-            event['prizes'] = {
-                '1st': prizes_val or '—',
-                '2nd': '—',
-                '3rd': '—'
-            }
-        elif not isinstance(prizes_val, dict):
-            event['prizes'] = {
-                '1st': '—',
-                '2nd': '—',
-                '3rd': '—'
-            }
+        if not isinstance(prizes_val, dict):
+            event['prizes'] = {'1st': '—', '2nd': '—', '3rd': '—', **_prize_places(prizes_val)}
         event.setdefault('date',               'TBD')
         event.setdefault('deadline',           '')
         if not event.get('venue'):
@@ -1238,7 +1236,7 @@ def event_details(event_id):
                 pass
 
         # Kind of event, its fest, and a fest's programme (UPG-73, UPG-74)
-        from services_event_types import get_type, is_listed, id_variants
+        from services_event_types import get_type, in_programme, id_variants
         spec = get_type(event.get('event_type'))
         parent_fest, fest_events = None, []
         if event.get('parent_event_id'):
@@ -1250,7 +1248,9 @@ def event_details(event_id):
                 [dict(d.to_dict() or {}, id=d.id) for d in
                  db.collection('events').where('parent_event_id', 'in', id_variants(doc.id) + id_variants(event_id)).stream()],
                 key=lambda e: (str(e.get('date') or ''), str(e.get('time') or '')))
-            fest_events = [e for e in fest_events if is_listed(e, is_admin=True)]
+            from services_results import _visible as results_shown
+            viewer = {'viewer_dept': _viewer_department(), 'is_admin': _viewer_is_admin()}   # as the results page asks
+            fest_events = [dict(e, results_shown=results_shown(e, **viewer)) for e in fest_events if in_programme(e)]
 
         # Seats taken: counted from the registrations, not the cached counter (UPG-81, UPG-92)
         reg_count = sum(1 for r in db.collection('registrations').where('event_id', '==', event_id).stream()
@@ -1278,6 +1278,7 @@ def event_details(event_id):
 
         return render_template('public/event_details.html',
                                fragment=False, **page_args,
+                               started_words=registration_state.started_words(event),   # UPG-713
                                event=event,
                                spec=spec, parent_fest=parent_fest, fest_events=fest_events,
                                is_registered=is_registered,

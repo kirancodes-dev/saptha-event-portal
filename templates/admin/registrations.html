@@ -17,8 +17,9 @@
 </style>
 {% endblock %}
 {% block content %}
-<form method="get" action="/admin/registrations" class="panel ar-filter" role="search">
-  <div class="grow"><label class="form-label" for="ar-q">Search</label><input class="form-control" id="ar-q" name="q" value="{{ page.q }}" placeholder="Name, email, USN, team or id"></div>
+<div>{#- the search and its list: live-filter.js swaps this part as you type (UPG-763) #}
+<form method="get" action="/admin/registrations" class="panel ar-filter" role="search" data-live-search data-live-wait="600">
+  <div class="grow"><label class="form-label" for="ar-q">Search</label><input class="form-control" id="ar-q" name="q" type="search" autocomplete="off" value="{{ page.q }}" placeholder="Name, email, USN, team or id"></div>
   <div><label class="form-label" for="ar-event">Event</label>
     <select class="form-select" id="ar-event" name="event" style="max-width:280px"><option value="">Any event</option>{% for eid, title in events %}<option value="{{ eid }}" {{ 'selected' if event_filter == eid }}>{{ title }}</option>{% endfor %}</select></div>
   <div><label class="form-label" for="ar-status">Status</label>
@@ -31,12 +32,12 @@
 {% if regs %}
 <div class="table-card">
   <div class="table-responsive">
-    <table class="table align-middle mb-0">
+    <table class="table align-middle mb-0 table-cards">
       <thead><tr><th scope="col">Participant</th><th scope="col">Event</th><th scope="col">Status</th><th scope="col">Attendance</th><th scope="col" class="text-end">Actions</th></tr></thead>
       <tbody>
       {% for r in regs %}
       <tr>
-        <td>
+        <td class="tc-main">
           <span class="fw-semibold">{{ r.lead_name or '—' }}</span>
           <div class="ar-meta">{% if r.lead_email %}<a href="/admin/users/{{ r.lead_email }}">{{ r.lead_email }}</a>{% endif %}{% if r.usn %} · {{ r.usn }}{% endif %}{% if r.team_name %} · team {{ r.team_name }}{% endif %}</div>
           <div class="ar-meta">{{ r.id }}</div>
@@ -53,7 +54,7 @@
             <button class="btn btn-sm btn-outline-primary" type="submit">Set</button>
           </form>
         </td>
-        <td>
+        <td class="tc-act">
           <div class="ar-actions">
             <a class="btn btn-sm btn-outline-primary" href="/ticket/{{ r.id }}">Ticket</a>
             {% if (r.status or '')|lower != 'cancelled' %}
@@ -76,4 +77,5 @@
 {% else %}
 <div class="panel">{{ ui.empty_state('fa-magnifying-glass', 'No registrations match', 'Try another search or filter.') }}</div>
 {% endif %}
+</div>
 {% endblock %}

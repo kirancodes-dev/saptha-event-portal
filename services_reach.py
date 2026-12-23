@@ -22,6 +22,8 @@ import re
 import time
 from typing import List, Optional, Tuple
 
+from services_workflow import REGISTRATION_OPEN_STATUSES
+
 AUDIENCES = ('campus', 'invited', 'open')
 MODE_LABELS = {'campus': 'This institution only', 'invited': 'Invited institutions', 'open': 'Open to everyone'}
 MAX_INVITED = 50
@@ -29,7 +31,7 @@ MAX_INVITED = 50
 PUBLIC_MAIL = ('gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.in', 'yahoo.co.in', 'outlook.com', 'hotmail.com',
                'live.com', 'icloud.com', 'rediffmail.com', 'proton.me', 'protonmail.com', 'aol.com', 'zoho.com')
 _DOMAIN = re.compile(r'^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$')
-OPEN_STATUSES = ('published', 'registration_open', 'active')
+OPEN_STATUSES = ('published',) + REGISTRATION_OPEN_STATUSES
 SITES = (
     {'id': 'unstop', 'name': 'Unstop', 'submit': 'https://unstop.com/', 'summary_limit': 300,
      'how': 'Sign in as an organiser, choose "Host" and the event type, then paste these fields.'},

@@ -60,20 +60,44 @@ def _back(event_id, anchor=''):
     return redirect(f'/tournament/{event_id}' + (f'#{anchor}' if anchor else ''))
 
 
-def _save(event_id, fn, done, anchor='', audit=None):
-    """Apply one change under the tournament's lock; flash the outcome."""
+def keep_typed(event_id, match_id, why):
+    """A refused result is still in its form when the page opens again, with the
+    reason beside it (UPG-728). Shown once, to the person who typed it."""
+    session['refused_result'] = {
+        'event': event_id, 'match': match_id, 'why': str(why)[:300],
+        'form': {k: v[:40] for k, v in list(request.form.items())[:30] if k != 'csrf_token'}}
+
+
+def _save(event_id, fn, done, anchor='', audit=None, typed=''):
+    """Apply one change under the tournament's lock; flash the outcome. `typed`:
+    the match whose result form keeps what was typed when it is refused."""
     import services_sports
+    notes = []
     try:
-        t = services_sports.change(db, event_id, fn)
+        t = services_sports.change(db, event_id, fn, notes)
     except services_sports.TournamentError as exc:
         flash(str(exc), "warning")
+        if typed:
+            keep_typed(event_id, typed, exc)
         return None
+    import services_live_match as live
+    live.follow_fixtures(db, event_id, t)      # the scorer's record says the same result (UPG-695)
     _fresh(event_id)
+    for note in notes:                         # the knockout was drawn again (UPG-688)
+        flash(note, "info")
     if audit:
         log_action(db, audit[0], f"{session.get('user_id')} {audit[1]} ({event_id})")
     if done:
         flash(done, "success")
     return t
+
+
+def _say_who_withdrew(t):
+    """A team in the knockout just drawn that has pulled out (UPG-725)."""
+    import services_sports
+    said = services_sports.through_by_withdrawal(t) if t else ''
+    if said:
+        flash(said, "info")
 
 
 def _fresh(event_id):
@@ -105,6 +129,7 @@ def _rules_shown(t, defaults):
 @sports_bp.route('/<event_id>')
 @login_required
 def manage(event_id):
+    import services_live_match as live
     import services_sport_rules
     import services_sports
     event = _event(event_id)
@@ -112,7 +137,9 @@ def manage(event_id):
         abort(403)
     t = event.get('tournament') or {}
     defaults = services_sports.event_defaults(event)
+    refused = session.pop('refused_result', None) or {}
     return render_template('spoc/tournament.html', event=event, t=t, rules=_rules_shown(t, defaults),
+                           refused=refused if refused.get('event') == event_id else {},
                            sport_choices=services_sport_rules.choices(), profiles=services_sport_rules.PROFILES,
                            group_tables=services_sports.group_tables(t) if t.get('groups') else [],
                            group_done=services_sports.group_stage_done(t) if t else False,
@@ -129,6 +156,8 @@ def manage(event_id):
                            placings=services_sports.placings(t) if t else {},
                            defaults=defaults, sports=services_sports,
                            can_generate=_allowed(event, 'edit_event'),
+                           playoffs_on=bool(services_sports.has_playoffs(t) and services_sports.playoffs_being_played(
+                               t, live.being_played(db, event_id))),
                            can_publish=_allowed(event, 'publish_results'), live=_live(event_id) if t else {},
                            published=services_sports.published_places(db, event_id)
                            if event.get('results_published') else {},
@@ -179,6 +208,7 @@ def generate(event_id):
         if old.get('rosters'):                        # player lists outlive a new draw for the same teams (UPG-593)
             ids = {x['id'] for x in new['teams']}
             new['rosters'] = {k: v for k, v in old['rosters'].items() if k in ids}
+        new['told'] = {}                              # a new draw: every team is told (UPG-345)
         return new
     t = _save(event_id, made, None)
     if t is None:
@@ -233,9 +263,14 @@ def result(event_id, match_id):
         tiebreak = {'decided': request.form['tb_way'], 'home': tb_home if tb_home >= 0 else None,
                     'away': tb_away if tb_away >= 0 else None}
     live = request.form.get('live') == 'yes'                    # still being played (UPG-592)
-    t = _save(event_id, lambda cur, _e: services_sports.record_result(
-        cur, match_id, home, away, request.form.get('winner', ''), tiebreak,
-        sets=_sets_from_form() if services_sports.is_sets(cur) else None, live=live), None)
+
+    def entered(cur, _e):
+        if services_sports.rules_of(cur).get('scoring') == 'cricket':       # its table needs the overs too (UPG-754)
+            raise services_sports.TournamentError("A cricket result needs each side's runs, wickets and overs.")
+        return services_sports.record_result(
+            cur, match_id, home, away, request.form.get('winner', ''), tiebreak,
+            sets=_sets_from_form() if services_sports.is_sets(cur) else None, live=live)
+    t = _save(event_id, entered, None, typed=match_id)
     if t is not None:
         m = services_sports._find(t['matches'], match_id)
         flash("Live score saved." if m['status'] == 'live' else "Result saved.", "success")
@@ -297,11 +332,15 @@ def auto_schedule(event_id):
 @login_required
 def knockout(event_id):
     """Groups then knockout: draw the knockout from the group tables (UPG-591)."""
+    import services_live_match as live
     import services_sports
     if not _allowed(_event(event_id), 'edit_event'):
         abort(403)
-    _save(event_id, lambda cur, _e: services_sports.make_knockout(cur), "The knockout is drawn from the group tables.",
-          '', ("TOURNAMENT_KNOCKOUT", "drew the knockout"))
+    t = _save(event_id, lambda cur, _e: services_sports.make_knockout(cur, live.started(db, event_id)),
+              "The knockout is drawn from the group tables.", '', ("TOURNAMENT_KNOCKOUT", "drew the knockout"))
+    if t is not None:                          # opened for scoring, not started: made again with the new teams (UPG-754)
+        live.forget(db, event_id, {m['id'] for m in t['matches'] if m.get('stage') == 'knockout'})
+    _say_who_withdrew(t)
     return _back(event_id, 'knockout')
 
 
@@ -355,6 +394,7 @@ def playoffs(event_id):
     else:
         flash("Semi-finals made: 1st A v 2nd B and 1st B v 2nd A." if t.get('pools') and t['playoffs']['size'] == 4
               else f"Playoffs made: the top {t['playoffs']['size']} play off.", "success")
+    _say_who_withdrew(t)
     return redirect(f'/tournament/{event_id}')
 
 
@@ -413,9 +453,12 @@ def clear_result(event_id, match_id):
     import services_sports
     if not _allowed(_event(event_id), 'edit_event', 'manage_registrations'):
         abort(403)
-    if _save(event_id, lambda cur, _e: services_sports.clear_result(cur, match_id),
-             "Result cleared. The match is to be played (or scored) again.", match_id,
-             ("MATCH_RESULT_CLEARED", f"cleared the result of {match_id}")) is not None:
+    t = _save(event_id, lambda cur, _e: services_sports.clear_result(cur, match_id), None, match_id,
+              ("MATCH_RESULT_CLEARED", f"cleared the result of {match_id}"))
+    if t is not None and services_sports._find(t['matches'], match_id).get('called_off'):      # (UPG-706)
+        flash("Both teams have withdrawn, so the match is called off. Bring a team back to have it played.", "info")
+    elif t is not None:
+        flash("Result cleared. The match is to be played (or scored) again.", "success")
         live.result_cleared(db, event_id, match_id)
     return _back(event_id, match_id)
 
@@ -547,7 +590,7 @@ def undo_playoffs(event_id):
     if not _allowed(_event(event_id), 'edit_event'):
         abort(403)
     gone = services_sports.playoff_ids(_event(event_id).get('tournament') or {})
-    if _save(event_id, lambda cur, _e: services_sports.undo_playoffs(cur),
+    if _save(event_id, lambda cur, _e: services_sports.undo_playoffs(cur, live.being_played(db, event_id)),
              "Playoffs undone. Correct the league, then make the playoffs again.", '',
              ("TOURNAMENT_PLAYOFFS_UNDONE", "undid the playoffs")) is not None:
         live.forget(db, event_id, gone)
@@ -1069,6 +1112,40 @@ def fixtures(event_id):
     )
 
 
+@sports_bp.route('/<event_id>/team')
+@login_required
+def team_tournament(event_id):
+    """A team's own page, for its lead and members (UPG-344): the next match, its
+    matches and results, its place in the table, its players, its result."""
+    import services_own_entry
+    import services_sports
+    import services_team_page
+    event = _public_event(event_id)
+    t = event.get('tournament') or {}
+    me = str(session.get('user_id') or '').strip().lower()
+    reg_id, reg = services_team_page.entry_for(db, event_id, me, t)
+    if not reg_id:
+        if _allowed(event, 'edit_event', 'manage_registrations'):
+            return _back(event_id)
+        due = services_own_entry.payment_due(db, event_id, me)   # UPG-661
+        if due:
+            flash(due[0], 'warning')
+            return redirect(due[1])
+        flash("This page is for the teams registered for this event. Sign in with the email you are registered with.",
+              'warning')
+        return redirect(url_for('event_details', event_id=event_id))
+    playing = _live(event_id) if t else {}
+    view = services_team_page.view(db, event, reg_id, playing)
+    published = bool(event.get('results_published'))
+    return render_template(
+        'participant/team_tournament.html', event=event, t=t, reg=reg, reg_id=reg_id, live=playing,
+        names=services_sports.names(t), logos=services_sports.logos(t), sports=services_sports,
+        live_now=any(r['m'].get('status') == 'live' for r in view['rows']), published=published,
+        players=next((rows for _, team_id, rows in _leaders(event_id, t)['team_players'] if team_id == reg_id), []),
+        player_links=_player_links(event_id),
+        certificates=services_team_page.certificates(event_id, me) if published else [], **view)
+
+
 def _player_links(event_id):
     """The players' profile codes, so their names link to the profiles (UPG-424)."""
     import services_players
@@ -1183,6 +1260,7 @@ def screen_qr(event_id):
 
 
 def _screen(event):
+    import services_big_screen
     import services_live_match as live_match
     import services_sports
     t = event.get('tournament') or {}
@@ -1201,6 +1279,9 @@ def _screen(event):
             boards.append({'match': m, 'state': state})
     if any(b['match']['id'] in live for b in boards):   # a finished match only while no other is live
         boards = [b for b in boards if b['match']['id'] in live]
+    playing = services_big_screen.boards(t, but=live)   # every other sport's live matches (UPG-689)
+    if playing and not live:
+        boards = []
     watched = None                       # how many watch the live matches' pages (UPG-435)
     if boards:
         try:
@@ -1216,10 +1297,9 @@ def _screen(event):
         except Exception:
             current_app.logger.warning("Toss for %s failed", event['id'], exc_info=True)
     return dict(watched=watched, toss_show=toss_show, t=t, names=services_sports.names(t) if t else {}, logos=services_sports.logos(t) if t else {},
-                pool_tables=services_sports.pool_tables(t) if t else [],
-                table=services_sports.standings(t) if t and not t.get('pools') else [],
+                tables=services_big_screen.tables(t),
                 bracket=services_sports.bracket(t) if t else {}, champion=services_sports.champion(t) if t else None,
-                boards=boards, next_match=services_sports.up_next(t, live) if t else None,
+                boards=boards, playing=playing, next_match=services_sports.up_next(t, live) if t else None,
                 last_match=services_sports.last_result(t) if t else None, live=live,
                 sports=services_sports, **_leaders(event['id'], t))
 

@@ -179,7 +179,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
   <select id="scanMode" class="form-select form-select-sm" data-scan-mode>
     <option value="">Event entry</option>
     {% for s in sessions %}
-    <option value="{{ s.id }}">Session: {{ s.time }} {{ s.title }}{% if s.room %} ({{ s.room }}){% endif %}{% if s.capacity %} · {{ s.capacity }} seats{% endif %}</option>
+    <option value="{{ s.id }}">Session: {% if s.day_label %}{{ s.day_label }}, {% endif %}{{ s.time }} {{ s.title }}{% if s.room %} ({{ s.room }}){% endif %}{% if s.capacity %} · {{ s.capacity }} seats{% endif %}</option>
     {% endfor %}
   </select>
 </div>

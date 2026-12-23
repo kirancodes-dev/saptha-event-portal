@@ -45,7 +45,7 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
     <form method="get" action="/admin/audit_log" class="filter-bar" role="search">
         <i class="fas fa-filter" style="color: var(--brand-ink);font-size:13px;" aria-hidden="true"></i>
         <label for="filterText" class="visually-hidden">Search action, details or user</label>
-        <input type="search" id="filterText" name="q" value="{{ page.q }}" placeholder="Search action, details or user…" style="flex:1;min-width:180px;">
+        <input type="search" id="filterText" name="q" autocomplete="off" value="{{ page.q }}" placeholder="Search action, details or user…" style="flex:1;min-width:180px;">
         <label for="filterRole" class="visually-hidden">Role</label>
         <select id="filterRole" name="role">
             <option value="">All Roles</option>
@@ -70,7 +70,7 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
     <div class="log-table-wrap">
         {% if entries %}
         <div class="table-responsive">{# the card hides overflow: scroll the table inside it on a phone (UPG-121) #}
-        <table class="log-table" id="auditTable">
+        <table class="log-table" id="auditTable" data-no-filter>{#- searched on Enter: a search reads the whole log (UPG-763) #}
             <thead>
                 <tr>
                     <th>#</th>

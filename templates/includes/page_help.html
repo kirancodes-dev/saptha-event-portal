@@ -1,7 +1,8 @@
 {#- "How this page works" under the page title on organiser pages (UPG-561).
     Text: services_page_help.py. Opens by itself the first time someone sees
-    the page (static/js/page-help.js); after that it stays folded. -#}
-{%- set _help = page_help(session.get('role', ''), request.path) -%}
+    the page (static/js/page-help.js); after that it stays folded. A page with
+    `page_help_key` set gets the text of that name (UPG-672). -#}
+{%- set _help = page_help(session.get('role', ''), request.path, page_help_key|default(none)) -%}
 {%- if _help %}
 <details class="page-help" data-page-help="{{ _help.key }}">
   <summary><i class="fas fa-circle-question" aria-hidden="true"></i> How this page works</summary>

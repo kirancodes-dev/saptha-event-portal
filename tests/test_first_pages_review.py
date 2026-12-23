@@ -54,6 +54,19 @@ def test_the_dashboard_feed_leaves_out_signing_in_and_out_and_keeps_15():
     assert not any(e['action'] in ('LOGIN_SUCCESS', 'LOGOUT') for e in feed)
 
 
+def test_activity_names_the_event_instead_of_its_code():
+    titles = {'EVT-9F31AB': 'Robo Race', 'EVT-77': ''}
+    say = lambda text: activity.named(text, titles)          # noqa: E731
+    assert say("a@b.edu created draft 'Robo Race' (technical) EVT-9F31AB") == "a@b.edu created draft 'Robo Race' (technical)"
+    assert say('CERT-1 to Asha for event EVT-9F31AB') == "CERT-1 to Asha for event 'Robo Race'"
+    assert say('EVT-9F31AB: 3 places changed') == "'Robo Race': 3 places changed"
+    assert say('EVT-77 and EVT-GONE1 stay') == 'EVT-77 and EVT-GONE1 stay'
+    assert say(None) == ''
+    entry = {'action': 'RESULTS_PUBLISHED', 'details': 'Event EVT-9F31AB'}
+    assert activity.dashboard_feed([entry], titles=titles)[0]['details'] == "Event 'Robo Race'"
+    assert entry['details'] == 'Event EVT-9F31AB'            # the audit log's own record keeps the code
+
+
 def test_the_admin_dashboard_shows_activity_in_words_at_the_time_in_india(real_app):
     flask_app, db = real_app
     admin = f"{_unique('aadmin')}@test.edu"

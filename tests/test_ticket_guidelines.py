@@ -92,3 +92,25 @@ def test_the_waitlist_seat_email_says_where_to_write(host):
     h['cancel'](h['owner'], event_id, _taker(h, event_id), 'Duplicate team')
     [mail] = [m for m in h['emails'] if m['to'] == lead]
     assert 'Questions? Write to innovedge.snpsu@gmail.com' in mail['message']
+
+
+def test_the_ticket_names_the_events_own_organiser(host):
+    """UPG-700: every ticket named a "Student Coordinator" at an address nobody typed."""
+    h = host
+    event_id = h['event']()
+    reg_id, lead, _ = h['register'](event_id)
+    event = h['db'].collection('events').document(event_id)
+    made_up = ('Student Coordinator', 'saptha@snpsu.edu.in')
+
+    event.update({'organizer': {'name': 'Meera Nair', 'email': 'meera.nair@test.edu', 'phone': '+91 90000 00010'}})
+    page = _ticket(h, event_id, lead, reg_id)
+    card = page[page.index('data-ticket-organiser'):][:1500]
+    assert 'Meera Nair' in card and 'href="mailto:meera.nair@test.edu"' in card
+    assert 'href="tel:+919000000010"' in card and '+91 90000 00010' in card
+    assert not any(words in page for words in made_up)
+
+    for nobody in ({}, {'name': '', 'email': '', 'phone': ''}, None):
+        event.update({'organizer': nobody})
+        page = _ticket(h, event_id, lead, reg_id)
+        assert 'data-ticket-guidelines' in page and 'data-ticket-organiser' not in page and 'SPOC' not in page
+        assert not any(words in page for words in made_up)

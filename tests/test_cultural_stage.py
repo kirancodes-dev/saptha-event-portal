@@ -321,3 +321,74 @@ def test_a_special_award_becomes_special_mention_certificates_for_the_act(site, 
     assert set(issued) == {'Mira Lead', 'Sam Member'}
     d['owner'].post(f'/cultural/{event_id}/awards/certificates', data={'title': 'Best choreography'})
     assert '2 already had one' in _flash(d['owner'])
+
+
+def test_backstage_is_told_who_the_judges_cannot_mark_yet(show):
+    """UPG-696: judges see only the acts that are checked in, so backstage is
+    told while the act can still be sent to the desk, and where the scanner is."""
+    from services_registration_state import today
+    d, eid = show, show['event_id']
+    event = d['db'].collection('events').document(eid)
+    first, second = d['regs'][0], d['regs'][1]
+    d['owner'].post(f'/cultural/{eid}/order', data={'method': 'registration'})
+
+    def page(who='owner'):
+        html = d[who].get(f'/cultural/{eid}').get_data(as_text=True)
+        cards = html[html.index('id="now"'):html.index('id="order"')]
+        rows = {rid: html[html.index(f'id="act-{rid}"'):].split('</tr>')[0] for rid in d['regs']}
+        return html, cards, {rid for rid, row in rows.items() if 'Not checked in' in row}
+    assert 'Not checked in' not in page()[0]                     # days before: nobody can be checked in yet
+    event.update({'date': today().isoformat()})
+    html, cards, told = page()
+    assert told == set(d['regs']) and cards.count("Not checked in: the judges can't mark this act yet") == 1  # up next
+    assert "The judges can't mark an act until it is checked in." in html and html.count(f'href="/spoc/scan/{eid}"') == 5
+    assert f'href="/spoc/scan/{eid}"' in cards and f'href="/coordinator/scan/{eid}"' in page('coord')[1]
+    assert d['coord'].get(f'/coordinator/scan/{eid}').status_code == 200
+
+    d['db'].collection('registrations').document(first).update({'attendance': 'Present'})
+    d['coord'].post(f'/cultural/{eid}/act/{first}/start')
+    html, cards, told = page('coord')
+    assert first not in told and cards.count('Not checked in') == 1                  # on stage: gone; up next: still told
+    d['db'].collection('registrations').document(second).update({'attendance': 'Present'})
+    assert 'Not checked in' not in page()[1] and page()[2] == set(d['regs'][2:])
+    d['coord'].post(f'/cultural/{eid}/act/{d["regs"][2]}/no-show')                   # nobody to check in
+    assert page()[2] == {d['regs'][3]}
+
+    event.update({'tools': ['running_order']})                                       # no judges at this event
+    assert 'Not checked in' not in page()[0]
+
+
+def test_an_act_with_two_awards_has_a_certificate_for_each(site, mail):  # noqa: F811
+    """UPG-698: the second award's certificates were refused as "already had one"."""
+    import services_certificates as certs
+    d = site
+    event_id = d['event'](event_type='cultural_competition', details={'discipline': 'Dance'})
+    d['reg'](event_id, 'Mira Lead', team_name='Nritya',
+             members=[{'name': 'Sam Member', 'email': _unique('sam') + '@test.edu', 'attendance': 'Present'}])
+    d['owner'].post(f'/cultural/{event_id}/order', data={'method': 'registration'})
+    act = d['db'].collection('events').document(event_id).get().to_dict()['stage']['acts'][0]
+    person = next(p for p in certs.registered_people(d['db'], event_id) if p['lead'])
+
+    def issue(title):
+        d['owner'].post(f'/cultural/{event_id}/awards/certificates', data={'title': title})
+        return _flash(d['owner'])
+
+    def mentions():
+        return sorted((c['name'], c['data']['phrase'], c['number'], c['version'], c['pdf_sha256'])
+                      for c in certs.for_event(event_id) if c['cert_type'] == 'special_mention')
+    # one the lead was given before this fix, when a person had one special mention at most
+    old = certs.award(d['db'], event_id, person['person_key'], 'special_mention', 'for Best choreography in')
+    before = mentions()
+    for title in ('Best choreography', 'Best costume'):
+        d['owner'].post(f'/cultural/{event_id}/awards', data={'title': title, 'act': act['id']})
+    assert '1 certificate(s) issued' in issue('Best choreography') and '2 certificate(s) issued' in issue('Best costume')
+    after = mentions()
+    assert [c[:2] for c in after] == [(name, f'for {title} in') for name in ('Mira Lead', 'Sam Member')
+                                      for title in ('Best choreography', 'Best costume')]
+    assert before[0] in after and len({c[2] for c in after}) == 4            # the one already issued hasn't changed
+
+    assert '0 certificate(s) issued' in issue('Best costume') and '2 already had one' in issue('Best choreography')
+    assert mentions() == after                                               # no copies
+    _user(d['db'], old['email'], 'Student')
+    page = _login(d['app'], old['email'], 'Student').get('/certificates/mine').get_data(as_text=True)
+    assert 'for Best costume in' in page and 'for Best choreography in' in page

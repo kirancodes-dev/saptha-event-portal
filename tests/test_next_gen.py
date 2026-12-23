@@ -143,8 +143,8 @@ def test_schedule_optimizer_detects_clashes(client, mock_db):
 
     resp = spoc_c.get('/spoc/schedule/optimize/evt_test_001')
     assert resp.status_code == 200
-    assert b"Schedule &amp; Timetable Optimizer" in resp.data or b"Schedule & Timetable Optimizer" in resp.data
-    assert b"Optimized Agenda Timeline" in resp.data
+    assert b"Timetable check</h1>" in resp.data   # its plain name since UPG-713
+    assert b"The schedule, in order of time" in resp.data
 
 
 # ═══════════════════════════════════════════════════════════════════════════

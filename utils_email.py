@@ -634,11 +634,16 @@ def send_registration_confirmed_email(to_email: str, name: str, event_title: str
                                        raw_password: str | None = None,
                                        added_by: str = '', team_name: str = '',
                                        cancel_url: str = '', instructions: dict | None = None,
-                                       support_email: str = '') -> bool:
+                                       support_email: str = '', ticket: dict | None = None,
+                                       last_day: str = '') -> bool:
     """
     Sent immediately at registration. Simple confirmation — no QR, no ticket ID.
     The actual entry ticket (with QR) is sent 1 day before the event.
+    `ticket` is the event's services_registration_state.ticket_note (UPG-735) and
+    `last_day` its later_last_day, for the calendar file (UPG-746).
     """
+    from services_registration_state import ticket_note
+    ticket = ticket or ticket_note({'date': event_date})
     credentials_block = ""
     if is_new_user and raw_password:
         base = _base_url()
@@ -660,14 +665,17 @@ def send_registration_confirmed_email(to_email: str, name: str, event_title: str
         </div>"""
     details = ""
     if event_date:
-        details += f"<tr><td style='color:#64748b;padding:4px 0;width:30%;'>Date</td><td style='font-weight:600;color:#1a2557;'>📅 {_e(day_text(event_date))}</td></tr>"
+        details += f"<tr><td style='color:#64748b;padding:4px 0;width:30%;'>Date</td><td style='font-weight:600;color:#1a2557;'>📅 {_e(ticket['days'] or day_text(event_date))}</td></tr>"
     if venue:
         details += f"<tr><td style='color:#64748b;padding:4px 0;'>Venue</td><td style='font-weight:600;color:#1a2557;'>📍 {_e(venue)}</td></tr>"
+    when = f" ({_e(ticket['opens'])})" if ticket['opens'] else ''
+    qr_line = {'open': f"""Your entry QR ticket is <strong>ready now</strong>:
+          <a href="{_e(_base_url())}/participant/dashboard" style="color:#1a2557;font-weight:700;">open your dashboard</a>
+          and show it at the entrance.""",
+               'before': f"""Your entry QR ticket will be emailed to you <strong>1 day before the event</strong>{when}.
+          Keep an eye on your inbox!"""}.get(ticket['key'], '')
     # A portal-only hackathon's next steps replace the ticket line (UPG-195)
-    next_steps = _instructions_block(instructions) or """<p style="color:#475569;font-size:13px;">
-          Your entry QR ticket will be emailed to you <strong>1 day before the event</strong>.
-          Keep an eye on your inbox!
-        </p>"""
+    next_steps = _instructions_block(instructions) or f'<p style="color:#475569;font-size:13px;">{qr_line}</p>'
     html = _html_wrapper(f"""
         <p style="color:#475569;">Dear <strong>{_e(name)}</strong>,</p>
         <p style="color:#475569;">{
@@ -691,7 +699,7 @@ def send_registration_confirmed_email(to_email: str, name: str, event_title: str
     atts = []
     if event_date:
         try:
-            ics_data = generate_ics_content(event_title, event_date, venue)
+            ics_data = generate_ics_content(event_title, event_date, venue, last_day)
             ics_b64 = base64.b64encode(ics_data).decode()
             atts.append({
                 'filename': 'invite.ics',
@@ -718,7 +726,7 @@ def send_ticket_email(to_email: str, name: str, event_title: str,
                       is_new_user: bool = False,
                       raw_password: str | None = None,
                       event_date: str = '', venue: str = '',
-                      cancel_url: str = '') -> bool:
+                      cancel_url: str = '', last_day: str = '') -> bool:
     """The ticket: after payment, at the desk, and the day before the event
     (with the QR, tasks/scheduled_tasks.send_24h_reminders). Date and venue
     come from the caller, else from the registration's event."""
@@ -792,12 +800,14 @@ def send_ticket_email(to_email: str, name: str, event_title: str,
                         event_dict = event_doc.to_dict()
                         event_date = event_dict.get('date_display') or event_dict.get('date') or ''
                         venue = event_dict.get('venue') or ''
+                        from services_registration_state import later_last_day
+                        last_day = later_last_day(event_dict)
     except Exception as e:
         logger.warning("Failed to fetch event date/venue for ICS ticket email attachment: %s", e)
 
     if event_date:
         try:
-            ics_data = generate_ics_content(event_title, event_date, venue)
+            ics_data = generate_ics_content(event_title, event_date, venue, last_day)
             ics_b64 = base64.b64encode(ics_data).decode()
             atts.append({
                 'filename': 'invite.ics',
@@ -886,9 +896,13 @@ def _registration_block(registration: dict) -> str:
     rows = ''
     for label, key in (('Event', 'event_title'), ('Date', 'event_date'), ('Venue', 'venue'),
                        ('Team', 'team_name'), ('Registration ID', 'reg_id')):
-        if registration.get(key):
+        said = registration.get(key)
+        if said and key == 'event_date':         # every day of it (UPG-746)
+            last = registration.get('last_day')
+            said = day_text(said) + (f' to {day_text(last)}' if last else '')
+        if said:
             rows += (f"<tr><td style='color:#64748b;padding:4px 0;width:35%;'>{label}</td>"
-                     f"<td style='font-weight:600;color:#1a2557;'>{_e(day_text(registration[key]) if key == 'event_date' else registration[key])}</td></tr>")
+                     f"<td style='font-weight:600;color:#1a2557;'>{_e(said)}</td></tr>")
     heading = registration.get('heading') or 'Registration confirmed'
     return f"""
         <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:16px;margin:16px 0;">
@@ -939,7 +953,8 @@ def send_set_password_email(to_email: str, name: str, set_password_url: str,
         subject = f"Registration Confirmed — {title}" if title else subject
         if registration.get('event_date'):
             try:
-                ics = generate_ics_content(title, registration['event_date'], registration.get('venue', ''))
+                ics = generate_ics_content(title, registration['event_date'], registration.get('venue', ''),
+                                           registration.get('last_day') or '')
                 atts = [{'filename': 'invite.ics', 'name': 'invite.ics',
                          'content': base64.b64encode(ics).decode(), 'data': ics}]
             except Exception as exc:
@@ -1061,7 +1076,7 @@ def send_appointment_email(to_email: str, name: str, role: str,
 
 
 def send_result_email(to_email: str, name: str, event_title: str,
-                      rank: int, score: float) -> bool:
+                      rank: int, score: 'float | str | None') -> bool:   # "8.5 (…)" with a penalty (UPG-712)
     rank_labels = {1: '🥇 1st Place', 2: '🥈 2nd Place', 3: '🥉 3rd Place'}
     rank_text   = rank_labels.get(rank, f'Rank {rank}')
     # A tournament's result is a place, without a score (UPG-342)
@@ -1325,10 +1340,11 @@ def _get_mail():
     return None
 
 
-def generate_ics_content(event_title: str, date_val: str, venue: str = '') -> bytes:
+def generate_ics_content(event_title: str, date_val: str, venue: str = '', last_day: str = '') -> bytes:
     """
     Generate an RFC 5545 compliant .ics calendar invite as bytes.
     Accepts ISO dates '2026-06-15' or display dates like 'June 15, 2026 — 9:00 AM'.
+    `last_day` ('2026-06-17') is the last day of an event longer than a day (UPG-746).
     """
     import re
     import datetime
@@ -1379,6 +1395,9 @@ def generate_ics_content(event_title: str, date_val: str, venue: str = '') -> by
     # DTEND is default 3 hours later, capped at 23:59:00
     end_hour = min(23, hour + 3)
     dtend = f"{year:04d}{month:02d}{day:02d}T{end_hour:02d}{minute:02d}00"
+    later = re.match(r"(\d{4})-(\d{2})-(\d{2})", str(last_day or ''))
+    if later and ''.join(later.groups()) > dtstart[:8]:
+        dtend = ''.join(later.groups()) + dtend[8:]
 
     # Generate unique UID
     import uuid

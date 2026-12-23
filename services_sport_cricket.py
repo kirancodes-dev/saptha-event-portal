@@ -15,6 +15,7 @@ A match is kept on the tournament's match as `cricket`:
     {'first': 'home' | 'away',             # who batted first
      'home': {'runs', 'wickets', 'balls'}, 'away': {...},
      'reduced': False,                     # overs cut short (rain, light): innings may end early
+     'ended': False,                       # the scorer ended the first innings early (UPG-676)
      'log': [...],                         # the live scorer's balls, oldest first
      'summary': 'Lions won by 23 runs'}
 
@@ -90,11 +91,18 @@ def _complete(rules: dict, inn: dict) -> bool:
     return inn['wickets'] >= rules['wickets'] or inn['balls'] >= rules['overs'] * 6
 
 
-def outcome(rules: dict, first: dict, second: dict, reduced: bool = False) -> dict:
+def ended_early(c: dict) -> bool:
+    """Did the scorer end the first innings of this match before its last wicket or over? (UPG-676)"""
+    return bool((c or {}).get('ended')) or any(e.get('end') for e in (c or {}).get('log') or [])
+
+
+def outcome(rules: dict, first: dict, second: dict, reduced: bool = False, ended: bool = False) -> dict:
     """Who won a finished match and by how much: {'winner': 'first' | 'second' | None (a tie),
     'margin': '23 runs' | '4 wickets (7 balls left)' | ''}. Refuses a score that couldn't
-    have happened (an unfinished innings, a chase that went on after the target)."""
-    if not reduced and not _complete(rules, first):
+    have happened (an unfinished innings, a chase that went on after the target).
+    `ended`: the scorer ended the first innings early, so it counts as over; the chase
+    still has all its wickets and overs (UPG-676)."""
+    if not reduced and not ended and not _complete(rules, first):
         raise TournamentError(f"The first innings isn't over: it ends at {rules['wickets']} wickets or "
                               f"{rules['overs']} overs. Tick 'overs reduced' if the match was cut short.")
     if second['runs'] > first['runs']:
@@ -128,9 +136,10 @@ def summary(names: dict, m: dict, result: dict, decided_by: str = '') -> str:
 
 
 def record(tournament: dict, match_id: str, first_side: str, home: dict, away: dict,
-           winner: str = '', reduced: bool = False, log: list = None) -> dict:
+           winner: str = '', reduced: bool = False, log: list = None, ended: bool = False) -> dict:
     """Save a finished cricket match: both innings, who batted first, and (for a tie
-    in a knockout) who won the super over. A knockout moves the winner on."""
+    in a knockout) who won the super over. A knockout moves the winner on. `ended`:
+    the scorer ended the first innings early (UPG-676)."""
     rules = sp.rules_of(tournament)
     if not rules_mod.is_cricket(rules):
         raise TournamentError("This tournament isn't cricket.")
@@ -138,7 +147,7 @@ def record(tournament: dict, match_id: str, first_side: str, home: dict, away: d
         raise TournamentError("Choose which side batted first.")
     m = sp._find(tournament.get('matches') or [], match_id)
     inns = {'home': home, 'away': away}
-    result = outcome(rules, inns[first_side], inns[other(first_side)], reduced)
+    result = outcome(rules, inns[first_side], inns[other(first_side)], reduced, ended)
     if result['winner'] is None:
         win_id = winner if winner in (m.get('home'), m.get('away')) else ''
     else:
@@ -147,7 +156,7 @@ def record(tournament: dict, match_id: str, first_side: str, home: dict, away: d
     t = sp.record_result(tournament, match_id, home['runs'], away['runs'], winner=win_id)
     out = sp._find(t['matches'], match_id)
     out['cricket'] = {'first': first_side, 'home': home, 'away': away, 'reduced': bool(reduced),
-                      'log': list(log or [])}
+                      'ended': bool(ended), 'log': list(log or [])}
     tie_decider = win_id if result['winner'] is None and out.get('winner') else ''
     out['cricket']['summary'] = summary(sp.names(t), out, result, tie_decider)
     return t
@@ -206,15 +215,16 @@ def _save_live(tournament: dict, match_id: str, first_side: str, log: list) -> d
     matches = [dict(x) for x in t.get('matches') or []]
     m = sp._find(matches, match_id)
     inns = state['innings']
+    ended = ended_early({'log': log})
     m['cricket'] = {'first': first_side, 'home': inns['home'], 'away': inns['away'], 'reduced': False,
-                    'log': log, 'summary': ''}
+                    'ended': ended, 'log': log, 'summary': ''}
     m.update(home_score=inns['home']['runs'], away_score=inns['away']['runs'], status='live', winner=None)
     t['matches'] = matches
     if state['over']:
         first, second = inns[first_side], inns[other(first_side)]
-        result = outcome(rules, first, second)
+        result = outcome(rules, first, second, ended=ended)
         if result['winner'] is not None:      # a tie waits for the super over (or a shared result)
-            return record(t, match_id, first_side, inns['home'], inns['away'], log=log)
+            return record(t, match_id, first_side, inns['home'], inns['away'], log=log, ended=ended)
         m['cricket']['summary'] = "Match tied"
     return t
 
@@ -294,7 +304,33 @@ def finish_tie(tournament: dict, match_id: str, winner: str = '') -> dict:
     if not state['over']:
         raise TournamentError("The match isn't over yet.")
     return record(tournament, match_id, c['first'], state['innings']['home'], state['innings']['away'],
-                  winner=winner, log=c.get('log'))
+                  winner=winner, log=c.get('log'), ended=ended_early(c))
+
+
+def no_result(tournament: dict, match_id: str) -> dict:
+    """A league or group match that rain or bad light stopped for good: the points of a
+    tie for each side and nothing for the net run rate (UPG-745). The balls scored so
+    far stay to be seen; a result entered later replaces it."""
+    if not rules_mod.is_cricket(sp.rules_of(tournament)):
+        raise TournamentError("This tournament isn't cricket.")
+    t, matches = sp._copy(tournament)
+    m = sp._find(matches, match_id)
+    if not m.get('home') or not m.get('away') or m.get('status') == 'bye':
+        raise TournamentError("Both teams must be known first.")
+    if sp.knockout_match(t, m):
+        raise TournamentError("A knockout match needs a winner: play it again, or give a walkover.")
+    if m.get('status') == 'played':
+        raise TournamentError("This match has a result. Clear it first.")
+    if m.get('stage') == 'league' and sp.has_playoffs(t):
+        raise TournamentError("The playoffs were made from the league table. Undo the playoffs first.")
+    if m.get('cricket'):
+        m['cricket'] = dict(m['cricket'], summary='')
+    # `walkover` too: like one, it is over without a score
+    m.update(home_score=None, away_score=None, status='played', winner=None, walkover=True, no_result=True,
+             played_at=sp._stamp())
+    m.pop('postponed', None)
+    t['matches'] = matches
+    return t
 
 
 # ── Net run rate ────────────────────────────────────────────────────────────
@@ -312,7 +348,7 @@ def add_nrr(tournament: dict, rows: list, group: str = None) -> list:
     acc = {r['id']: [0, 0, 0, 0] for r in rows}     # runs for, balls faced, runs against, balls bowled
     for m in tournament.get('matches') or []:
         c = m.get('cricket')
-        if m.get('status') != 'played' or not c or m.get('home') not in acc or m.get('away') not in acc:
+        if m.get('status') != 'played' or m.get('no_result') or not c or m.get('home') not in acc or m.get('away') not in acc:
             continue
         if sp.knockout_match(tournament, m):
             continue

@@ -1,11 +1,15 @@
 {% extends "base_classic.html" %}
 {#- The live scorer for goals and points sports (UPG-613): one tap per goal or point (+2, +3 where the sport scores so), Undo, End match. Works on a phone, no script. -#}
+{% set page_help_key = 'live-match' %}
 {% block title %}Score {{ m.label or m.id }} — {{ event.title }}{% endblock %}
 {% block page_title %}{{ rules.name }} · {{ m.label or ('Round ' ~ m.round) }}{% endblock %}
 {% block page_sub %}{{ event.title }} · Match {{ m.id|upper }}{% if m.venue %} · {{ m.venue }}{% endif %}{% endblock %}
 {% block page_actions %}
 <a href="/tournament/{{ event.id }}#{{ m.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> All matches</a>
 {% endblock %}
+
+{#- The help goes below the board, so the buttons stay where they are after the first tap (UPG-673) -#}
+{% block page_help %}{% endblock %}
 
 {% block content %}
 <div class="scorer">
@@ -16,9 +20,9 @@
     To change it, use "Correct the result" on the matches page.
   </div>
   {% elif m.status == 'live' %}
-  <p class="text-center mb-2" aria-live="polite"><span class="match-live">Live</span> · {{ taps }} {{ rules.unit }} entry{{ '' if taps == 1 else 's' }} so far</p>
+  <p class="text-center mb-2" aria-live="polite"><span class="match-live">Live</span> · {{ taps }} tap{{ '' if taps == 1 else 's' }} so far</p>
   {% else %}
-  <p class="text-center mb-2">Tap when a side scores. The match shows as live on the public fixtures page from the first tap.</p>
+  <p class="text-center mb-2">Not started · tap when a side scores</p>
   {% endif %}
 
   <div class="scorer__board mb-3">
@@ -66,6 +70,7 @@
     </div>
   </div>
   {% endif %}
-  <p class="small text-muted mt-3">Each tap saves at once{% if knockout %}; when the match ends the winner moves on in the bracket{% else %} and the table updates when the match ends{% endif %}.</p>
+  <p class="small text-muted mt-3">Each tap saves at once and shows on the public fixtures page{% if knockout %}; when the match ends the winner moves on in the bracket{% else %}; the table updates when the match ends{% endif %}.</p>
+  {% if m.status != 'played' %}{% include 'includes/page_help.html' %}{% endif %}
 </div>
 {% endblock %}

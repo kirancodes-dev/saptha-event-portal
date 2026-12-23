@@ -18,6 +18,7 @@ body.tv { margin: 0; min-height: 100vh; background: #0b1530; color: #f1f5f9; fon
 .tv-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; }
 @media (max-width: 900px) { .tv-grid { grid-template-columns: 1fr; } }
 .tv-left, .tv-right { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.tv-grid--one { grid-template-columns: minmax(0, 1fr); }              /* a plain knockout: no table beside it (UPG-690) */
 /* A live match: the score across the whole screen, the tables side by side under it (UPG-434) */
 .tv-grid--live { grid-template-columns: minmax(0, 1fr); }
 .tv-grid--live .tv-right { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
@@ -117,6 +118,18 @@ body.tv { margin: 0; min-height: 100vh; background: #0b1530; color: #f1f5f9; fon
   font-weight: 800; letter-spacing: .05em; font-size: .8em; }
 .tv-board__result { text-align: center; font-size: clamp(22px, 2.6vw, 44px); font-weight: 800; color: #facc15; margin-top: 10px; }
 
+/* The live matches of every sport but kabaddi (UPG-689); several go side by side.
+   A cricket score such as 142/6 is wide, so it is set smaller (tv-board--wide) */
+.tv-boards { display: grid; gap: 16px; }
+.tv-boards--many { grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); }
+.tv-boards .tv-board__row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.tv-boards--many .tv-board__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.tv-boards--many .tv-board__middle { grid-column: 1 / -1; grid-row: 1; }
+.tv-boards--many .tv-board__score { font-size: clamp(56px, 7.4vw, 140px); }
+.tv-boards--many .tv-board--wide .tv-board__score { font-size: clamp(38px, 5vw, 96px); }
+.tv-boards .tv-board__split { font-size: clamp(15px, 1.5vw, 28px); opacity: .9; }
+.tv-board__line { text-align: center; font-size: clamp(18px, 2vw, 36px); font-weight: 700; color: #fde68a; margin-top: 10px; }
+
 /* On a phone (UPG-457): the header fits, the QR (for other phones) and Full screen go, the cards wrap */
 @media (max-width: 640px) {
   .tv-head { flex-wrap: wrap; gap: 8px; padding: 10px 14px; }
@@ -128,11 +141,16 @@ body.tv { margin: 0; min-height: 100vh; background: #0b1530; color: #f1f5f9; fon
   .tv-main { padding: 12px; }
   .tv-card__big { font-size: 21px; gap: 8px; }
   .tv-card__big img { display: none; }                         /* the names wrap cleanly without them */
+  .tv-grid--live .tv-table__team { white-space: normal; }       /* a long name wraps, so every column stays in view (UPG-690) */
+  .tv-table { font-size: 13px; }
+  .tv-table th, .tv-table td { padding-left: 3px; padding-right: 3px; }
   .tv-board__row { gap: 8px; }
   .tv-board__logo { width: 48px; height: 48px; }
   .tv-board__name { font-size: 16px; }
   .tv-board__score { font-size: 56px; }
+  .tv-boards .tv-board__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .tv-boards .tv-board__middle { grid-column: 1 / -1; grid-row: 1; }
+  .tv-boards .tv-board--wide .tv-board__score { font-size: 38px; }
   .tv-board__split { font-size: 11px; }
   .tv-board__clock { font-size: 30px; }
 }
-

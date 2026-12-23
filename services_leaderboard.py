@@ -7,6 +7,7 @@ the same score and place everywhere:
 
 - A judge's score is `total` (judge panel) or `final_score` (evaluation engine).
 - A team's score is the average over the judges who scored it, to 2 decimals.
+- A cultural act's time penalty comes off that average, and is named beside it (UPG-712).
 - Equal scores share a place (1, 2, 2, 4); within a tie the order follows the
   innovation, impact, clarity and presentation criteria, then the team name.
 - Eliminated and cancelled registrations are left out.
@@ -14,7 +15,7 @@ the same score and place everywhere:
 from typing import Optional
 
 import services_rooms
-from services_registration_state import entrant, taking_part
+from services_registration_state import entrant, people_count, taking_part
 
 TIEBREAK_CRITERIA = ('innovation', 'impact', 'clarity', 'presentation')
 
@@ -56,6 +57,11 @@ def penalty_of(reg: dict) -> float:
     except (TypeError, ValueError):
         return 0.0
     return value if value > 0 else 0.0
+
+
+def penalty_text(points) -> str:
+    """What was taken off, beside every total it was taken off (UPG-712); '' when nothing was."""
+    return f"{points:g} point{'' if points == 1 else 's'} off for time" if points else ''
 
 
 def _criteria(reg: dict) -> dict:
@@ -107,12 +113,14 @@ def rank(regs, *, include_unscored: bool = False) -> list:
             'lead_name': lead_name,
             'lead_email': reg.get('lead_email') or '',
             'members': len(reg.get('members') or []),
+            'people': people_count(reg),           # the lead counted once (UPG-697)
             'room': services_rooms.on_site(reg),   # not when sent by email only (UPG-306)
             'round': int(reg.get('current_round') or 1),
             'attended': reg.get('attendance') == 'Present',
             'score': score,
             'judges': judges,
             'score_text': score_text(score),
+            'penalty_text': penalty_text(penalty_of(reg)) if score is not None else '',
             '_criteria': _criteria(reg),
         })
     rows.sort(key=lambda r: (
@@ -148,14 +156,86 @@ def for_event(db, event_id: str, *, include_unscored: bool = False) -> list:
         regs.append(d)
     try:
         ev = db.collection('events').document(event_id).get()
-        tournament = ((ev.to_dict() or {}) if ev.exists else {}).get('tournament')
+        event = (ev.to_dict() or {}) if ev.exists else {}
     except Exception:
-        tournament = None
-    if tournament:
-        rows = _tournament_rows(regs, tournament)
+        event = {}
+    if event.get('tournament'):
+        rows = _tournament_rows(regs, event['tournament'])
+        if rows is not None:
+            return rows
+    if (event.get('chess') or {}).get('players'):
+        rows = _chess_rows(regs, event['chess'])
         if rows is not None:
             return rows
     return rank(regs, include_unscored=include_unscored)
+
+
+# Why publishing now would give nobody a place, by how the event is decided: (the page's tick, the refusal)
+NO_PLACES = {
+    'marks': ("Nobody has a mark yet. Publish without a ranking.",
+              "Nobody has a mark yet, so there is no ranking. Tick the box to publish without one."),
+    'chess': ("The last round isn't finished. Publish without places.",
+              "The last round isn't finished, so nobody has a place yet. Tick the box to publish without places."),
+    'athletics': ("No final has its marks yet. Publish without medals.",
+                  "No final has its marks yet, so there are no medals. Tick the box to publish without them."),
+}
+
+
+def no_places(event, regs) -> str:
+    """'marks', 'chess' or 'athletics' when publishing now would place nobody
+    (UPG-710, UPG-742); '' when somebody has a place. `regs` are registration dicts.
+    A tournament refuses by itself while its places aren't known."""
+    import services_athletics
+    import services_chess
+    event = event or {}
+    if event.get('tournament') or anyone_marked(regs):
+        return ''
+    if (event.get('chess') or {}).get('players'):
+        return '' if services_chess.places(event['chess']) else 'chess'
+    if (event.get('athletics') or {}).get('disciplines'):
+        return '' if services_athletics.winners(event['athletics']) else 'athletics'
+    return 'marks'
+
+
+def anyone_marked(regs) -> bool:
+    """Whether anyone still taking part has a mark. `regs` are registration dicts."""
+    return any(score_of(reg)[0] is not None for reg in regs if not _excluded(reg))
+
+
+def needs_tick(db, event_id: str, form) -> str:
+    """Publishing with nobody placed waits for the form's tick (UPG-710): what
+    to tell whoever pressed it, '' when the results can go out."""
+    if form.get('no_marks') == 'yes':
+        return ''
+    event = db.collection('events').document(event_id).get().to_dict() or {}
+    why = no_places(event, [d.to_dict() or {} for d in
+                            db.collection('registrations').where('event_id', '==', event_id).stream()])
+    return NO_PLACES[why][1] if why else ''
+
+
+def played_places(db, event_id: str, event: dict) -> dict:
+    """Registration id -> place in an event decided by playing: a tournament, a
+    chess event, or the best medal of each athlete at a meet (UPG-743); {} for
+    any other event, or before its places are known."""
+    import services_athletics
+    if event.get('tournament') or (event.get('chess') or {}).get('players'):
+        return {row['id']: row['rank'] for row in for_event(db, event_id) if row['rank'] is not None}
+    best: dict = {}
+    for disc in services_athletics.winners(event.get('athletics') or {}):
+        for medal in disc['medals']:
+            best[medal['id']] = min(medal['place'], best.get(medal['id'], medal['place']))
+    return best
+
+
+def save_places(db, event_id: str) -> int:
+    """Write the event's places on its registrations; how many changed (UPG-742)."""
+    changed = 0
+    for row in for_event(db, event_id):
+        ref = db.collection('registrations').document(row['id'])
+        if (ref.get().to_dict() or {}).get('final_rank') != row['rank']:
+            ref.update({'final_rank': row['rank']})
+            changed += 1
+    return changed
 
 
 PLACE_TEXT = {1: 'Winner', 2: 'Runner-up', 3: 'Third place'}
@@ -178,10 +258,33 @@ def _tournament_rows(regs, tournament: dict):
         for place, key in ((1, 'first'), (2, 'second'), (3, 'third')):
             if places.get(key):
                 order[str(places[key])] = place
+    return _by_place(regs, order)
+
+
+def _chess_rows(regs, chess: dict):
+    """A chess event is ranked by its final standings, with the points as the
+    score (UPG-742). None until the last round is played."""
+    import services_chess
+    if not services_chess.finished(chess):
+        return None
+    table = {str(row['id']): row for row in services_chess.standings(chess)}
+    rows = _by_place(regs, {pid: row['place'] for pid, row in table.items()})
+    shared = [row['rank'] for row in rows]
+    for row in rows:
+        if row['rank'] is not None:
+            points = table[row['id']]['points']
+            row['score'] = float(points)
+            row['score_text'] = f"{services_chess.show_points(points)} point{'' if points in (0.5, 1) else 's'}"
+            row['tied'] = shared.count(row['rank']) > 1
+    return rows
+
+
+def _by_place(regs, order: dict) -> list:
+    """The rows of `rank()`, placed by `order` (registration id -> place) instead of by marks."""
     rows = rank(regs, include_unscored=True)
     for row in rows:
         row['rank'] = order.get(row['id'])
-        row['tied'] = False
+        row['tied'], row['penalty_text'] = False, ''
         if row['rank'] is not None:
             # Boards do arithmetic on the score: a placed team gets one that
             # orders like its place (the champion highest); the text says the place

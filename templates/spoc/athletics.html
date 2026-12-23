@@ -14,6 +14,7 @@
 {%- endmacro %}
 
 {% block content %}
+{% include 'includes/certificates_out_of_date.html' %}
 {% if meet.disciplines %}
 <nav class="card mb-3" aria-label="Events">
   <div class="card-body py-2 small d-flex flex-wrap gap-3">
@@ -27,7 +28,7 @@
 <div class="card mb-3" id="medals">
   <div class="card-body">
     <h2 class="h5">Medal table</h2>
-    <div class="table-responsive"><table class="table table-sm align-middle mb-0 table-tight">
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0 table-tight table-fit">
       <thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">Gold</th><th scope="col">Silver</th><th scope="col">Bronze</th><th scope="col">Total</th></tr></thead>
       <tbody>{% for r in medals %}<tr><td>{{ loop.index }}</td><td><strong>{{ r.name }}</strong></td><td>{{ r.gold }}</td><td>{{ r.silver }}</td><td>{{ r.bronze }}</td><td>{{ r.total }}</td></tr>{% endfor %}</tbody>
     </table></div>
@@ -107,16 +108,17 @@
           <div class="fw-semibold small mb-1">{% if rnd.stage == 'heats' %}Heat {{ heat.no }}{% else %}Final{% endif %}{% if ath.heat_done(heat) %} · <span class="text-success">entered</span>{% endif %}</div>
           {% set ranked = ath.ranking(heat, d.kind) %}
           {% set place = {} %}{% for e in ranked %}{% set _ = place.update({e.id: e.place}) %}{% endfor %}
-          <table class="table table-sm align-middle mb-2 table-tight">
+          {#- On a phone each athlete's time and status go under their name, full size (UPG-726) #}
+          <table class="table table-sm align-middle mb-2 table-tight table-entry table-entry--marks">
             <thead><tr><th scope="col">{{ 'Lane' if d.kind == 'track' else 'Order' }}</th><th scope="col">Athlete</th><th scope="col">{{ 'Time' if d.kind == 'track' else 'Best mark (m)' }}</th><th scope="col">Status</th><th scope="col">Pl.</th></tr></thead>
             <tbody>
             {% for e in heat.entries %}
             <tr>
-              <td>{{ e.lane }}</td>
-              <td class="small">{{ who(e.id) }}{% if e.qualified %} <span class="badge bg-info text-dark">{{ e.qualified }}</span>{% endif %}<input type="hidden" name="athlete" value="{{ e.id }}"></td>
-              <td><input type="text" inputmode="decimal" name="mark_{{ e.id }}" value="{{ ath.show_mark(e.mark, d.kind)|replace(' m', '') if e.mark is not none else '' }}" class="form-control form-control-sm" placeholder="{{ '12.34' if d.kind == 'track' else '5.62' }}" aria-label="{{ people.get(e.id, {}).name }} mark"></td>
+              <td data-label="{{ 'Lane' if d.kind == 'track' else 'Order' }}">{{ e.lane }}</td>
+              <td class="small">{{ who(e.id) }}{% if e.qualified %} <span class="badge bg-info text-dark">{{ e.qualified }}</span>{% endif %}{% set typed = ath.typed_as(e, d.kind) %}<input type="hidden" name="athlete" value="{{ e.id }}"><input type="hidden" name="was_mark_{{ e.id }}" value="{{ typed[0] }}"><input type="hidden" name="was_status_{{ e.id }}" value="{{ typed[1] }}">{# only what this person changes is saved (UPG-733) #}</td>
+              <td><input type="text" inputmode="decimal" name="mark_{{ e.id }}" value="{{ typed[0] }}" class="form-control form-control-sm" placeholder="{{ '12.34' if d.kind == 'track' else '5.62' }}" aria-label="{{ people.get(e.id, {}).name }} mark"></td>
               <td><select name="status_{{ e.id }}" class="form-select form-select-sm" aria-label="{{ people.get(e.id, {}).name }} status"><option value=""></option>{% for s in ath.STATUSES %}<option value="{{ s }}" {% if e.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></td>
-              <td>{{ place.get(e.id) or '' }}</td>
+              <td data-label="Place">{{ place.get(e.id) or '' }}</td>
             </tr>
             {% endfor %}
             </tbody>

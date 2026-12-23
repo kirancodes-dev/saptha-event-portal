@@ -62,13 +62,13 @@ details.cb-edit summary{cursor:pointer;font-size:13px;color:var(--brand,#2563eb)
 <section class="cb-card" id="challenges" aria-labelledby="chHead">
   <h2 id="chHead"><i class="fas fa-flag-checkered" aria-hidden="true"></i> Challenges</h2>
   {% if items %}
-  <div class="table-responsive"><table class="cb-table">
+  <div class="table-responsive"><table class="cb-table table-cards">
     <thead><tr><th>Challenge</th><th>Category</th><th>Points</th><th>Solves</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
     <tbody>
     {% for c in items %}
       {% set cs = sb.per_challenge.get(c.id, []) %}
       <tr>
-        <td><strong>{{ c.title }}</strong>{% if c.description %}<p class="cb-desc">{{ c.description | truncate(240) }}</p>{% endif %}
+        <td class="tc-main"><strong>{{ c.title }}</strong>{% if c.description %}<p class="cb-desc">{{ c.description | truncate(240) }}</p>{% endif %}
           {% if c.hint %}<p class="cb-note mb-0">Hint: {{ c.hint }}</p>{% endif %}
           <details class="cb-edit mt-2"><summary>Edit</summary>
             <form method="POST" action="/tech/{{ event.id }}/challenges/{{ c.id }}/update" class="mt-2">
@@ -90,7 +90,7 @@ details.cb-edit summary{cursor:pointer;font-size:13px;color:var(--brand,#2563eb)
         <td>{{ cs | length }}</td>
         <td>{% if c.released %}<span class="se-badge se-badge--success">Released</span>{% else %}<span class="se-badge se-badge--warning">Hidden</span>{% endif %}
           <br><span class="cb-note">{{ 'Case-sensitive' if c.case_sensitive else 'Any case' }}</span></td>
-        <td class="text-nowrap">
+        <td class="text-nowrap tc-act">
           <form method="POST" action="/tech/{{ event.id }}/challenges/{{ c.id }}/release" class="d-inline">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="released" value="{{ 'no' if c.released else 'yes' }}">

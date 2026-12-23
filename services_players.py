@@ -159,9 +159,15 @@ def _played(doc: dict, side: str, name: str, row: dict) -> bool:
     return bool(row['raid'] or row['tackle'] or row['tackles'] or row['assists'])
 
 
-def _result(m: dict, side_id: str, doc: dict) -> tuple:
+def result_for(m: dict, side_id: str, doc: dict) -> tuple:
     """('Won' / 'Lost' / 'Tied' / 'Playing', 'their score–the other's')."""
     home = m.get('home') == side_id
+    if m.get('called_off'):
+        return 'Called off', ''
+    if m.get('no_result'):
+        return 'No result', 'points shared'
+    if m.get('status') == 'played' and m.get('walkover'):
+        return 'Won' if m.get('winner') == side_id else 'Lost', 'by walkover'
     if m.get('status') == 'played' and m.get('home_score') not in (None, ''):
         mine, theirs = (m['home_score'], m['away_score']) if home else (m['away_score'], m['home_score'])
         word = 'Won' if m.get('winner') == side_id else 'Tied' if not m.get('winner') else 'Lost'
@@ -203,7 +209,7 @@ def _event_part(db, entry: dict) -> dict:
             continue
         pm = doc.get('potm') or {}
         potm = pm.get('team') == side and _clean(pm.get('name')) == name
-        word, scoreline = _result(m, team, doc)
+        word, scoreline = result_for(m, team, doc)
         other = m.get('away') if side == 'home' else m.get('home')
         matches.append(dict(row, id=m['id'], no=sports.match_no(m), stage=sports.stage_name(m),
                             date=m.get('date') or '', opponent=names.get(other, 'TBD'), result=word,

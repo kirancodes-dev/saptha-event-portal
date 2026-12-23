@@ -451,7 +451,7 @@
                         </div>
                         {% endif %}
 
-                        <!-- QR Code — only shown from 1 day before event -->
+                        <!-- QR Code — from the day before the event to its last day -->
                         {% if cancelled %}
                         <div class="text-center py-3" data-ticket-cancelled>
                             <div class="mb-2" aria-hidden="true"><i class="fas fa-ban fa-2x text-danger"></i></div>
@@ -498,9 +498,12 @@
                                 Entry Ticket Locked
                             </div>
                             <div style="font-size:13px;color:#64748b;margin-top:8px;line-height:1.6;">
+                                {% if ticket.key == 'over' %}
+                                The event is over ({{ ticket.days }}), so this ticket no longer opens.
+                                {% else %}
                                 Your QR entry ticket will be emailed and<br>
-                                unlocked here <strong>1 day before the event</strong>
-                                {% if event_date %} ({{ event_date|day }}){% endif %}.
+                                opens here <strong>1 day before the event</strong>, on {{ ticket.opens }}.
+                                {% endif %}
                             </div>
                         </div>
                         {% endif %}
@@ -536,11 +539,8 @@
                         <button class="flip-trigger-btn" data-h-click="participant/ticket:3" aria-label="Flip card for ticket" type="button">
                           <i class="fas fa-ticket-alt"></i>
                         </button>
-                        <div class="org">Event Guidelines &amp; SPOC</div>
+                        <div class="org">Before you come</div>
                         <div class="event-name" style="font-size: 18px;">{{ event.get('title', 'Event') }}</div>
-                        <div class="event-meta">
-                            <i class="fas fa-user-shield me-1"></i>Official SPOC Details
-                        </div>
                     </div>
 
                     <!-- Tear line -->
@@ -568,22 +568,17 @@
                             </div>
                             {% endif %}
 
+                            {#- UPG-700: the event's own organiser, as on its page; nothing when it names none -#}
+                            {% if organiser %}
                             <div style="font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; font-weight: 700;">
-                                Club Coordinator (SPOC)
+                                Organiser
                             </div>
-                            <div class="d-flex align-items-center gap-3" style="background: #f8fafc; padding: 12px; border-radius: 10px; border: 1px solid #e2e8f0;">
-                                <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--brand-navy-50); display: flex; align-items: center; justify-content: center; font-size: 16px; color: #00185e; flex-shrink: 0; font-weight: 700;">
-                                    {{ event.get('spoc_name', 'Student Coordinator')[0].upper() if event.get('spoc_name') else 'S' }}
-                                </div>
-                                <div style="overflow: hidden;">
-                                    <div style="font-size: 14px; font-weight: 700; color: #1e293b; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
-                                        {{ event.get('spoc_name', 'Student Coordinator') }}
-                                    </div>
-                                    <div style="font-size: 12px; color: #64748b; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
-                                        <i class="fas fa-envelope me-1"></i>{{ event.get('spoc_email', 'saptha@snpsu.edu.in') }}
-                                    </div>
-                                </div>
+                            <div style="background: #f8fafc; padding: 12px; border-radius: 10px; border: 1px solid #e2e8f0; overflow-wrap: anywhere;" data-ticket-organiser>
+                                {% if organiser.name %}<div style="font-size: 14px; font-weight: 700; color: #1e293b;">{{ organiser.name }}</div>{% endif %}
+                                {% if organiser.phone %}<div style="font-size: 13px;"><i class="fas fa-phone me-1" aria-hidden="true" style="color: #64748b;"></i><a href="tel:{{ organiser.phone|replace(' ', '') }}" style="color: #00185e;">{{ organiser.phone }}</a></div>{% endif %}
+                                {% if organiser.email %}<div style="font-size: 13px;"><i class="fas fa-envelope me-1" aria-hidden="true" style="color: #64748b;"></i><a href="mailto:{{ organiser.email }}" style="color: #00185e;">{{ organiser.email }}</a></div>{% endif %}
                             </div>
+                            {% endif %}
                         </div>
 
                         <div style="text-align: center; margin-top: 15px; font-size: 11px; color: var(--text-muted); font-weight: 500;">

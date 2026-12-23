@@ -1,5 +1,6 @@
 {% extends "base_classic.html" %}
 {#- The ball-by-ball cricket scorer (UPG-614): the toss, 0 1 2 3 4 6, wicket, wide, no-ball, Undo, End innings. Works on a phone, no script. -#}
+{% set page_help_key = 'cricket-match' if c.first else 'cricket-toss' %}
 {% block title %}Score {{ m.label or m.id }} — {{ event.title }}{% endblock %}
 {% block page_title %}Cricket · {{ m.label or ('Round ' ~ m.round) }}{% endblock %}
 {% block page_sub %}{{ event.title }} · Match {{ m.id|upper }}{% if m.venue %} · {{ m.venue }}{% endif %} · {{ rules.overs }} overs a side{% endblock %}
@@ -7,18 +8,18 @@
 <a href="/tournament/{{ event.id }}#{{ m.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> All matches</a>
 {% endblock %}
 
-{% macro inn_line(side) -%}
-{%- set inn = c[side] -%}
-{{ inn.runs }}/{{ inn.wickets }} <span class="fs-6 text-muted">({{ show_overs(inn.balls) }} ov)</span>
-{%- endmacro %}
+{#- The help goes below the buttons, so they stay where they are after the first tap (UPG-673).
+    A ball brings a phone back to here, just above the messages and the score (UPG-677) -#}
+{% block page_help %}<div id="score" class="scorer-top"></div>{% endblock %}
 
 {% block content %}
 <div class="scorer">
   {% if m.status == 'played' %}
-  <div class="alert alert-success" role="status"><strong>Match over.</strong> {{ c.summary }}. To change it, use "Correct the result" on the matches page.</div>
+  <div class="alert alert-success" role="status"><strong>Match over.</strong> {% if m.no_result %}No result: points shared{% else %}{{ c.summary }}{% endif %}. To change it, use "Correct the result" on the matches page.</div>
   {% endif %}
 
-  {% if not c.first %}
+  {% if not c.first and m.status == 'played' %}
+  {% elif not c.first %}
   <div class="card mb-3">
     <div class="card-body">
       <h2 class="h6">Who bats first?</h2>
@@ -35,13 +36,14 @@
     {% for side in (c.first, other(c.first)) %}
     <div class="scorer__side{% if state and state.batting == side and m.status != 'played' %} border-primary{% endif %}">
       <div class="scorer__name">{{ names.get(m[side], m[side]) }}</div>
-      <div class="scorer__points fs-1">{{ inn_line(side) }}</div>
+      <div class="scorer__points fs-1">{{ c[side].runs }}/{{ c[side].wickets }}</div>
+      <div class="scorer__overs">({{ show_overs(c[side].balls) }} ov)</div>
       <div class="scorer__sets">{% if loop.first %}Batted first{% else %}Chasing{% endif %}{% if state and state.batting == side and m.status != 'played' %} · <span class="match-live">Batting</span>{% endif %}</div>
     </div>
     {% endfor %}
   </div>
   {% if state and m.status != 'played' %}
-  <p class="text-center mb-3" aria-live="polite">
+  <p class="scorer__say" aria-live="polite">
     {% if state.over %}<strong>{{ c.summary or 'Innings over' }}.</strong>
     {% elif state.now == 2 %}<strong>{{ names.get(m[state.batting], m[state.batting]) }} need {{ state.need }} from {{ state.balls_left }} ball{{ '' if state.balls_left == 1 else 's' }}</strong> (target {{ state.target }})
     {% else %}First innings · {{ show_overs(c[state.batting].balls) }} of {{ rules.overs }} overs{% endif %}
@@ -49,7 +51,8 @@
   {% endif %}
 
   {% if m.status != 'played' and state and not state.over %}
-  <div class="card mb-3">
+  {#- On a phone these nine stay above the bottom bar, whatever is above them (UPG-677) #}
+  <div class="card mb-3 scorer__pad">
     <div class="card-body">
       <h2 class="h6 mb-2">This ball</h2>
       <div class="row g-2">
@@ -84,7 +87,6 @@
           </form>
         </div>
       </div>
-      <p class="small text-muted mt-2 mb-0">Wides and no-balls add a run and aren't counted in the over. An innings ends by itself at {{ rules.wickets }} wickets or {{ rules.overs }} overs; the chase ends at the target.</p>
     </div>
   </div>
   {% endif %}
@@ -102,6 +104,15 @@
     </form>
     {% endif %}
   </div>
+  {% if state and not state.over %}
+  <p class="small text-muted">Wides and no-balls add a run and aren't counted in the over. An innings ends by itself at {{ rules.wickets }} wickets or {{ rules.overs }} overs; the chase ends at the target.</p>
+  {% endif %}
+  {% if not knockout and not (state and state.over) %}
+  <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/cricket/no-result" data-confirm="End this match with no result? Each team gets the points of a tie, and the net run rate doesn't change." class="mb-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-sm btn-outline-secondary w-100"><i class="fas fa-cloud-rain" aria-hidden="true"></i> Washed out: no result, share the points</button>
+  </form>
+  {% endif %}
   {% if state and state.over %}
   <div class="card mb-3">
     <div class="card-body">
@@ -128,5 +139,6 @@
   <p class="small text-muted">Last balls: {% for e in recent %}<span class="badge {% if e.wicket %}bg-danger{% elif e.extra %}bg-warning text-dark{% elif e.runs in (4, 6) %}bg-success{% else %}bg-secondary{% endif %}">{% if e.wicket %}W{% elif e.extra %}{{ e.extra }}{% else %}{{ e.runs }}{% endif %}</span> {% endfor %}</p>
   {% endif %}
   {% endif %}
+  {% if m.status != 'played' and not (state and state.over) %}{% include 'includes/page_help.html' %}{% endif %}
 </div>
 {% endblock %}

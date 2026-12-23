@@ -20,7 +20,7 @@
   {% if event_date %}
   <div class="detail-row">
     <div class="detail-icon" aria-hidden="true"><i class="fas fa-calendar-alt"></i></div>
-    <div><div class="detail-label">Event date</div><div class="detail-val">{{ event_date|day }}</div></div>
+    <div><div class="detail-label">Event date</div><div class="detail-val" data-event-days>{{ ticket.days or event_date|day }}</div></div>
   </div>
   {% endif %}
   {% if venue %}
@@ -36,8 +36,13 @@
   </div>
 
   <div class="callout callout--brand text-start mt-3 mb-0">
+    {% if ticket.key == 'open' %}
+    <i class="fas fa-qrcode" aria-hidden="true"></i>
+    Your <strong>QR entry ticket</strong> is <strong>ready in your dashboard</strong>. Show it at the entrance.
+    {% else %}
     <i class="fas fa-lock" aria-hidden="true"></i>
-    Your <strong>QR entry ticket</strong> is emailed to you <strong>1 day before the event</strong> and unlocked in your dashboard.
+    Your <strong>QR entry ticket</strong> is emailed to you <strong>1 day before the event</strong>{% if ticket.opens %} ({{ ticket.opens }}){% endif %} and opens in your dashboard the same day.
+    {% endif %}
   </div>
 
   {# New account: the set-password link was emailed (no password is ever shown) #}

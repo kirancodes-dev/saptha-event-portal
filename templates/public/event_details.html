@@ -64,10 +64,12 @@
 (function(){
     var t = new Date("{{ event.date }}T{{ event.time or '09:00' }}");
     if(isNaN(t)){document.getElementById('cd-band').style.display='none';return;}
+    var started = {{ started_words|tojson }};   // UPG-713
     function tick(){
         var diff = t - new Date();
         if(diff <= 0){
-            document.getElementById('cd-inner').innerHTML = '<span class="cd-live"><i class="fas fa-circle" aria-hidden="true"></i> Event is live or completed</span>';
+            document.getElementById('cd-inner').innerHTML = '<span class="cd-live"><i class="fas fa-circle" aria-hidden="true"></i> </span>';
+            document.querySelector('#cd-inner .cd-live').append(started);
             return;
         }
         var d=Math.floor(diff/86400000), h=Math.floor(diff%86400000/3600000),

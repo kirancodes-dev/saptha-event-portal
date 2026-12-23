@@ -23,7 +23,7 @@
     {% set search_label = 'Search by UTR, email, registration or status' %}
     {% include "includes/list_search.html" %}
     <div class="table-responsive">
-        <table class="table">
+        <table class="table table-cards">
             <thead><tr><th scope="col">UTR</th><th scope="col">Payer</th><th scope="col">Amount</th>
                 <th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
             <tbody>
@@ -35,7 +35,7 @@
                     <td>{{ {'submitted': 'Waiting', 'verified': 'Verified', 'rejected': 'Not received'}.get(p.status, p.status) }}
                         {% if p.flag %}<br><small class="text-danger">{{ p.flag }}</small>{% endif %}
                         {% if p.method %}<br><small>{{ p.method }}{% if p.decided_by %} · {{ p.decided_by }}{% endif %}</small>{% endif %}</td>
-                    <td>
+                    <td class="tc-act">
                         {% if p.status == 'submitted' %}
                         <form method="POST" action="{{ request.path }}" class="d-flex flex-wrap gap-1">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

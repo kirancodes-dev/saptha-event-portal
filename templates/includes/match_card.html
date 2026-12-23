@@ -33,5 +33,5 @@
     {% endif %}
     {#- Who won, in words (UPG-456); a tie-breaker says it above #}
     {% set said = m|match_result(names, t) if m.status == 'played' and not m.tiebreak else '' %}
-    {% if said %}<div class="match-result" data-match-result><i class="fas fa-trophy" aria-hidden="true"></i> {{ said }}</div>{% endif %}
+    {% if said %}<div class="match-result{% if m.called_off or m.no_result %} text-muted{% endif %}" data-match-result>{% if not (m.called_off or m.no_result) %}<i class="fas fa-trophy" aria-hidden="true"></i> {% endif %}{{ said }}</div>{% endif %}
 </div>

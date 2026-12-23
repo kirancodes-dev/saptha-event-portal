@@ -46,7 +46,7 @@ def _public_row(row: dict, event_id: str) -> dict:
     """What anyone may see of a scored entry: its place and score, no
     members, attendance or real registration id (QA Q-46)."""
     key = hashlib.sha256(f"{event_id}:{row['reg_id']}".encode()).hexdigest()[:12]
-    return {k: row[k] for k in ('team', 'lead', 'score', 'score_text', 'judges', 'round', 'rank', 'tied')} | \
+    return {k: row[k] for k in ('team', 'lead', 'score', 'score_text', 'penalty_text', 'judges', 'round', 'rank', 'tied')} | \
         {'reg_id': key}
 
 
@@ -84,7 +84,7 @@ def _compute_leaderboard(event_id: str, staff: bool = False) -> "dict | None":
     # One ranking for every board (UPG-84); unscored teams follow, unranked
     from services_leaderboard import for_event
     entries = [{'reg_id': row['id'], 'team': row['team'], 'lead': row['lead_name'], 'members': row['members'],
-                'score': row['score'], 'score_text': row['score_text'], 'judges': row['judges'],
+                'score': row['score'], 'score_text': row['score_text'], 'penalty_text': row['penalty_text'], 'judges': row['judges'],
                 'attended': row['attended'], 'round': row['round'], 'rank': row['rank'], 'tied': row['tied']}
                for row in for_event(db, event_id, include_unscored=True)]
     total = len(entries)   # a count, not names: the public may see it
@@ -121,7 +121,8 @@ def leaderboard_page(event_id):
             or str(event.get('visibility') or '').strip().lower() == 'private') and not _staff_of(event_id):
         return "Event not found", 404
     event['id'] = event_id
-    return render_template('live/leaderboard.html', event=event, event_id=event_id, over=_over(event))
+    import services_event_tools
+    return render_template('live/leaderboard.html', event=event, judged=services_event_tools.judged(event), event_id=event_id, over=_over(event))
 
 
 # ── 2. SSE stream ─────────────────────────────────────────────────────────

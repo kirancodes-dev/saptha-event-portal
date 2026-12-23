@@ -25,7 +25,7 @@
         {% if sessions %}
         <select name="session_id" class="form-select form-select-sm mb-2" aria-label="Session">
           <option value="">Whole event</option>
-          {% for s in sessions %}<option value="{{ s.id }}">{{ s.time }} {{ s.title }}</option>{% endfor %}
+          {% for s in sessions %}<option value="{{ s.id }}">{% if s.day_label %}{{ s.day_label }}, {% endif %}{{ s.time }} {{ s.title }}</option>{% endfor %}
         </select>
         {% endif %}
         <button type="submit" class="btn btn-gold">Open poll</button>

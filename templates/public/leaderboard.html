@@ -51,6 +51,7 @@
       <div class="podium-place">{{ 'Joint ' if row.tied }}{{ place_names.get(row.rank, 'Place ' ~ row.rank) }}</div>
       <div class="podium-name">{{ row.team_name }}</div>
       <div class="podium-score">{{ row.score_text }}</div>
+      {% if row.penalty_text %}<div class="podium-lead">{{ row.penalty_text }}</div>{% endif %}
       <div class="podium-lead">{{ row.lead_name }}</div>
       {% endif %}
     </div>
@@ -70,7 +71,7 @@
           <th scope="col">Team</th>
           <th scope="col">Lead</th>
           <th scope="col">Room</th>
-          <th scope="col">Judges</th>
+          {% if judged %}<th scope="col">Judges</th>{% endif %}
           <th scope="col" class="text-end">Score</th>
         </tr>
       </thead>
@@ -81,8 +82,8 @@
           <td class="fw-semibold text-strong">{{ row.team_name }}</td>
           <td class="text-subtle">{{ row.lead_name }}</td>
           <td class="text-subtle">{{ row.room or '—' }}</td>
-          <td><span class="se-badge se-badge--info se-badge--plain">{{ row.judges_count }}</span></td>
-          <td class="score-cell">{{ row.score_text }}</td>
+          {% if judged %}<td><span class="se-badge se-badge--info se-badge--plain">{{ row.judges_count }}</span></td>{% endif %}
+          <td class="score-cell">{{ row.score_text }}{% if row.penalty_text %}<div class="small fw-normal text-subtle">{{ row.penalty_text }}</div>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -94,7 +95,7 @@
   <div class="empty-state">
     <i class="fas fa-hourglass-half" aria-hidden="true"></i>
     <h3>No scores yet</h3>
-    <p>Scores will appear here as judges submit them.</p>
+    <p>Scores will appear here as they come in.</p>
   </div>
   {% endif %}
 

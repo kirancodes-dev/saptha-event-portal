@@ -100,6 +100,13 @@ exist and answer, and were not re-checked when this page was last rewritten
 | POST | `/api/v1/events/<event_id>/issue-certificates` | SuperAdmin, Admin, SPOC, ClubSPOC, Organizer | yes | Issue certificates through the web's issuing |
 | GET | `/api/v1/certificates/<cert_id>` | anyone | yes | Verify a certificate by its number |
 
+A score goes to the event's current round. `round` may be left out; a request that
+names another round is refused (`409 wrong_round`), and so is one for an entry that
+isn't in the current round. As on the judge's page, a judge can't mark while
+scoring is locked (`403 locked`), before a hackathon's submissions close
+(`409 not_yet`), or in an event without judging (`409 not_judged`); nor their own
+entry (`403 own_entry`) or a team they said they know (`403 conflict`).
+
 The web scanner does not use `checkin-batch`; it sends each kept scan to
 `POST /ticket/api/checkin` (see `docs/PWA.md`).
 

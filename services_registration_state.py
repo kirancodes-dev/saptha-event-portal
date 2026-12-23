@@ -23,6 +23,8 @@ import datetime
 import re
 from typing import Optional
 
+from services_workflow import acts_as
+
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 
 NOT_OPEN, OPEN, WAITLIST, FULL = 'not_open', 'open', 'waitlist', 'full'
@@ -85,7 +87,7 @@ def state(event: dict, *, taken: Optional[int] = None, waiting_for_organiser: bo
     new sign-ups join the line even with a seat free (UPG-243)."""
     event = event or {}
     on = on or today()
-    status = str(event.get('status') or '').strip().lower()
+    status = acts_as(event.get('status'))      # a kind's own stage as what it stands for (BLK-21)
     opens = _day(event.get('reg_opens'))
     # `deadline` first, as the form's gate has always read it (UPG-34)
     deadline = _day(event.get('deadline') or event.get('reg_deadline'))
@@ -109,7 +111,7 @@ def state(event: dict, *, taken: Optional[int] = None, waiting_for_organiser: bo
         return answer(UNPUBLISHED, "This event isn't published, so nobody can register yet.")
     if status in _OVER or (last and on > last):
         return answer(ENDED, "This event is over." if not last else f"This event ended on {_long(last)}.")
-    if event.get('is_fest') and status == 'published':
+    if event.get('is_fest'):   # at every stage: only its events take registrations (UPG-685)
         return answer(PROGRAMME, "This is a fest: register for each event in its programme.")
     if status == 'published':
         if opens and on < opens:
@@ -298,6 +300,20 @@ def entrant(reg, fallback: str = 'Participant') -> str:
     return own_team(reg.get('team_name')) or str(reg.get('lead_name') or '').strip() or fallback
 
 
+def people_count(reg) -> int:
+    """How many people are on an entry, the lead counted once: the form lists the
+    lead among `members`, some older entries don't (UPG-697)."""
+    from services_team_confirm import LEAD_ROLES
+    reg = reg or {}
+    email, name = (str(reg.get(k) or '').strip().lower() for k in ('lead_email', 'lead_name'))
+
+    def is_lead(m):
+        theirs = str(m.get('email') or '').strip().lower()
+        return (str(m.get('role') or '').strip().lower() in LEAD_ROLES
+                or (theirs == email if theirs else bool(name) and str(m.get('name') or '').strip().lower() == name))
+    return 1 + sum(1 for m in reg.get('members') or [] if isinstance(m, dict) and not is_lead(m))
+
+
 def entry_word(event) -> str:
     """What an event's entries are called: 'participant' on an event people
     enter alone, else 'team' (UPG-666)."""
@@ -314,15 +330,65 @@ def team_label(name) -> str:
     return text if re.match(r'team\b', text, re.I) else f'Team {text}'
 
 
-def checkin_window(event: dict) -> dict:
-    """When the event's people can be checked in (UPG-378): from its first day
-    to its last, in India. 'before', 'open' or 'over', and the two days in words.
-    An event without a date is always open."""
-    event = event or {}
+def _first_and_last(event: dict) -> tuple:
+    """The event's first and last day, or (None, ...) when it has no date."""
     first = _day(event.get('date') or event.get('start_datetime'))
     last = _day(event.get('end_date') or event.get('end_datetime')) or first
     if first and last and last < first:
         last = first
+    return first, last
+
+
+def ticket_open(event: dict) -> bool:
+    """Whether a student sees their entry QR (UPG-683): from the day before the
+    event to its last day, in India, so it is there on every day they are
+    checked in. An event without a date always shows it."""
+    first, last = _first_and_last(event or {})
+    return not first or first - datetime.timedelta(days=1) <= today() <= last
+
+
+def ticket_note(event: dict) -> dict:
+    """What to tell somebody about their entry QR (UPG-735): 'key' is 'open',
+    'before' or 'over'; 'opens' is the day it opens and 'days' every day of the
+    event, both in words."""
+    first, last = _first_and_last(event or {})
+    if not first:
+        return {'key': 'open', 'opens': '', 'days': ''}
+    days = day_text(first.isoformat())
+    if last > first:
+        days = f'{days} to {day_text(last.isoformat())}'
+    return {'key': 'open' if ticket_open(event) else 'before' if today() < first else 'over',
+            'opens': day_text((first - datetime.timedelta(days=1)).isoformat()), 'days': days}
+
+
+def later_last_day(event: dict) -> str:
+    """The last day of an event longer than a day, as '2026-12-30', for its
+    calendar file and emails; '' for an event of one day (UPG-746)."""
+    first, last = _first_and_last(event or {})
+    return last.isoformat() if first and last > first else ''
+
+
+def started_words(event: dict) -> str:
+    """What the event page says instead of its countdown once the event has
+    started (UPG-713): on today, on until its last day, over or cancelled."""
+    event = event or {}
+    word = 'fest' if event.get('is_fest') else 'event'
+    first, last = _first_and_last(event)
+    status = str(event.get('status') or '').strip().lower()
+    if status == 'cancelled':
+        return f'The {word} is cancelled'
+    if status in ('completed', 'certified', 'archived') or (last and today() > last):
+        return f'The {word} is over'
+    if first and last > max(first, today()):
+        return f'The {word} is on until {day_text(last.isoformat())}'
+    return f'The {word} is on today'
+
+
+def checkin_window(event: dict) -> dict:
+    """When the event's people can be checked in (UPG-378): from its first day
+    to its last, in India. 'before', 'open' or 'over', and the two days in words.
+    An event without a date is always open."""
+    first, last = _first_and_last(event or {})
     now = today()
     key = 'open' if not first else ('before' if now < first else ('over' if now > last else 'open'))
     return {'key': key, 'first': day_text(first.isoformat()) if first else '',

@@ -66,7 +66,7 @@
             </div>
             {% endif %}
             <div class="table-responsive">
-                <table class="table">
+                <table class="table table-cards">
                     <thead><tr>{% if can_edit and rounds %}<th scope="col"><span class="visually-hidden">Select</span></th>{% endif %}
                         <th scope="col">Name</th><th scope="col">USN</th><th scope="col">Branch</th><th scope="col">CGPA</th>
                         <th scope="col">Backlogs</th>{% for r in rounds %}<th scope="col">{{ r.name }}</th>{% endfor %}
@@ -74,9 +74,9 @@
                     <tbody>
                     {% for row in rows %}
                         <tr>
-                            {% if can_edit and rounds %}<td><input type="checkbox" name="reg_ids" value="{{ row.id }}"
+                            {% if can_edit and rounds %}<td class="tc-lead"><input type="checkbox" name="reg_ids" value="{{ row.id }}"
                                 aria-label="Select {{ row.reg.lead_name }}"></td>{% endif %}
-                            <td>{{ row.reg.lead_name }}<br><small>{{ row.reg.lead_email }}</small></td>
+                            <td class="tc-main">{{ row.reg.lead_name }}<br><small>{{ row.reg.lead_email }}</small></td>
                             <td>{{ row.reg.lead_usn or row.rec.usn or '—' }}</td>
                             <td>{{ row.rec.department or '—' }}</td>
                             <td>{{ row.rec.cgpa if row.rec.cgpa is not none else '—' }}</td>

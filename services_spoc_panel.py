@@ -14,6 +14,8 @@ event; Registrations, the page used most, sat in "Judges & Certs". Now:
 """
 import datetime
 
+from services_workflow import OWN_STAGES, acts_as
+
 # What moving the event to each state does, under its button
 MEANING = {
     'draft': "Back to editing; participants can't see it.",
@@ -29,6 +31,20 @@ MEANING = {
     'cancelled': "Calls the event off.",
     'active': "Live: open for registration.",
     'inactive': "Hidden from participants.",
+    # A kind's own stages, each doing what services_workflow.OWN_STAGES says (BLK-21)
+    'team_formation': "Registered people make their teams; registration keeps its own last day.",
+    'submission_open': "Teams hand in their work; registration keeps its own last day.",
+    'judging_round_1': "The event is on: check-in, and judges mark the first round.",
+    'pitch_finals': "The event is on: the chosen teams present.",
+    'roster_verification': "No new registrations while you check each team's players.",
+    'bracket_fixtures_live': "The matches can be played and scored; no new registrations.",
+    'knockout_rounds': "The event is on: check-in and the knockout matches.",
+    'finals': "The event is on: check-in and the final matches.",
+    'audition_prelims': "The event is on: check-in and the auditions.",
+    'stage_performance': "The event is on: check-in and the acts on stage.",
+    'judge_deliberation': "Judges finish scoring; results aren't out yet.",
+    'live_broadcasting': "The event is on: people can join.",
+    'recording_processing': "The session is over; the recording is being made ready.",
 }
 
 # UPG-559: what each move's button says, in plain words; a stage of the event's
@@ -51,7 +67,20 @@ ACTION = {
     'bracket_fixtures_live': "Put the fixtures live",
     'knockout_rounds': "Start the knockout rounds",
     'finals': "Start the finals",
+    'team_formation': "Let people form teams",
+    'submission_open': "Open submissions",
+    'judging_round_1': "Start judging round 1",
+    'pitch_finals': "Start the pitch finals",
+    'audition_prelims': "Start the auditions",
+    'stage_performance': "Start the performances",
+    'judge_deliberation': "Performances over: judges decide",
+    'live_broadcasting': "Go live",
+    'recording_processing': "Session over: prepare the recording",
 }
+
+# UPG-685: nobody registers for a fest itself, but this move is its way on from
+# "published" to the day and the finish, so it stays, in words that fit
+FEST_OPENS = ("Open the fest", "People register for each event in it, not for the fest.")
 
 # Moves that go back or end the event: under "More", not beside the next step
 QUIET = ('draft', 'cancelled', 'archived', 'inactive')
@@ -63,11 +92,29 @@ STATUS_WORDS = {
     'in_progress': "Happening now", 'evaluation': "Judging", 'completed': "Finished",
     'certified': "Certificates done", 'archived': "Archived", 'cancelled': "Cancelled",
     'active': "Live", 'inactive': "Hidden",
+    'team_formation': "Teams forming", 'submission_open': "Submissions open", 'judging_round_1': "Judging round 1",
+    'pitch_finals': "Pitch finals", 'roster_verification': "Checking rosters", 'bracket_fixtures_live': "Fixtures live",
+    'knockout_rounds': "Knockout rounds", 'finals': "Finals", 'audition_prelims': "Auditions",
+    'stage_performance': "On stage now", 'judge_deliberation': "Judges deciding", 'live_broadcasting': "Live now",
+    'recording_processing': "Recording being prepared",
 }
 
 
-def action_label(state: str) -> str:
+def own_stage_labels() -> dict:
+    """stage → (words, badge tone) for the stages only some kinds have (BLK-21)."""
+    return {stage: (STATUS_WORDS[stage], 'neutral' if state == 'registration_closed' else
+                    'info' if state == 'evaluation' else 'success') for stage, state in OWN_STAGES.items()}
+
+
+def meanings(event: dict) -> dict:
+    """The line under each stage button, for this event."""
+    return dict(MEANING, registration_open=FEST_OPENS[1]) if event.get('is_fest') else MEANING
+
+
+def action_label(state: str, event: dict = None) -> str:
     state = str(state or '').strip().lower()
+    if state == 'registration_open' and (event or {}).get('is_fest'):
+        return FEST_OPENS[0]
     return ACTION.get(state) or "Move to " + state.replace('_', ' ').capitalize()
 
 
@@ -76,10 +123,13 @@ def status_badge(event: dict, current: str = '') -> tuple:
     that is still marked open reads "Event over" (UPG-559)."""
     status = str(event.get('status') or '').strip().lower()
     current = current or stage(event)
-    if current == 'after' and status not in ('completed', 'certified', 'archived', 'evaluation'):
+    acts = acts_as(status)
+    if current == 'after' and acts not in ('completed', 'certified', 'archived', 'evaluation'):
         return "Event over", 'warning'
     words = STATUS_WORDS.get(status) or status.replace('_', ' ').capitalize() or "Draft"
-    if status in ('registration_open', 'in_progress', 'active'):
+    if status == 'registration_open' and event.get('is_fest'):
+        words = "Fest open"
+    if acts in ('registration_open', 'in_progress', 'active'):
         return words, 'success'
     if status in ('cancelled', 'rejected'):
         return words, 'danger'
@@ -134,7 +184,7 @@ def stage(event: dict) -> str:
     """'draft', 'open', 'closed', 'day', 'after' or 'cancelled'."""
     from routes_forms import registration_closed
     from services_certificates import event_ended
-    status = str(event.get('status') or '').strip().lower()
+    status = acts_as(event.get('status'))
     if status in ('cancelled', 'rejected'):
         return 'cancelled'
     if status in _DRAFT:
@@ -217,7 +267,9 @@ def panel(db, event_id: str, event: dict, regs: list, waiting=None) -> dict:
     badge, tone = status_badge(event, current)
     import services_event_tools as event_tools
     ev = dict(event, id=event_id)
-    return {'links': event_tools.console_links(ev), 'judged': not event_tools.unticked(ev, 'judging'),   # UPG-583
+    offered = event_tools.offered(ev)   # only the tools this event uses (UPG-583, UPG-709)
+    return {'links': event_tools.console_links(ev), 'judged': 'judging' in offered,
+            'competes': event_tools.competing(offered), 'people': event_tools.takes_people(ev, len(regs)),
             'stage': current, 'stage_title': STAGE_TITLE[current], 'steps': next_steps(event_id, event, current),
             'badge': badge, 'tone': tone, 'line': stage_line(current),
             'kinds': kinds(event), **numbers(db, event_id, event, regs, waiting)}

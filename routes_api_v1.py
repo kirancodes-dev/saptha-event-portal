@@ -677,6 +677,21 @@ def _leaderboard_hidden(db, event_id):
     return None
 
 
+def _board_rows(db, event_id):
+    """The places and scores of the one ranking every page shows (UPG-84), with
+    only what the public live board says: no address, phone, judge, single mark or
+    real registration id (UPG-679)."""
+    import hashlib
+    import services_leaderboard
+    return [{
+        "id": hashlib.sha256(f"{event_id}:{row['id']}".encode()).hexdigest()[:12],   # as routes_live._public_row
+        "rank": row["rank"], "tied": row["tied"],
+        "team_name": row["team_name"], "lead_name": row["lead_name"], "round": row["round"],
+        "composite_score": row["score"], "score_text": row["score_text"], "penalty_text": row["penalty_text"],
+        "judges_count": row["judges"],
+    } for row in services_leaderboard.for_event(db, event_id)]
+
+
 @api_v1_bp.route("/leaderboard/<event_id>", methods=["GET"])
 def api_leaderboard(event_id):
     """Get event leaderboard."""
@@ -687,36 +702,8 @@ def api_leaderboard(event_id):
     if hidden:
         return hidden
 
-    # Fetch scores for this event
-    regs = []
-    for doc in (
-        db.collection("registrations")
-        .where(filter=FieldFilter("event_id", "==", event_id))
-        .stream()
-    ):
-        r = doc.to_dict()
-        r["id"] = doc.id
-        # Get scores
-        scores = []
-        for s in db.collection("registrations").document(doc.id).collection("scores").stream():
-            scores.append(s.to_dict())
-        if scores:
-            avg_score = sum(s.get("total", 0) for s in scores) / len(scores)
-            r["avg_score"] = round(avg_score, 2)
-            r["judge_count"] = len(scores)
-        else:
-            r["avg_score"] = 0
-            r["judge_count"] = 0
-        regs.append(r)
-
-    # Sort by score descending
-    regs.sort(key=lambda x: x.get("avg_score", 0), reverse=True)
-
-    # Add rank
-    for i, r in enumerate(regs):
-        r["rank"] = i + 1
-
-    return api_success(regs)
+    return api_success([dict(row, avg_score=row["composite_score"], judge_count=row["judges_count"])
+                        for row in _board_rows(db, event_id)])
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1218,7 +1205,6 @@ def api_submit_score(event_id):
     data = request.get_json(silent=True) or {}
     registration_id = data.get("registration_id")
     raw_scores = data.get("raw_scores") or data.get("scores") or {}
-    round_num = safe_int(data.get("round"), 1)
     remarks = data.get("remarks", "")
 
     if not registration_id:
@@ -1234,10 +1220,18 @@ def api_submit_score(event_id):
         return api_error("not_found", "Registration not found in this event", status=404)
 
     judge_id = g.jwt_user.get("sub", "anonymous_judge")
+    import services_judge_conflicts   # nor one they said they know (UPG-166)
     import services_own_entry   # nobody marks their own entry (UPG-633)
-    if services_own_entry.is_in(reg_doc.to_dict(), judge_id, services_own_entry.usn_of(db, judge_id)):
-        return api_error("own_entry", services_own_entry.OWN_ENTRY, status=403)
+    why = services_judge_conflicts.why_not(reg_doc.to_dict(), judge_id, services_own_entry.usn_of(db, judge_id))
+    if why:
+        return api_error("own_entry" if why == services_own_entry.OWN_ENTRY else "conflict", why, status=403)
     judge_name = g.jwt_user.get("name") or judge_id
+    import services_rounds
+    from routes_judge import marking_refusal   # what the judge's page refuses, the API refuses (UPG-759)
+    refused = marking_refusal(dict(event_data, id=event_id), reg_doc.to_dict(), str(registration_id), safe_int(data.get("round"), 0))
+    if refused:
+        return api_error(refused[0], refused[1], status=refused[2])
+    round_num = services_rounds.round_info(event_data)["current"]   # (UPG-753)
 
     try:
         res = EvaluationEngine.record_score(
@@ -1260,8 +1254,7 @@ def api_submit_score(event_id):
 
 @api_v1_bp.route("/events/<event_id>/leaderboard", methods=["GET"])
 def api_event_leaderboard(event_id):
-    """Retrieve ranked leaderboard for an event with rubric tie-breaking."""
-    from services_evaluation import EvaluationEngine
+    """An event's ranked leaderboard, the same as on its pages; `?round=2` for one round."""
     db = _db()
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
@@ -1272,7 +1265,7 @@ def api_event_leaderboard(event_id):
     round_arg = request.args.get("round")
     round_num = int(round_arg) if round_arg and round_arg.isdigit() else None
 
-    leaderboard = EvaluationEngine.generate_leaderboard(db, event_id, round_num=round_num)
+    leaderboard = [row for row in _board_rows(db, event_id) if round_num is None or row["round"] == round_num]
     return api_success({
         "event_id": event_id,
         "round": round_num,

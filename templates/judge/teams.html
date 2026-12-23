@@ -49,9 +49,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
           <h2 class="h5 m-0">{{ word | capitalize }}s</h2>
           {% if submission_round and not submission_round.open %}<div class="small text-muted" data-judge-submission-round>Score each team's submission. Open it with "View submission".</div>{% endif %}
         </div>
-        <span class="se-badge se-badge--neutral">
-          {{ teams|selectattr('my_score')|list|length }} / {{ teams|length }} scored
-        </span>
+        <span class="se-badge se-badge--neutral" id="scoredCount">{{ teams|selectattr('my_score')|list|length }} / {{ teams|length }} scored</span>
       </div>
 
       {% if teams %}
@@ -73,11 +71,8 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
                 {% endif %}
               </div>
               {% if is_hackathon %}<a class="small" href="/hackathon/{{ event.id }}/review/{{ team.id }}" target="_blank" rel="noopener"><i class="fas fa-folder-open me-1" aria-hidden="true"></i>View submission</a>{% endif %}
-              {% if team.my_score and team.my_score.remarks %}
-              <div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;font-style:italic;">
-                "{{ team.my_score.remarks }}"
-              </div>
-              {% endif %}
+              {% set remark = (team.my_score or {}).get('remarks') or '' %}
+              <div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;font-style:italic;" data-my-remark{{ '' if remark else ' hidden' }}>{% if remark %}"{{ remark }}"{% endif %}</div>
             </div>
             <div class="d-flex flex-column align-items-end gap-2">
               {% if team.my_score %}
@@ -110,12 +105,20 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
           No {{ word }} still in this round submitted {{ 'its' if word == 'team' else 'their' }} work{% if not open_hall %}, or the {{ word }}s that did are assigned to other judges{% endif %}.
         </p>
         {% else %}
-        <h5 class="fw-bold text-secondary mb-2">No {{ word }}s assigned yet</h5>
+        <h5 class="fw-bold text-secondary mb-2">No {{ word }}s to score yet</h5>
         <p class="text-muted mb-0" style="font-size:14px;">
-          {{ word | capitalize }}s appear here once they check in and are assigned to you.
+          {{ nobody_yet }}
         </p>
         {% endif %}
       </div>
+      {% endif %}
+
+      {#- A judge who knows an entry says so, and another judge marks it (UPG-166) -#}
+      {% if conflicts.choices or conflicts.mine %}
+      <p class="text-muted small mt-3 mb-0" data-judge-conflicts>
+        {% if conflicts.mine %}You don't mark <span data-my-conflicts>{{ conflicts.mine|map(attribute='name')|join(', ') }}</span>. {% endif %}
+        <a href="/judge/conflict/{{ event.id }}">Do you know one of the {{ word }}s?</a>
+      </p>
       {% endif %}
     </div>
 
@@ -165,8 +168,9 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 {% include "layouts/_bootstrap_js.html" %}
 <script nonce="{{ csp_nonce() }}">
 const EVENT_ID    = "{{ event.id }}";
-const CRITERIA    = {{ (event.judging_criteria_normalized or event.judging_criteria or ['Overall Score']) | tojson | safe }};
+const CRITERIA    = {{ event.judging_criteria_normalized | tojson | safe }};   // each {name, max_score}
 const TEAMS_DATA  = {{ cards | tojson | safe }};
+const OUT_OF      = CRITERIA.reduce((n, c) => n + c.max_score, 0);   // the marks add up to this (UPG-309)
 (function () {   // the team search (UPG-309)
   const box = document.getElementById('teamSearch');
   if (!box) return;
@@ -198,14 +202,14 @@ function openScoreModal(regId) {
     const cName = typeof c === 'object' ? c.name : c;
     const maxScore = typeof c === 'object' ? (c.max_score || 100) : 100;
     const cSlug = cName.replace(/\s/g, '_');
-    const val = existing_scores[cName] !== undefined ? existing_scores[cName] : (existing_scores[c] || 0);
+    const val = existing_scores[cName] !== undefined ? existing_scores[cName] : 0;
     html += `
       <div class="mb-3">
         <div class="d-flex justify-content-between align-items-center mb-1">
-          <label style="font-size:12px;font-weight:700;color:var(--text-muted);
+          <label for="${escapeHtml('score-' + cSlug)}" style="font-size:12px;font-weight:700;color:var(--text-muted);
                         text-transform:uppercase;letter-spacing:.6px;">${escapeHtml(cName)} (Max: ${escapeHtml(maxScore)})</label>
           <input type="number" class="score-input" id="${escapeHtml('score-' + cSlug)}"
-                 min="0" max="${escapeHtml(maxScore)}" value="${escapeHtml(val)}"
+                 min="0" max="${escapeHtml(maxScore)}" step="any" inputmode="decimal" value="${escapeHtml(val)}"
                  data-h-input="se:call" data-call="updateTotal">
         </div>
         <input type="range" class="criteria-slider" min="0" max="${escapeHtml(maxScore)}" value="${escapeHtml(val)}"
@@ -216,9 +220,9 @@ function openScoreModal(regId) {
   html += `
     <div style="background:#f8fafc;border-radius:10px;padding:12px 14px;
                 display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
-      <span style="font-size:13px;color:var(--text-muted);font-weight:600;">Average</span>
+      <span style="font-size:13px;color:var(--text-muted);font-weight:600;">Total</span>
       <span id="totalDisplay" style="font-family: var(--font-heading);font-size:22px;
-            font-weight:800;color:var(--brand-gold);">${escapeHtml(existing.raw_total ?? existing.total ?? 0)}</span>
+            font-weight:800;color:var(--brand-gold);">${escapeHtml(existing.raw_total ?? existing.total ?? 0)} / ${escapeHtml(OUT_OF)}</span>
     </div>
     <div class="mt-3">
       <label style="font-size:12px;font-weight:700;color:var(--text-muted);
@@ -237,10 +241,10 @@ function openScoreModal(regId) {
         <button type="button" class="btn btn-success btn-sm px-3" style="font-size:12px; border-radius:20px;" id="micBtn" data-h-click="se:call" data-call="toggleDictation">
           <i class="fas fa-microphone"></i> Dictate Score
         </button>
-        <div id="dictationStatus" class="small text-success d-flex align-items-center" style="font-size:11px;">Ready</div>
+        <div id="dictationStatus" class="small text-success d-flex align-items-center" role="status">Ready</div>
       </div>
-      <div style="font-size:10px;color:#166534;margin-top:4px;opacity:0.85;">
-        E.g.: "give Innovation score 85, Presentation 90, remarks project is excellent"
+      <div style="font-size:12px;color:#166534;margin-top:4px;">
+        Say: "${escapeHtml(CRITERIA.slice(0, 2).map(c => c.name + ' ' + Math.round(c.max_score * 0.8)).join(', '))}, remarks good work"
       </div>
     </div>`;
 
@@ -259,34 +263,26 @@ function updateTotal() {
     const cName = typeof c === 'object' ? c.name : c;
     const el = document.getElementById('score-' + cName.replace(/\s/g,'_'));
     if (el) {
-      const v = parseInt(el.value) || 0;
-      // Sync slider
-      const sliders = document.querySelectorAll('.criteria-slider');
-      sliders.forEach(s => {
-        const label = s.previousElementSibling?.querySelector('label');
-        if (label && label.textContent.includes(cName)) s.value = v;
-      });
+      const v = parseFloat(el.value) || 0;
+      document.querySelectorAll('.criteria-slider').forEach(s => { if (s.dataset.target === el.id) s.value = v; });
       total += v;
     }
   });
-  // The marks added up, out of the criteria's total (UPG-309)
-  const outOf = CRITERIA.reduce((n, c) => n + (typeof c === 'object' && c.max_score ? Number(c.max_score) : 100), 0);
   const disp = document.getElementById('totalDisplay');
-  if (disp) disp.textContent = total + ' / ' + outOf;
+  if (disp) disp.textContent = Math.round(total * 10) / 10 + ' / ' + OUT_OF;
 }
 
 async function submitScore() {
   if (!currentRegId) return;
+  const box = c => document.getElementById('score-' + c.name.replace(/\s/g,'_'));
+  const unread = CRITERIA.find(c => box(c).validity.badInput);   // typed, but no number: never saved as 0 (UPG-712)
+  if (unread) { alert(unread.name + ' needs a number, like 8 or 8.5.'); box(unread).focus(); return; }
   const btn = document.getElementById('submitScoreBtn');
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
 
   const scores = {};
-  CRITERIA.forEach(c => {
-    const cName = typeof c === 'object' ? c.name : c;
-    const el = document.getElementById('score-' + cName.replace(/\s/g,'_'));
-    scores[cName] = el ? parseInt(el.value) || 0 : 0;
-  });
+  CRITERIA.forEach(c => { scores[c.name] = box(c).value; });   // as typed: the server keeps it or says why not
   const remarks = document.getElementById('remarksField')?.value || '';
 
   try {
@@ -304,13 +300,20 @@ async function submitScore() {
         card.classList.remove('unscored');
         card.classList.add('scored');
         const badge = card.querySelector('.score-badge, .btn-score-sm');
-        if (badge) {
-          badge.outerHTML = `<div class="score-badge done">${escapeHtml(data.total ?? data.avg)}</div>`;
-        }
+        const editHtml = card.querySelector('.btn-edit-sm') ? '' : `
+              <button class="btn-edit-sm" data-h-click="judge/teams:1" data-h-a0="${escapeHtml(currentRegId)}">Edit</button>`;
+        badge.outerHTML = `<div class="score-badge done">${escapeHtml(data.total)}</div>${editHtml}`;
+        const said = card.querySelector('[data-my-remark]');   // the remark follows the save too (UPG-749)
+        said.textContent = remarks.trim() ? `"${remarks.trim()}"` : '';
+        said.hidden = !remarks.trim();
       }
+      const team = TEAMS_DATA.find(t => t.id === currentRegId);   // the count and the box follow the save (UPG-712)
+      if (team) team.my_score = { details: data.scores, raw_total: data.total, remarks: remarks };
+      document.getElementById('scoredCount').textContent =
+        TEAMS_DATA.filter(t => t.my_score).length + ' / ' + TEAMS_DATA.length + ' scored';
       fetchLeaderboard();
     } else {
-      alert('Error: ' + data.message);
+      alert(data.message);
     }
   } catch (e) {
     alert('Network error. Please try again.');
@@ -340,7 +343,7 @@ async function fetchLeaderboard() {
                         white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
               ${escapeHtml(row.team_name)}
             </div>
-            <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(row.judges)} judge${row.judges !== 1 ? 's' : ''}</div>
+            <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(row.judges)} judge${row.judges !== 1 ? 's' : ''}${escapeHtml(row.penalty_text ? ' · ' + row.penalty_text : '')}</div>
           </div>
           <div style="font-family: var(--font-heading);font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;
                       color:var(--brand-ink);">${escapeHtml(row.score_text)}</div>
@@ -388,7 +391,7 @@ function toggleDictation() {
 
   recognition.onresult = (event) => {
     const transcript = event.results[0][0].transcript;
-    status.textContent = 'Parsing speech...';
+    status.textContent = 'Reading the marks…';
     
     // Call backend parser
     fetch('/judge/speech-to-score', {
@@ -406,24 +409,21 @@ function toggleDictation() {
       if (data.status === 'ok') {
         const res = data.result;
         CRITERIA.forEach(c => {
-          const key = 'score-' + c.replace(/\s/g,'_');
-          if (res.scores && res.scores[c] !== undefined) {
-            const el = document.getElementById(key);
-            if (el) el.value = res.scores[c];
-          }
+          const el = document.getElementById('score-' + c.name.replace(/\s/g,'_'));
+          if (el && res.scores[c.name] !== undefined) el.value = res.scores[c.name];
         });
         if (res.remarks) {
           const remEl = document.getElementById('remarksField');
           if (remEl) remEl.value = res.remarks;
         }
         updateTotal();
-        status.textContent = 'Speech parsed successfully!';
+        status.textContent = res.message;
       } else {
-        status.textContent = 'Parsing failed.';
+        status.textContent = "That couldn't be read. Try again, or type the marks.";
       }
     })
     .catch(err => {
-      status.textContent = 'Error parsing speech.';
+      status.textContent = "That couldn't be read. Try again, or type the marks.";
     });
   };
 

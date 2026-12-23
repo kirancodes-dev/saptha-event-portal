@@ -1,7 +1,7 @@
 import datetime
 import random
 from flask import (Blueprint, Response, flash, jsonify,
-                   redirect, render_template, request, session)
+                   redirect, render_template, request, session, url_for)
 # google-cloud-firestore is a pinned requirement: the database adapter uses its
 # sentinels (Query, ArrayUnion, DELETE_FIELD) and FieldFilter on every backend.
 from google.cloud import firestore
@@ -93,6 +93,8 @@ def dashboard():
         events = []; total_regs = 0; total_staff = 0
         from services_permission import can
         import services_batch   # one read for all the events' records, not one per event (UPG-619)
+        import services_event_tools as event_tools
+        from services_leaderboard import no_places
         roles_once = services_batch.remembering(db, 'role_assignments')
         for e in all_events_ref:
             d = e.to_dict(); d['id'] = e.id
@@ -116,8 +118,15 @@ def dashboard():
             d['scored_teams'] = sum(
                 1 for r in regs
                 if not r.get('is_eliminated') and r.get('scores'))
+            d['unplaced'] = no_places(d, regs)   # publishing asks first (UPG-710, UPG-742)
             # The form builder needs edit_event: show its button only to those who have it (UPG-68)
             d['can_edit_form'] = can(session, 'edit_event', d, db=roles_once)
+            d['can_publish'] = can(session, 'publish_results', d, db=roles_once)   # rounds and results (UPG-714)
+            # Only the tools this event uses (UPG-709)
+            d['offers'] = event_tools.offered(d)
+            d['competes'] = event_tools.competing(d['offers'])
+            d['people'] = event_tools.takes_people(d, len(regs))
+            d['match_page'] = event_tools.fixtures_page(d)
     except Exception as exc:
         flash(f"Dashboard error: {exc}", "danger")
         events = []; total_regs = 0; total_staff = 0
@@ -1099,6 +1108,44 @@ def create_event():
 
 
 # 4. EDIT EVENT
+def _edited_details(event, form):
+    """What the person changed in the Edit form of either dashboard, and nothing
+    else: a question left as it was shown, or one that form doesn't ask, stays
+    as it is stored (UPG-682)."""
+    import services_criteria
+    from services_event_types import prize_places
+
+    def plain(value):   # a text box sends its line breaks as \r\n
+        return str(value if value is not None else '').replace('\r\n', '\n').strip()
+
+    updates: dict = {}
+    for field in ('title', 'date', 'deadline', 'venue', 'overview', 'rules'):
+        if field in form and plain(form[field]) != plain(event.get(field)):
+            updates[field] = plain(form[field])
+    if 'overview' in updates:   # one text under two names: cut here, it was cut for good
+        updates['description'] = updates['overview']
+    if 'criteria' in form and plain(form['criteria']) != services_criteria.names_text(event.get('judging_criteria')):
+        updates['judging_criteria'] = services_criteria.from_text(   # each keeps its marks (UPG-311)
+            form['criteria'], event.get('judging_criteria'))
+    prizes = prize_places(event.get('prizes'))
+    typed = {place: plain(form[f'prize_{place[0]}']) for place in ('1st', '2nd', '3rd') if f'prize_{place[0]}' in form}
+    if any(text != plain(prizes.get(place)) for place, text in typed.items()):
+        updates['prizes'] = {place: text for place, text in {**prizes, **typed}.items() if text}
+    fee = safe_int(form.get('entry_fee', 0))
+    if 'entry_fee' in form and plain(form['entry_fee']) != plain(event.get('entry_fee')) and fee != (event.get('entry_fee') or 0):
+        updates['entry_fee'] = fee
+    if 'media_urls[]' in form:
+        urls = [u.strip() for u in form.getlist('media_urls[]') if u.strip()]
+        banner = event.get('banner_url')
+        if urls != (event.get('media_urls') or ([banner] if banner else [])):
+            updates.update(media_urls=urls, banner_url=urls[0] if urls else '')
+    if 'is_team' in form or 'is_team_sent' in form:   # an unticked box sends nothing by itself
+        team = form.get('is_team') == 'on'
+        if team != bool(event.get('is_team_event')):
+            updates['is_team_event'] = team
+    return updates
+
+
 @coord_bp.route('/edit_event/<event_id>', methods=['POST'])
 @login_required
 @role_required(COORD_ROLES)
@@ -1113,29 +1160,14 @@ def edit_event(event_id):
         event_data['id'] = event_id
         if not can(session, 'edit_event', event_data, db=db):
             abort(403)
-        overview = request.form.get('overview', '').strip()
-        import services_criteria   # each criterion keeps its marks (UPG-311)
-        criteria_list = services_criteria.from_text(request.form.get('criteria', ''),
-                                                    event_data.get('judging_criteria'))
-        media_urls = [u.strip() for u in request.form.getlist('media_urls[]') if u.strip()]
-        updates = {
-            'title':            request.form.get('title', '').strip(),
-            'date':             request.form.get('date'),
-            'deadline':         request.form.get('deadline'),
-            'venue':            request.form.get('venue', '').strip(),
-            'overview':         overview,
-            'description':      overview[:120] + '...' if len(overview) > 120 else overview,
-            'rules':            request.form.get('rules', ''),
-            'prizes':           request.form.get('prizes', ''),
-            'judging_criteria': criteria_list,
-            'media_urls':       media_urls,
-            'banner_url':       media_urls[0] if media_urls else '',
-            'entry_fee':        safe_int(request.form.get('entry_fee', 0)),
-            'is_team_event':    request.form.get('is_team') == 'on',
-        }
+        updates = _edited_details(event_data, request.form)
+        if not updates:
+            flash("Nothing was changed.", "info")
+            return redirect('/coordinator/dashboard')
         # A new day moves the stored start and end and the room with it (UPG-651)
         from services_venue import clash_after, move_booking, moved_times, notify_event_details_changed
-        updates.update(moved_times(event_data, updates))
+        from services_cultural import moved_stage
+        updates.update({**moved_times(event_data, updates), **moved_stage(event_data, updates)})   # and the running order (UPG-699)
         clash = clash_after(db, event_id, event_data, updates)
         if clash:
             flash(clash, "danger")
@@ -1245,11 +1277,12 @@ def allocate_rooms(event_id):
                               .where(filter=_ff('event_id', '==', event_id)).stream())
                 if not r.to_dict().get('is_eliminated')]
         random.shuffle(regs)
-        # Nobody marks their own entry (UPG-633): the entries a judge is in go
-        # first, to a room with another judge
+        # Nobody marks their own entry (UPG-633) or one they said they know
+        # (UPG-166): those go first, to a room with another judge
+        import services_judge_conflicts
         import services_own_entry
         usns  = {j['email']: services_own_entry.usn_of(db, j['email']) for j in judges}
-        in_it = {r.id: {e for e, usn in usns.items() if services_own_entry.is_in(r.to_dict(), e, usn)} for r in regs}
+        in_it = {r.id: {e for e, usn in usns.items() if services_judge_conflicts.why_not(r.to_dict(), e, usn)} for r in regs}
         regs.sort(key=lambda r: not in_it[r.id])
         reg_index = 0
         for i, (room, cap) in enumerate(zip(room_names, capacities)):
@@ -1265,7 +1298,7 @@ def allocate_rooms(event_id):
                 reg_index += 1
         left = [str(registration_state.own_team(r.to_dict().get('team_name')) or r.to_dict().get('lead_name') or r.id) for r in regs if in_it[r.id]]
         if left:
-            flash(f"Not placed, because the judge with a free seat is in the entry: {', '.join(left)}.", "warning")
+            flash(f"Not placed, because the judge with a free seat is in the entry or knows it: {', '.join(left)}.", "warning")
         log_action(db, "ROOMS_ALLOCATED",
                    f"{reg_index} teams in {len(room_names)} rooms for event {event_id}")
         flash(f"{reg_index} teams allocated across {len(room_names)} rooms!", "success")
@@ -1291,11 +1324,12 @@ def trigger_reminders(event_id):
             import services_entry   # not on the SPOC's entry list (UPG-214)
             if services_entry.left_out(event_data, d): continue
             lead_email = d.get('lead_email', ''); lead_name = d.get('lead_name', 'Participant')
-            room = d.get('assigned_room', 'TBD'); judge = d.get('assigned_judge_name', 'TBD')
+            room = d['assigned_room']
+            judge = d.get('assigned_judge_name') or ''   # not every event has judges (UPG-740)
             phone = _phone(d)
             body = (f"ROUND {round_num} ALERT\n\nHello {lead_name},\n\n"
                     f"You are in Round {round_num} of '{event_data['title']}'.\n"
-                    f"Room: {room}\nJudge: {judge}\n\nBest of luck!")
+                    f"Room: {room}\n" + (f"Judge: {judge}\n" if judge else '') + "\nBest of luck!")
             import services_hackathon
             if services_hackathon.email_allowed(event_data, 'room'):
                 send_broadcast_email([lead_email], f"Round {round_num} Details",
@@ -1305,7 +1339,7 @@ def trigger_reminders(event_id):
                 services_hackathon.notify(db, {**event_data, 'id': event_id}, d, f"Round {round_num} details",
                                           body, link=f"/hackathon/{event_id}")
             if phone and _wa(send_room_assignment_whatsapp, phone, lead_name,
-                             event_data['title'], round_num, room, judge):
+                             f"{event_data['title']}, round {round_num}", room, judge):
                 wa_count += 1
         flash(f"Round {round_num} alerts — {email_count} emails, {wa_count} WhatsApp.", "success")
     except Exception as exc:
@@ -1333,7 +1367,7 @@ def promote_round(event_id):
         for t in result['eliminated']:
             rd = t['reg']
             _wa(send_elimination_whatsapp, _phone(rd), rd.get('lead_name', ''),
-                event_d.get('title', 'Event'), result['round'] - 1)
+                event_d.get('title', 'Event'), f"round {result['round'] - 1}")
         log_action(db, "ROUND_PROMOTED",
                    f"Event {event_id}: {len(result['advanced'])} promoted, {len(result['eliminated'])} "
                    f"eliminated. Cutoff={request.form.get('cutoff_score')}")
@@ -1387,15 +1421,20 @@ def broadcast_message(event_id):
 @login_required
 @role_required(COORD_ROLES)
 def publish_results(event_id):
-    _event_or_abort(event_id, 'publish_results')
+    event = _event_or_abort(event_id, 'publish_results')
     import services_sports
-    if services_sports.has_tournament(db.collection('events').document(event_id).get().to_dict() or {}):
+    if services_sports.has_tournament(event):
         try:                                     # a tournament publishes its places (UPG-342)
             for note in services_sports.publish(db, event_id, session.get('user_id', '')):
                 flash(note, 'success')
         except services_sports.TournamentError as exc:
             flash(str(exc), 'warning')
         return redirect('/coordinator/dashboard')
+    import services_leaderboard
+    waits = services_leaderboard.needs_tick(db, event_id, request.form)
+    if waits:                                    # back to this event's card, which has the tick (UPG-710)
+        flash(waits, 'warning')
+        return redirect(url_for('coordinator.dashboard', q=event.get('title') or ''))
     try:
         event_ref   = db.collection('events').document(event_id)
         event_data  = event_ref.get().to_dict() or {}
@@ -1411,7 +1450,7 @@ def publish_results(event_id):
         leaderboard = [{'team_name': row['team_name'], 'lead_name': row['lead_name'],
                         'email': row['lead_email'], 'phone': _phone(regs.get(row['id'], {})),
                         'score': row.get('score_text') or row['score'],   # "8.5", or a tournament's "Winner"
-                        'rank': row['rank']} for row in ranked]
+                        'penalty_text': row['penalty_text'], 'rank': row['rank']} for row in ranked]
 
         # Write final_rank + final_score to every scored registration
         for row in ranked:
@@ -1424,11 +1463,12 @@ def publish_results(event_id):
         import services_hackathon
         portal = services_hackathon.portal_only(event_data)   # one result email per team lead (UPG-194)
         for winner in winners:
+            score = f"{winner['score']} ({winner['penalty_text']})" if winner['penalty_text'] else winner['score']   # UPG-712
             if not portal:
-                send_result_email(str(winner['email']), str(winner['lead_name']), event_title, winner['rank'], winner['score'])
+                send_result_email(str(winner['email']), str(winner['lead_name']), event_title, winner['rank'], score)
             if winner.get('phone'):
                 _wa(send_result_whatsapp, winner['phone'], winner['lead_name'],
-                    event_title, winner['rank'], None if portal else winner['score'])   # a hackathon team gets its place only (UPG-336)
+                    event_title, winner['rank'], None if portal else score)   # a hackathon team gets its place only (UPG-336)
 
         event_ref.update({'status': 'completed', 'winners': winners, 'results_published': True,   # as the SPOC's (UPG-139)
                           'completed_at': datetime.datetime.now(datetime.timezone.utc)})
@@ -1466,7 +1506,8 @@ def publish_results(event_id):
             _log.getLogger(__name__).warning('Background summary generation failed: %s', exc)
 
         log_action(db, "RESULTS_PUBLISHED", f"Event {event_id} by {session.get('user_id')}")
-        flash("Results published! Top 3 notified. AI summaries generating in background.", "success")
+        flash("Results published! Top 3 notified. AI summaries generating in background." if ranked
+              else "Results published without a ranking.", "success")
         from services_certificate_runs import on_results_published   # position certificates (UPG-124)
         note = on_results_published(db, event_id, session.get('user_id', ''))
         if note:
@@ -1639,9 +1680,10 @@ def scanner_selector():
     user_name  = session.get('name', user_email.split('@')[0].title())
     is_super   = session.get('role', '') in ('SuperAdmin', 'Super Admin')
 
-    today_str    = datetime.datetime.now().strftime('%Y-%m-%d')
-    tomorrow_str = (datetime.datetime.now() + datetime.timedelta(days=1)).strftime('%Y-%m-%d')
+    tomorrow = day_text((registration_state.today() + datetime.timedelta(days=1)).isoformat())
 
+    import services_sports
+    from services_permission import can
     from services_workflow import EVENT_DAY_STATUSES
     events = []
     for e in db.collection('events').where(filter=_ff('status', 'in', list(EVENT_DAY_STATUSES))).stream():
@@ -1650,20 +1692,23 @@ def scanner_selector():
         in_coords = user_email in d.get('coordinators', [])
         if not (is_super or in_staff or in_coords):
             continue
-        ev_date = d.get('date', '')
-        if ev_date < today_str:
+        window = registration_state.checkin_window(d)   # its first day to its last, in India (UPG-674)
+        if window['key'] == 'over':
             continue
         events.append({
             'id':       e.id,
             'title':    d.get('title', 'Untitled'),
-            'date':     ev_date,
+            'date':     str(d.get('date') or ''),
             'time':     d.get('time', ''),
             'venue':    venue_label(d),   # UPG-111
             'category': d.get('category', 'General'),
             'reg_count': int(d.get('registration_count', 0) or 0),
             'max_cap':   int((d.get('limits') or {}).get('max_participants', 0) or 0),
-            'is_today':    ev_date == today_str,
-            'is_tomorrow': ev_date == tomorrow_str,
+            'is_today':    window['key'] == 'open' and bool(window['first']),   # on today, any of its days
+            'is_tomorrow': window['key'] == 'before' and window['first'] == tomorrow,
+            # Matches to score, for whoever the matches page lets in (UPG-671)
+            'matches': services_sports.has_tournament(d) and any(
+                can(session, p, dict(d, id=e.id), db=db) for p in ('edit_event', 'manage_registrations')),
         })
 
     events.sort(key=lambda x: x['date'])
@@ -1736,7 +1781,7 @@ def runsheet_page(event_id):
                            groups=runsheet.by_owner(sheet), me=me, may_edit=may_edit,
                            staff_statuses=[(k, runsheet.STATUS_LABELS[k]) for k in runsheet.STAFF_STATUSES],
                            public_statuses=[(k, runsheet.STATUS_LABELS[k]) for k in runsheet.PUBLIC_STATUSES],
-                           multi_day=runsheet.multi_day(event))
+                           no_days=runsheet.multi_day(event) and any(not i.get('day') for i in sheet))
 
 
 @coord_bp.route('/runsheet/<event_id>/status', methods=['POST'])
@@ -1748,6 +1793,7 @@ def runsheet_status(event_id):
     import services_runsheet as runsheet
     from flask import abort
     from services_permission import can
+    from services_sessions import dated
     event = _event_or_abort(event_id, 'check_in')
     status = request.form.get('status', '')
     item_id = request.form.get('item', '')
@@ -1765,7 +1811,7 @@ def runsheet_status(event_id):
         abort(403)
     actor = session.get('user_id', '')
     after = [dict(i, status=status) if i is current else i for i in event.get('agenda') or []]
-    sentences = runsheet.changes(event.get('agenda') or [], after)
+    sentences = runsheet.changes(dated(event), dated(event, after))
     runsheet.set_status(db, event_id, event, item_id, status, actor)
     flash(f"\u201c{current.get('title', '')}\u201d is now: {runsheet.STATUS_LABELS[status]}.", "success")
     if sentences and request.form.get('announce') == '1':

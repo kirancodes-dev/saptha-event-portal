@@ -5,4 +5,8 @@ Object.assign(window.SE_H = window.SE_H || {}, {
   "base_classic:1": function (event) { with (document) { with (this.form || {}) { with (this) {
     toggleTheme()
   } } } },
+  "base_classic:fold": function () {
+    // the rest of a long list or section, on a phone (UPG-755)
+    this.setAttribute('aria-expanded', String(this.closest('.fold').classList.toggle('fold--open')));
+  },
 });

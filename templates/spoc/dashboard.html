@@ -352,10 +352,12 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 @media (max-width: 480px) {
+  /* The words went past the box's edge beside their picture (UPG-717) */
   .event-stats-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
+  .event-stats-grid .event-stat-icon { display: none; }
 }
 .event-stat-card {
   background: var(--bg-soft);
@@ -563,7 +565,7 @@ h1, h2, h3, h4, h5, h6 {
   box-shadow: var(--shadow-lg);
   width: 320px;
   max-width: 90vw;
-  z-index: 1060;
+  z-index: 11010;   /* over the welcome message, which hid the step's words (UPG-717) */
   padding: 20px;
   display: none;
   opacity: 0;
@@ -571,12 +573,18 @@ h1, h2, h3, h4, h5, h6 {
   transition: opacity 0.3s ease, transform 0.3s var(--ease-spring);
 }
 .tour-highlight {
+  transition: none !important;   /* a tab just opened shows its own colour at once (UPG-717) */
   position: relative;
   z-index: 1055 !important;
   box-shadow: 0 0 0 4px var(--brand-gold), 0 8px 30px rgba(0,0,0,0.2) !important;
   pointer-events: none !important;
-  background: var(--bg-card) !important;
 }
+/* Only what has no colour of its own gets the card's: white words on a blue button went white on white (UPG-717) */
+.tour-highlight--bare { background: var(--tour-behind, var(--bg-card)) !important; }
+/* While the tour runs: nothing floats over its buttons, and a tab's opening movement doesn't keep the step under the grey */
+body.tour-on #sp-btt, body.tour-on .speed-dial { visibility: hidden; }
+body.tour-on .tab-pane { animation: none; }
+body.tour-on .app-bar:has(.tour-highlight) { z-index: 1051; }   /* the header comes out from under the grey with its button */
 [data-theme="dark"] .tour-highlight {
   box-shadow: 0 0 0 4px var(--brand-gold), 0 8px 30px rgba(0,0,0,0.45) !important;
 }
@@ -1535,6 +1543,7 @@ h1, h2, h3, h4, h5, h6 {
               {% set undated = event.status == 'draft' and not event.date %}{#- a copy or a template's event (UPG-586) -#}
               {% set forward = [] if undated else (event.allowed_transitions or []) | reject('in', stage_quiet) | list %}
               {% set quiet = (event.allowed_transitions or []) | select('in', stage_quiet) | list %}
+              {% set stage_meaning = stage_meanings(event) %}
               <div class="d-flex gap-2 flex-wrap justify-content-end align-items-start">
                 {# Review, edit in the wizard, and publish (UPG-73); a fest adds its events there (UPG-74) #}
                 {% if undated %}<a href="/spoc/event/{{ event.id }}/setup#step-3" class="btn btn-sm btn-gold" data-choose-date><i class="fas fa-calendar-plus" aria-hidden="true"></i> Choose the date</a>{% endif %}
@@ -1555,8 +1564,8 @@ h1, h2, h3, h4, h5, h6 {
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="target_state" value="{{ next_state }}">
                         <button type="submit" class="dropdown-item{{ ' text-danger' if next_state == 'cancelled' else '' }}"
-                                data-confirm="{{ stage_action(next_state) }}: {{ event.title }}? {{ stage_meaning.get(next_state, '') }}">
-                          {{ stage_action(next_state) }}
+                                data-confirm="{{ stage_action(next_state, event) }}: {{ event.title }}? {{ stage_meaning.get(next_state, '') }}">
+                          {{ stage_action(next_state, event) }}
                           {% if stage_meaning.get(next_state) %}<span class="d-block small text-muted">{{ stage_meaning[next_state] }}</span>{% endif %}
                         </button>
                       </form>
@@ -1573,7 +1582,7 @@ h1, h2, h3, h4, h5, h6 {
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <input type="hidden" name="target_state" value="{{ next_state }}">
                   <button type="submit" class="btn btn-sm {{ 'btn-primary' if loop.first else 'btn-outline-primary' }}" style="font-size:12px;font-weight:700;">
-                    {{ stage_action(next_state) }} <i class="fas fa-arrow-right ms-1" aria-hidden="true"></i>
+                    {{ stage_action(next_state, event) }} <i class="fas fa-arrow-right ms-1" aria-hidden="true"></i>
                   </button>
                   {#- UPG-253: what the stage means -#}
                   {% if stage_meaning.get(next_state) %}<div class="small text-muted mt-1" style="font-size:11px; line-height:1.3;" data-stage-meaning>{{ stage_meaning[next_state] }}</div>{% endif %}
@@ -1613,6 +1622,8 @@ h1, h2, h3, h4, h5, h6 {
           </section>
           {% endif %}
           <section class="panel-top mb-3" data-top-row aria-label="Key numbers and main actions">
+            {#- UPG-709: a fest has no list, door or rooms of its own; people register for the events in it -#}
+            {% if pn.people is not defined or pn.people %}
             <div class="panel-top-numbers">
               <div class="panel-num"><span class="panel-num-val">{{ rc }}{% if max_p > 0 %}<small>/{{ max_p }}</small>{% endif %}</span><span class="panel-num-label">registered</span></div>
               <div class="panel-num"><span class="panel-num-val">{{ pn.waiting | default(0) }}</span><span class="panel-num-label">waiting</span></div>
@@ -1624,6 +1635,12 @@ h1, h2, h3, h4, h5, h6 {
               <a href="/spoc/event/{{ event.id }}/share" class="btn btn-sm btn-outline-primary"><i class="fas fa-share-nodes me-1" aria-hidden="true"></i>Share</a>
               <a href="/spoc/scan/{{ event.id }}" class="btn btn-sm btn-outline-success"><i class="fas fa-qrcode me-1" aria-hidden="true"></i>Scanner</a>
             </div>
+            {% else %}
+            <div class="panel-top-actions">
+              <a href="/spoc/event/{{ event.id }}/review" class="btn btn-sm btn-primary" data-top-programme><i class="fas fa-list-ul me-1" aria-hidden="true"></i>Events in this fest</a>
+              <a href="/spoc/event/{{ event.id }}/share" class="btn btn-sm btn-outline-primary"><i class="fas fa-share-nodes me-1" aria-hidden="true"></i>Share</a>
+            </div>
+            {% endif %}
           </section>
 
           {% if pn.stage %}
@@ -1660,18 +1677,25 @@ h1, h2, h3, h4, h5, h6 {
             <button class="tab-btn active" data-tab="overview" data-h-click="spoc/dashboard:15">
               <i class="fas fa-home"></i> Overview
             </button>
+            {% set people = pn.people is not defined or pn.people %}
+            {% set judged = pn.judged is not defined or pn.judged %}
+            {% set competes = pn.competes is not defined or pn.competes %}
+            {% if people %}
             <button class="tab-btn" data-tab="people" data-h-click="spoc/dashboard:62">
               <i class="fas fa-users"></i> Registrations &amp; data
             </button>
+            {% endif %}
             <button class="tab-btn" data-tab="logistics" data-h-click="spoc/dashboard:16">
               <i class="fas fa-qrcode"></i> Event day
             </button>
             <button class="tab-btn" data-tab="comms" data-h-click="spoc/dashboard:17">
               <i class="fas fa-paper-plane"></i> Messages
             </button>
+            {% if people or pn.links %}
             <button class="tab-btn" data-tab="certs" data-h-click="spoc/dashboard:18">
-              <i class="fas fa-gavel"></i> Judging &amp; certificates
+              <i class="fas fa-{{ 'gavel' if judged else 'award' }}"></i> {{ 'Tools' if not people else 'Judging &amp; certificates' | safe if judged else ('Results &amp; certificates' | safe if competes else 'Certificates') }}
             </button>
+            {% endif %}
             <button class="tab-btn" data-tab="settings" data-h-click="spoc/dashboard:19">
               <i class="fas fa-cog"></i> Settings
             </button>
@@ -1682,20 +1706,22 @@ h1, h2, h3, h4, h5, h6 {
             
             <!-- Event-specific Stats Grid -->
             <div class="event-stats-grid" id="tour-stats-row">
+              {% if people %}
               <div class="event-stat-card">
                 <div class="event-stat-icon si-blue"><i class="fas fa-users"></i></div>
                 <div>
                   <div class="event-stat-label">Registrations</div>
-                  <div class="event-stat-val">{{ rc }}{% if max_p > 0 %}<span style="font-size:11px; font-weight:500; color:var(--ink-400);">/{{ max_p }}</span>{% endif %}</div>
+                  <div class="event-stat-val">{{ rc }}{% if max_p > 0 %}<span style="font-size:12px; font-weight:500; color:var(--ink-500);">/{{ max_p }}</span>{% endif %}</div>
                 </div>
               </div>
               <div class="event-stat-card">
                 <div class="event-stat-icon si-green"><i class="fas fa-user-check"></i></div>
                 <div>
                   <div class="event-stat-label">Attendance</div>
-                  <div class="event-stat-val">{{ p_count }} <span style="font-size:11px; font-weight:500; color:var(--ink-400);">({{ att_pct }}%)</span></div>
+                  <div class="event-stat-val">{{ p_count }} <span style="font-size:12px; font-weight:500; color:var(--ink-500);">({{ att_pct }}%)</span></div>
                 </div>
               </div>
+              {% endif %}
               {#- UPG-254: what paid registrations actually paid, for a paid event only -#}
               {% if event.paid_event %}
               <div class="event-stat-card" data-received>
@@ -1716,7 +1742,7 @@ h1, h2, h3, h4, h5, h6 {
             </div>
             
             <!-- Registration Progress Meter -->
-            {% if max_p > 0 %}
+            {% if max_p > 0 and people %}
             <div class="p-3 border rounded mb-4" style="background:var(--bg-soft);">
               <div class="d-flex justify-content-between align-items-center mb-1">
                 <span class="small fw-bold text-muted">How full it is</span>
@@ -1760,6 +1786,7 @@ h1, h2, h3, h4, h5, h6 {
           {#- UPG-253: every tool kept, grouped by what the SPOC is doing; an event's
               own tools are the ones its SPOC ticked (UPG-583) -#}
           <!-- TAB: REGISTRATIONS & DATA -->
+          {% if people %}
           <div class="tab-pane" data-tab-pane="people">
             <h6 class="fw-bold mb-3" style="font-size:14px;"><i class="fas fa-users me-2 text-primary"></i>Registrations &amp; data</h6>
             <div class="row g-3">
@@ -1803,10 +1830,12 @@ h1, h2, h3, h4, h5, h6 {
             </div>
           </div>
 
+          {% endif %}
           <!-- TAB 2: EVENT DAY -->
           <div class="tab-pane" data-tab-pane="logistics">
-            <h6 class="fw-bold mb-3" style="font-size:14px;"><i class="fas fa-qrcode me-2 text-primary"></i>Event day: check-in and venue</h6>
+            <h6 class="fw-bold mb-3" style="font-size:14px;"><i class="fas fa-qrcode me-2 text-primary"></i>{{ 'Event day: check-in and venue' if people else 'Event day' }}</h6>
             <div class="row g-3">
+              {% if people %}
               <div class="col-md-6">
                 <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
                   <h5 class="tool-group-title">Check-in</h5>
@@ -1836,16 +1865,19 @@ h1, h2, h3, h4, h5, h6 {
                   </div>
                 </div>
               </div>
+              {% endif %}
               <div class="col-md-6">
                 <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
-                  <h5 class="tool-group-title">Rooms, schedule and the hall</h5>
+                  <h5 class="tool-group-title">{{ 'Rooms, schedule and the hall' if people else 'Schedule and the hall' }}</h5>
                   <div class="d-flex flex-column gap-2">
+                    {% if people %}
                     <button class="action-btn btn-outline justify-content-start" data-h-click="spoc/dashboard:26" data-h-a3="{{ event.id }}">
                       <i class="fas fa-door-open"></i> Set up rooms
                     </button>
                     <a href="/spoc/room_allocation/{{ event.id }}" class="action-btn btn-outline justify-content-start">
                       <i class="fas fa-table"></i> Rooms: draft, check, make final
                     </a>
+                    {% endif %}
                     <a href="/spoc/schedule/optimize/{{ event.id }}" class="action-btn btn-blue-outline justify-content-start">
                       <i class="fas fa-shuffle"></i> Check the timetable for clashes
                     </a>
@@ -1886,11 +1918,13 @@ h1, h2, h3, h4, h5, h6 {
               </div>
               <div class="col-md-6">
                 <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
-                  <h5 class="tool-group-title">Email and the agenda</h5>
+                  <h5 class="tool-group-title">{{ 'Email and the agenda' if people else 'The agenda' }}</h5>
                   <div class="d-flex flex-column gap-2">
-                    <button class="action-btn btn-emerald justify-content-start" data-h-click="spoc/dashboard:27" data-h-a4="{{ event.id }}" data-h-a5="{{ event.title | e }}">
+                    {% if people %}
+                    <button class="action-btn btn-emerald justify-content-start" data-email-everyone data-h-click="spoc/dashboard:27" data-h-a4="{{ event.id }}" data-h-a5="{{ event.title | e }}">
                       <i class="fas fa-paper-plane"></i> Email everyone who registered
                     </button>
+                    {% endif %}
                     <a href="/spoc/agenda/{{ event.id }}" class="action-btn btn-outline justify-content-start">
                       <i class="fas fa-calendar-check"></i> Edit the schedule
                     </a>
@@ -1904,15 +1938,25 @@ h1, h2, h3, h4, h5, h6 {
           </div>
 
           <!-- TAB 4: JUDGING & CERTIFICATES -->
+          {% if people or pn.links %}
           <div class="tab-pane" data-tab-pane="certs">
-            <h6 class="fw-bold mb-3" style="font-size:14px;"><i class="fas fa-gavel me-2 text-primary"></i>Judging, results &amp; certificates</h6>
+            <h6 class="fw-bold mb-3" style="font-size:14px;"><i class="fas fa-{{ 'gavel' if judged else 'award' }} me-2 text-primary"></i>{{ 'Tools' if not people else 'Judging, results &amp; certificates' | safe if judged else ('Results &amp; certificates' | safe if competes else 'Certificates') }}</h6>
+            {% if points_due(event) and people %}{#- finished by its results, by hand or overnight, never ended (UPG-734) -#}
+            <div class="callout callout--brand d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" data-points-due>
+              <span><strong>One thing is left.</strong> Points and badges haven't been given, and certificates may still be waiting.</span>
+              <button type="button" class="action-btn btn-green" data-h-click="spoc/dashboard:33" data-h-a10="{{ event.id }}" data-h-a11="{{ event.title | e }}">
+                <i class="fas fa-award" aria-hidden="true"></i> Give points and send certificates…
+              </button>
+            </div>
+            {% endif %}
             <div class="row g-3">
+              {% if competes %}{#- only an event that somebody can win has scores (UPG-709) -#}
               <div class="col-md-6">
                 <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
-                  <h5 class="tool-group-title">Judging and results</h5>
+                  <h5 class="tool-group-title">{{ 'Judging and results' if judged else 'Results' }}</h5>
                   <div class="d-flex flex-column gap-2">
-                    {% if pn.judged is not defined or pn.judged %}
-                    <button class="action-btn btn-sky-outline justify-content-start" data-h-click="spoc/dashboard:28" data-h-a6="{{ event.id }}">
+                    {% if judged %}
+                    <button class="action-btn btn-sky-outline justify-content-start" data-add-judges data-h-click="spoc/dashboard:28" data-h-a6="{{ event.id }}">
                       <i class="fas fa-users-cog"></i> Add judges
                     </button>
                     <form method="POST" action="/spoc/toggle_openhall/{{ event.id }}" style="display:contents;">
@@ -1926,7 +1970,7 @@ h1, h2, h3, h4, h5, h6 {
                     <a href="/spoc/results/{{ event.id }}" class="action-btn btn-outline justify-content-start">
                       <i class="fas fa-trophy"></i> Scores and leaderboard
                     </a>
-                    {% if pn.judged is not defined or pn.judged %}
+                    {% if judged %}
                     <a href="/spoc/judging/audit/{{ event.id }}" class="action-btn btn-purple-outline justify-content-start">
                       <i class="fas fa-scale-balanced"></i> Check judges' scores
                     </a>
@@ -1934,6 +1978,7 @@ h1, h2, h3, h4, h5, h6 {
                   </div>
                 </div>
               </div>
+              {% endif %}
               <div class="col-md-6">
                 <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
                   <h5 class="tool-group-title">{{ 'For this kind of event' if pn.links else 'More tools for this event' }}</h5>
@@ -1953,6 +1998,7 @@ h1, h2, h3, h4, h5, h6 {
                   </div>
                 </div>
               </div>
+              {% if people %}
               <div class="col-md-6">
                 <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
                   <h5 class="tool-group-title">Certificates</h5>
@@ -1988,8 +2034,10 @@ h1, h2, h3, h4, h5, h6 {
                   </div>
                 </div>
               </div>
+              {% endif %}
             </div>
           </div>
+          {% endif %}
 
           <!-- TAB 5: SETTINGS & DANGER ZONE -->
           <div class="tab-pane" data-tab-pane="settings">
@@ -2040,7 +2088,7 @@ h1, h2, h3, h4, h5, h6 {
               <p class="small text-muted mb-3">Delete removes the event and every registration for good. To stop an event but keep its records, use Cancel event in the ⋮ at the top of the event, when it shows.</p>
               
               <div class="d-flex flex-wrap gap-3 align-items-center">
-                {% if finish_move(event) == 'finish' %}
+                {% if finish_move(event) == 'finish' and people %}{#- a fest has no certificates of its own: "Mark as finished" ends it -#}
                 <button class="action-btn btn-red" data-h-click="spoc/dashboard:33" data-h-a10="{{ event.id }}" data-h-a11="{{ event.title | e }}">
                   <i class="fas fa-flag-checkered"></i> End the event and send certificates…
                 </button>
@@ -2237,7 +2285,7 @@ h1, h2, h3, h4, h5, h6 {
         
         <div style="background:#f8fafc;border-radius:8px;padding:12px 14px;border:1px solid #e2e8f0;font-size:12px;color:#64748b;line-height:1.5;">
           <i class="fas fa-info-circle me-1" style="color:var(--brand-gold);"></i>
-          This action will mark the event as <strong>completed</strong>, award XP/badges, and bulk email PDF certificates to all checked-in attendees.
+          The event is marked <strong>finished</strong>, everyone with a score gets their points and badges, and everyone who was checked in is emailed their certificate. Points are given once.
         </div>
       </div>
       

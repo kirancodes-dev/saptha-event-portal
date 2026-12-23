@@ -40,6 +40,7 @@ db = DynamicDBProxy()
 import services_gemini
 from services_activity import when_text
 from services_registration_state import own_team
+from services_workflow import acts_as, is_event_day_status
 from utils import (login_required, role_required, log_action, venue_label)
 
 participant_bp = Blueprint('participant', __name__, url_prefix='/participant')
@@ -189,8 +190,12 @@ def dashboard():
         import services_tech   # online test, challenges, submission page (UPG-611)
         r['tech_links'] = [link for link in services_tech.participant_links(dict(evt, id=r.get('event_id')), r['is_lead'])
                            if not (r['hackathon_page'] and link['href'].startswith('/hackathon/'))]
+        import services_event_tools   # the player's own page, once it is made (UPG-344, UPG-708)
+        import services_registration_state
+        r['tournament_page'] = (services_registration_state.taking_part(r)
+                                and services_event_tools.players_page(dict(evt, id=r.get('event_id'))))
         import services_cultural   # what a cultural act performs, and its place in the order (UPG-602)
-        r['stage_entry'] = services_cultural.is_cultural(evt)
+        r['stage_entry'] = services_cultural.is_cultural(evt) and not services_cultural.is_show(evt)   # UPG-692
         # A member's own attendance where the gate recorded it, else the team's
         mine = None if r['is_lead'] else next((m for m in r.get('members') or [] if _mine(m, me)), None)
         r['my_attendance'] = str((mine or {}).get('attendance') or '').strip() or r.get('attendance')
@@ -217,12 +222,16 @@ def dashboard():
         import services_team_confirm   # members confirm their email (UPG-207); a reminder below (UPG-257)
         r['confirm_on'] = services_team_confirm.enabled(evt)
         r['cat_key'] = _category_key(r['event_cat'])
-        live = evt.get('status') in ('active', 'published', 'registration_open', 'registration_closed', 'in_progress')
+        live = is_event_day_status(evt)      # a kind's own stages too (BLK-21)
+        on_now = acts_as(evt.get('status')) == 'in_progress'
         # Active until the event's last day has passed, or while it's in progress (UPG-335)
+        from services_registration_state import ticket_note, ticket_open
+        r['qr_open'] = ticket_open(evt)   # on every day of the event (UPG-683)
+        r['ticket'] = ticket_note(evt)    # and which day that starts (UPG-735)
         days_left = _days_left(evt)
-        not_past = days_left is None or days_left >= 0 or evt.get('status') == 'in_progress'
+        not_past = days_left is None or days_left >= 0 or on_now
         r['happening_now'] = live and not_past and r['days_until'] is not None and r['days_until'] <= 0 \
-            and (r['days_until'] < 0 or evt.get('status') == 'in_progress')
+            and (r['days_until'] < 0 or on_now)
         if live and not_past and not r['is_cancelled']:
             active_tickets.append(r)
         else:
@@ -459,14 +468,16 @@ def leaderboard(event_id):
         return jsonify({'status': 'hidden', 'message': services_leaderboard.HIDDEN_MESSAGE,
                         'data': [], 'total': 0}), 403
     board = [{'team_name': row['team_name'], 'lead_name': row['lead_name'], 'score': row['score'],
-              'score_text': row['score_text'], 'room': row['room'], 'round': row['round'],
+              'score_text': row['score_text'], 'penalty_text': row['penalty_text'], 'room': row['room'], 'round': row['round'],
               'judges_count': row['judges'], 'rank': row['rank'], 'tied': row['tied']}
              for row in services_leaderboard.for_event(db, event_id)]
     staff_only = not services_leaderboard.is_public(event)
 
     # Also render a nice HTML page for projector display
     if wants_html:
+        import services_event_tools
         return render_template('public/leaderboard.html', board=board, event=event, event_id=event_id,
+                               judged=services_event_tools.judged(event),
                                staff_only=staff_only)
 
     return jsonify({'status': 'ok', 'data': board, 'total': len(board), 'public': not staff_only})

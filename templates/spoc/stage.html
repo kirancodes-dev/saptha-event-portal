@@ -1,14 +1,16 @@
 {% extends "base_classic.html" %}
 {#- The stage manager for a cultural competition (UPG-598 to UPG-602): running order and slots,
     backstage control with the time on stage and penalties, special awards. No script: every
-    button is a form, so it works on a backstage phone and the CSP is untouched. -#}
+    button is a form, so it works on a backstage phone and the CSP is untouched.
+    For a `show` (a concert, a play) the organiser types who performs and nobody is marked (UPG-692). -#}
+{% if show %}{% set page_help_key = 'show-stage' %}{% endif %}
 {% block title %}Stage manager — {{ event.title }}{% endblock %}
 {% block page_title %}Stage manager{% endblock %}
 {% block page_sub %}{{ event.title }}{% if discipline %} · {{ discipline }}{% endif %}{% if limit %} · Time on stage: <strong>{{ sc.duration_text(limit) }}</strong>{% endif %} · Acts: <strong>{{ stage.acts|length if stage.acts else performers|length }}</strong>{% endblock %}
 {% block page_actions %}
 <a href="/spoc/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Console</a>
 <a href="/cultural/lineup/{{ event.id }}" class="btn btn-outline-primary" target="_blank" rel="noopener"><i class="fas fa-external-link-alt" aria-hidden="true"></i> Public line-up</a>
-<a href="/cultural/{{ event.id }}/score-sheet" class="btn btn-outline-primary" target="_blank" rel="noopener"><i class="fas fa-print" aria-hidden="true"></i> Judges' score sheet</a>
+{% if judged %}<a href="/cultural/{{ event.id }}/score-sheet" class="btn btn-outline-primary" target="_blank" rel="noopener"><i class="fas fa-print" aria-hidden="true"></i> Judges' score sheet</a>{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -16,8 +18,8 @@
 {% if acts %}
 <nav class="card mb-3" aria-label="On this page">
   <div class="card-body py-2 small d-flex flex-wrap gap-3">
-    <a href="#now">Now on stage</a><a href="#order">Running order</a><a href="#awards">Special awards</a>
-    {% if can_setup %}<a href="#setup">Set-up</a>{% endif %}
+    <a href="#now">Now on stage</a><a href="#order">Running order</a>{% if not show %}<a href="#awards">Special awards</a>{% endif %}
+    {% if can_setup %}<a href="#setup">{% if show %}Change the acts{% else %}Set-up{% endif %}</a>{% endif %}
   </div>
 </nav>
 
@@ -34,6 +36,7 @@
           {% set perf = (performers.get(a.id) or {}).get('performance') or {} %}
           {% if perf.title %}<div>{{ perf.title }}{% if perf.artist %} · {{ perf.artist }}{% endif %}</div>{% endif %}
           <div class="small text-muted">Started {{ sc.local_clock(a.started_at) }}{% if limit %} · limit {{ sc.duration_text(limit) }}{% endif %}</div>
+          {% if a.id in not_checked_in %}<div class="small mt-1"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> Not checked in: the judges can't mark this act yet. <a href="{{ scanner }}" class="link-dark fw-semibold">Check them in</a></div>{% endif %}
           <form method="POST" action="/cultural/{{ event.id }}/act/{{ a.id }}/finish" class="mt-2">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="btn btn-success btn-lg w-100"><i class="fas fa-flag-checkered" aria-hidden="true"></i> Done: stop the clock</button>
@@ -48,6 +51,7 @@
         <div class="p-3 rounded bg-warning-subtle h-100">
           <div class="small text-uppercase fw-semibold">Up next{% if nn.next.slot %} · {{ nn.next.slot }}{% endif %}</div>
           <div class="fs-4 fw-bold">{{ nn.next.name }}</div>
+          {% if nn.next.id in not_checked_in %}<div class="small mt-1"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> Not checked in: the judges can't mark this act yet. <a href="{{ scanner }}" class="link-dark fw-semibold">Check them in</a></div>{% endif %}
           {% if nn.after %}<div class="small">Then: {{ nn.after.name }} (get ready backstage)</div>{% endif %}
           <form method="POST" action="/cultural/{{ event.id }}/act/{{ nn.next.id }}/start" class="mt-2">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -66,11 +70,11 @@
   <div class="card-body">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
       <h2 class="h5 mb-0">Running order</h2>
-      <div class="small text-muted">{{ sc.ORDER_METHODS.get(stage.order_method, '') }}{% if stage.seed %} · draw number <strong>{{ stage.seed }}</strong>{% endif %}{% if stage.date %} · {{ stage.date|day }}{% endif %}</div>
+      <div class="small text-muted">{% if not show %}{{ sc.ORDER_METHODS.get(stage.order_method, '') }}{% if stage.seed %} · draw number <strong>{{ stage.seed }}</strong>{% endif %}{% if stage.date %} · {% endif %}{% endif %}{% if stage.date %}{{ stage.date|day }}{% endif %}</div>
     </div>
     {% if not_in_order or missing %}
     <div class="alert alert-warning py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
-      <span>{% if not_in_order %}{{ not_in_order|length }} new registration(s) not in the order yet.{% endif %} {% if missing %}{{ missing|length }} act(s) cancelled since.{% endif %}</span>
+      <span>{% if show %}{{ not_in_order|length }} act{{ '' if not_in_order|length == 1 else 's' }} not in the order yet.{% elif not_in_order %}{{ not_in_order|length }} new registration(s) not in the order yet.{% endif %} {% if missing %}{{ missing|length }} act(s) cancelled since.{% endif %}</span>
       <form method="POST" action="/cultural/{{ event.id }}/sync" class="m-0">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-sm btn-warning">Update the order</button>
@@ -78,21 +82,21 @@
     </div>
     {% endif %}
     <div class="table-responsive">
-    <table class="table align-middle">
+    <table class="table align-middle table-cards">
       <caption class="visually-hidden">Running order</caption>
-      <thead><tr><th scope="col">#</th><th scope="col">Slot</th><th scope="col">Act</th><th scope="col">Performing</th><th scope="col">Status</th><th scope="col">Time</th><th scope="col" class="text-end">Backstage</th></tr></thead>
+      <thead><tr><th scope="col">#</th><th scope="col">Slot</th><th scope="col">Act</th>{% if not show %}<th scope="col">Performing</th>{% endif %}<th scope="col">Status</th><th scope="col">Time</th><th scope="col" class="text-end">Backstage</th></tr></thead>
       <tbody>
       {% for a in acts %}
       {% set p = performers.get(a.id) or {} %}
       {% set perf = p.performance or {} %}
       <tr id="act-{{ a.id }}" class="{% if a.status == 'on_stage' %}table-success{% elif a.status == 'no_show' %}text-muted{% endif %}">
-        <td>{{ loop.index }}</td>
-        <td>{{ a.slot or '—' }}</td>
-        <td><strong>{{ a.name }}</strong>{% if p.members %}<div class="small text-muted">{{ p.members|length + 1 }} performers</div>{% endif %}</td>
-        <td class="small">{% if perf.title %}{{ perf.title }}{% if perf.minutes %} · {{ perf.minutes }} min{% endif %}{% if perf.track_link %} · <a href="{{ perf.track_link }}" target="_blank" rel="noopener noreferrer">track</a>{% endif %}{% if perf.props %}<div class="text-muted">Props: {{ perf.props }}</div>{% endif %}{% else %}<span class="text-muted">Not filled in</span> · <a href="/cultural/{{ event.id }}/entry/{{ a.id }}">fill in</a>{% endif %}</td>
+        <td class="tc-lead">{{ loop.index }}</td>
+        <td class="tc-lead">{{ a.slot or '—' }}</td>
+        <td class="tc-main"><strong>{{ a.name }}</strong>{% if (p.people or 1) > 1 %}<div class="small text-muted">{{ p.people }} performers</div>{% endif %}{% if a.id in not_checked_in %}<div class="small"><a href="{{ scanner }}" class="text-danger">Not checked in</a></div>{% endif %}</td>
+        {% if not show %}<td class="small">{% if perf.title %}{{ perf.title }}{% if perf.minutes %} · {{ perf.minutes }} min{% endif %}{% if perf.track_link %} · <a href="{{ perf.track_link }}" target="_blank" rel="noopener noreferrer">track</a>{% endif %}{% if perf.props %}<div class="text-muted">Props: {{ perf.props }}</div>{% endif %}{% else %}<span class="text-muted">Not filled in</span> · <a href="/cultural/{{ event.id }}/entry/{{ a.id }}">fill in</a>{% endif %}</td>{% endif %}
         <td><span class="se-badge {% if a.status == 'done' %}se-badge--success{% elif a.status == 'on_stage' %}se-badge--gold{% else %}se-badge--neutral{% endif %} se-badge--plain">{{ sc.STATUS_NAMES[a.status] }}</span></td>
         <td class="small">{% if a.status == 'done' %}{{ sc.duration_text(a.seconds) }}{% if a.penalty %}<div class="text-danger">−{{ '%g'|format(a.penalty) }} (over by {{ sc.duration_text(a.overrun) }})</div>{% elif a.overrun %}<div class="text-warning">over by {{ sc.duration_text(a.overrun) }}, in the grace</div>{% endif %}{% else %}—{% endif %}</td>
-        <td class="text-end">
+        <td class="text-end tc-act">
           <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
           {% if a.status == 'waiting' %}
           <form method="POST" action="/cultural/{{ event.id }}/act/{{ a.id }}/start" class="m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-primary" aria-label="Call {{ a.name }} on stage">On stage</button></form>
@@ -111,10 +115,11 @@
       </tbody>
     </table>
     </div>
-    <p class="small text-muted mb-0">Calling the next act on stage finishes the one before. Penalties come off the act's average judge score on every leaderboard.</p>
+    <p class="small text-muted mb-0">Calling the next act on stage finishes the one before.{% if not_checked_in %} The judges can't mark an act until it is checked in.{% endif %}{% if judged %} Penalties come off the act's average judge score on every leaderboard.{% endif %}</p>
   </div>
 </div>
 
+{% if not show %}
 <div class="card mb-3" id="awards">
   <div class="card-body">
     <h2 class="h5">Special awards</h2>
@@ -152,11 +157,20 @@
         <select class="form-select" id="aw-act" name="act" required>{% for a in acts if a.status != 'no_show' %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></div>
       <div class="col-md-2"><button class="btn btn-primary w-100">Give award</button></div>
     </form>
-    <p class="small text-muted mt-2 mb-0">First, second and third places come from the judges' scores: publish results from the console as for any competition. Certificates for special awards are special-mention certificates that name the award.</p>
+    <p class="small text-muted mt-2 mb-0">{% if judged %}First, second and third places come from the judges' scores: publish results from the console as for any competition. {% endif %}Certificates for special awards are special-mention certificates that name the award.</p>
     {% endif %}
   </div>
 </div>
-{% else %}
+{% endif %}
+{% elif show and not can_setup %}
+<div class="card mb-3"><div class="card-body">
+  <div class="empty-state border-0">
+    <i class="fas fa-masks-theater" aria-hidden="true"></i>
+    <h3>No running order yet</h3>
+    <p>The organiser makes the running order.</p>
+  </div>
+</div></div>
+{% elif not show %}
 <div class="card mb-3"><div class="card-body">
   <div class="empty-state border-0">
     <i class="fas fa-masks-theater" aria-hidden="true"></i>
@@ -166,7 +180,25 @@
 </div></div>
 {% endif %}
 
-{% if can_setup %}
+{% if can_setup and show %}
+<div class="card mb-3" id="setup">
+  <div class="card-body">
+    <h2 class="h5 mb-3">{% if acts %}Change the acts{% else %}Who is performing?{% endif %}</h2>
+    <form method="POST" action="/cultural/{{ event.id }}/order" class="row g-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-12"><label class="form-label" for="performers">One act per line, in the order they go on stage</label>
+        <textarea class="form-control" id="performers" name="performers" rows="{{ [show_names.count('\n') + 2, 5]|max }}" maxlength="{{ sc.MAX_PERFORMERS_TEXT }}" required aria-describedby="performers-help" placeholder="e.g. Raga Trio">{{ show_names }}</textarea>
+        <div class="form-text" id="performers-help">Everyone can see these names on the line-up. People who registered are your audience, so they aren't on it.</div></div>
+      {% if event.end_date and event.end_date != event.date %}
+      <div class="col-md-4"><label class="form-label" for="date">Date</label><input class="form-control" type="date" id="date" name="date" value="{{ stage.date or event.date or '' }}"></div>
+      {% endif %}
+      <div class="col-6 col-md-4"><label class="form-label" for="start">Start</label><input class="form-control" type="time" id="start" name="start" value="{{ stage.start or (event.time or '')[:5] }}"></div>
+      <div class="col-6 col-md-4"><label class="form-label" for="minutes">Minutes per act</label><input class="form-control" type="number" inputmode="decimal" step="0.5" min="0" max="120" id="minutes" name="minutes" value="{{ '%g'|format(stage.minutes) if stage.minutes else '' }}" placeholder="Optional"></div>
+      <div class="col-12"><button class="btn btn-primary"><i class="fas fa-list-ol" aria-hidden="true"></i> {% if acts %}Save the running order{% else %}Make the running order{% endif %}</button></div>
+    </form>
+  </div>
+</div>
+{% elif can_setup %}
 <div class="card mb-3" id="setup">
   <div class="card-body">
     <h2 class="h5 mb-3">{% if acts %}Set-up{% else %}Make the running order{% endif %}</h2>

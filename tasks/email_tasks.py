@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 def send_ticket_email_task(self, to_email: str, name: str, event_title: str,
                             reg_id: str, event_date: str = '', venue: str = '',
                             is_new_user: bool = False, raw_password: str = '',
-                            with_qr: bool = False):
+                            with_qr: bool = False, last_day: str = ''):
     """Send the ticket email; with_qr attaches the entry QR (the day before)."""
     try:
         from utils_email import send_ticket_email
@@ -40,6 +40,7 @@ def send_ticket_email_task(self, to_email: str, name: str, event_title: str,
             reg_id=reg_id,
             qr_bytes=ticket_qr_png(reg_id) if with_qr else None,
             event_date=event_date,
+            last_day=last_day,
             venue=venue,
             is_new_user=is_new_user,
             raw_password=raw_password,

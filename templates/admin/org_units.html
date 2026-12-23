@@ -48,7 +48,7 @@
             </div>
             <p class="text-muted small">Unit-created events must be verified by a University Administrator before becoming publicly visible.</p>
             <div class="table-responsive">
-                <table class="table table-hover align-middle">
+                <table class="table table-hover align-middle table-cards">
                     <thead class="table-light">
                         <tr>
                             <th>Event Title</th>
@@ -62,12 +62,12 @@
                     <tbody>
                         {% for pe in pending_events %}
                         <tr>
-                            <td class="fw-bold">{{ pe.title }}</td>
+                            <td class="fw-bold tc-main">{{ pe.title }}</td>
                             <td><span class="badge bg-secondary">{{ pe.org_unit_id or pe.orgUnitId or 'Unassigned' }}</span></td>
                             <td class="small">{{ pe.created_by_email or pe.created_by or pe.spoc_id }}</td>
                             <td>{{ (pe.date or 'TBD')|day }}</td>
                             <td><span class="badge bg-warning text-dark">pending_approval</span></td>
-                            <td>
+                            <td class="tc-act">
                                 <form action="/admin/events/approve/{{ pe.id }}" method="POST" class="d-inline">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <button type="submit" class="btn btn-sm btn-success">
@@ -173,7 +173,7 @@
                 <div class="card p-4 shadow-sm h-100">
                     <h5 class="fw-bold text-dark mb-3"><i class="fas fa-user-shield me-2"></i> Active Role Assignments</h5>
                     <div class="table-responsive">
-                        <table class="table table-hover align-middle">
+                        <table class="table table-hover align-middle table-cards">
                             <thead class="table-dark">
                                 <tr>
                                     <th>User</th>
@@ -186,7 +186,7 @@
                             <tbody>
                                 {% for ra in role_assignments %}
                                 <tr>
-                                    <td class="fw-bold">{{ ra.user_id }}</td>
+                                    <td class="fw-bold tc-main">{{ ra.user_id }}</td>
                                     <td><span class="badge bg-dark">{{ ra.role }}</span></td>
                                     <td>
                                         {% if ra.scope_type == 'university' %}
@@ -200,7 +200,7 @@
                                         {% endif %}
                                     </td>
                                     <td><code>{{ ra.scope_id }}</code></td>
-                                    <td>
+                                    <td class="tc-one">
                                         <form action="/admin/roles/revoke/{{ ra.id }}" method="POST" class="d-inline">
                                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                             <button type="submit" class="btn btn-sm btn-outline-danger" data-h-click="admin/org_units:2">

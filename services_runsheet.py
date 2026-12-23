@@ -14,8 +14,9 @@ The run sheet adds, for each item:
 Saving the schedule is refused while two items need the same room at the same
 time, or an item ends before it starts. An owner with two items at once, and a
 room another event uses at that time, are warnings: the organiser may know
-better. The schedule has times, not days, so for an event longer than a day
-every clash is a warning (the two items may be on different days).
+better. On an event longer than a day two items are compared when they are on
+the same day (UPG-285); while one of them has no day the clash is a warning,
+as they may be on different days.
 
 A change participants should know about (a new time or room, an item
 cancelled, delayed, added or removed) can be announced when it is saved: it
@@ -25,7 +26,7 @@ notification bell. No email is sent.
 import datetime
 from typing import Dict, List, Optional, Tuple
 
-from services_sessions import STATUSES
+from services_sessions import STATUSES, dated
 
 COLLECTION = 'run_sheets'
 STATUS_LABELS = {'planned': 'Planned', 'ready': 'Ready', 'running': 'Running now', 'done': 'Done',
@@ -35,6 +36,7 @@ STATUS_TONES = {'planned': 'neutral', 'ready': 'info', 'running': 'success', 'do
 PUBLIC_STATUSES = ('delayed', 'cancelled')        # the ones a participant is told about
 STAFF_STATUSES = ('planned', 'ready', 'running', 'done')   # the ones the event's staff set
 OWNER_MAX, NOTE_MAX = 120, 300
+LONGEST = datetime.timedelta(days=31)   # another event that began up to this long before may still be on
 
 
 def minutes(hhmm) -> Optional[int]:
@@ -86,9 +88,18 @@ def multi_day(event: dict) -> bool:
     return bool(end) and end != str((event or {}).get('date') or '')[:10]
 
 
-def check(agenda: List[dict], owners: Optional[Dict[str, dict]] = None, one_day: bool = True) -> Tuple[List[dict], List[dict]]:
+def _same_day(a: dict, b: dict, one_day: bool) -> Optional[bool]:
+    """Whether two items are on one day; None when one has no day, so they may be."""
+    if one_day:
+        return True
+    return a['day'] == b['day'] if a.get('day') and b.get('day') else None
+
+
+def check(agenda: List[dict], owners: Optional[Dict[str, dict]] = None, one_day: bool = True,
+          days: int = 0) -> Tuple[List[dict], List[dict]]:
     """`(problems, warnings)`, each `{'ids': [...], 'message': ...}`.
-    Problems stop the save. Cancelled items take no room and nobody's time."""
+    Problems stop the save. Cancelled items take no room and nobody's time.
+    `days` is how many the event has, to refuse an item on a day after its last."""
     owners = owners or {}
     problems, warnings = [], []
     live = [i for i in agenda if status_of(i) != 'cancelled']
@@ -100,15 +111,19 @@ def check(agenda: List[dict], owners: Optional[Dict[str, dict]] = None, one_day:
             problems.append({'ids': [item['id']], 'message': f"{_name(item)}: the end time isn't a time of day."})
         elif end is not None and end <= start:
             problems.append({'ids': [item['id']], 'message': f"{_name(item)} ends at {item['end']}, before it starts at {item['time']}."})
+        if days and (item.get('day') or 0) > days:
+            problems.append({'ids': [item['id']], 'message': f"{_name(item)} is on day {item['day']}, and the event has {days} days."})
     for n, a in enumerate(live):
         for b in live[n + 1:]:
             sa, sb = _span(a), _span(b)
-            if not sa or not sb or not _overlap(sa, sb):
+            same_day = _same_day(a, b, one_day)
+            if same_day is False or not sa or not sb or not _overlap(sa, sb):
                 continue
+            on = f" on day {a['day']}" if same_day and not one_day else ''
             if _room(a) and _room(a) == _room(b):
                 clash = {'ids': [a['id'], b['id']], 'message':
-                         f"{a['room']} is needed twice at the same time: {_name(a)} ({_when(a)}) and {_name(b)} ({_when(b)})."}
-                if one_day:
+                         f"{a['room']} is needed twice at the same time{on}: {_name(a)} ({_when(a)}) and {_name(b)} ({_when(b)})."}
+                if same_day:
                     problems.append(clash)
                 else:
                     warnings.append(dict(clash, message=clash['message'] + " If they are on different days, ignore this."))
@@ -116,48 +131,48 @@ def check(agenda: List[dict], owners: Optional[Dict[str, dict]] = None, one_day:
             who_b = str((owners.get(b['id']) or {}).get('owner') or '').strip()
             if who_a and who_a.casefold() == who_b.casefold():
                 warnings.append({'ids': [a['id'], b['id']], 'message':
-                                 f"{who_a} is responsible for two items at the same time: {_name(a)} ({_when(a)}) and {_name(b)} ({_when(b)})."})
+                                 f"{who_a} is responsible for two items at the same time{on}: {_name(a)} ({_when(a)}) and {_name(b)} ({_when(b)})."})
     return problems, warnings
 
 
-def rooms_elsewhere(db, event_id: str, event: dict) -> List[dict]:
-    """What other events have on in their rooms on this event's day: their
-    schedule items and the events themselves, each with the event's `name`
-    (single-day events only: the schedule has no days)."""
-    day = str((event or {}).get('date') or '')[:10]
-    if not day or multi_day(event):
+def rooms_elsewhere(db, event_id: str, days: List[str]) -> List[dict]:
+    """What other events have on in their rooms on these dates: their schedule
+    items and the events themselves, each with its date (`on`) and the event's
+    `name`. Of an event longer than a day only the items that have a day."""
+    if not days:
         return []
     from services_event_types import is_listed
+    since = (datetime.date.fromisoformat(min(days)) - LONGEST).isoformat()
     out = []
-    for doc in db.collection('events').where('date', '==', day).stream():
+    for doc in db.collection('events').where('date', '>=', since).where('date', '<=', max(days)).stream():
         if str(doc.id) == str(event_id):
             continue
         other = doc.to_dict() or {}
-        if str(other.get('status') or '').lower() in ('cancelled', 'rejected', 'archived') or multi_day(other):
+        if str(other.get('status') or '').lower() in ('cancelled', 'rejected', 'archived'):
             continue
-        theirs = [i for i in other.get('agenda') or [] if isinstance(i, dict) and status_of(i) != 'cancelled']
-        if other.get('time'):                             # the event itself, in its own room
+        theirs = [i for i in dated(other) if status_of(i) != 'cancelled']
+        if other.get('time') and not multi_day(other):    # the event itself, in its own room
             theirs.append({'title': other.get('title', ''), 'time': other.get('time'), 'end': other.get('end_time'),
-                           'room': other.get('room_name') or other.get('venue')})
+                           'room': other.get('room_name') or other.get('venue'), 'on': str(other.get('date') or '')[:10]})
         name = f"“{other.get('title', '')}”" if is_listed(other) else "another event that isn't published yet"
-        out += [dict(i, name=name, event=str(doc.id)) for i in theirs]
+        out += [dict(i, name=name, event=str(doc.id)) for i in theirs if i.get('on') in days]
     return out
 
 
 def elsewhere(db, event_id: str, event: dict, agenda: List[dict]) -> List[dict]:
     """Warnings for rooms another event uses at the same time on the same day:
     one for each item of this event and each other event."""
-    mine = [i for i in agenda if _room(i) and _span(i) and status_of(i) != 'cancelled']
-    if not mine:
-        return []
+    mine = [i for i in dated(event, agenda) if i.get('on') and _room(i) and _span(i) and status_of(i) != 'cancelled']
     out, told = [], set()
-    for b in rooms_elsewhere(db, event_id, event):
+    for b in rooms_elsewhere(db, event_id, [i['on'] for i in mine]):
         for a in mine:
             sb = _span(b)
-            if (a['id'], b['event']) not in told and sb and _room(a) == _room(b) and _overlap(_span(a), sb):
+            if ((a['id'], b['event']) not in told and sb and a['on'] == b['on'] and _room(a) == _room(b)
+                    and _overlap(_span(a), sb)):
                 told.add((a['id'], b['event']))
+                on = f" on {a['day_label']}" if a.get('day_label') else ''
                 out.append({'ids': [a['id']], 'message':
-                            f"{a['room']} is also used by {b['name']} at {_when(b)}, while {_name(a)} ({_when(a)}) is there."})
+                            f"{a['room']} is also used by {b['name']} at {_when(b)}{on}, while {_name(a)} ({_when(a)}) is there."})
     return out
 
 
@@ -188,16 +203,15 @@ def save_staff_fields(db, event_id: str, fields: Dict[str, dict], actor: str) ->
 
 
 def rows(event: dict, fields: Dict[str, dict]) -> List[dict]:
-    """The run sheet in time order, each item with its owner, note and status."""
+    """The run sheet in time order, day by day, each item with its owner, note and status."""
     out = []
-    for item in (event or {}).get('agenda') or []:
-        if not isinstance(item, dict):
-            continue
+    for item in dated(event):
         status = status_of(item)
         extra = fields.get(str(item.get('id') or ''), {})
         out.append(dict(item, status=status, status_label=STATUS_LABELS[status], status_tone=STATUS_TONES[status],
                         owner=extra.get('owner', ''), note=extra.get('note', '')))
-    return sorted(out, key=lambda i: (minutes(i.get('time')) if minutes(i.get('time')) is not None else 24 * 60))
+    return sorted(out, key=lambda i: (not i.get('day'), i.get('day') or 0,
+                                      minutes(i.get('time')) if minutes(i.get('time')) is not None else 24 * 60))
 
 
 def by_owner(sheet: List[dict]) -> List[Tuple[str, List[dict]]]:
@@ -235,7 +249,13 @@ def set_status(db, event_id: str, event: dict, item_id: str, status: str, actor:
 
 def changes(before: List[dict], after: List[dict]) -> List[str]:
     """What changed that a participant should know, one sentence each. Items
-    are matched by ID; an agenda from before items had IDs gives nothing."""
+    are matched by ID; an agenda from before items had IDs gives nothing.
+    Items from `services_sessions.dated()` are told with their days."""
+    def moment(item):
+        return ', '.join(filter(None, (item.get('day_label'), str(item.get('time', '')))))
+
+    def at(item):
+        return (f" on {item['day_label']}," if item.get('day_label') else '') + f" at {item.get('time', '')}"
     old = {str(i['id']): i for i in before or [] if isinstance(i, dict) and i.get('id')}
     new = {str(i['id']): i for i in after or [] if isinstance(i, dict) and i.get('id')}
     if not old:
@@ -246,17 +266,23 @@ def changes(before: List[dict], after: List[dict]) -> List[str]:
         where = f" in {item['room']}" if item.get('room') else ''
         if was is None:
             if status_of(item) != 'cancelled':
-                out.append(f"New: {_name(item)} at {item.get('time', '')}{where}.")
+                out.append(f"New: {_name(item)}{at(item)}{where}.")
             continue
         now_status, was_status = status_of(item), status_of(was)
         if now_status == 'cancelled':
             if was_status != 'cancelled':
-                out.append(f"{_name(item)} ({was.get('time', '')}) is cancelled.")
+                out.append(f"{_name(item)} ({moment(was)}) is cancelled.")
             continue
         if was_status == 'cancelled':
-            out.append(f"{_name(item)} is back on, at {item.get('time', '')}{where}.")
+            out.append(f"{_name(item)} is back on,{at(item)}{where}.")
             continue
-        if item.get('time') != was.get('time'):
+        day, old_day, same_time = item.get('day_label'), was.get('day_label'), item.get('time') == was.get('time')
+        if day != old_day and not day:
+            out.append(f"{_name(item)} is no longer on {old_day}; its day will be announced.")
+        if day and day != old_day:
+            before_that = ', '.join(filter(None, (old_day, '' if same_time else str(was.get('time', '')))))
+            out.append(f"{_name(item)} is now{at(item)}" + (f" (was {before_that})." if before_that else '.'))
+        elif not same_time:
             out.append(f"{_name(item)} now starts at {item.get('time', '')} (was {was.get('time', '')}).")
         elif (item.get('end') or '') != (was.get('end') or '') and item.get('end'):
             out.append(f"{_name(item)} now ends at {item['end']}" + (f" (was {was['end']})." if was.get('end') else '.'))
@@ -264,10 +290,10 @@ def changes(before: List[dict], after: List[dict]) -> List[str]:
             out.append(f"{_name(item)} has moved to {item['room']}" + (f" (was {was['room']})." if was.get('room') else '.')
                        if item.get('room') else f"{_name(item)} is no longer in {was.get('room')}; the place will be announced.")
         if now_status == 'delayed' and was_status != 'delayed':
-            out.append(f"{_name(item)} ({item.get('time', '')}) is delayed.")
+            out.append(f"{_name(item)} ({moment(item)}) is delayed.")
     for sid, was in old.items():
         if sid not in new and status_of(was) != 'cancelled':
-            out.append(f"{_name(was)} ({was.get('time', '')}) has been taken off the schedule.")
+            out.append(f"{_name(was)} ({moment(was)}) has been taken off the schedule.")
     return out
 
 

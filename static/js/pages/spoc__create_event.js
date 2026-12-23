@@ -153,6 +153,7 @@
     }
     applyMode();
     applyParticipation();
+    followKind();
     drawSuggest();
   }
 
@@ -168,6 +169,25 @@
     setIf('#f-team-max', size[1], true);
     applyParticipation();
     toast('Team size set to ' + size[0] + '–' + size[1] + ' players for ' + t.value + '. You can change it.');
+  });
+
+  // UPG-684: Solo, Duo or Group sets who takes part, so a solo contest doesn't
+  // ask for a team name; a group size already typed is kept
+  form.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || t.name !== 'detail_' + selectedType() + '__performance_size') return;
+    var size = (spec().act_sizes || {})[t.value];
+    if (!size) return;
+    var least = +$('#f-team-min').value, most = +$('#f-team-max').value;
+    var teams = $('#f-participation').value === 'Team';
+    if (size[1] > size[0] && teams && least >= size[0] && most > size[0]) return;
+    setIf('#f-participation', size[1] > 1 ? 'Team' : 'Individual', true);
+    setIf('#f-team-min', size[0], true);
+    setIf('#f-team-max', size[1], true);
+    applyParticipation();
+    toast((size[1] === 1 ? 'People now register alone'
+      : 'Teams are now ' + (size[0] === size[1] ? size[0] : size[0] + '–' + size[1]) + ' people')
+      + ' (step 4). You can change it.');
   });
 
   function applyMode() {
@@ -348,8 +368,8 @@
 
   // ── Step 6: the registration form, exactly as listed (UPG-219) ─────────
   // Name and email are fixed rows in the page; phone and USN start as ordinary
-  // questions the SPOC can change or remove; the type's catalogue questions are
-  // only suggested. Editing an event shows the form instead (the builder changes it).
+  // questions the SPOC can change or remove (a faculty programme starts with the
+  // department instead, UPG-711); the type's catalogue questions are only suggested. Editing an event shows the form instead (the builder changes it).
   var FIXED_IDS = ['full_name', 'name', 'email'];
   var DEFAULT_ROWS = [
     { id: 'phone', type: 'tel', label: 'Phone Number', placeholder: '10-digit mobile', required: true, options: [], help_text: '' },
@@ -364,8 +384,22 @@
   var fieldRows = document.getElementById('field-rows');
   var formJson = document.getElementById('form-json');
   var extras = [];
+  function usualRows() {
+    var s = spec();
+    return JSON.parse(JSON.stringify(DEFAULT_ROWS.filter(function (f) {
+      return (s.leaves_out || []).indexOf(f.id) === -1;
+    }).concat(s.asks || [])));
+  }
+  var usual = JSON.stringify(usualRows());
+  // Another kind chosen: its own questions, unless the SPOC has changed the list
+  function followKind() {
+    if (!fieldRows || JSON.stringify(extras) !== usual) return;
+    extras = usualRows();
+    usual = JSON.stringify(extras);
+    drawFields();
+  }
   if (fieldRows && formJson) {
-    extras = formJson.value.trim() ? readJson('form-json') : DEFAULT_ROWS.map(function (f) { return JSON.parse(JSON.stringify(f)); });
+    extras = formJson.value.trim() ? readJson('form-json') : usualRows();
     extras = extras.filter(function (f) { return f && FIXED_IDS.indexOf(f.id) === -1; }).map(function (f) {
       // "Checkboxes" with choices was saved as one tick box before UPG-219
       if (f.type === 'checkbox' && (f.options || []).length) f.type = 'checkbox_group';

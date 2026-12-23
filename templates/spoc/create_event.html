@@ -49,6 +49,16 @@
 .type-opt:checked + .type-card { border-color: var(--brand-navy); box-shadow: inset 0 0 0 1px var(--brand-navy); background: var(--brand-navy-50); }
 .type-opt:checked + .type-card i { background: var(--brand-navy); color: #fff; }
 .type-opt:focus-visible + .type-card { box-shadow: var(--focus-ring); }
+/* On a phone: two kinds a row by name; the one picked says what it is (UPG-755) */
+@media (max-width: 575.98px) {
+  .type-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .type-card { padding: 8px; gap: 8px; align-items: center; min-height: 48px; }
+  .type-card i { width: 28px; height: 28px; font-size: 13px; }
+  .type-card strong { overflow-wrap: anywhere; }
+  .type-card small { display: none; }
+  div:has(> .type-opt:checked) { grid-column: 1 / -1; }
+  .type-opt:checked + .type-card small { display: block; }
+}
 .wz-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 14px; }
 .wz-hint { font-size: var(--fs-xs); color: var(--text-muted); margin-top: 4px; }
 .seg-choice { display: flex; flex-wrap: wrap; gap: 8px; }

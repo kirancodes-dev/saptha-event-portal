@@ -18,15 +18,15 @@
   </form>
 </section>
 {% if coupons %}
-<div class="table-responsive"><table class="table align-middle">
+<div class="table-responsive"><table class="table align-middle table-cards">
   <thead><tr><th scope="col">Code</th><th scope="col">Discount</th><th scope="col">Used</th><th scope="col">Valid until</th><th scope="col"></th></tr></thead>
   <tbody>{% for c in coupons %}
     <tr class="{{ '' if c.is_active else 'text-muted' }}">
-      <td><code>{{ c.code }}</code>{% if not c.is_active %} <span class="badge bg-secondary">Off</span>{% endif %}</td>
+      <td class="tc-main"><code>{{ c.code }}</code>{% if not c.is_active %} <span class="badge bg-secondary">Off</span>{% endif %}</td>
       <td>{{ ('%g%%' % c.discount_value) if c.discount_type == 'percentage' else (c.discount_value|rupees) }}</td>
       <td>{{ c.current_uses or 0 }} of {{ c.max_uses }}</td>
       <td>{{ (c.valid_until or 'No end date')|day }}</td>
-      <td>{% if c.is_active %}<form method="POST" action="/coupons/event/{{ ev.id }}/{{ c.id }}/off"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger" type="submit">Turn off</button></form>{% endif %}</td>
+      <td class="tc-one">{% if c.is_active %}<form method="POST" action="/coupons/event/{{ ev.id }}/{{ c.id }}/off"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger" type="submit">Turn off</button></form>{% endif %}</td>
     </tr>{% endfor %}</tbody>
 </table></div>
 {% else %}

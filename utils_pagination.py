@@ -130,8 +130,9 @@ def event_over(e) -> bool:
 def past_but_open(events) -> list:
     """The events whose last day has passed while their status still says they
     are running: nobody has moved them on yet."""
+    from services_workflow import acts_as
     return [e for e in events
-            if str(e.get('status') or '').lower() not in ENDED_STATUSES + ('evaluation',) and event_over(e)]
+            if acts_as(e.get('status')) not in ENDED_STATUSES + ('evaluation',) and event_over(e)]
 
 
 def filter_events(events, q: str = '', status: str = ''):

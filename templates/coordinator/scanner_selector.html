@@ -29,6 +29,8 @@
 .cap-fill { height: 100%; background: var(--brand-navy); border-radius: var(--radius-pill); }
 .scan-card__actions { display: flex; gap: 8px; margin-top: auto; }
 .scan-card__actions .btn-primary { flex: 1; }
+.scan-card__matches { margin-top: auto; }
+.scan-card__matches + .scan-card__actions { margin-top: 0; }
 </style>
 {% endblock %}
 
@@ -47,6 +49,9 @@
     <div class="cap-label"><span>Capacity</span><span>{{ ev.reg_count }} / {{ ev.max_cap }}</span></div>
     <div class="cap-bar" role="progressbar" aria-label="Capacity used" aria-valuenow="{{ [fill, 100] | min }}" aria-valuemin="0" aria-valuemax="100"><div class="cap-fill" style="width:{{ [fill, 100] | min }}%;"></div></div>
   </div>
+  {% endif %}
+  {% if ev.matches %}
+  <a href="/tournament/{{ ev.id }}" class="btn btn-success scan-card__matches" data-tournament-link><i class="fas fa-stopwatch" aria-hidden="true"></i> Score matches</a>
   {% endif %}
   <div class="scan-card__actions">
     <a href="/coordinator/scan/{{ ev.id }}" class="btn btn-primary"><i class="fas fa-qrcode" aria-hidden="true"></i> {{ primary_label }}</a>

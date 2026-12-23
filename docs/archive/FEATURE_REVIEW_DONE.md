@@ -116,7 +116,7 @@ Status: WORKING · PARTLY BUILT (says where it breaks) · NOT CONNECTED (code ex
 | File uploads (certificates, exports) | NOT USED by the app; helper fixed [T at UPG-21] | `utils_storage.py` | Nothing live stores files (UPG-06, UPG-03). Since UPG-21 (UPG-17 folded in): `S3_ENDPOINT_URL` for Supabase Storage, private uploads with 15-minute signed links for exports, and no silent local fallback in production. |
 | Background jobs | WORKING [T at UPG-18] | `celery_app.py:33`, `services_outbox.py` | Without a Redis broker, each task runs inline once under a timeout; failures and timeouts go to the `outbox` table, retried by `POST /internal/cron/outbox` with backoff (UPG-18). Scheduled jobs run through the cron endpoint since UPG-07. With Redis, a worker and scheduler of their own run them all (UPG-766). |
 | Health check | WORKING [T at UPG-20] | `app.py:522-560` | `SELECT 1` (or one document read in Firestore mode); 200 or 503 with no error text (UPG-20). |
-| Running on Amazon (one Lightsail server) | THE SERVER IS MADE, THE PORTAL NOT STARTED ON IT YET [T, R with stand-ins at UPG-764, UPG-771] | `deploy/aws/`, `docs/DEPLOY_AWS.md` | Portal, PostgreSQL and https on one server; files and nightly backups in a private bucket; two commands bring everything over from Google Cloud, with a practice first. Google Cloud stays the live site until UPG-776. |
+| Running on Amazon (one Lightsail server) | THE SERVER RUNS AN EMPTY PRACTICE COPY, THE LIVE DATA NOT YET ON IT [T, R at UPG-764, UPG-771, UPG-776, UPG-786, UPG-788, UPG-789] | `deploy/aws/`, `docs/DEPLOY_AWS.md` | Portal, PostgreSQL and https on one server; files and nightly backups in a private bucket; two commands bring everything over from Google Cloud, with a practice first. Google Cloud stays the live site until UPG-776. |
 | Running on the college's own server | BUILT, NOT YET ON A REAL SERVER [T at UPG-767] | `deploy/college/`, `docs/DEPLOY_COLLEGE.md` | Website, PostgreSQL, Redis, one worker and one scheduler. |
 | Public website | LIVE [T, R at UPG-765, UPG-769, UPG-772] | `public-site/` | The portal's own home page with today's events on Cloudflare, and a plain page when the portal is away; Amazon Amplify can show only the plain page. |
 | Error monitoring (Sentry) | WORKING [T at UPG-20] | `app.py:102-125`, `utils_logging.py` | On when `SENTRY_DSN` is set, no personal data, release = Cloud Run revision; documented in `.env.example`. Logs are JSON lines with `severity` in production (UPG-20). |
@@ -10859,3 +10859,47 @@ The owner asked to "make the full portal user friendly" and chose: walk every ro
   4. ✅ Test: a page of another role says in words whose it is. (`tests/test_easier_for_every_role.py:339`)
   5. ✅ Test: your details come first and the camera opens the photo. (`tests/test_easier_for_every_role.py:348`)
   6. ✅ Test: a student's locked code is one line and their record opens as a PDF. (`tests/test_easier_for_every_role.py:362`)
+
+#### UPG-786 — A file the move to Amazon needs was never uploaded
+- **Status:** DONE
+- **Last verified:** 2026-12-23, on `5b6d631` with this work on top [T]
+- **Problem:** `deploy/aws/counts.sql`, the query that counts the records of every table before and after the move, was made at UPG-771 and never reached GitHub: `.gitignore` keeps `*.sql` out, because such files are usually copies of the database (UPG-21). Cloud Shell and the Amazon server fetch their files from GitHub, so the practice would have stopped at "2 of 4" with "the records of the old database could not be counted". Nothing would have been harmed. The tests passed here because the file was on this computer; GitHub's own run failed on it (`6d7923b`).
+- **Who benefits:** the owner, on the day of the move.
+- **What was built:** the file is called `deploy/aws/counts.psql` (`deploy/aws/leave-google.sh:199`, `deploy/aws/saptha:431`). The rule that keeps database copies out, and its test, stay as they were.
+- **Effort:** S · **Depends on:** UPG-771 · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: every file the move's scripts name exists and none is kept out of an upload. (`tests/test_move_from_google.py:412`)
+
+#### UPG-787 — The secret scan stopped at a made-up key in a test
+- **Status:** DONE
+- **Last verified:** 2026-12-23, on `5b6d631` with this work on top [R: gitleaks 8.30.1 over all 692 commits, no leaks found]
+- **Problem:** since `6d7923b`, GitHub's "Repo hygiene & secret scan" failed on `tests/test_move_from_google.py:36`: a made-up key for the stand-in Google Cloud, worded like a real one. No real secret was in it. A check that always fails hides a real finding.
+- **Who benefits:** whoever reads the checks.
+- **What was built:** the made-up value is worded differently (`tests/test_move_from_google.py:36`), and the one in the history is listed with its reason in `.gitleaksignore`, as for the other made-up values.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Run: the scan CI makes (`.github/workflows/ci.yml:59`) finds nothing in the whole history. Its own job runs it at every upload.
+
+#### UPG-788 — Asking the Amazon server whether it is ready used up its wrong codes
+- **Status:** DONE
+- **Last verified:** 2026-12-23, on `5b6d631` with this work on top [T; R, the server answered "Too many wrong codes" after a check from outside]
+- **Problem:** the receiver of the move stops listening after 20 wrong codes, and a visit without any code counted as one. A check that asked every 10 seconds whether it was ready locked it, so the right code would have been refused too. Worse, 20 guesses by a stranger during the real move would have kept `leave-google.sh` from hearing that it had ended well, and it would have opened the old portal again beside the new one.
+- **Who benefits:** the owner, on the day of the move.
+- **What was built:** a visit without a code is refused and not counted; once the package has arrived, the right code always gets its answer (`deploy/aws/receive.py:45-51`). Before that, 20 wrong codes still stop it.
+- **Effort:** S · **Depends on:** UPG-771 · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: after 30 visits without a code the right code is still accepted. (`tests/test_move_from_google.py:498`)
+  2. ✅ Test: after the package has come, 25 guesses don't hide how it ended. (`tests/test_move_from_google.py:506`)
+  3. ✅ Test: 20 wrong codes before that stop it, even for the right code. (`tests/test_move_from_google.py:492`)
+
+#### UPG-789 — The move waited minutes for downloads without a word
+- **Status:** DONE
+- **Last verified:** 2026-12-23, on `5b6d631` with this work on top [T; R, in the real Google Cloud Shell the connection opened with the script's own sign-in and the live database answered through it; nothing was read]
+- **Problem:** `leave-google.sh` downloaded PostgreSQL 16 and Google's connection program as Docker images, with the output hidden. In the real Cloud Shell the first alone took more than two and a half minutes, so the script would have looked frozen. Cloud Shell already has both programs: `pg_dump` 16.16 and `cloud-sql-proxy` 2.28.2.
+- **Who benefits:** the owner, during the practice and on the day of the move.
+- **What was built:** the script uses those two programs and checks first that they are there, and that `pg_dump` is version 16, the one the new server reads (`deploy/aws/leave-google.sh:144-163`). The connection is closed once the copy is made, and whenever the script stops. The password and the sign-in are still never shown or put on a command line.
+- **Effort:** S · **Depends on:** UPG-771 · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: a whole practice runs no Docker program on Google's side, and the connection is closed afterwards. (`tests/test_move_from_google.py:394`)
+  2. ✅ Test: with another version of `pg_dump` the move stops before anything closes. (`tests/test_move_from_google.py:406`)
+  3. ✅ Test: no password, key or code is shown. (`tests/test_move_from_google.py:316`)

@@ -42,9 +42,13 @@ class Receiver(BaseHTTPRequestHandler):
     def allowed(self):
         global wrong
         given = self.headers.get('X-Move-Code', '')
-        if wrong < WRONG_CODES_ALLOWED and hmac.compare_digest(given.encode(), os.environ['MOVE_CODE'].encode()):
+        # Once the package is here, a stranger's guesses must not keep leave-google.sh
+        # from hearing how it ended: it would open the old portal again beside the new one.
+        listening = wrong < WRONG_CODES_ALLOWED or os.path.exists(path_of('package.tar'))
+        if listening and hmac.compare_digest(given.encode(), os.environ['MOVE_CODE'].encode()):
             return True
-        wrong += 1
+        if given:      # a visit without any code is nobody guessing
+            wrong += 1
         self.close_connection = True      # an unread package may still be on its way
         self.answer(403, 'That code is not right.' if wrong <= WRONG_CODES_ALLOWED else
                     'Too many wrong codes. Start again: sudo saptha move-in')

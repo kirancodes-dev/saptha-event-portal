@@ -17,7 +17,6 @@ SERVICE="${SERVICE:-saptha}"
 REGION="${REGION:-asia-south1}"
 KEPT="${LEAVING_FILE:-$HOME/.saptha-leaving}"      # how to open the old portal again; no secrets
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROXY_IMAGE=gcr.io/cloud-sql-connectors/cloud-sql-proxy:2
 PAGE_IMAGE=docker.io/library/caddy:2-alpine
 PORT=6543
 
@@ -142,19 +141,29 @@ open_old() {
 
 # ── What moves ───────────────────────────────────────────────────────────────
 
-in_postgres() { # a PostgreSQL 16 program, against the old database
-  docker run --rm -i --network host -e PGPASSWORD -e PGCONNECT_TIMEOUT=20 "$PG_IMAGE" "$@"
+check_programs() { # Cloud Shell has them all, so nothing is downloaded
+  local tool version
+  for tool in cloud-sql-proxy pg_dump psql python3 curl sha256sum tar base64; do
+    command -v "$tool" > /dev/null || die "$tool is missing. Run this in Google Cloud Shell."
+  done
+  version="$(pg_dump --version)"
+  case "$version" in *" 16."*) ;; *) die "the new server reads copies made by version 16, and this is $version. Nothing has changed." ;; esac
 }
 
-get_programs() {
-  PG_IMAGE=mirror.gcr.io/library/postgres:16-alpine      # Google's copy: no download limit in Cloud Shell
-  docker pull -q "$PG_IMAGE" > /dev/null 2>&1 || PG_IMAGE=docker.io/library/postgres:16-alpine
-  docker pull -q "$PG_IMAGE" > /dev/null || die "the database program could not be downloaded. Nothing has changed."
-  docker pull -q "$PROXY_IMAGE" > /dev/null || die "the database connection could not be downloaded. Nothing has changed."
+in_old() { # a PostgreSQL program and its options, against the old database
+  local program="$1"; shift
+  PGPASSWORD="$password" PGCONNECT_TIMEOUT=20 "$program" -h 127.0.0.1 -p "$PORT" -U "${user:-postgres}" "$@"
+}
+
+hang_up() { # the connection to the old database
+  [ -n "$proxy" ] || return 0
+  kill "$proxy" 2> /dev/null || true
+  wait "$proxy" 2> /dev/null || true
+  proxy=""
 }
 
 collect() {
-  local name secret version bucket engine instance user base tries=0
+  local name secret version bucket engine instance user base password token tries=0
   mkdir -p "$work/package/files"
   chmod 700 "$work/package"
   printf '%s\n' "$1" > "$work/package/kind"
@@ -173,24 +182,23 @@ collect() {
   [ -n "$instance" ] || die "the old portal has no Cloud SQL database in its settings."
   engine="$(run_g sql instances describe "${instance##*:}" --format='value(databaseVersion)')"
   [ "$engine" = POSTGRES_16 ] || die "the old database is $engine; this script is made for POSTGRES_16."
-  export CSQL_PROXY_TOKEN PGPASSWORD
-  CSQL_PROXY_TOKEN="$(gcloud auth print-access-token)"
-  PGPASSWORD="$(facts value DB_PASS "$work")"
+  token="$(gcloud auth print-access-token)"
+  password="$(facts value DB_PASS "$work")"
   user="$(facts value DB_USER "$work")"; base="$(facts value DB_NAME "$work")"
-  docker rm -f saptha-leaving > /dev/null 2>&1 || true
-  docker run -d --name saptha-leaving --network host -e CSQL_PROXY_TOKEN "$PROXY_IMAGE" --port "$PORT" "$instance" > /dev/null
-  until in_postgres psql -h 127.0.0.1 -p "$PORT" -U "${user:-postgres}" "${base:-saptha}" -Atc 'select 1' > /dev/null 2>"$work/db.log"; do
+  CSQL_PROXY_TOKEN="$token" cloud-sql-proxy --port "$PORT" "$instance" > "$work/proxy.log" 2>&1 &
+  proxy=$!
+  until in_old psql -X "${base:-saptha}" -Atc 'select 1' < /dev/null > /dev/null 2>"$work/db.log"; do
     tries=$((tries + 1))
-    [ "$tries" -lt 15 ] || { tail -n 5 "$work/db.log" >&2; docker logs --tail 10 saptha-leaving >&2 || true; die "the old database did not answer."; }
+    [ "$tries" -lt 15 ] || { tail -n 5 "$work/db.log" >&2; tail -n 10 "$work/proxy.log" >&2; die "the old database did not answer."; }
     sleep 3
   done
   # Google's own extensions exist nowhere else, so none is asked for.
-  in_postgres pg_dump -h 127.0.0.1 -p "$PORT" -U "${user:-postgres}" --format=custom --no-owner --no-privileges \
+  in_old pg_dump --format=custom --no-owner --no-privileges \
     --extension=plpgsql "${base:-saptha}" > "$work/package/database.dump" \
     || die "the old database could not be saved."
-  in_postgres psql -h 127.0.0.1 -p "$PORT" -U "${user:-postgres}" "${base:-saptha}" -At < "$HERE/counts.sql" > "$work/package/counts.txt" \
+  in_old psql -X "${base:-saptha}" -At < "$HERE/counts.psql" > "$work/package/counts.txt" \
     || die "the records of the old database could not be counted."
-  docker rm -f saptha-leaving > /dev/null 2>&1 || true
+  hang_up
   [ -s "$work/package/counts.txt" ] || die "the old database looks empty."
 
   say "3 of 4  Copying the pictures and files..."
@@ -224,7 +232,7 @@ deliver() { # → 0 once the new server says it is done
 tidy() {
   local code=$?
   trap - EXIT
-  docker rm -f saptha-leaving > /dev/null 2>&1 || true
+  hang_up
   if [ "$code" != 0 ] && [ "$closed_now" = no ] && [ "$pages_made" = yes ]; then reset_newest; fi
   if [ "$code" != 0 ] && [ "$closed_now" = yes ]; then
     say ""
@@ -238,7 +246,7 @@ tidy() {
 main() {
   local what="${1:-}"
   case "$what" in practice|move|back) ;; *) sed -n '7,9s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 1 ;; esac
-  closed_now=no pages_made=no
+  closed_now=no pages_made=no proxy=""
   work="$(mktemp -d)"
   trap tidy EXIT
   trap 'exit 1' INT TERM HUP
@@ -254,11 +262,8 @@ main() {
     return
   fi
 
-  for tool in docker python3 curl sha256sum tar base64; do
-    command -v "$tool" > /dev/null || die "$tool is missing. Run this in Google Cloud Shell."
-  done
+  check_programs
   ask_where
-  get_programs
 
   if [ "$what" = practice ]; then
     collect practice

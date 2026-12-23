@@ -796,7 +796,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-773 | One fresh look: colour, texture and clear text | DONE | Navy and gold gradients, a fine texture and a colour for each kind of event, all easy to read. |
 | UPG-774 | Small things that made the portal harder to use | DONE | Sign-in remembers the role, phones show less help first, and tickets and the certificate check speak plainly. |
 | UPG-775 | Two admin page tests fail when another test file runs just before them | DONE | The tests send the super admin key when there is one. |
-| UPG-776 | Move the live portal to Amazon before the league | TODO | The server is made; the practice and the real move need the owner. |
+| UPG-776 | Move the live portal to Amazon before the league | TODO | The portal runs on the server as an empty practice copy; the practice with real data and the real move need the owner. |
 | UPG-777 | The sign-up form asks a signed-in student for what the portal already knows | DONE | Name, email, phone and USN are filled in; on a phone the first question is on the first screen. |
 | UPG-778 | A page read aloud in Hindi or Kannada is read as English | TODO | Every page says its language is English, also around translated words. |
 | UPG-779 | On a phone every role's page starts with its work | DONE | One line for the path, one Back, and a page's numbers in one short row. |
@@ -805,6 +805,11 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-782 | The organiser's lists, edit form and round panel ask for less scrolling | DONE | "Manage" holds the rarely used buttons on a phone; an edited event shows its own kind. |
 | UPG-783 | The admin's lists, room bookings and event report are shorter and say more | DONE | Bookings show the event's name and time in words, the soonest first. |
 | UPG-784 | Students, volunteers and everybody's profile: fewer dead ends | DONE | A volunteer reads who registers walk-ins; a page of another role says whose it is. |
+| UPG-785 | `sudo saptha update` refuses on a server that is not set up yet | TODO | Such a server can't fetch newer code with the portal's own command. |
+| UPG-786 | A file the move to Amazon needs was never uploaded | DONE | The query that counts the records has a name .gitignore lets through; a test names any file an upload would leave out. |
+| UPG-787 | The secret scan stopped at a made-up key in a test | DONE | The value is worded differently and the old one is listed as accepted. |
+| UPG-788 | Asking the Amazon server whether it is ready used up its wrong codes | DONE | A visit without a code is no guess; once the package is there, guesses can't hide how the move ended. |
+| UPG-789 | The move waited minutes for downloads without a word | DONE | It uses the database programs Google Cloud Shell already has and downloads none. |
 
 ## Open items
 
@@ -1836,11 +1841,11 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 
 #### UPG-776 — Move the live portal to Amazon before the league
 - **Status:** TODO (needs the owner: sign-ins, and a yes before the real move)
-- **Last verified:** 2026-12-23 [R, the server answers Amazon's own check; nothing is started on it]
+- **Last verified:** 2026-12-23, `5b6d631` [R, on the server itself: `sudo saptha move-in` built and started the portal in about 3 minutes at https://13-200-211-139.sslip.io, v1.28, with its https certificate; http goes to https; the move's receiver refuses a wrong code; the database and the terminal are closed from outside]
 - **Problem:** The owner chose to leave Google Cloud before the league of 4 to 9 January 2027 (2026-12-23). Google's free credit ends on 2027-01-16.
 - **Who benefits:** the owner.
 - **Done so far:** one server of 2 GB in Mumbai with a fixed address, only the web ports open to everyone, and a private bucket (`deploy/aws/create.sh`), about USD 13 a month from the USD 100 credit.
-- **What to do:** (1) push this code, so that the server and Cloud Shell can fetch it; (2) on the server `sudo saptha update` and `sudo saptha move-in`, in Cloud Shell `leave-google.sh practice`; (3) try the copy; (4) the real move at a quiet hour, about an hour with the portal closed; (5) publish the website again with the new address; (6) switch Google Cloud off only after a separate yes: from then on, links in emails sent earlier stop working.
+- **What to do:** (1) push this code, so that the server and Cloud Shell can fetch it; (2) on the server `sudo saptha update claude/portal-refresh` (the receiver is part of the portal's image, so newer code needs this build), then `sudo saptha move-in` (it waits 3 hours for the practice, then type it again); in Cloud Shell `leave-google.sh practice`; (3) try the copy; (4) the real move at a quiet hour, about an hour with the portal closed; (5) publish the website again with the new address; (6) switch Google Cloud off only after a separate yes: from then on, links in emails sent earlier stop working.
 - **Effort:** M · **Depends on:** UPG-771 · **Risk:** high (live data). A practice comes first, and `leave-google.sh back` opens the old portal again.
 - **Acceptance criteria:**
   1. The practice copy holds as many records of each kind as the live portal, and signing in, a ticket, a certificate and scoring work on it.
@@ -1857,11 +1862,21 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
   1. Test: with Kannada or Hindi chosen, every translated word on the sign-up form, an event's page and the ticket is inside an element with that language, and the event's own words are not.
   2. Test: in English nothing changes.
 
+#### UPG-785 — `sudo saptha update` refuses on a server that is not set up yet
+- **Status:** TODO
+- **Last verified:** 2026-12-23, `5b6d631` [R, code]
+- **Problem:** `deploy/aws/saptha:491` lets only `setup`, `move-in` and `install` run before there are settings. A server made some days before its first start then keeps the code of the day it was made: `update` answers "run 'sudo saptha setup' first". On 2026-12-23 the code was fetched by hand with git. Once `move-in` or `setup` has run there are settings, and `update` works.
+- **Who benefits:** whoever makes the next server.
+- **What to do:** let `update` fetch the code on such a server too, without a backup and without starting the portal, and say what to type next.
+- **Effort:** S · **Depends on:** UPG-764 · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: with no settings yet, `saptha update <branch>` puts the new code in place, starts nothing, and names `setup` and `move-in`.
+  2. Test: with settings, it saves the database first, as before.
+
 ## Changelog (last 20)
 
 | Date | Commit | Item ID | What changed |
 |---|---|---|---|
-| 2026-12-23 | (on `b2bc3d2`) | UPG-344, UPG-345, UPG-688, UPG-695, UPG-705, UPG-706, UPG-725 | tournaments: a page for each team, notices about fixtures, times and results, and a draw that follows corrected results and withdrawn teams. Not deployed. |
 | 2026-12-23 | (on `b2bc3d2`) | UPG-689, UPG-690 | the hall's big screen shows a live board for every sport and a table for each group. Not deployed. |
 | 2026-12-23 | (on `b2bc3d2`) | UPG-702, UPG-707, UPG-708, UPG-726, UPG-727, UPG-729, UPG-730, UPG-733, UPG-742, UPG-743 | chess and athletics: finals follow the heats, nobody meets twice, two officials can save at once, the pages fit a phone, and winners are named in the results, with their certificates, points and badges. Not deployed. |
 | 2026-12-23 | (on `b2bc3d2`) | UPG-684, UPG-685, UPG-686, UPG-692, UPG-696, UPG-698, UPG-699, UPG-701, UPG-738, UPG-739 | cultural events and fests: a show lists the performers the organiser types and never its audience (D-26), the paper score sheet and the judge's page agree, a second award has its certificate, and a fest leads to its events. Not deployed. |
@@ -1881,3 +1896,4 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 | 2026-12-23 | (on `8e43b5b`) | UPG-772 | the public website shows the portal's own home page with today's events. **Live at https://saptha-events.pages.dev, published by drag and drop and checked there on a phone's and a computer's width.** |
 | 2026-12-23 | (on `8e43b5b`) | UPG-773, UPG-774, UPG-775, UPG-777 | a fresh look in navy and gold with a colour for each kind of event; sign-in remembers the role; plainer words on tickets, the certificate check and the organisers' pages; the soonest event first in My events; fewer buttons on certificates; staff pages that start with the next event; a sign-up form that fills in a signed-in student's own details; and two tests that depended on the order of the files. SQLite 4,089 passed, 10 skipped; PostgreSQL 17 4,098 passed, 1 skipped; no failure. Not deployed. |
 | 2026-12-23 | (on `6d7923b`) | UPG-779, UPG-780, UPG-781, UPG-782, UPG-783, UPG-784 | every role's pages again, on a phone first: a judge goes straight to the next team, the soonest event and the people come first, rarely used buttons wait behind "Manage", room bookings say the event's name, a volunteer reads who registers walk-ins (and still can't register one), and a page of another role says whose it is. 22 new tests. Not deployed. |
+| 2026-12-23 | (on `5b6d631`) | UPG-785, UPG-786, UPG-787, UPG-788, UPG-789 | starting the practice with the live data showed what the tests could not: a file the move needs was kept out of the upload by its name, a check without a code used up the wrong codes, and two downloads took minutes without a word. All put right, with 5 new tests; the secret scan passes again. UPG-785 is new and open. SQLite 4,116 passed, 10 skipped; PostgreSQL 17 4,125 passed, 1 skipped; no failure. Not deployed. |

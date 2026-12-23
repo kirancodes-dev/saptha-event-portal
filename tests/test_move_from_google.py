@@ -33,7 +33,7 @@ OLD_URL = 'https://saptha-000.asia-south1.run.app'
 OTHER_OLD_URL = 'https://saptha-xyz-el.a.run.app'
 OLD_FILES = 'https://storage.googleapis.com/old-uploads/'
 NEW = '203-0-113-7.sslip.io'
-SECRETS = {'secret-key': 'the old SECRET_KEY, 0123456789abcdef', 'db-pass': 'db pass', 'cert-key': 'cert-key-0123',
+SECRETS = {'secret-key': 'what the old portal used, 0123456789abcdef', 'db-pass': 'db pass', 'cert-key': 'cert-key-0123',
            'master-key': 'old-master-0123456', 'cron-secret': 'old-cron', 'brevo-key': 'xkeysib-old', 'gemini-key': 'gem-1',
            'razorpay-secret': 'rzp-secret', 'razorpay-hook': 'rzp-hook-0123456789'}
 
@@ -42,8 +42,9 @@ import json, os, re, shutil, signal, subprocess, sys
 state, args = os.environ['FAKE'], sys.argv[1:]
 name = os.path.basename(sys.argv[0])
 line = ' '.join(args)
-with open(os.path.join(state, 'calls'), 'a') as fh:
-    fh.write(name + ' ' + line.replace('\n', ';') + '\n')
+if args != ['--version']:
+    with open(os.path.join(state, 'calls'), 'a') as fh:
+        fh.write(name + ' ' + line.replace('\n', ';') + '\n')
 def path(p): return os.path.join(state, p)
 def read(p, default=''):
     return open(path(p)).read() if os.path.exists(path(p)) else default
@@ -55,6 +56,10 @@ def broken(what):
 PG = os.environ.get('REAL_PG', '')
 def real(text):      # the test's own database server in place of the portal's
     return re.sub(r'postgresql(\+\w+)?://[^@/]*@(db|127\.0\.0\.1):5432/', PG, text)
+def old_database():      # and in place of the one behind Google's connection
+    args[args.index('-h') + 1], args[args.index('-p') + 1] = PG.split('@')[1].rstrip('/').split(':')
+    args[args.index('-U') + 1] = PG.split('//')[1].split('@')[0].split(':')[0]
+    sys.exit(subprocess.run([os.environ['REAL_BIN'] + '/' + name] + args).returncode)
 '''
 
 GCLOUD = r'''
@@ -92,16 +97,7 @@ home = os.environ.get('SAPTHA_HOME', '')
 def settings():
     pairs = [l.rstrip('\n').split('=', 1) for l in open(home + '/env')]
     return {k: v[1:-1] for k, v in pairs}
-if args[0] == 'run' and '-i' in args:      # a PostgreSQL program against the old database
-    cmd = args[args.index(next(a for a in args if 'postgres:16' in a)) + 1:]
-    if cmd[0] == 'pg_dump': broken('dump')
-    if PG:
-        host = PG.split('@')[1].rstrip('/')
-        cmd[cmd.index('-h') + 1], cmd[cmd.index('-p') + 1] = host.split(':')
-        cmd[cmd.index('-U') + 1] = PG.split('//')[1].split('@')[0].split(':')[0]
-        sys.exit(subprocess.run(cmd).returncode)
-    print('dump' if cmd[0] == 'pg_dump' else 'events 3\nusers 12')
-elif args[0] == 'compose':
+if args[0] == 'compose':
     rest = args[args.index('-f') + 2:]
     if 'receiver' in rest and 'up' in rest:
         child = subprocess.Popen([sys.executable, os.environ['ROOT'] + '/deploy/aws/receive.py'], start_new_session=True,
@@ -144,7 +140,18 @@ elif url.startswith('https://' + os.environ['NEW']): broken('new portal')
 '''
 
 PG_TOOLS = {
+    'cloud-sql-proxy': r'''
+write('proxy', str(os.getpid()))
+if not os.environ.get('CSQL_PROXY_TOKEN'): sys.exit('no sign-in')
+import time; time.sleep(120)''',
+    'pg_dump': r'''
+if args == ['--version']: sys.exit(print('pg_dump (PostgreSQL) ' + os.environ.get('DUMP_VERSION', '16.16')))
+if '-h' in args:
+    broken('dump')
+    old_database() if PG else print('dump')
+elif PG: sys.exit(subprocess.run([os.environ['REAL_BIN'] + '/pg_dump'] + args).returncode)''',
     'psql': r'''
+if '-h' in args: sys.exit(old_database() if PG else print('events 3\nusers 12'))
 if PG: sys.exit(subprocess.run([os.environ['REAL_BIN'] + '/psql'] + [real(a) for a in args]).returncode)
 print('0' if 'count(*)' in line else '' if '-Atc' in args else os.environ.get('COUNTS_HERE', 'events 3\nusers 12'))''',
     'pg_restore': r'''
@@ -189,9 +196,7 @@ class World:
         (self.fake / 'bucket' / 'certificates' / 'c1.pdf').write_bytes(b'private paper')
         (self.fake / 'bucket' / 'backups' / 'old.dump').write_bytes(b'x')
         bodies = {'gcloud': GCLOUD, 'docker': DOCKER, 'curl': CURL, 'sleep': 'import time; time.sleep(0.02)', 'aws': '',
-                  'pg_dump': '', 'git': '', **PG_TOOLS}
-        if real_pg:
-            del bodies['pg_dump']
+                  'git': '', **PG_TOOLS}
         for name, body in bodies.items():
             (bin_dir / name).write_text(STUB % {'python': sys.executable} + body)
             (bin_dir / name).chmod(0o755)
@@ -386,6 +391,41 @@ def test_the_guide_tells_the_same_commands():
         assert command in guide, command
 
 
+def test_the_move_uses_the_programs_cloud_shell_has_and_downloads_none(world):
+    """UPG-789: a download of the database program hung in the real Cloud Shell,
+    which has that program already."""
+    code, google, amazon_code, amazon = world.move('practice')
+    assert (code, amazon_code) == (0, 0), google + amazon
+    # the only one left is the Amazon server clearing away its own old copies
+    assert re.findall(r'^docker (?!compose).*', world.calls(), re.M) == ['docker image prune -f']
+    assert 'cloud-sql-proxy --port 6543 saptha-event-000:asia-south1:saptha-db' in world.calls()
+    with pytest.raises(ProcessLookupError):      # the connection is closed again
+        os.kill(int((world.fake / 'proxy').read_text()), 0)
+
+
+def test_the_move_stops_before_anything_closes_when_the_new_server_could_not_read_the_copy(world):
+    done = world.google('move', f'{NEW}\nAAAA\nyes\n', DUMP_VERSION='17.2')
+    assert done.returncode != 0 and 'version 16' in done.stderr and world.serving() == 'saptha-v127'
+    assert 'run deploy' not in world.calls() and '/move-in/' not in world.calls()
+
+
+def test_every_file_the_move_needs_is_uploaded():
+    """UPG-786: both computers get these files from GitHub. One of them had a name
+    that .gitignore keeps out, so it was only ever on the computer it was made on."""
+    needed = {'deploy/aws/' + n for n in os.listdir(AWS_DIR) if not n.startswith(('.', '__'))}
+    for script in ('leave-google.sh', 'saptha', 'create.sh', 'docker-compose.yml'):
+        text = open(os.path.join(AWS_DIR, script), encoding='utf-8').read()
+        needed |= {'deploy/aws/' + n for n in re.findall(r'\$HERE/([\w./-]+\w)', text)}
+        needed |= {n for n in re.findall(r'(?:\$APP/|(?<![\w./-]))((?:deploy|scripts)/[\w./-]+\.\w+)', text)}
+    assert {'deploy/aws/closed.html', 'deploy/aws/counts.psql', 'scripts/restore_db.sh'} <= needed
+    assert [n for n in sorted(needed) if not os.path.isfile(os.path.join(ROOT, n))] == []
+    git = ['git', '-C', ROOT, '-c', 'core.excludesFile=/dev/null']
+    if subprocess.run([*git, 'rev-parse', '--git-dir'], capture_output=True).returncode:
+        pytest.skip('not running from a git checkout')
+    kept_out = subprocess.run([*git, 'check-ignore', '--no-index', *sorted(needed)], capture_output=True, text=True)
+    assert kept_out.stdout.split() == []
+
+
 def test_a_practice_package_never_replaces_the_real_portal(world):
     assert world.move('move')[0] == 0
     before = world.settings()
@@ -453,6 +493,23 @@ def test_the_receiver_stops_listening_to_someone_guessing(receiver):
     for _ in range(20):
         assert receiver('/move-in/ready', code='guess')[0] == 403
     assert receiver('/move-in/ready')[0] == 403      # not even the right code: start again
+
+
+def test_a_visit_without_a_code_is_not_a_guess(receiver):
+    """UPG-788: a check from outside asked every few seconds without a code, and
+    after 20 of those the right code was refused too."""
+    for _ in range(30):
+        assert receiver('/move-in/ready', code='') == (403, 'That code is not right.')
+    assert receiver('/move-in/ready') == (200, 'ready')
+
+
+def test_guessing_after_the_package_came_does_not_hide_how_it_ended(receiver, tmp_path):
+    body = b'x' * 1000
+    assert receiver('/move-in/package', 'PUT', body, X_Package_Sha256=_sum(body)) == (200, 'received')
+    for _ in range(25):
+        assert receiver('/move-in/status', code='guess')[0] == 403
+    (tmp_path / 'status').write_text('done https://x\n')
+    assert receiver('/move-in/status') == (200, 'done https://x') and (tmp_path / 'heard').exists()
 
 
 # ── With real databases ──────────────────────────────────────────────────────

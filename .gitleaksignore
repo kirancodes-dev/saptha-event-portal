@@ -13,6 +13,9 @@ efc668a73dd163d74af61f18c312f885ca980bd6:tests/test_checkin_security.py:generic-
 efc668a73dd163d74af61f18c312f885ca980bd6:tests/test_checkin_security.py:generic-api-key:325
 # tests: pytest-only SECRET_KEY fixture
 7f4e6c3b1a0e4b104d28e28608eeeb2ee83812d1:tests/conftest.py:generic-api-key:177
+# tests: a made-up key for the stand-in Google Cloud of the move test (UPG-787);
+# worded differently since, never a real value
+6d7923b4fb48f7ffae70ccf196bb58c9ee0fc155:tests/test_move_from_google.py:generic-api-key:36
 # report generator: a table cell ("API Gateway", <module name>), not a key
 7f4e6c3b1a0e4b104d28e28608eeeb2ee83812d1:generate_workflow_report.py:generic-api-key:240
 2649424295fd60808b7c56b2baf34bf120197ec5:functions/saptha_app/generate_workflow_report.py:generic-api-key:263

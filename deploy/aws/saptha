@@ -428,7 +428,7 @@ cmd_move_in() {
 
   # Every table must hold as many records as it did at Google Cloud. (A practice
   # copy is taken from a portal people are using, so it may differ by a few.)
-  psql "$(from_here "$DATABASE_URL")" -Atf "$APP/deploy/aws/counts.sql" > "$ARRIVED/counts.here"
+  psql "$(from_here "$DATABASE_URL")" -Atf "$APP/deploy/aws/counts.psql" > "$ARRIVED/counts.here"
   if cmp -s "$ARRIVED/counts.txt" "$ARRIVED/counts.here"; then
     say "All $(wc -l < "$ARRIVED/counts.txt" | tr -d ' ') tables hold the same number of records as before."
   elif [ "$kind" = real ]; then

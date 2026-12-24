@@ -102,6 +102,7 @@ All of these are typed on the server.
 | Get the newest version from GitHub | `sudo saptha update` |
 | Get another branch, or go back to an earlier version | `sudo saptha update <branch or commit>` |
 | Change one setting, for example the Gemini key | `sudo saptha set GEMINI_API_KEY` |
+| Give the Super Admin a new password, when it is lost | `sudo saptha admin` |
 | Show the two keys again | `sudo saptha keys` |
 | Save the database now | `sudo saptha backup` |
 | List the saved databases | `sudo saptha backups` |
@@ -154,6 +155,9 @@ In this order:
 deployment**; then `sudo saptha website off`.
 
 ## Moving the real portal here
+
+Done for this portal on 2026-12-23; the old Google project was deleted the day
+after, so there is no old portal to go back to. The steps stay for the next one.
 
 Two windows work together: the Amazon server's terminal, and Google Cloud Shell
 (<https://shell.cloud.google.com>), where you are signed in already. Neither shows

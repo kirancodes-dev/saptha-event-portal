@@ -451,6 +451,13 @@ def forgot_password():
                 log_action("RESET_REQ_EMAIL_LIMIT", f"Reset request for {email} refused: today's email limit is reached")
                 flash(ORGANIZER_MESSAGE, "danger")
                 return redirect('/forgot_password')
+            # Every email service refuses its password or key (UPG-794): checked
+            # before the account too, and nobody is promised an email
+            import services_email_trouble as trouble
+            if trouble.stopped(db):
+                log_action("RESET_REQ_NO_EMAIL", f"Reset request for {email} refused: emails are not going out")
+                flash(trouble.message(db), "danger")
+                return redirect('/forgot_password')
 
             user_doc = db.collection('users').document(email).get()
             if not user_doc.exists:
@@ -637,6 +644,9 @@ def diag_email():
         to, "SapthaEvent — Email Diagnostic",
         "<p>If you can read this, email delivery is working. ✅</p>"
     ) if sends else False
+    if ok and via_backup:       # one service that works is enough (UPG-794)
+        import services_email_trouble
+        services_email_trouble.after(True)
     if not sends:
         utils_email.LAST_EMAIL_ERROR = "Not sent: open this from SapthaEvent's own pages to send a test email."
     if via_backup and not ok and not utils_email.LAST_EMAIL_ERROR:

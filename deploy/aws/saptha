@@ -9,6 +9,7 @@
 #   sudo saptha update [branch]    get the newest code from GitHub and start it
 #   sudo saptha set NAME           change one setting (typed hidden) and restart
 #   sudo saptha website <address>  people use the portal at this website; "off" ends it
+#   sudo saptha admin              give the Super Admin a new password (typed hidden)
 #   sudo saptha keys               show the two keys to keep in a password manager
 #   sudo saptha backup             save the database to the storage bucket now
 #   sudo saptha backups            list the saved databases
@@ -144,27 +145,74 @@ write_settings() {
   fi
 }
 
-# The account is made here, so its password is never written to a file.
-make_super_admin() {
+# Asks twice, without showing it, until it can be used. REPLY is the password,
+# or '' when Enter was pressed instead.
+ask_new_password() { # question
   local pass
+  while :; do
+    ask_hidden "$1"; pass="$REPLY"
+    [ -n "$pass" ] || return 0
+    if [ "${#pass}" -lt 12 ]; then say "Too short: 12 or more characters."; continue; fi
+    ask_hidden "The same password again"
+    if [ "$REPLY" = "$pass" ]; then return 0; fi
+    say "They are not the same. Try again."
+  done
+}
+
+portal_admin() { # init_superadmin.py's arguments
+  compose run --rm -T -e SUPER_ADMIN_EMAIL -e SUPER_ADMIN_PASS web \
+    python init_superadmin.py --i-know-this-is-production "$@" < /dev/null
+}
+
+# The password goes straight to the portal: it is never written to a file, and
+# never an argument, which other programs on the server could read.
+set_admin_password() { # email, question, [--reset] → fails when Enter was pressed
+  local question="$2"
   export SUPER_ADMIN_EMAIL SUPER_ADMIN_PASS
-  SUPER_ADMIN_EMAIL="$(get SUPER_ADMIN_EMAIL)"
+  SUPER_ADMIN_EMAIL="$1"; shift 2
+  while :; do
+    ask_new_password "$question"
+    if [ -z "$REPLY" ]; then unset SUPER_ADMIN_PASS; return 1; fi
+    SUPER_ADMIN_PASS="$REPLY"; REPLY=""
+    if portal_admin "$@"; then break; fi
+    say "That password was not accepted. Try another."
+  done
+  unset SUPER_ADMIN_PASS
+}
+
+make_super_admin() {
   say ""
   say "Choose the Super Admin password: 12 or more characters, with capital and"
   say "small letters, a number and a sign. (If the account is already there, its"
   say "password stays as it is; press Enter to skip.)"
-  while :; do
-    ask_hidden "Super Admin password (hidden)"; pass="$REPLY"
-    [ -n "$pass" ] || return 0
-    if [ "${#pass}" -lt 12 ]; then say "Too short: 12 or more characters."; continue; fi
-    ask_hidden "The same password again"
-    if [ "$REPLY" != "$pass" ]; then say "They are not the same. Try again."; continue; fi
-    SUPER_ADMIN_PASS="$pass"
-    if compose run --rm -T -e SUPER_ADMIN_EMAIL -e SUPER_ADMIN_PASS web \
-         python init_superadmin.py --i-know-this-is-production < /dev/null; then break; fi
-    say "That password was not accepted. Try another."
-  done
-  unset SUPER_ADMIN_PASS
+  set_admin_password "$(get SUPER_ADMIN_EMAIL)" "Super Admin password (hidden)" || true
+}
+
+# A lost Super Admin password (UPG-797): only the password changes.
+cmd_admin() {
+  local said accounts email
+  say "Looking for the Super Admin accounts..."
+  said="$(portal_admin --list)" || { say "$said" | tail -n 5 >&2; die "the portal's database did not answer."; }
+  accounts="$(say "$said" | sed -n 's/^Super Admin account: //p' | sort -u)"
+  if [ -z "$accounts" ]; then
+    die "there is no Super Admin account. 'sudo saptha setup' makes one."
+  fi
+  say "Super Admin accounts:"
+  say "$accounts" | sed 's/^/  /'
+  email="$(say "$accounts" | head -n 1)"
+  if [ "$email" != "$accounts" ]; then
+    ask "Which one gets a new password" "$email"
+    email="$(printf '%s' "$REPLY" | tr '[:upper:]' '[:lower:]')"
+    say "$accounts" | grep -qxF -- "$email" || die "$email isn't one of them."
+  fi
+  say ""
+  say "Choose a new password for $email: 12 or more characters, with capital and"
+  say "small letters, a number and a sign. Nothing shows while you type."
+  say "Press Enter to leave it as it is."
+  if ! set_admin_password "$email" "New password (hidden)" --reset; then say "Nothing was changed."; return 0; fi
+  say ""
+  say "DONE. $email signs in with the new password: $(get BASE_URL)/login"
+  say "The master key it asks for as well is in: sudo saptha keys"
 }
 
 # ── Running it ───────────────────────────────────────────────────────────────
@@ -532,7 +580,7 @@ cmd_install() {
 main() {
   local cmd="${1:-help}"; shift || true
   case "$cmd" in
-    help|-h|--help) sed -n '5,16s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; return ;;
+    help|-h|--help) sed -n '5,17s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; return ;;
   esac
   [ -w "$HOME_DIR" ] || die "run it with sudo, for example: sudo saptha $cmd"
   case "$cmd" in setup|move-in|install) ;; *) [ -f "$ENV_FILE" ] || die "run 'sudo saptha setup' first." ;; esac
@@ -546,6 +594,7 @@ main() {
     update)     cmd_update "$@" ;;
     set)        cmd_set "$@" ;;
     website)    cmd_website "$@" ;;
+    admin)      cmd_admin ;;
     keys)       cmd_keys ;;
     cron)       cmd_cron "$@" ;;
     backup)     cmd_backup ;;

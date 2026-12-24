@@ -16,6 +16,9 @@ checklist.
 
 ## Google Cloud set-up
 
+The portal itself has run on Amazon since 2026-12-23, and this Google project was
+deleted on 2026-12-24. The steps stay for anyone who wants Google Cloud.
+
 Values used below (change them to yours): project `saptha-event-261017`,
 region `asia-south1` (Mumbai), service `saptha`, database instance `saptha-db`.
 

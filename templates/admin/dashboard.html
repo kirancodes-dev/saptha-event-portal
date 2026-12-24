@@ -367,6 +367,8 @@
 
     
 
+    {% include 'admin/_email_trouble.html' %}
+
     <!-- ── NEEDS ATTENTION (UPG-75) ── -->
     {% if attention and (attention.pending or attention.failed_jobs or attention.drafts or attention.inactive) %}
     <section class="panel mb-4" aria-labelledby="attn-h">

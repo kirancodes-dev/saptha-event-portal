@@ -8,6 +8,7 @@ import os
 import re
 import stat
 import subprocess
+import sys
 
 import pytest
 
@@ -41,6 +42,9 @@ esac''',
     'docker': r'''
 [ "$1" = compose ] && { [ -z "${SUPER_ADMIN_PASS:-}" ] || echo "pass-in-environment" >> "$CALLS"; }
 case "$args" in *" init_superadmin.py "*) [ "${SUPER_ADMIN_PASS:-}" != "refused-by-app" ] || exit 1 ;; esac
+case "$args" in *" init_superadmin.py "*" --list "*) echo "a line the portal logs"; for a in ${ADMINS-admin@example.edu}; do echo "Super Admin account: $a"; done ;; esac
+[ -z "${REAL_PORTAL:-}" ] || case "$args" in *" init_superadmin.py "*)
+  while [ "$1" != init_superadmin.py ]; do shift; done; cd "$REAL_PORTAL"; exec "$PORTAL_PYTHON" "$@" ;; esac
 case "$args" in *" caddy validate "*) [ -z "${BAD_CADDYFILE:-}" ] || { echo "Error: unrecognized directive: revese_proxy"; exit 1; } ;; esac''',
     'curl': r'''
 for a in "$@"; do case "$a" in @/dev/fd/*) echo "header $(cat "${a#@}")" >> "$CALLS" ;; esac; done
@@ -123,6 +127,81 @@ def test_no_typed_secret_reaches_a_command_line_or_the_password_a_file(box):
     assert 'pass-in-environment' in calls                # it was handed over, but not as an argument
     assert PASSWORD not in calls and PASSWORD not in out and 'brevo-$key' not in calls + out
     assert PASSWORD not in (box.home / 'env').read_text()
+
+
+def test_a_new_super_admin_password_is_asked_for_until_it_can_be_used_and_never_shown(box):
+    """UPG-797: `saptha admin`."""
+    box('saptha', 'setup', typed=FIRST)
+    before = (box.home / 'env').read_text()
+    new = 'A-brand-new-Pa55'
+    code, out, calls = box('saptha', 'admin', typed=(
+        f'short\nrefused-by-app\nrefused-by-app\n{new}\nnot-the-same-one\n{new}\n{new}\n'))
+    assert code == 0, out
+    assert out.index('  admin@example.edu') < out.index('Too short') < out.index('not accepted') < out.index('not the same')
+    assert 'DONE. admin@example.edu' in out and f"{_settings(box.home)['BASE_URL']}/login" in out
+    assert 'sudo saptha keys' in out and 'a line the portal logs' not in out
+    assert 'pass-in-environment' in calls and calls.count('--reset') == 2      # the refused one, then the good one
+    for typed in (new, 'refused-by-app', 'not-the-same-one'):
+        assert typed not in out + calls
+        assert not [p for p in box.home.parent.rglob('*') if p.is_file() and typed in p.read_text(errors='ignore')
+                    and p.parent.name != 'bin']
+    assert (box.home / 'env').read_text() == before
+
+
+def test_the_super_admin_command_can_be_left_and_asks_which_account(box):
+    box('saptha', 'setup', typed=FIRST)
+    code, out, calls = box('saptha', 'admin', typed='\n')
+    assert code == 0 and 'Nothing was changed' in out and '--reset' not in calls and 'DONE' not in out
+    two = {'ADMINS': 'admin@example.edu second@example.edu'}
+    code, out, calls = box('saptha', 'admin', typed=f'Second@example.edu\n{PASSWORD}\n{PASSWORD}\n', **two)
+    assert code == 0 and 'DONE. second@example.edu' in out and calls.count('--reset') == 1, out
+    code, out, calls = box('saptha', 'admin', typed='someone@example.edu\n', **two)
+    assert code == 1 and "isn't one of them" in out and '--reset' not in calls
+    code, out, calls = box('saptha', 'admin', ADMINS='')
+    assert code == 1 and 'no Super Admin account' in out and '--reset' not in calls
+
+
+def test_the_new_password_signs_in_the_old_one_does_not_and_nothing_else_changes(box, app):
+    """The command, the real init_superadmin.py and the real sign-in, on one database."""
+    from werkzeug.security import generate_password_hash
+    from models import db
+    email, new = 'lost.password@example.edu', 'A-brand-new-Pa55'
+    box('saptha', 'setup', typed=FIRST)
+    ref = db.collection('users').document(email)
+    ref.set({'email': email, 'name': 'Prof. A. Name', 'role': 'SuperAdmin', 'category': 'All', 'phone': '9000000000',
+             'password': generate_password_hash(PASSWORD, method='pbkdf2:sha256'), 'is_active': True,
+             'created_at': '2026-01-02 03:04:05', 'needs_password_reset': False})
+    before = ref.get().to_dict()
+
+    def signs_in(password):
+        with app.test_client() as browser:
+            browser.post('/login', data={'email': email, 'password': password, 'role': 'SuperAdmin',
+                                         'master_key': os.environ.get('MASTER_SECRET_KEY', '')})
+            with browser.session_transaction() as kept:
+                return kept.get('user_id') == email
+    # the test database, and none of a developer's own settings from .env
+    real = {**{k: v for k, v in os.environ.items() if k not in ('PATH', 'HOME', 'TMPDIR')},
+            'REAL_PORTAL': ROOT, 'PORTAL_PYTHON': sys.executable, 'ADMINS': ''}
+    others = [d.id for role in ('SuperAdmin', 'Super Admin') for d in db.collection('users').where('role', '==', role).stream()
+              if d.id != email]
+    which = f'{email}\n' if others else ''              # asked only when there are more
+    try:
+        assert signs_in(PASSWORD)
+        code, out, _ = box('saptha', 'admin', typed=f'{which}{new}\n{new}\n', **real)
+        assert code == 0 and f'  {email}\n' in out and 'DONE' in out, out
+        assert signs_in(new) and not signs_in(PASSWORD)
+        after = ref.get().to_dict()
+        # the password (kept under both its names) and the database's own "last changed"
+        changed = {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}
+        assert changed - {'password_hash', 'updatedAt'} == {'password'}
+        # an account that isn't a Super Admin's is left alone
+        ref.update({'role': 'SPOC'})
+        done = subprocess.run([sys.executable, 'init_superadmin.py', '--reset'], cwd=ROOT, capture_output=True, text=True,
+                              timeout=60, env={**os.environ, 'SUPER_ADMIN_EMAIL': email, 'SUPER_ADMIN_PASS': PASSWORD})
+        assert done.returncode == 1 and 'not a Super Admin' in done.stdout, done.stdout + done.stderr
+        assert ref.get().to_dict()['password'] == after['password']
+    finally:
+        ref.delete()
 
 
 def test_setup_again_keeps_the_secrets_and_the_database(box):

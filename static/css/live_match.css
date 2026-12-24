@@ -62,10 +62,21 @@ body:has(.live-scorer) #sp-btt { display: none !important; }
   touch-action: manipulation;
 }
 .live-btn:disabled { opacity: .4; }
-.live-btn--raid { background: #1d4ed8; color: #fff; }
-.live-btn--tackle { background: #047857; color: #fff; }
-.live-btn--extra { background: #b45309; color: #fff; }
-.live-btn--score { background: #1d4ed8; color: #fff; }
+/* A phone keeps the pointer on the button tapped last, and Bootstrap has its own
+   look for a button pointed at, pressed or in focus: it is given these colours
+   too, a little darker, or the button turns pale and looks switched off (UPG-796) */
+.live-btn {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--live-btn);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--live-btn-pressed);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--live-btn-pressed);
+  --bs-btn-active-border-color: transparent;
+}
+.live-btn--raid, .live-btn--score { --live-btn: #1d4ed8; --live-btn-pressed: #1e40af; }
+.live-btn--tackle { --live-btn: #047857; --live-btn-pressed: #065f46; }
+.live-btn--extra { --live-btn: #b45309; --live-btn-pressed: #92400e; }
 .live-side--away .live-btn { filter: saturate(.85); }
 
 .live-log { margin-top: 16px; }
@@ -448,6 +459,15 @@ body:has(.live-scorer) #sp-btt { display: none !important; }
 .pkl-bonus { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
 .pkl-bonus-btn { min-height: 44px; font-weight: 700; border: 2px solid #ca8a04; color: #854d0e; background: #fff; border-radius: 10px; }
 .pkl-bonus-btn--missed { border-color: #94a3b8; color: #475569; font-weight: 600; }
+/* The same for a bonus button switched off again: it keeps its border and words (UPG-796) */
+.pkl-bonus-btn {
+  --bs-btn-hover-color: #854d0e; --bs-btn-hover-bg: #fefce8; --bs-btn-hover-border-color: #ca8a04;
+  --bs-btn-active-color: #854d0e; --bs-btn-active-bg: #fef08a; --bs-btn-active-border-color: #ca8a04;
+}
+.pkl-bonus-btn--missed {
+  --bs-btn-hover-color: #475569; --bs-btn-hover-bg: #f1f5f9; --bs-btn-hover-border-color: #94a3b8;
+  --bs-btn-active-color: #475569; --bs-btn-active-bg: #e2e8f0; --bs-btn-active-border-color: #94a3b8;
+}
 .pkl-bonus-btn.active { background: #ca8a04; color: #fff; }
 .pkl-bonus-btn--missed.active { background: #475569; border-color: #475569; color: #fff; }
 .pkl-bonus-btn:disabled { opacity: .45; }

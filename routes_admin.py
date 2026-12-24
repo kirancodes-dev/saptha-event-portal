@@ -130,9 +130,11 @@ def dashboard():
         'failed_jobs': sum(1 for j in jobs if j['status'] == 'failed'),
         'inactive': sum(1 for d in db.collection('users').stream() if (d.to_dict() or {}).get('is_active') is False),
     }
+    import services_email_trouble
     return render_template(
         'admin/dashboard.html',
         attention=attention,
+        email_trouble=services_email_trouble.notice(db),     # emails have stopped going out (UPG-794)
         events=events,
         page=paginate_events(events),   # the table shows 25 a page; stats and charts use every event (UPG-19)
         status_filter=(request.args.get('status') or '').strip().lower(),
@@ -2016,6 +2018,7 @@ def system_status():
                 sum(1 for _ in db.collection(coll).stream())
         except Exception:
             totals[coll] = sum(1 for _ in db.collection(coll).stream())
-    return render_template('admin/system.html', db_ok=db_ok, integrations=_integrations(), jobs=jobs,
+    import services_email_trouble
+    return render_template('admin/system.html', db_ok=db_ok, email_trouble=services_email_trouble.notice(db), integrations=_integrations(), jobs=jobs,
                            failed=[j for j in jobs or [] if j['status'] in ('failed', 'pending')],
                            job_counts=job_counts, totals=totals, current_page='system')

@@ -19,6 +19,7 @@
 </style>
 {% endblock %}
 {% block content %}
+{% include 'admin/_email_trouble.html' %}
 <div class="sys-stats stat-strip">
   {{ ui.stat_tile('fa-database', 'Working' if db_ok else 'Not reachable', 'Database') }}
   {{ ui.stat_tile('fa-users', totals.users, 'Accounts') }}

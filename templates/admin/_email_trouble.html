@@ -1,0 +1,18 @@
+{#- Emails have stopped going out: since when, why and what to do (UPG-794).
+    services_email_trouble.notice(); gone after the next email that goes out. -#}
+{% if email_trouble %}
+<section class="callout callout--danger mb-4" role="alert" aria-labelledby="email-trouble-h">
+  <h2 class="h6 fw-bold mb-2" id="email-trouble-h"><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i> Emails have not gone out since {{ email_trouble.since|ist }}</h2>
+  <p class="mb-2">{{ email_trouble.why[0]|upper }}{{ email_trouble.why[1:] }}. Until this is put right nobody gets a ticket, a certificate or a password link.</p>
+  <ol class="mb-3">
+    {% if email_trouble.service == 'gmail' %}
+    <li>Make a new app password at <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a>{% if email_trouble.sender %}, signed in as <strong>{{ email_trouble.sender }}</strong>{% endif %}.</li>
+    {% else %}
+    <li>Make a new API key in {{ 'Resend' if email_trouble.service == 'resend' else 'the backup Brevo account' if email_trouble.service == 'brevo_backup' else 'Brevo' }}.</li>
+    {% endif %}
+    <li>On the server, run <code class="text-reset fw-semibold">sudo saptha set {{ email_trouble.setting }}</code> and paste it there.</li>
+    <li>Send yourself a test email. This notice goes away once it is sent.</li>
+  </ol>
+  {% if session.get('role') in ('SuperAdmin', 'Super Admin') %}<a class="btn btn-primary" href="/diag/email"><i class="fas fa-paper-plane me-1" aria-hidden="true"></i> Send a test email</a>{% endif %}
+</section>
+{% endif %}

@@ -30,6 +30,7 @@ import os
 import logging
 import base64
 
+import services_email_trouble as trouble
 from services_payment_state import rupees
 from services_registration_state import day_text
 
@@ -373,6 +374,8 @@ def _brevo(to_email, subject: str, html: str, attachments, api_key: str, from_ra
 
     except Exception as exc:
         LAST_EMAIL_ERROR = f"{name}: {exc}"
+        if getattr(exc, 'code', None) in (401, 403):       # the key itself, whoever the email is for (UPG-794)
+            trouble.refused(trouble.BACKUP if name == 'Brevo backup' else trouble.BREVO)
         logger.error("%s failed → %s | %s", name, to_email, exc)
         return False
 
@@ -401,6 +404,8 @@ def _send_via_resend(to_email, subject: str, html: str,
         return True
     except Exception as exc:
         LAST_EMAIL_ERROR = f"Resend: {exc}"
+        if type(exc).__name__ in ('MissingApiKeyError', 'InvalidApiKeyError'):   # (UPG-794)
+            trouble.refused(trouble.RESEND)
         logger.error("Resend failed → %s | %s", to_email, exc)
         return False
 
@@ -503,6 +508,8 @@ def _send_via_gmail(to_email, subject: str, html: str,
         LAST_EMAIL_ERROR = (f"Gmail refused the login ({exc.smtp_code}): MAIL_USER must be the exact "
                             "Gmail address the App Password was made for, and MAIL_PASS that "
                             "16-letter App Password (myaccount.google.com/apppasswords).")
+        if exc.smtp_code >= 500:      # 4xx is "try again later", not a wrong password (UPG-794)
+            trouble.refused(trouble.GMAIL)
         logger.error(LAST_EMAIL_ERROR)
         return False
     except Exception as exc:
@@ -535,6 +542,7 @@ def _send(to_email, subject: str, html: str,
     count = 1 if isinstance(to_email, str) else len(to_email or [])
     counted = bool(mail_provider())
 
+    trouble.start()
     ok = False
     if not counted or quota.reserve(count):
         if os.environ.get('BREVO_API_KEY'):
@@ -549,6 +557,7 @@ def _send(to_email, subject: str, html: str,
         ok = send_via_smtp_fallback(to_email, subject, html, attachments)
     if not ok and quota.backup_configured():
         ok = send_via_backup(to_email, subject, html, attachments)
+    trouble.after(ok)       # when no service can send, the Super Admin is told (UPG-794)
 
     if ok:
         to_list = [to_email] if isinstance(to_email, str) else to_email

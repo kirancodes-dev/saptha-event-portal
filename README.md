@@ -26,7 +26,7 @@
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.1-00185e?style=flat-square&logo=sqlalchemy&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-ready-00185e?style=flat-square&logo=postgresql&logoColor=white)
 ![Apache ECharts](https://img.shields.io/badge/Apache_ECharts-5.5-c69d67?style=flat-square&logo=apacheecharts&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-4172_passing-c69d67?style=flat-square&logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-4191_passing-c69d67?style=flat-square&logo=pytest&logoColor=white)
 ![Amazon Web Services](https://img.shields.io/badge/Amazon_Web_Services-live-00185e?style=flat-square)
 ![Razorpay](https://img.shields.io/badge/Razorpay-test_mode-c69d67?style=flat-square&logo=razorpay&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-c69d67?style=flat-square)
@@ -338,7 +338,7 @@ To put it on a server for real, follow [`docs/DEPLOY.md`](docs/DEPLOY.md). For a
 
 ## Quality
 
-**4172 pass** of the project&rsquo;s automated tests on SQLite, and 4181 on PostgreSQL 17 (full runs on
+**4191 pass** of the project&rsquo;s automated tests on SQLite, and 4200 on PostgreSQL 17 (full runs on
 24 December 2026; 10 are skipped on SQLite and 1 on PostgreSQL, because they need a setting or a system the run
 didn&rsquo;t have). A check that counts the dashboard&rsquo;s database reads can fail when other tests have
 left data behind it; it is open as UPG-675 in the review file.

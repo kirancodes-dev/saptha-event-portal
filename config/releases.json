@@ -4,8 +4,8 @@
     {
       "version": "1.30",
       "date": "2026-12-24",
-      "commit": "",
-      "revision": "",
+      "commit": "86d2ec7",
+      "revision": "Amazon, 2026-12-24",
       "title": "Told at once when emails stop",
       "notes": [
         "When emails can't be sent, the Super Admin's first page says since when, why and what to do; the notice goes away by itself after the next email",

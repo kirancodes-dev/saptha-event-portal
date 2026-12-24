@@ -4,8 +4,8 @@
     {
       "version": "1.29",
       "date": "2026-12-24",
-      "commit": "",
-      "revision": "",
+      "commit": "070cf05",
+      "revision": "Amazon, 2026-12-24",
       "title": "Every page at one short address",
       "notes": [
         "The whole portal is at saptha-events.pages.dev: sign-in, forms, scoring, tickets and results stay at that address",

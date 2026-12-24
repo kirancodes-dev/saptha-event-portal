@@ -10944,7 +10944,7 @@ The owner asked to "make the full portal user friendly" and chose: walk every ro
 
 #### UPG-795 — Every page of the portal at the public website's address
 - **Status:** DONE
-- **Last verified:** 2026-12-24, on `1dd79dd` with this work on top [T; R, the whole chain on the owner's computer: website, front door and portal with the demo data. An organiser signed in, uploaded a team's logo and scored a kabaddi match; a visitor's phone showed the point within a second]
+- **Last verified:** 2026-12-24, live as `070cf05` (what was checked there: the changelog) and before that [T; R, the whole chain on the owner's computer: website, front door and portal with the demo data. An organiser signed in, uploaded a team's logo and scored a kabaddi match; a visitor's phone showed the point within a second]
 - **Problem:** the owner asked (2026-12-24) for every page to stay at https://saptha-events.pages.dev with Amazon behind it. The website showed only the home page (UPG-772); every button led on to `13-200-211-139.sslip.io`, an address nobody can remember or type.
 - **Who benefits:** everyone who opens, shares or prints a link to the portal.
 - **What was built:**

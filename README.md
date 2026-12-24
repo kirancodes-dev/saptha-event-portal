@@ -12,11 +12,11 @@
 
 <br/>
 
-<a href="https://saptha-967997581752.asia-south1.run.app"><img src="https://img.shields.io/badge/%E2%96%B6%20Live%20demo-Open%20SapthaEvent-c69d67?style=for-the-badge&logo=googlecloud&logoColor=white" alt="Open the live demo" /></a>
+<a href="https://saptha-events.pages.dev"><img src="https://img.shields.io/badge/%E2%96%B6%20Live%20demo-Open%20SapthaEvent-c69d67?style=for-the-badge" alt="Open the live demo" /></a>
 &nbsp;
 <a href="#run-it-locally"><img src="https://img.shields.io/badge/Run%20it-locally-00185e?style=for-the-badge&logo=python&logoColor=white" alt="Run it locally" /></a>
 
-<sub>Live on Google Cloud Run (Mumbai) · <a href="https://saptha-967997581752.asia-south1.run.app">saptha-967997581752.asia-south1.run.app</a></sub>
+<sub>Live on Amazon Web Services (Mumbai) · <a href="https://saptha-events.pages.dev">saptha-events.pages.dev</a></sub>
 
 <br/>
 <br/>
@@ -26,8 +26,8 @@
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.1-00185e?style=flat-square&logo=sqlalchemy&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-ready-00185e?style=flat-square&logo=postgresql&logoColor=white)
 ![Apache ECharts](https://img.shields.io/badge/Apache_ECharts-5.5-c69d67?style=flat-square&logo=apacheecharts&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-4002_passing-c69d67?style=flat-square&logo=pytest&logoColor=white)
-![Cloud Run](https://img.shields.io/badge/Cloud_Run-live-00185e?style=flat-square&logo=googlecloud&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-4172_passing-c69d67?style=flat-square&logo=pytest&logoColor=white)
+![Amazon Web Services](https://img.shields.io/badge/Amazon_Web_Services-live-00185e?style=flat-square)
 ![Razorpay](https://img.shields.io/badge/Razorpay-test_mode-c69d67?style=flat-square&logo=razorpay&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-c69d67?style=flat-square)
 
@@ -41,20 +41,20 @@
 
 ## Live demo
 
-**[https://saptha-967997581752.asia-south1.run.app](https://saptha-967997581752.asia-south1.run.app)**
+**[https://saptha-events.pages.dev](https://saptha-events.pages.dev)**
 
 | | |
 |:--|:--|
 | 🌐 **Open it** | Browse events, register, or check a certificate. Registering needs no login; the registration is on your dashboard once you log in. |
 | 💳 **Payments** | Razorpay in **Test Mode**: pay with Razorpay's [test cards or test UPI](https://razorpay.com/docs/payments/payments/test-card-upi-details/). No real money moves. |
-| ⏱️ **First visit** | The site sleeps when nobody is using it, so the first page can take about 10 seconds to wake it up. |
-| 🩺 **Health** | [`/health/ready`](https://saptha-967997581752.asia-south1.run.app/health/ready) answers `{"ready": true}` when the app and its database are up. |
+| ⏱️ **Always on** | The site runs day and night, so the first page needs no time to wake up. |
+| 🩺 **Health** | [`/health/ready`](https://saptha-events.pages.dev/health/ready) answers `{"ready": true}` when the app and its database are up. |
 
-> The live site runs version **1.27** (sports, cultural and technical events checked from start to finish, and easier on
-> a phone).
+> The live site runs version **1.29** (every page at one short address, with its own server on Amazon).
 
-Hosted on Google Cloud: Cloud Run for the app, Cloud SQL (PostgreSQL 16) for the data, Secret Manager for
-every secret, Cloud Storage for uploads and Cloud Scheduler for reminders. Accounts are created by the
+Hosted on Amazon: one small Lightsail server in Mumbai runs the app, its PostgreSQL database and the timed jobs, and a
+private S3 bucket keeps the uploads and the nightly backups. Cloudflare passes every page on at the short address;
+if it ever has a problem, <https://13-200-211-139.sslip.io> is the same portal. Accounts are created by the
 university's Super Admin.
 
 <br/>
@@ -331,15 +331,15 @@ To put it on a server for real, follow [`docs/DEPLOY.md`](docs/DEPLOY.md). For a
   <tr><td><b>Messages</b></td><td>Email, WhatsApp (Twilio) and web push</td></tr>
   <tr><td><b>AI (optional)</b></td><td>Google Gemini or Anthropic Claude, for writing event text, making forms, summing up reports and, if a SPOC asks, a first score for hackathon entries</td></tr>
   <tr><td><b>Security</b></td><td>Flask-Talisman, Flask-WTF, Flask-Limiter, server-side sessions</td></tr>
-  <tr><td><b>Deployment</b></td><td>Google Cloud Run, Cloud SQL (PostgreSQL 16), Secret Manager, Cloud Storage and Cloud Scheduler; Docker and Docker Compose anywhere else</td></tr>
+  <tr><td><b>Deployment</b></td><td>One Amazon Lightsail server with Docker Compose (<code>deploy/aws/</code>) and an S3 bucket; Google Cloud Run, a server of your own or any Docker host work too</td></tr>
 </table>
 
 <br/>
 
 ## Quality
 
-**4002 pass** of the project&rsquo;s automated tests on SQLite, and 4009 on PostgreSQL 17 (full runs on
-23 December 2026; 9 are skipped on SQLite and 1 on PostgreSQL, because they need a setting or a system the run
+**4172 pass** of the project&rsquo;s automated tests on SQLite, and 4181 on PostgreSQL 17 (full runs on
+24 December 2026; 10 are skipped on SQLite and 1 on PostgreSQL, because they need a setting or a system the run
 didn&rsquo;t have). A check that counts the dashboard&rsquo;s database reads can fail when other tests have
 left data behind it; it is open as UPG-675 in the review file.
 They drive the real app on a real database, and the page tests use a real browser at phone and computer sizes.

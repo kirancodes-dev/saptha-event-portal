@@ -1,0 +1,11 @@
+{#- A page that shows something live brings itself up to date every `seconds` (UPG-795).
+    Behind the public website a script puts in what changed (static/js/keep-fresh.js);
+    otherwise the page loads itself again, with no script (UPG-592). -#}
+{% macro self_refresh(seconds) -%}
+{% if direct_address() -%}
+<meta name="page-refresh" content="{{ seconds }}">
+<script src="/static/js/keep-fresh.js" defer></script>
+{%- else -%}
+<meta http-equiv="refresh" content="{{ seconds }}">
+{%- endif %}
+{%- endmacro %}

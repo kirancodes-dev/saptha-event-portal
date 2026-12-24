@@ -114,8 +114,9 @@
     setTimeout(close, 9000);
   }
 
+  var ask = window.SEDirect ? window.SEDirect.fetch : window.fetch.bind(window);   // UPG-795
   function refresh() {
-    fetch(url, { cache: 'no-store', credentials: 'same-origin', headers: etag ? { 'If-None-Match': etag } : {} })
+    ask(url, { cache: 'no-store', credentials: 'same-origin', headers: etag ? { 'If-None-Match': etag } : {} })
       .then(function (r) {
         if (r.status === 304) { return null; }          // nothing changed
         if (!r.ok) { throw new Error(r.status); }

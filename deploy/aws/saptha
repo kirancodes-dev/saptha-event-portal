@@ -8,6 +8,7 @@
 #   sudo saptha status             is it running, which version, the last backup
 #   sudo saptha update [branch]    get the newest code from GitHub and start it
 #   sudo saptha set NAME           change one setting (typed hidden) and restart
+#   sudo saptha website <address>  people use the portal at this website; "off" ends it
 #   sudo saptha keys               show the two keys to keep in a password manager
 #   sudo saptha backup             save the database to the storage bucket now
 #   sudo saptha backups            list the saved databases
@@ -126,7 +127,8 @@ write_settings() {
   ask "Web address" "$(own_address)"
   domain="${REPLY#http*://}"; domain="${domain%%/*}"
   case "$domain" in *.*) ;; *) die "that isn't a web address." ;; esac
-  put SITE_DOMAIN "$domain"; put BASE_URL "https://$domain"
+  put SITE_DOMAIN "$domain"
+  if [ -n "$(get DIRECT_ADDRESS)" ]; then put DIRECT_ADDRESS "https://$domain"; else put BASE_URL "https://$domain"; fi
   own_settings
 
   say ""
@@ -184,10 +186,16 @@ wait_ready() {
 # Build first, then the database's changes, then the new version: the version
 # that is running keeps answering until its replacement is built.
 start_portal() {
+  local checked
   say "Building the portal (about 5 minutes the first time)..."
   compose build web
   compose up -d --wait db
   compose run --rm -T web alembic upgrade head < /dev/null
+  # A mistake in the Caddyfile would close the portal, so it is read once first
+  if ! checked="$(compose run --rm -T --no-deps caddy caddy validate --config /etc/caddy/Caddyfile < /dev/null 2>&1)"; then
+    say "$checked" | tail -n 5 >&2
+    die "deploy/aws/Caddyfile has a mistake. The portal still runs as it was."
+  fi
   compose up -d --remove-orphans
   compose restart caddy      # it reads its Caddyfile only when it starts
   wait_ready
@@ -231,6 +239,7 @@ cmd_keys() {
 cmd_status() {
   compose ps
   if ready; then say "The portal answers: $(get BASE_URL)"; else say "The portal does NOT answer. See: sudo saptha logs"; fi
+  [ -z "$(get DIRECT_ADDRESS)" ] || say "It also answers at its own address: $(get DIRECT_ADDRESS)"
   say "Version: $(git -C "$APP" log -1 --format='%h %s' 2>/dev/null || echo unknown)"
   say "Disk: $(df -h "$HOME_DIR" | awk 'NR==2 {print $3 " used, " $4 " free"}')"
   say "Last backup: $(cmd_backups 2>/dev/null | tail -n 1 || true)"
@@ -261,6 +270,26 @@ cmd_set() {
   compose up -d
   wait_ready
   say "Saved, and the portal is running."
+}
+
+# People use the portal at the public website's address (UPG-795): links in emails
+# and QR codes lead there. The server's own address keeps working beside it.
+cmd_website() {
+  local domain="${1:-}"
+  domain="${domain#https://}"; domain="${domain%%/*}"
+  case "$domain" in
+    '') die "say which one, for example: sudo saptha website events.example.edu (or: off)" ;;
+    off)
+      put WEBSITE_DOMAIN ''; put DIRECT_ADDRESS ''; put BASE_URL "https://$(get SITE_DOMAIN)" ;;
+    *[!a-z0-9.-]*|[.-]*|*[.-]|*..*) die "that isn't a web address." ;;
+    "$(get SITE_DOMAIN)") die "that is the server's own address already." ;;
+    *.*)
+      put WEBSITE_DOMAIN "$domain"; put DIRECT_ADDRESS "https://$(get SITE_DOMAIN)"; put BASE_URL "https://$domain" ;;
+    *) die "that isn't a web address." ;;
+  esac
+  compose up -d
+  wait_ready
+  say "The portal's address is now $(get BASE_URL)"
 }
 
 cmd_cron() {
@@ -503,7 +532,7 @@ cmd_install() {
 main() {
   local cmd="${1:-help}"; shift || true
   case "$cmd" in
-    help|-h|--help) sed -n '5,15s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; return ;;
+    help|-h|--help) sed -n '5,16s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; return ;;
   esac
   [ -w "$HOME_DIR" ] || die "run it with sudo, for example: sudo saptha $cmd"
   case "$cmd" in setup|move-in|install) ;; *) [ -f "$ENV_FILE" ] || die "run 'sudo saptha setup' first." ;; esac
@@ -516,6 +545,7 @@ main() {
     status)     cmd_status ;;
     update)     cmd_update "$@" ;;
     set)        cmd_set "$@" ;;
+    website)    cmd_website "$@" ;;
     keys)       cmd_keys ;;
     cron)       cmd_cron "$@" ;;
     backup)     cmd_backup ;;

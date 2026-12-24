@@ -108,6 +108,7 @@ All of these are typed on the server.
 | Go back to a saved database | `sudo saptha restore latest` |
 | See what the portal is saying | `sudo saptha logs` |
 | Close the portal, and open it again | `sudo saptha stop`, `sudo saptha start` |
+| Show every page at the public website's address, or stop that | `sudo saptha website <address>`, `sudo saptha website off` (see "Every page at the website's address") |
 | Bring the real portal here from Google Cloud | `sudo saptha move-in` (see "Moving the real portal here") |
 
 - An update saves the database first, and the running version keeps answering while
@@ -120,6 +121,37 @@ All of these are typed on the server.
 - A restore goes into a new database and keeps the one before it.
 - Every other setting in "Settings" in [DEPLOY.md](DEPLOY.md) can be changed with
   `sudo saptha set NAME`.
+
+## Every page at the website's address
+
+People open the portal at the public website's address (`saptha-events.pages.dev`) and
+stay there. Cloudflare passes each request on to this server, which does all the work;
+nothing is kept at Cloudflare.
+
+In this order:
+
+1. On this server: `sudo saptha update`. Nothing changes for visitors yet.
+2. On this server: `sudo saptha website saptha-events.pages.dev`. Links in emails and QR
+   codes now lead to the website.
+3. At once, publish the website made with `python3 build.py --production --every-page
+   --links --zip` (step 6 in [public-site/README.md](../public-site/README.md)).
+
+- **This server's own address keeps working**, for everyone, with the same accounts. Use
+  it if Cloudflare has a problem.
+- **Only our website is believed.** The front door (`Caddyfile`) accepts a request as the
+  website's only from Cloudflare's own network and with the website's name on it, which
+  Cloudflare writes itself. Then the portal knows the visitor's real address, so sign-in
+  limits count per visitor. If Cloudflare adds networks
+  (<https://www.cloudflare.com/ips/>), add them there; until then such visitors are sent
+  to the same page at this server's address.
+- **100,000 requests a day are free** at Cloudflare. Live scores don't count: they come
+  straight from this server. Pictures and scripts count once per visitor, then stay on
+  their phone until they change. If the limit is ever reached, visitors land on the same
+  page at this server's address until 5:30 am.
+- People signed in at the old address sign in once more at the new one.
+
+**To go back:** at Cloudflare, **Deployments** → the version before → **Rollback to this
+deployment**; then `sudo saptha website off`.
 
 ## Moving the real portal here
 

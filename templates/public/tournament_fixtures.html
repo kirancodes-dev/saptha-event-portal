@@ -22,7 +22,7 @@
 {% block extra_css %}
 {#- While a match is live the page reloads itself every 20 seconds (UPG-592): no script, so the CSP is untouched.
     Kabaddi's live boards update by themselves (live_match.js). #}
-{% if live_now %}<meta http-equiv="refresh" content="20">{% endif %}
+{% if live_now %}{% from "includes/self_refresh.html" import self_refresh %}{{ self_refresh(20) }}{% endif %}
 <link rel="stylesheet" href="/static/css/live_match.css">
 {% include "includes/og_sports.html" %}
 {% endblock %}

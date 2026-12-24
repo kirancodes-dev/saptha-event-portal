@@ -6,6 +6,9 @@
 {% block page_sub %}Live leaderboard · Sapthagiri NPS University{% endblock %}
 {% block page_actions %}<span class="se-badge se-badge--success live-pill">Live</span>{% endblock %}
 {% block extra_css %}
+{#- Behind the public website the scores change without loading the page again (UPG-795);
+    not for staff looking at a board the public can't see: only their own sign-in shows it -#}
+{% if direct_address() and not staff_only %}{% from "includes/self_refresh.html" import self_refresh %}{{ self_refresh(15) }}{% endif %}
 <style>
 .live-pill::before { animation: livePulse 1.6s ease-in-out infinite; }
 .top-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--grid-gap); margin-bottom: var(--sp-6); align-items: end; }

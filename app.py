@@ -180,6 +180,8 @@ def _csrf_meta_token():
 
 
 app.jinja_env.globals.update(csrf_token=_safe_csrf_token, csrf_meta_token=_csrf_meta_token)
+from services_website import direct_address  # noqa: E402
+app.jinja_env.globals.update(direct_address=direct_address)   # UPG-795
 from services_participants import allowed_types as _allowed_participant_types, LABELS as _participant_labels  # noqa: E402
 import services_registration_state as registration_state  # noqa: E402  (UPG-266)
 app.jinja_env.globals.update(allowed_types=_allowed_participant_types, participant_labels=_participant_labels)  # UPG-12
@@ -242,6 +244,9 @@ _csp = {
     'frame-src':   ["'self'", 'https://api.razorpay.com', 'https://checkout.razorpay.com'],
     'frame-ancestors': ["'self'"],
 }
+import services_website  # noqa: E402  (UPG-795: the portal behind the public website)
+if services_website.direct_address():
+    _csp['connect-src'].append(services_website.direct_address())
 _is_production = os.environ.get('FLASK_ENV') == 'production'
 Talisman(
     app,
@@ -1747,7 +1752,7 @@ def apply_security_headers(response):
         response.headers['Expires']       = '0'
         import services_build   # tells the service worker which files belong to this page (UPG-631)
         response.headers[services_build.HEADER] = services_build.stamp()
-    return response
+    return services_website.finish(response, request)
 
 
 # =========================================================

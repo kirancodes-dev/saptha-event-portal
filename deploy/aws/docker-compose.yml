@@ -49,6 +49,7 @@ services:
     image: caddy:2-alpine
     environment:
       SITE_DOMAIN: ${SITE_DOMAIN:?run sudo saptha setup first}
+      WEBSITE_DOMAIN: ${WEBSITE_DOMAIN:-off.invalid}      # sudo saptha website (UPG-795)
     ports:
       - "80:80"
       - "443:443"

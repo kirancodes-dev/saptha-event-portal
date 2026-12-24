@@ -4,14 +4,17 @@ build.py — makes the public website's folder, public-site/public/ (UPG-765).
 
     python3 build.py                 a preview: marked as one, kept out of search engines
     python3 build.py --production    the real site; refuses a portal address people can't use
+    python3 build.py --every-page    every page of the portal at the website's own address (UPG-795)
     python3 build.py --links         also opens every portal link and says if one is broken
     python3 build.py --zip           also packs the folder as one file to drop on Cloudflare (UPG-769)
 
 The portal's address is the one setting, in settings.json. The pages are in
 pages/; the pictures, letters and look are the portal's own (../static). On
 Cloudflare, pages/_worker.js shows the portal's live home page as the first page
-(UPG-772); index.html is what people get when the portal doesn't answer. Nothing
-else can get into the folder: a file outside FILES stops the build.
+(UPG-772); index.html is what people get when the portal doesn't answer. With
+--every-page, pages/_worker_every_page.js passes every page on instead, and
+_redirects sends people to the portal's own address if Cloudflare's daily limit
+runs out. Nothing else can get into the folder: a file outside FILES stops the build.
 """
 import argparse
 import hashlib
@@ -37,8 +40,10 @@ ASSETS = {  # name → where it comes from
 }
 PAGES = ('index.html', '404.html')
 WORKER = '_worker.js'                                    # Cloudflare runs this one for every address
+EVERY_PAGE = '_worker_every_page.js'                     # published under the same name with --every-page
+REDIRECTS = '_redirects'                                 # what happens when the worker may not run (the daily limit)
 ROUTES = {'version': 1, 'include': ['/*'], 'exclude': ['/assets/*']}      # except the files, which cost nothing
-FILES = re.compile(r'(index|404)\.html|_worker\.js|_routes\.json|assets/[\w-]+\.[0-9a-f]{10}\.(css|webp|png|woff2)')
+FILES = re.compile(r'(index|404)\.html|_worker\.js|_routes\.json|_redirects|assets/[\w-]+\.[0-9a-f]{10}\.(css|webp|png|woff2)')
 OTHER_SITES = ('https://snpsu.edu.in',)                  # the only addresses besides the portal's
 NOT_REAL = re.compile(r'(^|[.-])(localhost|local|test|testing|staging|stage|dev|demo|qa|preview|sandbox|example|invalid|'
                       r'placeholder|portal[_-]?host|your[\w-]*)([.-]|$)', re.I)
@@ -79,6 +84,11 @@ class _Links(html.parser.HTMLParser):
                 self.inline.append(key)
 
 
+def spare_way(portal: str) -> str:
+    """The same page at the portal's own address; this website's few files stay here."""
+    return f"/assets/* /assets/:splat 200\n/* {portal}/:splat 302\n"
+
+
 def check(folder: str, portal: str) -> list:
     """Every file of the finished folder as (path, size, sha256), or Refused."""
     listed = []
@@ -102,6 +112,10 @@ def check(folder: str, portal: str) -> list:
     for link in re.findall(r"'(/assets/[^']*)'", worker):
         if link.lstrip('/') not in have:
             raise Refused(f"{WORKER} uses {link}, which isn't a file here.")
+    if REDIRECTS in have:
+        with open(os.path.join(folder, REDIRECTS), encoding='utf-8') as fh:
+            if fh.read() != spare_way(portal):
+                raise Refused(f"{REDIRECTS} leads somewhere else than the portal.")
     for page in PAGES:
         with open(os.path.join(folder, page), encoding='utf-8') as fh:
             text = fh.read()
@@ -119,7 +133,7 @@ def check(folder: str, portal: str) -> list:
     return sorted(listed)
 
 
-def build(portal: str, production: bool = False, out: str = '') -> list:
+def build(portal: str, production: bool = False, out: str = '', every_page: bool = False) -> list:
     """Makes the folder and returns its files. A refused build leaves the last good folder as it was."""
     out = out or os.path.join(HERE, 'public')
     portal = portal_address(portal, production)
@@ -165,9 +179,14 @@ def build(portal: str, production: bool = False, out: str = '') -> list:
         keep('letters.css', style('fonts.css'))
         with open(os.path.join(work, '_routes.json'), 'w', encoding='utf-8') as fh:
             json.dump(ROUTES, fh)
-        for name in PAGES + (WORKER,):
+        made = {name: page(name) for name in PAGES + (EVERY_PAGE if every_page else WORKER,)}
+        if every_page:                   # this worker carries the plain page itself
+            away = made['index.html'].replace(' hidden data-portal-away', '')
+            made[WORKER] = made.pop(EVERY_PAGE).replace('[[away]]', json.dumps(away))
+            made[REDIRECTS] = spare_way(portal)
+        for name, text in made.items():
             with open(os.path.join(work, name), 'w', encoding='utf-8') as fh:
-                fh.write(page(name))
+                fh.write(text)
         files = check(work, portal)
         if os.path.isdir(out):
             shutil.rmtree(out)
@@ -212,13 +231,14 @@ def broken_links(folder: str, portal: str) -> list:
 def main(args=None) -> int:
     parser = argparse.ArgumentParser(description="Makes the public website's folder.")
     parser.add_argument('--production', action='store_true', help="the real site, not a preview")
+    parser.add_argument('--every-page', action='store_true', help="every page of the portal at the website's own address")
     parser.add_argument('--links', action='store_true', help="also open every portal link")
     parser.add_argument('--zip', action='store_true', help="also pack the folder as one file to upload")
     chosen = parser.parse_args(args)
     try:
         with open(os.path.join(HERE, 'settings.json'), encoding='utf-8') as fh:
             portal = json.load(fh)['portal_address']
-        files = build(portal, chosen.production)
+        files = build(portal, chosen.production, every_page=chosen.every_page)
         for short, size, digest in files:
             print(f"{digest[:12]}  {size:>7}  {short}")
         whole = hashlib.sha256(''.join(f'{s}{d}' for s, _, d in files).encode()).hexdigest()

@@ -94,7 +94,9 @@
       if (id && ids.indexOf(id) === -1) ids.push(id);
     });
     var url = (scope === 'ops' ? '/live/ops.json' : '/live/state.json') + '?events=' + ids.map(encodeURIComponent).join(',');
-    return fetch(url, {credentials: 'same-origin', cache: 'no-store', headers: {'Accept': 'application/json'}})
+    // what everybody may see comes from the server itself behind the public website (UPG-795)
+    var get = scope === 'public' && window.SEDirect ? window.SEDirect.fetch : window.fetch.bind(window);
+    return get(url, {credentials: 'same-origin', cache: 'no-store', headers: {'Accept': 'application/json'}})
       .then(function (resp) {
         if (resp.status === 401 || resp.status === 403) {
           stopped[scope] = true;    // signed out: stop asking, and say so

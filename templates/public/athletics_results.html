@@ -2,7 +2,7 @@
 {#- Public athletics results (UPG-615): medal table, finals and heats; refreshes itself while events are running. -#}
 {% set app_active = 'events' %}
 {% block robots %}index, follow{% endblock %}
-{% block extra_css %}{% if live %}<meta http-equiv="refresh" content="30">{% endif %}{% endblock %}
+{% block extra_css %}{% if live %}{% from "includes/self_refresh.html" import self_refresh %}{{ self_refresh(30) }}{% endif %}{% endblock %}
 {% block title %}Athletics results — {{ event.title }}{% endblock %}
 {% block breadcrumbs %}
 <ol class="crumbs" aria-label="Breadcrumb">

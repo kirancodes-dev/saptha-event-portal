@@ -8,6 +8,8 @@ this machine, through an ngrok tunnel or in the cloud opens that same place.
 
 Trusted addresses:
   * the host of BASE_URL;
+  * the server's own address while people use the public website (DIRECT_ADDRESS,
+    UPG-795): pages work there, but links made there lead to BASE_URL;
   * every host in TRUSTED_HOSTS (comma-separated; "*.example.com" for subdomains);
   * outside production only: this machine (localhost, 127.0.0.1, ::1), the
     local network (private IP addresses) and ngrok tunnels.
@@ -48,6 +50,9 @@ def is_trusted_host(host: str, base_url: str, production: bool) -> bool:
         return False
     if name == (urlparse(base_url).hostname or '').lower():
         return True
+    import services_website
+    if services_website.is_direct_host(name):      # the server's own address, beside the website (UPG-795)
+        return True
     listed = [p.strip().lower() for p in os.environ.get('TRUSTED_HOSTS', '').split(',') if p.strip()]
     if _listed(name, listed):
         return True
@@ -74,6 +79,9 @@ def request_origin(base_url: str) -> Optional[str]:
     production = str(current_app.config.get('FLASK_ENV') or os.environ.get('FLASK_ENV', '')).lower() == 'production'
     host = request.host
     if not is_trusted_host(host, base_url, production):
+        return None
+    import services_website
+    if services_website.is_direct_host(_hostname(host)):   # links lead to the website from there too (UPG-795)
         return None
     return f"{request.scheme}://{host}"
 

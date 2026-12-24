@@ -1,7 +1,8 @@
 {% extends "layouts/standalone.html" %}
 {% from "includes/ui.html" import loading_rows %}
 {#- On the shared document since UPG-23a. -#}
-{% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
+{#- ?part=live: the live strip asked for again by home.js; nobody signs anything there (UPG-795) -#}
+{% block csrf_meta %}<meta name="csrf-token" content="{{ '' if request.args.get('part') == 'live' else csrf_token() }}">{% endblock %}
 {% block head %}
 {#- The portal's own address, so search engines and link previews open this site (UPG-774) -#}
 {% set home_address = sports_public_base() %}

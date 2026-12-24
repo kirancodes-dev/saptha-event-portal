@@ -102,6 +102,21 @@ async function cacheFirstWithUpdate(req) {
   const cache  = await caches.open(build);
   const cached = await cache.match(req);
 
+  // Behind the public website a file's address says what is in it (?v=…, UPG-795):
+  // the copy kept is the right one for good, and a copy from another build is
+  // better than nothing when there is no connection. Letters never change under
+  // their name, and every build of the portal starts a fresh store anyway
+  if (new URL(req.url).searchParams.has('v') || req.destination === 'font') {
+    if (cached) return cached;
+    try {
+      const fresh = await fetch(req);
+      if (fresh.status === 200) cache.put(req, fresh.clone());
+      return fresh;
+    } catch (_err) {
+      return await caches.match(req, { ignoreSearch: true }) || Response.error();
+    }
+  }
+
   // Update cache in background without blocking
   // 'no-cache': ask the server, not the browser's own store, which may be old too
   const networkFetch = fetch(req, { cache: 'no-cache' }).then((netResp) => {

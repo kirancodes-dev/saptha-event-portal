@@ -5,7 +5,7 @@
 {% block robots %}noindex, nofollow{% endblock %}
 {% block title %}Live scores — {{ event.title }}{% endblock %}
 {% block extra_css %}
-<meta http-equiv="refresh" content="5">
+{% from "includes/self_refresh.html" import self_refresh %}{{ self_refresh(5) }}
 <style>
   .board { max-width: 1200px; margin: 0 auto; }
   .board__head { text-align: center; margin-bottom: 1.5rem; }

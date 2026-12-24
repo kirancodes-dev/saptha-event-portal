@@ -40,7 +40,8 @@ case "$args" in
 esac''',
     'docker': r'''
 [ "$1" = compose ] && { [ -z "${SUPER_ADMIN_PASS:-}" ] || echo "pass-in-environment" >> "$CALLS"; }
-case "$args" in *" init_superadmin.py "*) [ "${SUPER_ADMIN_PASS:-}" != "refused-by-app" ] || exit 1 ;; esac''',
+case "$args" in *" init_superadmin.py "*) [ "${SUPER_ADMIN_PASS:-}" != "refused-by-app" ] || exit 1 ;; esac
+case "$args" in *" caddy validate "*) [ -z "${BAD_CADDYFILE:-}" ] || { echo "Error: unrecognized directive: revese_proxy"; exit 1; } ;; esac''',
     'curl': r'''
 for a in "$@"; do case "$a" in @/dev/fd/*) echo "header $(cat "${a#@}")" >> "$CALLS" ;; esac; done
 case "$args" in
@@ -219,6 +220,48 @@ def test_changing_one_setting(box):
         assert code == 1 and why in out
     code, out, _ = box('saptha', 'set', 'GEMINI_API_KEY', typed="has'quote\n")
     assert code == 1 and _settings(box.home)['GEMINI_API_KEY'] == 'a-new-key'
+
+
+# ── Every page at the public website's address (UPG-795) ─────────────────────
+
+def test_the_website_becomes_the_portals_address_and_back(box):
+    box('saptha', 'setup', typed=FIRST)
+    before = _settings(box.home)
+    code, out, calls = box('saptha', 'website', 'https://saptha.pages.example/')
+    assert code == 0 and "The portal's address is now https://saptha.pages.example" in out, out
+    now = _settings(box.home)
+    assert (now['WEBSITE_DOMAIN'], now['BASE_URL'], now['DIRECT_ADDRESS']) == (
+        'saptha.pages.example', 'https://saptha.pages.example', 'https://203-0-113-7.sslip.io')
+    assert now['SITE_DOMAIN'] == before['SITE_DOMAIN'] and config.production_problems(now) == []
+    assert calls.index('up -d') < calls.index('health/ready')
+    out = box('saptha', 'status')[1]
+    assert 'answers: https://saptha.pages.example' in out and 'its own address: https://203-0-113-7.sslip.io' in out
+    # Setup again, with another address for the server: people keep using the website
+    code, out, _ = box('saptha', 'setup', typed='events.example.edu\n\n\n\n')
+    again = _settings(box.home)
+    assert code == 0 and (again['BASE_URL'], again['DIRECT_ADDRESS']) == ('https://saptha.pages.example', 'https://events.example.edu'), out
+    code, out, _ = box('saptha', 'website', 'off')
+    after = _settings(box.home)
+    assert code == 0 and after['BASE_URL'] == 'https://events.example.edu', out
+    assert not after.get('WEBSITE_DOMAIN') and not after.get('DIRECT_ADDRESS')
+    assert 'its own address' not in box('saptha', 'status')[1]
+
+
+@pytest.mark.parametrize('typed', ['', 'portal', '203-0-113-7.sslip.io', 'a b.example', '.example.edu', 'a..example', 'x.example$(id)', '*.pages.dev'])
+def test_a_website_that_is_no_address_changes_nothing(box, typed):
+    box('saptha', 'setup', typed=FIRST)
+    before = _settings(box.home)
+    code, out, calls = box('saptha', 'website', typed)
+    assert code == 1 and _settings(box.home) == before and 'up -d' not in calls, out
+
+
+def test_a_mistake_in_the_front_doors_file_never_closes_the_portal(box):
+    box('saptha', 'setup', typed=FIRST)
+    code, out, calls = box('saptha', 'start', BAD_CADDYFILE='1')
+    assert code == 1 and 'unrecognized directive' in out and 'still runs as it was' in out
+    assert 'up -d --remove-orphans' not in calls and 'restart caddy' not in calls
+    code, out, calls = box('saptha', 'start')
+    assert code == 0 and calls.index('caddy validate') < calls.index('up -d --remove-orphans') < calls.index('restart caddy'), out
 
 
 def test_commands_say_what_to_do_first(box):

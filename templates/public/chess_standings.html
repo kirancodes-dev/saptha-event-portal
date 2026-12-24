@@ -3,7 +3,7 @@
 {#- Public chess standings and pairings (UPG-616); refreshes itself while a round is on. -#}
 {% set app_active = 'events' %}
 {% block robots %}index, follow{% endblock %}
-{% block extra_css %}{% if live %}<meta http-equiv="refresh" content="30">{% endif %}{% endblock %}
+{% block extra_css %}{% if live %}{% from "includes/self_refresh.html" import self_refresh %}{{ self_refresh(30) }}{% endif %}{% endblock %}
 {% block title %}Chess standings — {{ event.title }}{% endblock %}
 {% block breadcrumbs %}
 <ol class="crumbs" aria-label="Breadcrumb">

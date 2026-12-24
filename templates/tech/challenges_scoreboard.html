@@ -4,7 +4,7 @@
     script, so the CSP is untouched). After the freeze time it stops changing. -#}
 {% set app_active = 'events' %}
 {% block robots %}noindex{% endblock %}
-{% block extra_css %}<meta http-equiv="refresh" content="20">
+{% block extra_css %}{% from "includes/self_refresh.html" import self_refresh %}{{ self_refresh(20) }}
 <style>
 .sb-wrap{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px 22px;}
 .sb-table{width:100%;border-collapse:collapse;font-size:16px;}

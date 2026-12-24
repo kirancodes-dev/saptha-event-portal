@@ -968,6 +968,7 @@
 
   function board(root) {
     var url = root.getAttribute('data-url');
+    var ask = window.SEDirect ? window.SEDirect.fetch : window.fetch.bind(window);   // UPG-795
     var clock = Clock(root);
     // Keep a screen showing the match awake where the browser allows it
     var lock = null;
@@ -978,7 +979,7 @@
     document.addEventListener('visibilitychange', function () { if (!lock || lock.released) { wake(); } });
     wake();
     function poll() {
-      fetch(url, { credentials: 'same-origin' }).then(function (resp) {
+      ask(url, { credentials: 'same-origin' }).then(function (resp) {
         return resp.ok ? resp.json() : null;
       }).then(function (data) {
         if (data && data.ok) { render(root, data.state, clock); tossOnce(root, data.state); }

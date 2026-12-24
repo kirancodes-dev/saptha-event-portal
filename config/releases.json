@@ -1,11 +1,26 @@
 {
-  "_about": "Every version of the portal, newest first (UPG-373). The top entry is the version of this code; shown at /whats-new and in the footer. A new entry starts after each deploy; until then every finished item goes into the top entry. 'revision' is the Cloud Run revision it went live as ('' until deployed).",
+  "_about": "Every version of the portal, newest first (UPG-373). The top entry is the version of this code; shown at /whats-new and in the footer. A new entry starts after each deploy; until then every finished item goes into the top entry. 'revision' is the Cloud Run revision it went live as, or 'Amazon' and the date since 1.28 ('' until deployed).",
   "releases": [
+    {
+      "version": "1.29",
+      "date": "2026-12-24",
+      "commit": "",
+      "revision": "",
+      "title": "Every page at one short address",
+      "notes": [
+        "The whole portal is at saptha-events.pages.dev: sign-in, forms, scoring, tickets and results stay at that address",
+        "Pages open faster after the first one, because a phone keeps the pictures and scripts until they change",
+        "Results, line-ups and scoreboards change by themselves without the page loading again, and leave alone what you are typing",
+        "Links in emails and on QR codes lead to the short address; the server's own address keeps working too",
+        "For whoever runs the portal: one command shows every page at the public website's address, or stops that"
+      ],
+      "items": ["UPG-795"]
+    },
     {
       "version": "1.28",
       "date": "2026-12-23",
-      "commit": "",
-      "revision": "",
+      "commit": "1dd79dd",
+      "revision": "Amazon, 2026-12-23",
       "title": "A fresh look, plainer words, and a portal that can move to Amazon",
       "notes": [
         "A fresh look in the university's navy and gold, with a colour for each kind of event and text that is easy to read",

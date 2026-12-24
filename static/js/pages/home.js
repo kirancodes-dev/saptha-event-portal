@@ -39,7 +39,8 @@
     var strip = document.getElementById('live-now');
     if (!strip || strip.getAttribute('data-live') !== 'true' || !window.fetch || !window.DOMParser) return;
     if (document.hidden) { schedule(); return; }
-    fetch('/', { credentials: 'same-origin', headers: { 'Accept': 'text/html' } })
+    var ask = window.SEDirect ? window.SEDirect.fetch : window.fetch.bind(window);   // UPG-795
+    ask('/?part=live', { credentials: 'same-origin', headers: { 'Accept': 'text/html' } })
       .then(function (r) { return r.ok ? r.text() : null; })
       .then(function (html) {
         if (!html) return schedule();

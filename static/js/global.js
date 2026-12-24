@@ -542,9 +542,10 @@
 
   // Run on load
   document.addEventListener('DOMContentLoaded', function () {
-    window.updateNotificationBadge();
-    // Poll for notifications every 3 minutes if logged in
+    // Only a signed-in person's page has the bell; nobody else is asked about (UPG-795).
+    // Then every 3 minutes
     if (document.getElementById('notif-badge')) {
+      window.updateNotificationBadge();
       setInterval(window.updateNotificationBadge, 180000);
     }
 

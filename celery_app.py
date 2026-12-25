@@ -144,6 +144,11 @@ celery.conf.update(
             'args':     ('followups',),
             'schedule': crontab(minute=10),          # 10 min past every hour
         },
+        'planned-certificates': {
+            'task':     'tasks.scheduled_tasks.run_job',
+            'args':     ('certificates',),
+            'schedule': crontab(minute='*/15'),
+        },
         'clean-up': {
             'task':     'tasks.scheduled_tasks.run_job',
             'args':     ('cleanup',),

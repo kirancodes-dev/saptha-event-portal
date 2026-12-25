@@ -60,6 +60,12 @@ Each certificate has a number anyone can check at `/verify/<number>`. The PDF is
 privately with its SHA-256, so a changed file is detectable. Download links in
 emails are signed and expire.
 
+A certificate can also be had as a digital badge (Open Badges 3.0) at `/badges/<number>`. It is
+signed with the private key in `BADGE_SIGNING_KEY`; anybody can check it with the public key at
+`/badges/keys/<name>`, and a certificate that is taken back is marked in the status list. The badge
+anybody can open holds the name and what the certificate says, no email address. If the key ever gets
+out, set a new one: badges signed with the old one can still be read, so take back what was forged.
+
 ## Records
 
 Administrative and security-relevant actions (role changes, exports, roster

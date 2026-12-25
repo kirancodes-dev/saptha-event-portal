@@ -155,9 +155,10 @@ def _certificate_design(ev: dict) -> Dict[str, Any]:
     if isinstance(design, dict) and design.get('image_key'):
         out['cert_design'] = {k: copy.deepcopy(v) for k, v in design.items()
                               if k not in ('uploaded_by', 'uploaded_at')}
-        layout = ev.get('cert_designer')
-        if isinstance(layout, dict) and layout.get('layout_key'):   # the one in use, not its history
-            out['cert_designer'] = {'id': layout.get('id') or 'current', 'layout_key': layout['layout_key']}
+    slots = (ev.get('cert_studio') or {}).get('slots') if isinstance(ev.get('cert_studio'), dict) else None
+    if slots:                    # the frozen designs, without the way to their owner's own (UPG-804)
+        out['cert_studio'] = {'slots': {kind: {k: copy.deepcopy(v) for k, v in slot.items()
+                                               if k not in ('by', 'at', 'design')} for kind, slot in slots.items()}}
     return out
 
 
@@ -291,4 +292,4 @@ def summary(template: dict) -> Dict[str, Any]:
             'questions': len((template.get('form') or {}).get('fields') or []),
             'criteria': len(event.get('judging_criteria') or []),
             'stages': [s['name'] for s in event.get('plan') or []],
-            'design': bool(event.get('cert_design'))}
+            'design': bool(event.get('cert_design') or event.get('cert_studio'))}

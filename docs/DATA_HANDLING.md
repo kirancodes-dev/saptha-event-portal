@@ -19,6 +19,7 @@ Related: [SECURITY.md](SECURITY.md), [PWA.md](PWA.md),
 | Feedback: a rating, tags and an optional comment, with the name and email of who gave it | Attendees who answer | `feedback_responses` |
 | Website feedback rounds: the answers (ratings, ticks, optional writing, the day, the kind of device, and the event names when the round is for chosen events) are stored without the person's name or email. A separate note says who has answered a round (email, round, day) so they are not asked again; the two are not linked | Participants asked by a round the Super Admin turns on | `site_feedback_answers`, `site_feedback_done`, `site_feedback_rounds` |
 | Certificates: the name printed, the event, the number, the PDF file | People a certificate was issued to | `certificates` (SQL), private file storage |
+| Certificate counts: how often it was opened, downloaded, shared and checked, with the first and last time of each, and the reminders sent. Nothing about the visitor: no address, device, place or name | People a certificate was issued to | `certificate_views` |
 | Payments: order and payment references for paid events. Card and UPI details are entered on the payment provider's page and are not stored here | People who pay | payment records (not changed by this work) |
 | Consent: which notice version was accepted and when; WhatsApp opt-in | Everyone with an account | `user_consent`, `users` |
 | Notifications, and push subscriptions for people who allowed them | Account holders | `notifications_v2`, `push_subscriptions` |
@@ -128,7 +129,7 @@ Signed in, at Privacy & data (`/compliance/settings`):
 the profile (without the password hash or two-factor secrets), every
 registration they lead or are a member of (other team members' details
 removed), form submissions, feedback, certificates issued to them (what each
-says, not the PDF), notifications, consent, and which website feedback rounds
+says and its counts, not the PDF), notifications, consent, and which website feedback rounds
 they answered (not the answers, which are not linked to them). The download is recorded in the
 audit log.
 

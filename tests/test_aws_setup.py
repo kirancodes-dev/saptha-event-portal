@@ -204,6 +204,27 @@ def test_the_new_password_signs_in_the_old_one_does_not_and_nothing_else_changes
         ref.delete()
 
 
+def test_the_key_of_the_digital_badges_is_made_once_also_for_a_portal_that_runs_already(box, monkeypatch):
+    """UPG-823: an update brings it by itself, and it never changes after that."""
+    import services_certificate_badge as badge
+    box('saptha', 'setup', typed=FIRST)
+    env = box.home / 'env'
+    first = _settings(box.home)['BADGE_SIGNING_KEY']
+    monkeypatch.setenv(badge.SETTING, first)
+    assert badge.problem() == ''
+    code, out, calls = box('saptha', 'start')
+    assert code == 0 and _settings(box.home)['BADGE_SIGNING_KEY'] == first
+
+    # set up before badges existed
+    env.write_text(''.join(line for line in env.read_text().splitlines(True) if not line.startswith('BADGE_SIGNING_KEY=')))
+    code, out, calls = box('saptha', 'start')
+    new = _settings(box.home)['BADGE_SIGNING_KEY']
+    monkeypatch.setenv(badge.SETTING, new)
+    assert code == 0 and badge.problem() == '' and new != first
+    assert new[:60] not in out + calls and first[:60] not in out + calls       # never shown, never an argument
+    assert stat.S_IMODE(os.stat(env).st_mode) == 0o600
+
+
 def test_setup_again_keeps_the_secrets_and_the_database(box):
     box('saptha', 'setup', typed=FIRST)
     before = _settings(box.home)

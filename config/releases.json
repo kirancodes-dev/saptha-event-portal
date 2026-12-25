@@ -2,6 +2,30 @@
   "_about": "Every version of the portal, newest first (UPG-373). The top entry is the version of this code; shown at /whats-new and in the footer. A new entry starts after each deploy; until then every finished item goes into the top entry. 'revision' is the Cloud Run revision it went live as, or 'Amazon' and the date since 1.28 ('' until deployed).",
   "releases": [
     {
+      "version": "1.31",
+      "date": "2026-12-25",
+      "commit": "",
+      "revision": "",
+      "title": "A certificate studio of our own",
+      "notes": [
+        "Design certificates on the whole screen: change words, colours, pictures and shapes, on a computer or a phone, with undo and earlier versions",
+        "1,192 ready templates in ten categories, from sports, culture and technology to festivals and awards, 50 of them professional; those for your event come first",
+        "Find a template by topic, colour, style or page, keep favourites, or press \"More like this\"",
+        "Bring your own design: PowerPoint, PDF, SVG or a picture opens in the editor, and its words can be changed; the QR code gets a clear place by itself",
+        "Take a photo of a signature on white paper and the paper goes away by itself, or draw the signature on the screen",
+        "111 free fonts, a grid to switch on and off, and stickers, medals and shapes in categories, with your club's own logos beside them",
+        "The QR code has a proper place of its own on every template, large enough to scan; a check says what is wrong with a design before it is used",
+        "Certificates in four steps: Design, People, Check, Send. Add guests and helpers from Excel or a pasted list, and see every certificate before it goes out",
+        "Print them all from one file, or download a ZIP with a list",
+        "One design for every certificate, or a design of its own for winners, volunteers or judges; use it again at your next event",
+        "Send certificates now or at a day and time you choose; people who haven't opened theirs can get a reminder",
+        "See who opened, downloaded and shared their certificate, and how often one was checked by its QR code",
+        "Every certificate also comes as a digital badge that job sites and badge wallets can read and check",
+        "My certificates shows each certificate as it is printed; designs and certificates from before keep working"
+      ],
+      "items": ["UPG-800", "UPG-801", "UPG-802", "UPG-803", "UPG-804", "UPG-805", "UPG-806", "UPG-807", "UPG-808", "UPG-814", "UPG-815", "UPG-816", "UPG-817", "UPG-818", "UPG-819", "UPG-821", "UPG-822", "UPG-823", "UPG-824"]
+    },
+    {
       "version": "1.30",
       "date": "2026-12-24",
       "commit": "86d2ec7",

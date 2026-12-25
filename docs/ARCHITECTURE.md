@@ -80,9 +80,13 @@ SapthaEvent is an enterprise-grade, multi-tenant Event Operating System engineer
 - Real-time leaderboard compilation with configurable deterministic tie-breaking rules.
 - Instant publication toggles to control student visibility.
 
-### 2.6 Cryptographic Credentialing (`services_certificate.py`)
-- Automates certificate issuance for winners, participants, coordinators, and merit holders.
-- Encodes a verification SHA-256 hash enabling public third-party verification without login.
+### 2.6 Certificates (`certstudio/`, `services_certificate*.py`)
+- `certstudio/` is the design engine: a design is a small document that the browser (the design studio) and the PDF writer draw the same way. Its README is the guide.
+- `certstudio/importing/` and `services_certificate_import.py` open a PowerPoint, PDF, SVG or picture as a design that can be changed; `services_signatories.py` takes the paper away behind a photographed signature; `certificate_fonts.py` lists the 111 free fonts.
+- `services_certificates.py` keeps the certificates (one row and one private PDF each, with its SHA-256), `services_certificate_runs.py` makes and sends them in the background, `services_certificate_studio.py` keeps the designs.
+- `services_certificate_views.py` counts who opened, downloaded, shared and checked a certificate; `services_certificate_later.py` sends at a chosen time and reminds; both write through `atomic_docs.py`, where a change only counts if nobody else changed the document in between.
+- `services_certificate_badge.py` and `routes_certificate_badge.py` give each certificate a digital badge after Open Badges 3.0, signed with `BADGE_SIGNING_KEY`, with the issuer, its keys and the status list under `/badges/`.
+- Every certificate has a random number and a QR code to its public page, `/verify/<number>`; the IDs of older certificates keep working (`services_certificate_older.py`).
 
 ### 2.7 AI Copilot (`services_copilot.py`)
 - Natural language to production event schema compiler using Google Gemini.

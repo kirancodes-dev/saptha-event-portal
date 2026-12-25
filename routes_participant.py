@@ -432,7 +432,8 @@ def view_certificate(reg_id):
     # An event with the SPOC's own design shows the certificate actually issued,
     # never the built-in page; before it's issued there is nothing to show (UPG-339)
     import services_certificate_design
-    own_design = services_certificate_design.get(event_data) is not None
+    import services_certificate_studio
+    own_design = services_certificate_design.get(event_data) is not None or services_certificate_studio.used(event_data)
     if own_design and not own:
         flash("Your certificate hasn't been issued yet. It will be under My certificates "
               "once the organiser issues it.", "info")

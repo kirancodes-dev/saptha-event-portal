@@ -25,9 +25,23 @@ verify_rate = limiter.shared_limit(verify_limit, scope='certificate-verify')
 
 
 def _number_page(number, version=None):
+    import services_certificate_badge as badge
     import services_certificates as certs
     view = certs.public_view(number, version)
-    return render_template('certificates/verify.html', view=view, number=str(number).strip().upper()), (200 if view else 404)
+    if view:
+        _count_check(view['number'])
+    return render_template('certificates/verify.html', view=view, number=str(number).strip().upper(),
+                           has_badge=bool(view and view['state'] == 'valid' and badge.ready() and badge.current(number))), (200 if view else 404)
+
+
+def _count_check(number):
+    """Somebody checks a certificate; its own person and the event's staff aren't counted (UPG-821)."""
+    from flask import request, session
+    import services_certificate_views as views
+    import services_certificates as certs
+    from routes_certificates import _may_download
+    if views.by_a_person(request) and not (session.get('user_id') and _may_download(certs.by_number(number))):
+        views.count('checked', number)
 
 
 @verification_bp.route('/verify/<number>/file', methods=['POST'])
@@ -182,58 +196,35 @@ def verify_certificate_download(cert_hash):
     try:
         # 1. Fetch info
         doc = db_conn.collection('verified_certificates').document(cert_hash).get()
-        certificate_id, reg_label = '', cert_hash
-        if doc.exists:
-            cert_data = doc.to_dict()
-            # Re-draw this certificate: its own ID in the QR and footer (UPG-06)
-            certificate_id, reg_label = cert_hash, cert_data.get('reg_id') or cert_hash
-            student_name = cert_data.get('student_name', 'Participant')
-            event_title = cert_data.get('event_title', 'Event')
-            cert_type = cert_data.get('cert_type', 'participation')
-            rank = cert_data.get('rank', 0)
-            score = cert_data.get('score', 0)
-            event_date = cert_data.get('issued_at', '')[:10]
-            college_name = cert_data.get('college_name', 'Sapthagiri NPS University')
+        if doc.exists:            # this certificate again, with its own ID in the QR code and footer (UPG-06)
+            kept = doc.to_dict()
+            name, title = kept.get('student_name') or 'Participant', kept.get('event_title') or 'Event'
+            kind, rank = kept.get('cert_type', 'participation'), kept.get('rank', 0)
+            day, issued = '', str(kept.get('issued_at') or '')[:10]
+            college = kept.get('college_name', '')
         else:
             reg_doc = db_conn.collection('registrations').document(cert_hash).get()
             if not reg_doc.exists:
                 return "Certificate not found", 404
             data = reg_doc.to_dict()
-            student_name = data.get('lead_name', 'Participant')
-            cert_type = 'winner' if data.get('final_rank') else 'participation'
-            rank = data.get('final_rank', 0)
-            score = data.get('final_score', 0)
-
             event_doc = db_conn.collection('events').document(data['event_id']).get()
             event = event_doc.to_dict() if event_doc.exists else {}
-            event_title = event.get('title', 'Event')
-            event_date = event.get('date', '')
-            college_name = 'Sapthagiri NPS University'
+            name, title = data.get('lead_name') or 'Participant', event.get('title') or 'Event'
+            kind, rank = 'winner' if data.get('final_rank') else 'participation', data.get('final_rank', 0)
+            day, issued, college = event.get('date', ''), '', ''
 
-        # 2. Generate PDF bytes dynamically
-        from utils_certificate import generate_certificate_pdf
-        from utils_email import _base_url
+        # 2. Draw it
         from flask import send_file
         import io
+        import services_certificate_older as older
 
-        pdf_bytes = generate_certificate_pdf(
-            student_name=student_name,
-            event_title=event_title,
-            reg_id=reg_label,
-            cert_type=cert_type,
-            rank=rank,
-            score=score,
-            event_date=event_date,
-            base_url=_base_url(),
-            college_name=college_name,
-            certificate_id=certificate_id,
-        )
-
+        pdf_bytes = older.pdf(number=cert_hash, name=name, event_title=title, cert_type=kind, rank=rank,
+                              day=day, issued=issued, college=college)
         return send_file(
             io.BytesIO(pdf_bytes),
             mimetype='application/pdf',
             as_attachment=True,
-            download_name=f"Certificate_{student_name.replace(' ', '_')}_{cert_hash}.pdf"
+            download_name=f"Certificate_{name.replace(' ', '_')}_{cert_hash}.pdf"
         )
     except Exception as exc:
         logger.error("Download certificate error: %s", exc)

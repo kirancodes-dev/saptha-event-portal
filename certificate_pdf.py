@@ -30,6 +30,8 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont, shapeStr
 from reportlab.pdfgen import canvas as rl_canvas
 
+import certificate_fonts
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 FONT_DIR = os.path.join(ROOT, 'static', 'fonts', 'certificate')
 STYLES = ('classic', 'modern')
@@ -52,7 +54,12 @@ FACES = {
     'tinos':      ('Tinos (looks like Times New Roman)', 'Tinos-Regular.ttf', 'Tinos-Bold.ttf'),
     'greatvibes': ('Great Vibes (script; no bold)', 'GreatVibes-Regular.ttf', None),
     'dancing':    ('Dancing Script (handwriting)', 'DancingScript-Regular.ttf', 'DancingScript-Bold.ttf'),
+    'condensed':  ('Roboto Condensed (narrow, sporty)', 'RobotoCondensed-Regular.ttf', 'RobotoCondensed-Bold.ttf'),
+    'jetbrains':  ('JetBrains Mono (code)', 'JetBrainsMono-Regular.ttf', 'JetBrainsMono-Bold.ttf'),
+    'homemade':   ('Homemade Apple (signature; no bold)', 'HomemadeApple.ttf', None),
 }
+FACES.update((key, (name, f'{file}-Regular.ttf', f'{file}-Bold.ttf' if key in certificate_fonts.BOLD else None))
+             for key, (name, _group, file, _words) in certificate_fonts.MORE.items())        # UPG-817
 DEFAULT_FACE = 'noto'
 
 
@@ -100,7 +107,7 @@ def uploaded_face(entry: dict) -> Optional[Face]:
     if name not in _faces:
         try:
             from utils_storage import get_private
-            load_font(get_private(entry['key']), name)
+            load_font(entry.get('data') or get_private(entry['key']), name)     # `data`: a design file being looked at (UPG-815)
             _faces[name] = Face(name, None)
         except Exception:
             import logging
@@ -272,8 +279,8 @@ def _qr(url: str) -> ImageReader:
 
 
 def _date_line(data: dict) -> str:
-    start, end = str(data.get('date') or ''), str(data.get('end_date') or '')
-    return f'{start} to {end}' if end and end != start else start
+    from services_certificate_design import date_text       # "3 March 2031", as in every other design
+    return date_text(data)
 
 
 def render(*, number: str, name: str, data: dict, cert_type: str, signatories: List[dict],
@@ -370,8 +377,9 @@ def render(*, number: str, name: str, data: dict, cert_type: str, signatories: L
                       fit_size(sig.get('title') or '', min(slot - 20, 210), 9, bold=False), color=HexColor('#55607a'))
 
     # Number, date and QR code
-    c.drawImage(_qr(verify_url), W - 112, 42, width=66, height=66)
+    c.drawImage(_qr(verify_url), W - 112, 50, width=66, height=66)
     grey = HexColor('#55607a')
+    draw_text(c, W - 79, 38, 'Scan to verify', 7.5, bold=True, color=primary)
     draw_text(c, 52, 70, f'Certificate No. {number}', 9, bold=True, align='left', color=grey)
     draw_text(c, 52, 57, f'Issued on {issued_on}', 8.5, align='left', color=grey)
     draw_text(c, 52, 45, f'Verify at {verify_url}', fit_size(f'Verify at {verify_url}', W - 230, 8, bold=False),
@@ -412,7 +420,7 @@ def qr_box(corner: str, W: float, H: float) -> tuple:
 
 def qr_place(qr: dict, W: float, H: float) -> tuple:
     """(x, y, side) of the QR code in points from the page's bottom left: where
-    it was put in the designer (UPG-553), else the chosen corner at QR_SIZE."""
+    it was put in the first designer (UPG-553), else the chosen corner at QR_SIZE."""
     box = qr.get('box') if isinstance(qr, dict) else None
     if isinstance(box, dict):
         try:
@@ -479,9 +487,10 @@ def render_design(*, number: str, name: str, data: dict, design: dict, image: by
     qx, qy, qs = qr_place(qr, W, H)
     label = f'No. {number}'
     size = fit_size(label, qs + 2 * QR_MARGIN - 8, 7 * qs / QR_SIZE, minimum=5, bold=False)
-    half = max(qs, text_width(label, size)) / 2 + 3
+    edge = qs * 3 / 31                       # with the picture's own square: four empty squares, so phones find it (UPG-808)
+    half = max(qs / 2 + edge, text_width(label, size) / 2 + 3)
     c.setFillColor(HexColor('#ffffff'))
-    c.rect(qx + qs / 2 - half, qy - size - 5, 2 * half, qs + size + 8, fill=1, stroke=0)
+    c.rect(qx + qs / 2 - half, qy - size - 5, 2 * half, qs + size + 5 + edge, fill=1, stroke=0)
     c.drawImage(_qr(verify_url), qx, qy, width=qs, height=qs)
     draw_text(c, qx + qs / 2, qy - size - 2, label, size, color=HexColor('#333a4d'))
     c.showPage()
@@ -496,6 +505,16 @@ def to_png(pdf: bytes, scale: float = 2.0) -> bytes:
         image = picture(doc[0], scale)
     buf = io.BytesIO()
     image.save(buf, format='PNG')
+    return buf.getvalue()
+
+
+def to_webp(pdf: bytes, longest: int) -> bytes:
+    """The first page as a small picture for a web page, `longest` pixels on its long side."""
+    from services_pdf_read import open_pdf, picture
+    with open_pdf(pdf) as doc:
+        image = picture(doc[0], longest / max(doc[0].get_size()))
+    buf = io.BytesIO()
+    image.save(buf, format='WEBP', quality=84, method=4)
     return buf.getvalue()
 
 

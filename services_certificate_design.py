@@ -61,7 +61,7 @@ DEFAULT_QR = {'corner': 'br', 'x': 82.2, 'y': 44.8, 'size': 11.8}
 QR_MIN, QR_MAX = 5.0, 30.0
 FONT_MAX_BYTES = 5 * 1024 * 1024
 MAX_FONTS = 10
-# The QR code placed by hand in the designer (UPG-553): where its top-left
+# The QR code placed by hand in the first designer (UPG-553): where its top-left
 # corner sits, as % of the page's width (x) and height (y), and its side as
 # % of the page's width. Kept inside the page and between about 14 and 50 mm.
 QR_BOX_SIZE = (5.0, 17.0)
@@ -174,7 +174,7 @@ def get(event: dict) -> Optional[dict]:
     if qr['corner'] not in QR_CHOICES:
         qr['corner'] = DEFAULT_QR['corner']
     box = qr_box(qr.pop('box', None), design.get('orientation') or 'landscape')
-    if box:                                   # placed by hand in the designer (UPG-553)
+    if box:                                   # placed by hand in the first designer (UPG-553)
         qr['box'] = box
     return dict(design, fields=fields, qr=qr, fonts=fonts)
 
@@ -199,7 +199,7 @@ def parse_qr(form, current: dict, ratio: float) -> dict:
 
 
 def qr_box(value, orientation: str = 'landscape') -> Optional[dict]:
-    """A QR position from the designer, clamped to the page, or None (UPG-553)."""
+    """A QR position from the first designer, clamped to the page, or None (UPG-553)."""
     if not isinstance(value, dict):
         return None
     try:
@@ -277,6 +277,8 @@ def upload(db, event_id: str, data: bytes, filename: str = '', actor: str = '') 
               'fields': (old or {}).get('fields') or {k: dict(v) for k, v in DEFAULT_FIELDS.items()},
               'qr': (old or {}).get('qr') or dict(DEFAULT_QR), 'fonts': (old or {}).get('fonts') or []}
     db.collection('events').document(event_id).update({FIELD: design})
+    import services_certificate_studio as studio
+    studio.prefer_upload(db, event_id)
     _audit(db, actor, "CERT_DESIGN_UPLOADED",
            f"{design['width']}x{design['height']} {design['orientation']} design for event {event_id}"
            + (" (replacing the earlier one)" if old else ""))
@@ -288,9 +290,8 @@ def save_settings(db, event_id: str, event: dict, form, actor: str = '') -> dict
     if design is None:
         raise DesignError("Upload a design first.")
     qr = parse_qr(form, design['qr'], page_ratio(design))
-    # 'box' keeps the place set in the designer; choosing a corner or "place" replaces it (UPG-553)
-    box = qr_box(form.get('qr_box'), design['orientation']) if 'qr_box' in form else (
-        design['qr'].get('box') if form.get('qr_corner') == 'box' else None)
+    # 'box' keeps the place set in the first designer; choosing a corner or "place" replaces it (UPG-553)
+    box = design['qr'].get('box') if form.get('qr_corner') == 'box' else None
     if box:
         qr['box'] = box
     design = dict(design, fields=parse_fields(form, design['fields'], design['fonts']), qr=qr)
@@ -386,6 +387,8 @@ def _qr_text(qr: dict) -> str:
 def remove(db, event_id: str, actor: str = '') -> None:
     """Back to the built-in templates. The file stays stored: certificates issued with it still use it."""
     db.collection('events').document(event_id).update({FIELD: None})
+    import services_certificate_studio as studio
+    studio.forget_upload(db, event_id)
     _audit(db, actor, "CERT_DESIGN_REMOVED", f"event {event_id}")
 
 
@@ -425,165 +428,3 @@ def values(name: str, data: dict, number: str = '') -> dict:
     return {'name': name, 'team': data.get('team') or '', 'usn': data.get('usn') or '',
             'college': data.get('institution') or data.get('college') or '',
             'event': data.get('event_title') or '', 'date': date_text(data), 'number': number}
-
-
-# ── The designer (UPG-532) ──────────────────────────────────────────────────
-# The organiser builds the certificate in the portal (templates/certificates/
-# designer.html, Fabric.js). The browser sends the finished page as one A4
-# image without the name boxes, the boxes' places, and the editable layout so
-# the design opens again exactly as left. From here the design is the same as
-# an uploaded one: same checks, same bulk issue, same snapshot per certificate.
-
-LAYOUT_FIELD = 'cert_designer'
-MAX_LAYOUT_BYTES = 8 * 1024 * 1024
-PAGE_POINTS = {'landscape': 842.0, 'portrait': 595.0}   # A4 width in points
-
-
-def _data_url_bytes(value: str, kinds=('image/jpeg', 'image/png')) -> bytes:
-    import base64
-    m = re.fullmatch(r'data:([a-z/+.-]+);base64,([A-Za-z0-9+/=\s]+)', str(value or '').strip())
-    if not m or m.group(1) not in kinds:
-        raise DesignError("The designer sent no page image. Try Save again.")
-    try:
-        return base64.b64decode(m.group(2), validate=False)
-    except ValueError:
-        raise DesignError("The designer sent a broken page image. Try Save again.")
-
-
-def boxes_to_form(boxes: dict, canvas_w: float, orientation: str) -> dict:
-    """The designer's placeholder boxes (in canvas pixels) as the settings form
-    parse_fields reads: percentages of the page, font size in points."""
-    form = {}
-    canvas_w = float(canvas_w or 0) or 1.0
-    canvas_h = canvas_w / A4_RATIO if orientation == 'landscape' else canvas_w * A4_RATIO
-    points_per_px = PAGE_POINTS.get(orientation, PAGE_POINTS['landscape']) / canvas_w
-    for key in FIELDS:
-        b = (boxes or {}).get(key)
-        if not isinstance(b, dict):
-            continue
-        try:
-            left, top = float(b.get('left', 0)), float(b.get('top', 0))
-            width, height = float(b.get('width', 0)), float(b.get('height', 0))
-            size_px = float(b.get('fontSize', 0))
-        except (TypeError, ValueError):
-            continue
-        form.update({
-            f'{key}_on': '1',
-            f'{key}_x': round(left / canvas_w * 100, 2),
-            f'{key}_y': round((top + height / 2) / canvas_h * 100, 2),
-            f'{key}_w': round(width / canvas_w * 100, 2),
-            f'{key}_size': round(size_px * points_per_px, 1),
-            f'{key}_color': str(b.get('fill') or ''),
-            f'{key}_align': str(b.get('textAlign') or 'center'),
-            f'{key}_bold': '1' if str(b.get('fontWeight') or '') in ('bold', '700', '800', '900') else '',
-        })
-    return form
-
-
-def save_from_designer(db, event_id: str, payload: dict, actor: str = '') -> dict:
-    """Store what the designer sent. Raises DesignError with what to fix."""
-    import datetime
-    import json
-    from utils_storage import put_private
-    if not isinstance(payload, dict):
-        raise DesignError("The designer sent nothing to save.")
-    page = _data_url_bytes(payload.get('page'))
-    boxes = payload.get('boxes') or {}
-    if 'name' not in boxes:
-        raise DesignError("Add the Name placeholder to the certificate before saving: "
-                          "it marks where each person's name goes.")
-    layout = payload.get('layout')
-    layout_bytes = json.dumps(layout if isinstance(layout, dict) else {}).encode()
-    if len(layout_bytes) > MAX_LAYOUT_BYTES:
-        raise DesignError("The design is too large to save (over 8 MB). Use smaller pictures.")
-    design = upload(db, event_id, page, filename='Made in the portal designer', actor=actor)
-    form = boxes_to_form(boxes, payload.get('canvasWidth'), design['orientation'])
-    corner = str(payload.get('qrCorner') or 'br')
-    form['qr_corner'] = corner if corner in CORNERS else 'br'
-    form['qr_box'] = payload.get('qrBox')            # None: the corner (UPG-553)
-    event = db.collection('events').document(event_id).get().to_dict() or {}
-    design = save_settings(db, event_id, event, form, actor=actor)
-    version = uuid.uuid4().hex
-    key = put_private(layout_bytes, f"cert_designs/{event_id}/layout-{version}.json", 'application/json')
-    entry = {'id': version, 'layout_key': key, 'saved_by': actor,
-             'saved_at': datetime.datetime.now(datetime.timezone.utc).isoformat()}
-    older = [v for v in versions(event) if v.get('id') != version][:KEEP_VERSIONS - 1]
-    db.collection('events').document(event_id).update({LAYOUT_FIELD: dict(entry, versions=[entry] + older)})
-    return design
-
-
-KEEP_VERSIONS = 10
-
-
-def versions(event: dict) -> list:
-    """The layouts saved from the designer, newest first, at most KEEP_VERSIONS (UPG-555).
-    A design saved before versions were kept counts as one."""
-    meta = (event or {}).get(LAYOUT_FIELD) or {}
-    listed = [v for v in (meta.get('versions') or []) if isinstance(v, dict) and v.get('layout_key')]
-    if not listed and meta.get('layout_key'):
-        listed = [{'id': 'current', 'layout_key': meta['layout_key'], 'saved_by': meta.get('saved_by', ''),
-                   'saved_at': meta.get('saved_at', '')}]
-    return listed[:KEEP_VERSIONS]
-
-
-def saved_layout(event: dict, version: str = '') -> Optional[dict]:
-    """The editable layout last saved from the designer (or the saved version
-    asked for), or None."""
-    import json
-    from utils_storage import get_private
-    meta = (event or {}).get(LAYOUT_FIELD) or {}
-    key = meta.get('layout_key')
-    if version:
-        key = next((v['layout_key'] for v in versions(event) if v.get('id') == version), None)
-    if not key:
-        return None
-    try:
-        return json.loads(get_private(key).decode() or '{}')
-    except Exception:
-        return None
-
-
-# ── A proof to print (UPG-556) ──────────────────────────────────────────────
-
-PAPERS = {'a4': (595.28, 841.89), 'letter': (612.0, 792.0)}
-PRINT_MARGIN = 17.0          # 6 mm: most home and office printers leave this edge blank
-
-
-def proof_pdf(page: str, paper: str = 'a4', margin: bool = False) -> bytes:
-    """The designer's page (a PNG or JPEG data URL) as a one-page PDF on A4 or
-    US Letter, turned to match the design. A4 without a margin is edge to edge,
-    as the certificates are issued; with a margin, or on Letter (another shape),
-    the page is scaled to fit and centred, never cropped or stretched."""
-    from PIL import Image, UnidentifiedImageError
-    from reportlab.lib.utils import ImageReader
-    from reportlab.pdfgen import canvas as rl_canvas
-    data = _data_url_bytes(page)
-    try:
-        img = Image.open(io.BytesIO(data))
-        img.load()
-    except (UnidentifiedImageError, OSError):
-        raise DesignError("The designer sent a broken page image. Try again.")
-    w, h = img.size
-    if not w or not h or w * h > 60_000_000:
-        raise DesignError("The page image is too large to export.")
-    short, long_ = PAPERS.get(paper, PAPERS['a4'])
-    W, H = (long_, short) if w >= h else (short, long_)
-    edge = PRINT_MARGIN if margin else 0.0
-    scale = min((W - 2 * edge) / w, (H - 2 * edge) / h)
-    dw, dh = w * scale, h * scale
-    if paper not in PAPERS or (paper == 'a4' and not margin):
-        dw, dh = W, H                                  # A4 page on A4 paper: edge to edge
-    if img.mode not in ('RGB', 'L'):
-        flat = Image.new('RGB', img.size, (255, 255, 255))
-        flat.paste(img.convert('RGBA'), mask=img.convert('RGBA').split()[-1])
-        img = flat
-    buf_img = io.BytesIO()
-    img.convert('RGB').save(buf_img, format='JPEG', quality=92)
-    buf_img.seek(0)
-    buf = io.BytesIO()
-    c = rl_canvas.Canvas(buf, pagesize=(W, H))
-    c.setTitle('Certificate proof')
-    c.drawImage(ImageReader(buf_img), (W - dw) / 2, (H - dh) / 2, width=dw, height=dh)
-    c.showPage()
-    c.save()
-    return buf.getvalue()

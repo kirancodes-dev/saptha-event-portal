@@ -1935,6 +1935,8 @@ def _configured(*names):
 def _integrations():
     """Which outside services are configured: yes/no only, never a value."""
     import os
+    import services_certificate_badge as badge
+    no_badges = badge.problem()
     storage = (os.environ.get('STORAGE_TYPE') or '').strip().lower() or 'local (development only)'
     return [
         ('Email (Brevo)', _configured('BREVO_API_KEY'), 'Account emails, tickets, certificates'),
@@ -1947,6 +1949,7 @@ def _integrations():
         ('WhatsApp (Twilio)', _configured('TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN'), 'Ticket messages'),
         ('Error monitoring (Sentry)', _configured('SENTRY_DSN'), 'Crash reports'),
         ('Scheduled jobs', _configured('CRON_SECRET'), 'Reminders, closing events, retries'),
+        ('Digital badges', not no_badges, no_badges or 'Certificates as Open Badges, signed by the college'),
         ('Support email', _configured('SUPPORT_EMAIL'), 'Shown to users who need help'),
     ]
 

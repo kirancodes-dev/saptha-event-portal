@@ -1349,11 +1349,6 @@ def send_round_not_qualified_email(to_email: str, name: str, event_title: str,
     return _send(to_email, f"Round {round_num} result — {event_title}", html)
 
 
-# Alias used by utils_certificate.py
-def _get_mail():
-    return None
-
-
 def generate_ics_content(event_title: str, date_val: str, venue: str = '', last_day: str = '') -> bytes:
     """
     Generate an RFC 5545 compliant .ics calendar invite as bytes.
@@ -1464,3 +1459,31 @@ def send_certificate_issued_email(to_email: str, name: str, event_title: str, ty
     <p style="margin-top:30px; border-top:1px solid #e2e8f0; padding-top:20px; color:#64748b;">&mdash; Team SapthaEvent</p>
     """
     return _send(to_email, f"Your certificate: {event_title}", _html_wrapper(content, f"Certificate: {_e(event_title)}"))
+
+
+def send_certificate_reminder_email(to_email: str, name: str, event_title: str, certificates: list, mine_url: str,
+                                    link_days: int, last: bool) -> bool:
+    """To somebody who hasn't opened their certificates yet (UPG-822): one email for all
+    of an event, each certificate a dict with `title`, `number` and `url`."""
+    one = len(certificates) == 1
+    buttons = ''.join(f"""
+      <p style="text-align:center; margin:18px 0;"><a href="{_e(c['url'])}" style="background-color:#1d4ed8; color:#ffffff;
+         padding:14px 32px; border-radius:8px; text-decoration:none; font-weight:700; display:inline-block;">Download your
+         {_e(c['title'][:1].lower() + c['title'][1:])} (PDF)</a><br>
+         <span style="font-size:13px; color:#475569;">Number <span style="font-family:monospace;">{_e(c['number'])}</span></span></p>"""
+                      for c in certificates)
+    content = f"""
+    <h3 style="color:#0f172a; font-size:20px; font-weight:700; margin-top:0;">Your {'certificate is' if one else 'certificates are'} waiting for you</h3>
+    <p>Dear {_e(name)},</p>
+    <p>You haven't opened your {'certificate' if one else f'{len(certificates)} certificates'} for
+      <strong>{_e(event_title)}</strong> yet. Here {'it is' if one else 'they are'} again:</p>
+    {buttons}
+    <p style="font-size:13px; color:#475569;">{'This link works' if one else 'These links work'} for {int(link_days)} days. After that, sign in and
+      open <a href="{_e(mine_url)}">My certificates</a>.</p>
+    <p style="font-size:13px; color:#475569;">{'This is the last reminder.' if last else
+                                               'Once you have opened it, you get no more reminders.' if one else
+                                               'Once you have opened them, you get no more reminders.'}</p>
+    <p style="margin-top:30px; border-top:1px solid #e2e8f0; padding-top:20px; color:#64748b;">&mdash; Team SapthaEvent</p>
+    """
+    return _send(to_email, f"Reminder: your certificate{'' if one else 's'} for {event_title}",
+                 _html_wrapper(content, f"Certificate: {_e(event_title)}"))

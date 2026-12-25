@@ -1,0 +1,243 @@
+{#- Step 4: making and sending them, and what can be done with the ones that are made (UPG-123, UPG-128, UPG-805). -#}
+{% from 'certificates/_issue_parts.html' import csrf_token_field, step_head, run_bar %}
+{% set by_email = cert_delivery == 'email' %}
+{% set base_left = kinds | selectattr('kind', 'equalto', base_kind) | sum(attribute='left') %}
+{% macro reasons(r) %}{% if r.errors %}<ul class="ci-reasons">{% for e in r.errors[:5] %}<li>{{ e.name }} ({{ e.type }}): {{ e.error }}</li>{% endfor %}{% if r.failed > 5 %}<li>and {{ r.failed - 5 }} more</li>{% endif %}</ul>{% endif %}{% endmacro %}
+{% macro again(event, r, look) %}
+<form method="POST" action="/certificates/events/{{ event.id }}/runs/{{ r.id }}/retry" data-starts-run>
+    {{ csrf_token_field() }}<button type="submit" class="btn {{ look }}">Retry the failed ones</button>
+</form>
+{% endmacro %}
+{% macro plan_form(at, which, says, id) %}
+<form method="POST" action="/certificates/events/{{ event.id }}/later" class="ci-line">
+    {{ csrf_token_field() }}
+    <div><label class="form-label" for="{{ id }}-at">Day and time</label>
+        <input type="datetime-local" class="form-control" id="{{ id }}-at" name="at" value="{{ at }}" min="{{ suggested.first }}" max="{{ suggested.last }}" required></div>
+    <fieldset class="ci-wide"><legend class="form-label">Which certificates</legend>
+        <div class="ci-ticks">
+        {% for k, label in [('participation', base_title ~ ' certificates only'), ('all', 'Every certificate the event owes')] %}
+            <label class="ci-tick"><input type="radio" class="form-check-input" name="which" value="{{ k }}"{{ ' checked' if (which == 'all') == (k == 'all') }}> {{ label }}</label>
+        {% endfor %}
+        </div></fieldset>
+    <button type="submit" class="btn btn-primary">{{ says }}</button>
+</form>
+{% endmacro %}
+{% macro does(n) %}{{ 'Make and email' if by_email else 'Make' }} {{ n }} certificate{{ '' if n == 1 else 's' }}{% endmacro %}
+<section class="card ci-card" id="send" aria-labelledby="step-send"><div class="card-body">
+    {{ step_head(steps[3], 4, 'Make them, send them, print them') }}
+
+    <div data-run-place>{% if going %}{{ run_bar(event, going[0], can_issue) }}{% endif %}</div>
+    {% set halted = runs | selectattr('stopped') | first %}
+    {% if halted and not going %}{{ run_bar(event, halted, can_issue) }}{% endif %}
+    {% if failed and not going %}{% set emails = failed.what == 'emails' %}
+    <div class="ci-run ci-run--failed" id="failed">
+        <p class="ci-run__text"><strong>{{ failed.failed }} of {{ failed.total }} {{ 'emails could not be sent' if emails else 'certificates could not be made' }}</strong></p>
+        {{ reasons(failed) }}
+        <p class="ci-note">{% if failed.done %}The other {{ failed.done }} {{ 'is' if failed.done == 1 else 'are' }} {{ 'sent' if emails else 'made' }}. {% endif %}Nobody gets the same {{ 'email' if emails else 'certificate' }} twice when you try again.</p>
+        {% if can_issue %}{{ again(event, failed, 'btn-primary') }}{% endif %}
+    </div>
+    {% endif %}
+
+    {#- What is planned (UPG-822) -#}
+    {% if later_unread %}
+    <p class="ci-wrong" id="later">What is planned for later couldn’t be read just now. Load this page again before you plan or send anything.</p>
+    {% endif %}
+    {% if later and not going %}
+    <div class="ci-later{{ ' ci-later--wrong' if later.missed or later.late }}" id="later">
+        <p class="ci-run__text"><strong>{{ 'Not sent' if later.missed else 'Beginning now' if later.state == 'started' else 'Not begun yet' if later.late else 'Planned' }}: {{ later.text }}</strong>
+            <span>{{ 'Every certificate' if later.which == 'all' else base_title ~ ' certificates' }}, chosen by {{ later.who }}</span></p>
+        {% if later.missed %}<p class="ci-wrong">{{ later.problem }}</p>
+        <p class="ci-note">Nothing was sent to anybody. When this is done, press “Issue certificates” or choose a new time.</p>
+        {% elif later.late %}<p class="ci-wrong">The time has passed and nothing began by itself.</p>
+        <p class="ci-note">{{ 'This is a practice portal: nothing goes out by itself here.' if practice_copy else 'The portal’s timed jobs don’t seem to run. Please tell the Super Admin.' }} Press “Issue certificates” to send them now.</p>
+        {% elif later.state == 'waiting' %}
+        {% if later.problem %}<p class="ci-wrong">Still missing: {{ later.problem }}</p>
+        <p class="ci-note">If it is still missing at that time, nothing is sent and {{ later.who }} gets an email.</p>
+        {% else %}<p class="ci-note">Nothing to do until then: you can close this page. They begin within 15 minutes after that time.{{ ' This is a practice portal: nothing goes out by itself here.' if practice_copy }}</p>{% endif %}
+        {% endif %}
+        {% if can_issue and later.state != 'started' %}
+        <div class="ci-actions">
+            <details class="ci-more"{{ ' open' if later.missed }}><summary>{{ 'Choose a new time' if later.missed or later.late else 'Change' }}</summary>
+                {{ plan_form(suggested.typed if later.missed or later.late else later.typed, later.which, 'Save the new time', 'change') }}</details>
+            <form method="POST" action="/certificates/events/{{ event.id }}/later/cancel">
+                {{ csrf_token_field() }}<button type="submit" class="btn btn-outline-secondary">{{ 'Take this away' if later.missed else 'Cancel the plan' }}</button></form>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if can_issue %}
+    {#- One button at a time: "Go on" and "Retry" already make everything that is left -#}
+    {% set other_button = halted or (failed and failed.what != 'emails' and to_make <= failed.failed) %}
+    {% if to_make or issue_problem or not made.valid %}
+    <form method="POST" action="/certificates/events/{{ event.id }}/issue" class="ci-main" data-starts-run data-last-run="{{ runs[0].id if runs else '' }}"
+          {% if going or (other_button and not issue_problem) %}hidden{% endif %}>
+        {{ csrf_token_field() }}{% if to_make %}<input type="hidden" name="seen" value="{{ seen }}">{% endif %}
+        <div class="ci-main__which">
+            <label class="form-label" for="issue-which">Which certificates</label>
+            <select class="form-select" id="issue-which" name="which">
+                <option value="participation"{{ '' if to_make and not base_left else ' selected' }}>{{ base_title }} certificates only ({{ base_owed }})</option>
+                <option value="all"{{ ' selected' if to_make and not base_left }}>Every certificate the event owes ({{ owed_count }}): also winners, staff and speakers</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-gold ci-main__go" {% if issue_problem %}disabled aria-describedby="issue-problem"{% endif %}>
+            <span><i class="fas fa-award" aria-hidden="true"></i> Issue certificates</span>
+            <span class="ci-main__says" data-says data-participation="{{ does(base_left) }}" data-all="{{ does(to_make) }}">{{ does(base_left or to_make) }}</span>
+        </button>
+        {% if issue_problem %}<p class="ci-wrong" id="issue-problem">{{ issue_problem }}</p>
+        {% elif looks_wrong %}<p class="ci-note" data-still><a href="#check">{{ looks_wrong }} still to look at</a> in the check. They are made as they are now.</p>
+        {% endif %}
+        {% if base_left and to_make > base_left %}<p class="ci-note" data-also>{{ to_make - base_left }} more {{ 'is' if to_make - base_left == 1 else 'are' }} for winners, staff or speakers. Choose “Every certificate the event owes” to make {{ 'it' if to_make - base_left == 1 else 'them' }} too.</p>{% endif %}
+        <p class="ci-note">Nobody ever gets the same certificate twice.
+            {{ 'Each person gets an email with the PDF, and finds it under My certificates.' if by_email else 'Each person finds theirs under My certificates; no email is sent.' }}</p>
+    </form>
+    {% elif not going %}
+    <p class="ci-good"><i class="fas fa-circle-check" aria-hidden="true"></i> Every certificate is made: {{ made.valid }}. When somebody new gets one, the button comes back here.</p>
+    {% endif %}
+
+    {% if not later and not later_unread and not going and (to_make or issue_problem or not made.valid) %}
+    <details class="ci-part ci-fold" id="later"{{ ' open' if not ended }}>
+        <summary>Send them later, at a day and time you choose</summary>
+        {{ plan_form(suggested.typed, 'all' if to_make and not base_left else 'participation', 'Plan it', 'plan') }}
+        <p class="ci-note">The portal makes {{ 'and emails ' if by_email }}them by itself then. You can change or cancel it until it begins.{{ ' This is a practice portal: nothing goes out by itself here.' if practice_copy }}</p>
+    </details>
+    {% endif %}
+
+    <div class="ci-part ci-set">
+        <form method="POST" action="/certificates/events/{{ event.id }}/participation" class="ci-line">
+            {{ csrf_token_field() }}<input type="hidden" name="back" value="send"><input type="hidden" name="who" value="{{ cert_who }}">{% if cert_days %}<input type="hidden" name="days" value="{{ cert_days }}">{% endif %}
+            <div><label class="form-label" for="cert-delivery">Where people get it</label>
+                <select class="form-select" id="cert-delivery" name="delivery">
+                    {% for k, label in cert_deliveries.items() %}
+                    <option value="{{ k }}" {% if k == cert_delivery %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select></div>
+            <button type="submit" class="btn btn-outline-primary">Save</button>
+        </form>
+        <form method="POST" action="/certificates/events/{{ event.id }}/auto" class="ci-line">
+            {{ csrf_token_field() }}<input type="hidden" name="auto" value="{{ 'off' if auto_issue else 'on' }}">
+            <span>Winners' certificates by themselves when results are published: <strong>{{ 'on' if auto_issue else 'off' }}</strong></span>
+            <button type="submit" class="btn btn-outline-primary">Turn {{ 'off' if auto_issue else 'on' }}</button>
+        </form>
+        <p class="ci-note">Everybody can download theirs from My certificates{% if has_form %} and the {{ team_page_name(event) }}{% endif %}, and share it on LinkedIn.</p>
+    </div>
+    {% endif %}
+
+    {% if corrections %}
+    <div class="ci-part" id="corrections">
+        <h3>Name corrections asked for</h3>
+        <ul class="ci-people">
+        {% for r in corrections %}
+            <li>
+                <div class="ci-people__who"><span><strong>{{ r.old_name }}</strong> → <strong>{{ r.new_name }}</strong></span>
+                    <span class="ci-note"><code>{{ r.number }}</code>{% if r.reason %} {{ r.reason }}{% endif %}</span></div>
+                {% if can_issue %}
+                <div class="ci-people__do">
+                    <form method="POST" action="/certificates/events/{{ event.id }}/corrections/{{ r.id }}/approve">
+                        {{ csrf_token_field() }}<button type="submit" class="btn btn-sm btn-primary">Approve (issue version 2)</button></form>
+                    <form method="POST" action="/certificates/events/{{ event.id }}/corrections/{{ r.id }}/reject">
+                        {{ csrf_token_field() }}<button type="submit" class="btn btn-sm btn-outline-secondary">Reject</button></form>
+                </div>
+                {% endif %}
+            </li>
+        {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    {% if made.valid or made.revoked %}
+    <div class="ci-part">
+        <h3>Made so far</h3>
+        <ul class="ci-kinds" aria-label="Certificates that are made">
+            <li><a href="/certificates/events/{{ event.id }}/list?state=valid"><strong>{{ made.valid }}</strong> Valid</a></li>
+            {% for k, label in [('emailed', 'Emailed'), ('not_emailed', 'Not emailed'), ('no_address', 'No email address'), ('revoked', 'Taken back')] if made[k] %}
+            <li><a href="/certificates/events/{{ event.id }}/list?state={{ k }}"><strong>{{ made[k] }}</strong> {{ label }}</a></li>
+            {% endfor %}
+        </ul>
+        {% if made.valid %}
+        <h4 class="ci-sub" id="since-then">What people did with them</h4>
+        <ul class="ci-kinds" aria-labelledby="since-then">
+            {% for k, label in [('opened', 'Opened'), ('not_opened', 'Not opened yet'), ('downloaded', 'Downloaded'), ('shared', 'Shared'), ('checked', 'Checked by others')] %}
+            <li><a href="/certificates/events/{{ event.id }}/list?state={{ k }}"><strong>{{ made[k] }}</strong> {{ label }}</a></li>
+            {% endfor %}
+        </ul>
+        <p class="ci-note">{% if counted_since %}Counted since {{ counted_since|day }}: whether older ones were opened before isn’t known. {% endif %}What you and the event’s team look at isn’t counted.</p>
+        {% endif %}
+        {% if can_issue and made.valid and remind and (made.emailed or remind.auto) %}
+        <h4 class="ci-sub" id="reminders">Remind people</h4>
+        <div class="ci-set">
+            {% if remind.now %}
+            <form method="POST" action="/certificates/events/{{ event.id }}/remind" class="ci-line" data-starts-run>
+                {{ csrf_token_field() }}<button type="submit" class="btn btn-primary"><i class="fas fa-bell" aria-hidden="true"></i> Remind the {{ remind.now }} who {{ 'hasn’t' if remind.now == 1 else 'haven’t' }} opened theirs</button>
+            </form>
+            {% endif %}
+            {% if remind.later %}<p class="ci-note">{{ remind.later }} {{ 'more ' if remind.now }}{{ 'person' if remind.later == 1 else 'people' }} got an email in the last days and can be reminded from {{ remind.from|day }}.</p>
+            {% elif not remind.now %}<p class="ci-note">{{ 'Nobody can be reminded: the ' ~ remind.enough ~ ' who didn’t open theirs got ' ~ remind.most ~ ' reminders already.' if remind.enough else 'Everybody who got an email has opened theirs.' if not counted_since else 'Nobody needs a reminder just now.' }}</p>{% endif %}
+            <form method="POST" action="/certificates/events/{{ event.id }}/remind/auto" class="ci-line">
+                {{ csrf_token_field() }}
+                <div><label class="form-label" for="remind-auto">Remind them by itself</label>
+                    <select class="form-select" id="remind-auto" name="days">
+                        <option value="0">Off</option>
+                        {% for d in remind.days %}<option value="{{ d }}" {{ 'selected' if d == remind.auto }}>{{ d }} days after the email</option>{% endfor %}
+                    </select></div>
+                <button type="submit" class="btn btn-outline-primary">Save</button>
+            </form>
+            <p class="ci-note">A reminder is one email with a new link. Nobody gets more than {{ remind.most }} about a certificate, and nobody who has opened theirs.{{ ' This is a practice portal: nothing goes out by itself here.' if practice_copy }}</p>
+        </div>
+        {% endif %}
+        <div class="ci-actions">
+            <a href="/certificates/events/{{ event.id }}/list" class="btn btn-primary"><i class="fas fa-list-check" aria-hidden="true"></i> Open the list</a>
+            <form method="POST" action="/certificates/events/{{ event.id }}/check_files">
+                {{ csrf_token_field() }}<button type="submit" class="btn btn-outline-secondary">Check the stored files</button>
+            </form>
+        </div>
+        <p class="ci-note">In the list: search, send an email again, correct a name, take a certificate back, export to Excel.</p>
+    </div>
+    {% endif %}
+
+    {% if can_issue and made_kinds %}
+    <form method="POST" action="/certificates/events/{{ event.id }}/print" class="ci-part ci-print" id="print">
+        {{ csrf_token_field() }}
+        <h3>Print or download them all</h3>
+        <fieldset>
+            <legend class="form-label">Which</legend>
+            <div class="ci-ticks">
+            {% for k, title, n in made_kinds %}
+                <label class="ci-tick"><input type="checkbox" class="form-check-input" name="kinds" value="{{ k }}" checked> {{ title }} ({{ n }})</label>
+            {% endfor %}
+            </div>
+        </fieldset>
+        <div class="ci-line">
+            <div><label class="form-label" for="print-order">In which order</label>
+                <select class="form-select" id="print-order" name="order">{% for k, label in orders.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></div>
+            <div><label class="form-label" for="print-sheet">On the paper</label>
+                <select class="form-select" id="print-sheet" name="per_sheet"><option value="1">One on each A4 page</option><option value="2">Two on each A4 page, to cut</option></select></div>
+        </div>
+        <label class="ci-tick"><input type="checkbox" class="form-check-input" name="leave_out" value="1"> Leave out files that can’t be read</label>
+        <div class="ci-actions">
+            <button type="submit" class="btn btn-primary" data-loading-text="Putting it together…"><i class="fas fa-print" aria-hidden="true"></i> Print file</button>
+            <button type="submit" class="btn btn-outline-primary" formaction="/certificates/events/{{ event.id }}/zip" data-loading-text="Putting it together…"><i class="fas fa-file-zipper" aria-hidden="true"></i> ZIP file</button>
+        </div>
+        <p class="ci-note">The print file is one PDF with a page for each certificate. The ZIP has one PDF for each person and a list.</p>
+    </form>
+    {% endif %}
+
+    {% if runs %}
+    <details class="ci-part ci-fold" id="runs">
+        <summary>What was made and when</summary>
+        <ul class="ci-runs">
+        {% for r in runs %}
+            <li>
+                <p><strong>{{ {'queued': 'Waiting', 'running': 'Working', 'done': 'Done', 'failed': 'Some failed'}.get(r.status, r.status|capitalize) if not r.stopped else 'Stopped' }}</strong>
+                    {{ 'Emails: ' if r.what == 'emails' }}{{ r.done }} of {{ r.total }} done, {{ r.failed }} failed
+                    <span class="ci-note">{{ r.started_at|day }}{% if r.reason and r.reason != 'bulk' %}, {{ r.reason }}{% endif %}</span></p>
+                {% if failed and r.id == failed.id %}<p class="ci-note"><a href="#failed">What failed is at the top of this step</a></p>
+                {% elif r.failed %}
+                {{ reasons(r) }}
+                {% if can_issue and r.status not in ('queued', 'running') %}{{ again(event, r, 'btn-sm btn-outline-primary') }}{% endif %}
+                {% endif %}
+            </li>
+        {% endfor %}
+        </ul>
+    </details>
+    {% endif %}
+</div></section>

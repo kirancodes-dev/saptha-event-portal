@@ -31,11 +31,15 @@ def _followups():
     """The one reminder to a person given a seat from the waitlist who hasn't
     set a password or paid a day later (UPG-240), and the end of each
     team-changes window whose time has passed, with its summary to the SPOC
-    (UPG-252). Part of `reminders`; Celery beat runs it by itself (UPG-766)."""
+    (UPG-252), and reminders to people who haven't opened their certificate, at
+    events that switched them on (UPG-822). Part of `reminders`; Celery beat
+    runs it by itself (UPG-766)."""
     from models import db
     from services_seat_email import send_reminders
     from services_team_members import finish_ended_windows
-    return {'waitlist_seat': send_reminders(db), 'team_windows': finish_ended_windows(db)}
+    from services_certificate_later import remind_due
+    return {'waitlist_seat': send_reminders(db), 'team_windows': finish_ended_windows(db),
+            'certificate_reminders': remind_due(db)}
 
 
 def _lifecycle():
@@ -58,9 +62,22 @@ def _cleanup():
 
 
 def _outbox():
-    """Retry background tasks that failed or timed out inline (UPG-18)."""
+    """Retry background tasks that failed or timed out inline (UPG-18), and begin
+    the certificates whose time has come (UPG-822)."""
     from services_outbox import retry_due
-    return retry_due()
+    try:
+        planned = _certificates()
+    except Exception:
+        logger.exception("Certificates planned for now were not looked at")
+        planned = 'failed'
+    return dict(retry_due(), certificates=planned)
+
+
+def _certificates():
+    """Certificates an organiser planned for a time that has come (UPG-822)."""
+    from models import db
+    from services_certificate_later import begin_due
+    return begin_due(db)
 
 
 def _naac():
@@ -79,7 +96,7 @@ JOBS = {'reminders': _reminders, 'lifecycle': _lifecycle, 'cleanup': _cleanup, '
         'impact': _impact}
 # What Celery beat runs through tasks.scheduled_tasks.run_job; the other jobs are
 # tasks of their own there, and with a broker the outbox is empty (UPG-766)
-BEAT_JOBS = {'followups': _followups, 'cleanup': _cleanup, 'naac': _naac, 'impact': _impact}
+BEAT_JOBS = {'followups': _followups, 'certificates': _certificates, 'cleanup': _cleanup, 'naac': _naac, 'impact': _impact}
 
 
 @cron_bp.route('/<job>', methods=['POST'])

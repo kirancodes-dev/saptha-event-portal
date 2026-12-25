@@ -1,160 +1,153 @@
 """
-tests/test_certificate_designer.py — UPG-532: the certificate designer.
+tests/test_certificate_designer.py — the certificate designer (UPG-532, on the
+studio of our own since UPG-801).
 
-The organiser builds the certificate in the portal (Fabric.js 5.3.0, vendored
-with its MIT licence; no Canva). Save sends the page as one A4 image without
-the placeholders, where each placeholder sits, and the editable layout. The
-design then works exactly like an uploaded one: the name is printed where the
-Name placeholder was, and certificates are issued in bulk the usual way.
+The organiser builds the certificate in the portal. The first designer drew on
+a borrowed library (Fabric.js) and saved a photo of the page; the studio saves
+the drawing itself. What the first one promised is asked of the studio here:
+the page is the event's organisers' only, it is reached from the certificates
+page, a design opens again exactly as it was left, one without a name or that
+isn't a design is refused with the reason, and the certificates are made on it
+in bulk. Designs left by the first designer still print, and open in the studio.
 """
-import base64
-import io
 import json
-import os
 import re
-import shutil
-import subprocess
 from pathlib import Path
 
-import pytest
-
+import certificate_pdf
 import services_certificate_design as design
-from tests import test_spoc_waitlist as _wl
-from tests.test_integration_flow import _login, _unique, _user
+import services_certificate_studio as studio
+import services_certificates as certs
+from tests import test_certificate_studio_designs as _sd
+from tests.test_certificate_design import _boxes, artwork
+from utils_storage import get_private, put_private
 
-host = _wl.host
+site = _sd.site
 ROOT = Path(__file__).resolve().parent.parent
+W, H = 841.89, 595.28
+
+# Where the first designer said a name and a team go: boxes of 674.8 x 50.72 and
+# 481 x 23.6 on a page 1123 wide, as percentages of the page and points
+PLACED = {'name_on': '1', 'name_x': 20.0, 'name_y': 45.19, 'name_w': 60.09, 'name_size': 33.0, 'name_color': '#1f2a44',
+          'name_align': 'center', 'name_bold': '1',
+          'team_on': '1', 'team_x': 28.58, 'team_y': 50.0, 'team_w': 42.83, 'team_size': 15.0, 'team_color': '#1f2a44',
+          'team_align': 'center', 'team_bold': ''}
 
 
-def _page_jpeg(w=1600, h=1131):
-    from PIL import Image
-    buf = io.BytesIO()
-    Image.new('RGB', (w, h), (250, 247, 235)).save(buf, format='JPEG')
-    return 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode()
+def left_by_the_first_designer(d, event_id, qr=None, corner='br', size=(1600, 1131)):
+    """The event as the first designer left it: the page as a picture, where the
+    name and the team are printed, the QR code's place, and its own layout."""
+    db, actor = d['db'], d['people']['owner']
+    design.upload(db, event_id, artwork(size, 'JPEG'), filename='Made in the portal designer', actor=actor)
+    saved = design.save_settings(db, event_id, _sd._event(d, event_id), dict(PLACED, qr_corner=corner), actor=actor)
+    if qr:
+        saved = dict(saved, qr={'corner': corner, 'box': qr})
+        db.collection('events').document(event_id).update({'cert_design': saved})
+    key = put_private(b'{"orientation": "landscape", "canvas": {"objects": []}}',
+                      f'cert_designs/{event_id}/layout-old.json', 'application/json')
+    db.collection('events').document(event_id).update({'cert_designer': {
+        'id': 'v1', 'layout_key': key, 'saved_by': actor, 'saved_at': '2031-01-01T00:00:00+00:00'}})
+    return saved
 
 
-BOXES = {'name': {'left': 224.6, 'top': 333.48, 'width': 674.8, 'height': 50.72, 'fontSize': 44,
-                  'fill': '#1f2a44', 'textAlign': 'center', 'fontWeight': 'bold'},
-         'team': {'left': 321, 'top': 385.2, 'width': 481, 'height': 23.6, 'fontSize': 20,
-                  'fill': '#1f2a44', 'textAlign': 'center', 'fontWeight': 'normal'}}
+def test_a_design_from_the_first_designer_prints_as_before_and_opens_where_everything_was(site):
+    d = site
+    me, event_id = d['clients']['owner'], d['event'](title='Designer Fest')
+    email = d['person'](event_id, 'Meera Iyer', team_name='Kiran Riders')
+    saved = left_by_the_first_designer(d, event_id, corner='bl')
+    assert saved['fields']['name']['y'] == 45.19 and saved['fields']['name']['bold'] and saved['qr'] == {'corner': 'bl'}
+    assert saved['fields']['team']['on'] and not saved['fields']['team']['bold'] and not saved['fields']['usn']['on']
+    certs.issue_event(d['db'], event_id, 'x', only=['participation'])
+    cert = _sd._cert(event_id, email)
+    assert not cert['data']['design'].get('studio')
+    printed = get_private(cert['pdf_key'])
+    left, bottom, right, top = _boxes(printed, 'Meera Iyer')
+    assert abs((left + right) / 2 - W / 2) < 3 and abs((H - (bottom + top) / 2) - H * 0.4519) < 8
+
+    # In the studio: the page is the picture behind, and the name and team are texts of their own again
+    user = {'user_id': d['people']['owner'], 'role': 'ClubSPOC'}
+    opened = studio.opened_for(d['db'], user, _sd._event(d, event_id), 'participation')
+    assert opened['id'] is None and opened['rev'] == 0
+    texts = {i['text']: i for i in opened['doc']['items'] if i['t'] == 'text'}
+    name, team = (next(i for t, i in texts.items() if '{{%s}}' % key in t) for key in ('name', 'team'))
+    assert abs(name['x'] - W * 0.20) < 2 and abs(name['w'] - W * 0.6009) < 2 and name['size'] == 33.0
+    assert abs(name['y'] + name['h'] / 2 - H * 0.4519) < 8 and abs(team['x'] - W * 0.2858) < 2 and team['size'] == 15.0
+    page = me.get(f'/certificates/events/{event_id}/designer')
+    assert page.status_code == 200 and '{{name}}' in page.get_data(as_text=True)
 
 
-def test_placeholder_boxes_become_page_percentages_and_points():
-    form = design.boxes_to_form(BOXES, 1123, 'landscape')
-    assert form['name_x'] == 20.0 and form['name_w'] == 60.09
-    assert form['name_y'] == 45.19              # the box's centre line, as certificate_pdf reads it
-    assert form['name_size'] == 33.0            # 44 px on a 1123 px page = 33 pt on 842 pt
-    assert form['name_bold'] == '1' and form['team_on'] == '1' and form['team_bold'] == ''
-    fields = design.parse_fields(form)
-    assert fields['team']['on'] and not fields['usn']['on']
+def test_a_design_made_here_becomes_the_events_and_opens_as_it_was_left(site):
+    d = site
+    me, event_id = d['clients']['owner'], d['event'](title='Designer Fest')
+    d['person'](event_id, 'Meera Iyer')
+    assert not studio.used(_sd._event(d, event_id))                                    # nothing of its own yet
+    before = me.get(f'/certificates/events/{event_id}/preview.png').data
+    saved = _sd.made(me, _sd.drawing(' FEST'), event=event_id)
+    _sd.post(me, '/use', {'design': saved['id'], 'event': event_id, 'kinds': ['all'], 'rev': saved['rev']})
+    slot = studio.slot(_sd._event(d, event_id), 'participation')
+    assert slot and slot['design'] == saved['id'] and slot['page'] == 'landscape'
+    # It opens again as it was left, and is never kept by a browser or anything between
+    resp = me.get(f"/certificates/studio/designs/{saved['id']}")
+    assert resp.status_code == 200 and 'no-store' in resp.headers['Cache-Control']
+    assert next(i for i in resp.get_json()['doc']['items'] if i['id'] == 'title')['text'] == '{{title}} FEST'
+    # The preview prints a real name on it, as making them all will
+    preview = me.get(f'/certificates/events/{event_id}/preview.png')
+    assert preview.status_code == 200 and preview.mimetype == 'image/png' and preview.data != before
 
 
-def test_save_from_the_designer_makes_the_events_design(host):
-    h = host
-    event_id = h['event'](title='Designer Fest')
-    resp = h['owner'].get(f'/certificates/events/{event_id}/designer/layout.json')
-    assert resp.status_code == 404                       # nothing saved yet
-    payload = {'page': _page_jpeg(), 'boxes': BOXES, 'canvasWidth': 1123, 'qrCorner': 'bl',
-               'layout': {'orientation': 'landscape', 'canvas': {'objects': [{'type': 'textbox', 'text': 'CERTIFICATE'}]}}}
-    resp = h['owner'].post(f'/certificates/events/{event_id}/designer', json=payload)
-    assert resp.status_code == 200 and resp.get_json()['ok']
-    ev = h['db'].collection('events').document(event_id).get().to_dict()
-    saved = ev['cert_design']
-    assert saved['filename'] == 'Made in the portal designer' and saved['orientation'] == 'landscape'
-    assert saved['fields']['name']['y'] == 45.19 and saved['fields']['team']['on']
-    assert saved['qr'] == {'corner': 'bl'}
-    # The layout opens again as it was left
-    layout = h['owner'].get(f'/certificates/events/{event_id}/designer/layout.json')
-    assert layout.status_code == 200 and layout.get_json()['canvas']['objects'][0]['text'] == 'CERTIFICATE'
-    assert 'no-store' in layout.headers['Cache-Control']
-    # The preview prints a real name on it, as bulk issuing will
-    preview = h['owner'].get(f'/certificates/events/{event_id}/preview.png')
-    assert preview.status_code == 200 and preview.mimetype == 'image/png'
+def test_a_design_needs_the_name_and_must_be_a_design(site):
+    d = site
+    me, event_id = d['clients']['owner'], d['event']()
+    nameless = _sd.drawing()
+    nameless['items'] = [i for i in nameless['items'] if i['id'] != 'person']
+    saved = _sd.made(me, nameless, event=event_id)                                     # a draft may be kept unfinished
+    refused = _sd.post(me, '/use', {'design': saved['id'], 'event': event_id, 'kinds': ['all'], 'rev': 1}, 422)
+    assert 'name' in json.dumps(refused).lower() and refused['problems']
+    for not_a_design in (None, 'data:text/html;base64,PHNjcmlwdD4=', [], {'items': 'x'}, dict(_sd.drawing(), page='square', items=7)):
+        _sd.post(me, '/designs', {'name': 'x', 'doc': not_a_design}, 400)
+    assert not studio.used(_sd._event(d, event_id)) and design.get(_sd._event(d, event_id)) is None
 
 
-def test_save_needs_the_name_placeholder_and_a_real_image(host):
-    h = host
-    event_id = h['event']()
-    no_name = h['owner'].post(f'/certificates/events/{event_id}/designer',
-                              json={'page': _page_jpeg(), 'boxes': {'team': BOXES['team']}, 'canvasWidth': 1123})
-    assert no_name.status_code == 400 and 'Name placeholder' in no_name.get_json()['error']
-    bad = h['owner'].post(f'/certificates/events/{event_id}/designer',
-                          json={'page': 'data:text/html;base64,PHNjcmlwdD4=', 'boxes': BOXES, 'canvasWidth': 1123})
-    assert bad.status_code == 400
-    # Not A4: the same check as an upload
-    wrong = h['owner'].post(f'/certificates/events/{event_id}/designer',
-                            json={'page': _page_jpeg(1000, 1000), 'boxes': BOXES, 'canvasWidth': 1123})
-    assert wrong.status_code == 400 and 'A4' in wrong.get_json()['error']
-    assert not (h['db'].collection('events').document(event_id).get().to_dict() or {}).get('cert_design')
-
-
-def test_only_the_events_organisers_use_the_designer(host, real_app):
-    h = host
-    event_id = h['event']()
-    flask_app, db = real_app
-    other = f"{_unique('spoc')}@snpsu.edu.in"
-    _user(db, other, 'ClubSPOC')
-    stranger = _login(flask_app, other, 'ClubSPOC')
+def test_only_the_events_organisers_use_the_designer(site):
+    d = site
+    event_id = d['event']()
+    stranger, me = d['clients']['other'], d['clients']['owner']
     assert stranger.get(f'/certificates/events/{event_id}/designer').status_code == 403
-    assert stranger.post(f'/certificates/events/{event_id}/designer',
-                         json={'page': _page_jpeg(), 'boxes': BOXES, 'canvasWidth': 1123}).status_code == 403
-    page = h['owner'].get(f'/certificates/events/{event_id}/designer').get_data(as_text=True)
-    assert '/static/vendor/fabric/fabric-5.3.0.min.js' in page
-    assert '/static/js/pages/certificates__designer.js' in page
-    for act in ('text', 'placeholder', 'rect', 'frame', 'crop', 'erase', 'group', 'ungroup', 'undo', 'redo', 'preview', 'save'):
-        assert f'data-act="{act}"' in page, act
-    assert 'data-layers' in page and 'data-shadow' in page and 'data-filter="Grayscale"' in page
-    manage = h['owner'].get(f'/certificates/events/{event_id}').get_data(as_text=True)
-    assert f'href="/certificates/events/{event_id}/designer"' in manage
+    assert d['clients']['student'].get(f'/certificates/events/{event_id}/designer').status_code == 403
+    theirs = _sd.made(stranger)
+    _sd.post(stranger, '/use', {'design': theirs['id'], 'event': event_id, 'kinds': ['all'], 'rev': 1}, 403)
+    _sd.post(stranger, '/designs', {'name': 'x', 'doc': _sd.drawing(), 'event': event_id}, 403)
+    page = me.get(f'/certificates/events/{event_id}/designer').get_data(as_text=True)
+    assert '/static/js/certstudio/draw.js' in page and 'id="studio-data"' in page
+    manage = me.get(f'/certificates/events/{event_id}').get_data(as_text=True)
+    assert re.search(rf'href="/certificates/(events/{event_id}/designer|studio\?event={event_id})', manage)
 
 
-def test_fabric_is_vendored_with_its_licence():
-    lib = ROOT / 'static/vendor/fabric/fabric-5.3.0.min.js'
-    assert lib.stat().st_size > 300_000
-    assert 'MIT' in (ROOT / 'static/vendor/fabric/LICENSE').read_text()
-    js = (ROOT / 'static/js/pages/certificates__designer.js').read_text()
-    assert 'eval(' not in js and 'innerHTML' not in js
+def test_the_designer_is_our_own_work():
+    """No borrowed drawing library is left (Fabric.js 5.3.0 until UPG-801), and what people type is never run."""
+    assert not (ROOT / 'static/vendor/fabric').exists()
+    ours = sorted((ROOT / 'static/js/certstudio').glob('*.js'))
+    assert len(ours) > 5
+    for path in ours:
+        code = path.read_text(encoding='utf-8')
+        for never in ('eval(', 'new Function', 'innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'fabric'):
+            assert never not in code, (path.name, never)
+    for page in ('studio.html', 'studio_home.html'):
+        shown = (ROOT / 'templates/certificates' / page).read_text(encoding='utf-8')
+        for address in re.findall(r'<script[^>]*src="([^"]+)"', shown):
+            assert '/certstudio/' in address or '{{' in address or address.startswith('/static/js/'), address
 
 
-def _has_jsdom():
-    if not shutil.which('node'):
-        return False
-    try:
-        subprocess.run(['node', '-e', "require('jsdom');require('canvas')"], check=True, capture_output=True, timeout=30)
-        return True
-    except Exception:
-        return False
-
-
-@pytest.mark.skipif(not _has_jsdom(), reason='needs node with jsdom and canvas on NODE_PATH')
-def test_the_editor_works_in_a_browser_page(host, tmp_path):
-    """Drives the real editor in jsdom and sends what it saves to the server."""
-    h = host
-    event_id = h['event'](title='Designer Fest')
-    h['register'](event_id, team_name='Kiran Riders')
-    page = tmp_path / 'page.html'
-    out = tmp_path / 'payload.json'
-    page.write_text(h['owner'].get(f'/certificates/events/{event_id}/designer').get_data(as_text=True))
-    run = subprocess.run(['node', str(ROOT / 'tests/js/designer_smoke.js'), str(page), str(out)],
-                         capture_output=True, text=True, timeout=120, env=dict(os.environ))
-    log = run.stdout
-    # 13 since UPG-547: the templates carry the QR code too
-    assert 'objects after classic 13' in log, log + run.stderr[-2000:]
-    assert 'filters [ \'Grayscale\' ]' in log and 'shadow true' in log and 'merged group' in log
-    assert 'preview label 1 of' in log
-    payload = json.loads(out.read_text())
-    assert set(payload['boxes']) == {'name', 'team'}
-    # UPG-543..556: logo clean-up, the logo's colours, arrange, templates, the QR code
-    assert 'bg removed true true' in log and 'palette chips 2' in log
-    assert 'logo colours ["#1d4ed8","#e0a800"]' in log
-    assert 'tool restore bar shown true' in log and 'restored corner true' in log and 'erased middle true' in log
-    assert 'tool after done null' in log and 'theme primary #1d4ed8' in log
-    assert 'aligned tops 100,100,100' in log
-    gaps = re.search(r'spread gaps (-?\d+) (-?\d+)', log)
-    assert gaps and abs(int(gaps.group(1)) - int(gaps.group(2))) <= 1
-    templates = re.search(r'templates (.*)', log).group(1).split()
-    assert len(templates) == 10 and all(t.endswith(':name+qr') for t in templates), templates
-    assert payload['qrBox'] == {'x': 5.34, 'y': 75.57, 'size': 7.36}
-    assert 'Saved at' in log and 'issue link /x false' in log
-    resp = h['owner'].post(f'/certificates/events/{event_id}/designer', json=payload)
-    assert resp.status_code == 200, resp.get_json()
+def test_what_the_designer_saves_is_made_for_everyone_in_bulk(site):
+    """The name printed for each person is text in the PDF, on the drawing itself: no photo of the page."""
+    from tests.test_certificate_design import _images
+    d = site
+    me, event_id = d['clients']['owner'], d['event'](title='Designer Fest')
+    people = {name: d['person'](event_id, name) for name in ('Meera Iyer', 'Arjun Rao', 'S. Venkatanarasimharajuvaripeta')}
+    saved = _sd.made(me, event=event_id)
+    _sd.post(me, '/use', {'design': saved['id'], 'event': event_id, 'kinds': ['all'], 'rev': 1})
+    certs.issue_event(d['db'], event_id, 'x', only=['participation'])
+    for name, email in people.items():
+        printed = get_private(_sd._cert(event_id, email)['pdf_key'])
+        assert name in ' '.join(certificate_pdf.text_of(printed).split())
+        assert not [b for b in _images(printed) if b[2] - b[0] > W / 2]

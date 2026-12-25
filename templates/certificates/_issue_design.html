@@ -1,0 +1,120 @@
+{#- Step 1: what the certificates look like and who signs them (UPG-123, UPG-206, UPG-805). -#}
+{% from 'certificates/_issue_parts.html' import csrf_token_field, step_head %}
+<section class="card ci-card" id="design" aria-labelledby="step-design"><div class="card-body">
+    {{ step_head(steps[0], 1, 'What the certificates look like, and who signs them') }}
+    {% if own_covers and not base_drawn and not ready %}
+    <div class="callout callout--info mb-3">Your own design is used for every {{ design_type }}; it needs no signatory.
+        Winner, runner-up, merit and other certificates use the built-in template and still need a signatory with a signature.</div>
+    {% elif blocked %}
+    <div class="callout callout--warning mb-3">{{ missing or 'One kind of certificate has no design that is ready yet.' }}</div>
+    {% endif %}
+
+    <div class="ci-design">
+        <a class="ci-design__look" href="/certificates/events/{{ event.id }}/preview.png" target="_blank" rel="noopener">
+            <img src="/certificates/events/{{ event.id }}/preview.png" alt="Preview of this event's certificate with sample data" loading="lazy" id="cdPreview" width="1179" height="833">
+            <span class="ci-design__zoom"><i class="fas fa-magnifying-glass-plus" aria-hidden="true"></i> See it large</span>
+        </a>
+        <div class="ci-design__side">
+            <h3>In use now</h3>
+            {% if slots %}
+            <ul class="ci-slots">
+            {% for s in slots %}
+                <li><img src="{{ s.thumb }}" alt="" loading="lazy" width="84" height="59">
+                    <div><strong>{{ s.title }}</strong><span>{{ s.name }}</span>
+                    {% if s.changed %}<span class="ci-note">This design was changed later. Open it and choose “Use this design” to take the new one.</span>{% endif %}
+                    {% if can_edit %}<a href="{{ s.url }}">Edit</a>{% endif %}</div></li>
+            {% endfor %}
+            </ul>
+            {% if made_before %}<p class="ci-note" data-made-before>{{ '1 certificate that is' if made_before == 1 else made_before ~ ' certificates that are' }} made already {{ 'keeps' if made_before == 1 else 'keep' }} the design {{ 'it was' if made_before == 1 else 'they were' }} made on.</p>{% endif %}
+            {% elif own_covers %}<p>Your finished picture, for every {{ design_type }}. Other certificates use the built-in page “{{ style|capitalize }}”.</p>
+            {% else %}<p>The built-in page “{{ style|capitalize }}”. Choose a design to make it your own.</p>{% endif %}
+            {% if can_edit %}
+            <div class="ci-actions">
+                <a href="/certificates/events/{{ event.id }}/designer" class="btn btn-primary" data-open-designer><i class="fas fa-pen-ruler" aria-hidden="true"></i> Choose or edit the design</a>
+                <a href="/certificates/studio?event={{ event.id }}" class="btn btn-outline-primary">My designs</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="ci-part" id="signatories">
+        <h3>Who signs</h3>
+        <p class="ci-note">Up to {{ max_signatories }}, shown left to right on every certificate of this event.
+            Changes apply to certificates issued from now on; ones already issued keep their signatures.</p>
+        {% if signatories %}
+        <form method="POST" action="/certificates/events/{{ event.id }}/signatories/order">
+            {{ csrf_token_field() }}
+            <div class="table-responsive">
+            <table class="table align-middle row-cards">
+                <thead><tr><th scope="col">Order</th><th scope="col">Signatory</th><th scope="col">Signature</th>{% if can_edit %}<th scope="col"><span class="visually-hidden">Change or remove</span></th>{% endif %}</tr></thead>
+                <tbody>
+                {% for s in signatories %}
+                <tr class="rc-sign">
+                    <td class="rc-order">
+                        <label for="order-{{ s.id }}" class="visually-hidden">Place of {{ s.name }}</label>
+                        <input type="number" min="1" max="{{ max_signatories }}" class="form-control form-control-sm" id="order-{{ s.id }}"
+                               name="order_{{ s.id }}" value="{{ s.order }}" {% if not can_edit %}disabled{% endif %}>
+                    </td>
+                    <td><strong>{{ s.name }}</strong><br><span class="text-muted small">{{ s.title }}</span></td>
+                    <td>{% if s.image_key %}<img src="/certificates/events/{{ event.id }}/signatories/{{ s.id }}/image" alt="Signature of {{ s.name }}" class="ci-signature" loading="lazy">{% else %}<span class="text-muted">No signature</span>{% endif %}</td>
+                    {% if can_edit %}
+                    <td class="text-end rc-act">
+                        <button type="button" class="btn btn-sm btn-outline-primary" data-change-signer="{{ s.id }}" data-name="{{ s.name }}" data-title="{{ s.title }}" hidden>Change</button>
+                        <button type="submit" class="btn btn-sm btn-outline-danger" formaction="/certificates/events/{{ event.id }}/signatories/{{ s.id }}/delete">Remove</button>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+            {% if can_edit and signatories|length > 1 %}<button type="submit" class="btn btn-sm btn-outline-primary">Save order</button>{% endif %}
+        </form>
+        {% else %}
+        <p class="text-muted">No signatories yet.</p>
+        {% endif %}
+
+        {% if can_edit and signatories|length < max_signatories %}
+        <form method="POST" action="/certificates/events/{{ event.id }}/signatories" enctype="multipart/form-data" class="row g-2 align-items-start mt-2" data-add-signer>
+            {{ csrf_token_field() }}
+            <div class="col-md-3">
+                <label class="form-label" for="sig-name">Name</label>
+                <input class="form-control" id="sig-name" name="name" required maxlength="120" placeholder="Dr. A. Kumar">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="sig-title">Title</label>
+                <input class="form-control" id="sig-title" name="title" required maxlength="160" placeholder="Principal">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="sig-file">Signature: a photo of it on paper (PNG or JPG)</label>
+                <div class="ci-sign">
+                    <input class="form-control" type="file" id="sig-file" name="signature" accept="image/png,image/jpeg" required aria-describedby="sig-help">
+                    <button type="button" class="btn btn-outline-primary" data-draw-signature hidden><i class="fas fa-pen-nib" aria-hidden="true"></i> Draw it here</button>
+                </div>
+            </div>
+            <div class="col-md-2"><span class="form-label d-none d-md-block" aria-hidden="true">&nbsp;</span><button type="submit" class="btn btn-primary w-100">Add</button></div>
+            <p class="ci-note" id="sig-help">Sign on plain white paper and take a photo. The paper is taken away by itself, so the signature fits any colour of certificate.</p>
+        </form>
+        {% endif %}
+
+        {% if can_edit and copy_sources %}
+        <form method="POST" action="/certificates/events/{{ event.id }}/signatories/copy" class="d-flex gap-2 flex-wrap align-items-end mt-3">
+            {{ csrf_token_field() }}
+            <div>
+                <label class="form-label" for="copy-source">Copy signatories from one of your events</label>
+                <select class="form-select" id="copy-source" name="source_event_id">
+                    {% for e in copy_sources %}<option value="{{ e.id }}">{{ e.title }} ({{ e.date|day }}, {{ e.count }})</option>{% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="btn btn-outline-primary">Copy</button>
+        </form>
+        {% endif %}
+    </div>
+
+    {% if can_edit or own_covers %}
+    <details class="ci-part ci-fold" id="other-designs" {% if own_covers and not base_drawn %}open{% endif %}>
+        <summary>Other ways: a built-in page, or a finished picture of your own</summary>
+        {% include 'certificates/_issue_picture.html' %}
+    </details>
+    {% endif %}
+</div></section>

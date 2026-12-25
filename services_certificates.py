@@ -266,8 +266,9 @@ AWARD_TYPES = ('merit', 'special_mention')
 
 
 def registered_people(db, event_id: str) -> List[dict]:
-    """Everyone on an active registration (each team member too): who the
-    organiser can award a merit or special-mention certificate to (UPG-142)."""
+    """Everyone on an active registration (each team member too), with the names
+    corrected for the certificates: who the organiser can award a merit or
+    special-mention certificate to (UPG-142)."""
     out = []
     for d in db.collection('registrations').where('event_id', '==', event_id).stream():
         reg = d.to_dict() or {}
@@ -279,7 +280,8 @@ def registered_people(db, event_id: str) -> List[dict]:
                         'designation': (reg.get('designation') if member is None else member.get('designation')) or '',
                         'institution': (reg.get('institution') if member is None else member.get('institution')) or '',
                         'team': reg.get('team_name') if reg.get('team_name') not in (None, '', 'Individual') else ''})
-    return sorted(out, key=lambda p: p['name'].lower())
+    from services_certificate_people import with_names
+    return sorted(with_names(db, event_id, out), key=lambda p: p['name'].lower())
 
 
 def _award_key(event_id: str, person: str, kind: str, note: str, title: str) -> str:
@@ -395,6 +397,8 @@ def recipients(db, event_id: str, event: Optional[dict] = None) -> List[dict]:
         out.append({'name': sp['name'], 'email': (sp.get('email') or '').lower(), 'designation': sp.get('designation', ''),
                     'person_key': person_key(sp.get('email', ''), name=sp['name'], reg_id='speaker'),
                     'cert_type': 'speaker'})
+    import services_certificate_people as listed
+    out = listed.complete(db, event_id, event, out)        # the organiser's own lists and corrected names (UPG-805)
 
     # One per person and type (a speaker listed twice, a lead also on the staff list as a judge, ...)
     unique, seen = [], set()
@@ -600,6 +604,11 @@ def wording(event: dict, recipient: dict) -> dict:
         phrase = str(recipient['note'])[:160]          # the organiser's own line (UPG-142)
     if kind == 'position' and recipient.get('position'):
         phrase = f"for securing the {_ordinal(recipient['position'])} place in"
+    note = recipient.get('note') or ''
+    if recipient.get('phrase'):
+        phrase = str(recipient['phrase'])[:200]        # the wording from the organiser's list (UPG-805)
+    elif kind in AWARD_TYPES:
+        note = ''                                      # it is the wording already
     return {'title': spec['title'], 'phrase': phrase, 'event_title': event.get('title') or 'Event',
             'event_type': event.get('event_type') or '', 'department': event.get('department') or '',
             'date': event.get('date') or '', 'end_date': event.get('end_date') or '',
@@ -607,6 +616,8 @@ def wording(event: dict, recipient: dict) -> dict:
             'team': recipient.get('team') or '', 'role': recipient.get('role') or '',
             'hours': recipient.get('hours'), 'points': recipient.get('points'),
             'position': recipient.get('position'), 'usn': recipient.get('usn') or '',
+            'topic': recipient.get('topic') or '', 'grade': recipient.get('grade') or '',
+            'course': recipient.get('course') or '', 'note': str(note)[:300], 'venue': event.get('venue') or '',
             'signatories': [{k: sig.get(k) for k in ('id', 'name', 'title', 'order', 'image_key')}
                             for sig in sorted(event.get('cert_signatories') or [], key=lambda x: x.get('order', 0))],
             'style': event.get('cert_style') or 'classic',
@@ -614,9 +625,11 @@ def wording(event: dict, recipient: dict) -> dict:
 
 
 def _design_snapshot(event: dict, kind: str) -> Optional[dict]:
-    """The organiser's own design as issued, for the type it covers (UPG-206)."""
+    """The organiser's own design as issued: the one from the certificate studio
+    for this type (UPG-804), else the uploaded one when it covers it (UPG-206)."""
     import services_certificate_design as design
-    return design.snapshot(event) if design.covers(event, kind) else None
+    import services_certificate_studio as studio
+    return studio.snapshot(event, kind) or (design.snapshot(event) if design.covers(event, kind) else None)
 
 
 def _ordinal(n: int) -> str:
@@ -651,12 +664,34 @@ def verify_url(number: str) -> str:
     return f"{_base_url().rstrip('/')}/verify/{number}"
 
 
+def verify_path(number: str) -> str:
+    """The certificate's public page at the portal's own address, for what is kept for good (UPG-823)."""
+    from utils_email import _configured_base_url
+    return f"{_configured_base_url()}/verify/{number}"
+
+
+def valid_versions(numbers) -> set:
+    """{(number, version)} of these certificates that count now."""
+    from sqlalchemy import select
+    from models_pg import Certificate
+    numbers, found = sorted(numbers), set()
+    with _session() as s:
+        for i in range(0, len(numbers), 500):
+            found.update((n, v) for n, v in s.execute(select(Certificate.number, Certificate.version).where(
+                Certificate.number.in_(numbers[i:i + 500]), Certificate.is_current.is_(True), Certificate.status == 'valid')))
+    return found
+
+
 def render(event: dict, cert: dict) -> bytes:
     """The certificate's PDF: its type's template in the event's style, the
     college's branding, and the signatories it was issued with (UPG-123)."""
     import certificate_pdf
     from services_signatories import image_bytes
     data = cert['data']
+    if (data.get('design') or {}).get('studio'):      # drawn in the certificate studio (UPG-804)
+        import services_certificate_studio as studio
+        return studio.render(number=cert['number'], name=cert['name'], data=data,
+                             verify_url=verify_url(cert['number']), issued=cert.get('issued_at'))
     if data.get('design'):           # the organiser's own design, as issued (UPG-206)
         import services_certificate_design as design
         return certificate_pdf.render_design(number=cert['number'], name=cert['name'], data=data,
@@ -706,15 +741,16 @@ def _ist_today() -> datetime.date:
     return datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30))).date()
 
 
-def event_ended(event: dict) -> bool:
-    """Certificates are issued once the event is over: completed, or past its last day (IST)."""
+def event_ended(event: dict, today: Optional[datetime.date] = None) -> bool:
+    """Certificates are issued once the event is over: completed, or past its last day (IST).
+    With `today`: will it be over on that day by itself?"""
     status = str(event.get('status') or '').lower()
     if status in ENDED_STATUSES:
         return True
     if status in NOT_HELD_STATUSES:
         return False
     days = [d for d in (_date(event.get('date')), _date(event.get('end_date')), _date(event.get('end_datetime'))) if d]
-    return bool(days) and max(days) < _ist_today()
+    return bool(days) and max(days) < (today or _ist_today())
 
 
 def file_check(cert: dict) -> str:
@@ -733,10 +769,15 @@ def file_check(cert: dict) -> str:
 
 def can_issue_type(event: dict, kind: str) -> bool:
     """A type can be issued once a signatory has signed (UPG-123), or when it is
-    drawn on the organiser's own design, which carries its signatures (UPG-206)."""
+    drawn on the organiser's own design, which carries its signatures (UPG-206);
+    a studio design with a place for signatures needs them (UPG-804)."""
     import services_certificate_design as design
+    import services_certificate_studio as studio
     from services_signatories import ready
-    return ready(event.get('cert_signatories') or []) or design.covers(event, kind)
+    if ready(event.get('cert_signatories') or []):
+        return True
+    drawn = studio.slot(event, kind)
+    return not drawn.get('signs') if drawn else design.covers(event, kind)
 
 
 def require_signatories(event: dict, kind: Optional[str] = None) -> None:
@@ -756,6 +797,8 @@ def issue_one(event_id: str, event: dict, recipient: dict, actor: str = '') -> O
     already. Only the run that created the record renders its PDF; a record a
     failed run left without one is taken over after STALE_AFTER. A place that is
     theirs again after a corrected result gets the next version (UPG-360)."""
+    import services_certificate_views as views
+    views.began()                     # from now on "not opened yet" can be said of it (UPG-821)
     data = wording(event, recipient)
     cert = claim(event_id, recipient, data, actor)
     if cert is None:
@@ -954,20 +997,52 @@ def issue_event(db, event_id: str, actor: str = '', only: Optional[Iterable[str]
 
 # ── Lists, exports and counts (UPG-128) ─────────────────────────────────────
 
-EXPORT_COLUMNS = ['Number', 'Version', 'Name', 'Email', 'Certificate', 'Place', 'Status', 'Issued on', 'Emailed on']
+EXPORT_COLUMNS = ['Number', 'Version', 'Name', 'Email', 'Certificate', 'Place', 'Status', 'Issued on', 'Emailed on',
+                  'Opened', 'Downloaded', 'Shared', 'Checked by others', 'First seen on', 'Last seen on']
 
 
 def list_rows(event_id: str) -> List[dict]:
-    """The event's current certificates, for its organisers' list and exports."""
+    """The event's current certificates, for its organisers' list and exports,
+    with what happened to each since (UPG-821)."""
+    import services_certificate_views as views
     return [dict(c, type_title=TYPES.get(c['cert_type'], {}).get('title', c['cert_type']),
                  issued_on=_day(c['issued_at']) if c['issued_at'] else '',
-                 emailed_on=_day(c['emailed_at']) if c['emailed_at'] else '')
-            for c in for_event(event_id)]
+                 emailed_on=_day(c['emailed_at']) if c['emailed_at'] else '',
+                 seen_first_on=_day_here(c['seen_first']), seen_last_on=_day_here(c['seen_last']))
+            for c in views.with_counts(for_event(event_id))]
+
+
+def _day_here(value) -> str:
+    """The day in India of a moment kept in UTC."""
+    from services_registration_state import IST
+    return _day(value.astimezone(IST)) if value else ''
+
+
+LIST_STATES = {'valid': 'Valid', 'emailed': 'Emailed', 'not_emailed': 'Not emailed', 'no_address': 'No email address',
+               'opened': 'Opened', 'not_opened': 'Not opened yet', 'downloaded': 'Downloaded', 'shared': 'Shared',
+               'checked': 'Checked by others', 'revoked': 'Taken back'}
+
+
+def in_state(row: dict, state: str) -> bool:
+    """For the list's filter (UPG-805): a certificate that was taken back is only that.
+    Opened and what follows need the counts (services_certificate_views.with_counts);
+    "not opened yet" is only said of somebody who could have opened it, and since
+    openings are counted (UPG-821)."""
+    if state not in LIST_STATES or state == 'revoked' or row['status'] != 'valid':
+        return state not in LIST_STATES or (state == 'revoked') == (row['status'] == 'revoked')
+    return {'valid': True, 'emailed': bool(row['emailed_at']), 'no_address': not row['email'],
+            'not_emailed': bool(row['email']) and not row['emailed_at'],
+            'opened': bool(row.get('seen')),
+            'not_opened': bool(row['email'] and row.get('counted')) and not row.get('seen'),
+            'downloaded': bool(row.get('downloaded')), 'shared': bool(row.get('shared')),
+            'checked': bool(row.get('checked'))}[state]
 
 
 def export_rows(rows: List[dict]) -> List[list]:
     return [[r['number'], r['version'], r['name'], r['email'] or '', r['type_title'], r['position'] or '',
-             r['status'], r['issued_on'], r['emailed_on']] for r in rows]
+             r['status'], r['issued_on'], r['emailed_on'],
+             *((r[k] for k in ('opened', 'downloaded', 'shared')) if r['counted'] else ('', '', '')),
+             r['checked'] if r['counted'] or r['checked'] else '', r['seen_first_on'], r['seen_last_on']] for r in rows]
 
 
 def college_counts(db) -> List[dict]:

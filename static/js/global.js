@@ -424,6 +424,16 @@
     });
   });
 
+  /* Tells the portal that somebody shared something of theirs (data-shared="address"),
+     for the organiser's count (UPG-821). Nobody waits for it. */
+  function shared(el) {
+    if (el.dataset.shared && window.fetch) fetch(el.dataset.shared, { method: 'POST', keepalive: true }).catch(function () {});
+  }
+  document.addEventListener('click', function (e) {
+    const el = e.target.closest('a[data-shared]:not([data-share])');
+    if (el) shared(el);
+  });
+
   /* A link to share (data-share="what it is"): a phone opens its own share list,
      anything else copies the link. Without this script the link simply opens (UPG-774). */
   document.addEventListener('click', function (e) {
@@ -431,10 +441,11 @@
     if (!el || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
     if (navigator.share) {
       e.preventDefault();
-      navigator.share({ title: el.dataset.share, url: el.href }).catch(function () {});
+      navigator.share({ title: el.dataset.share, url: el.href }).then(function () { shared(el); }).catch(function () {});
     } else if (navigator.clipboard) {
       e.preventDefault();
       navigator.clipboard.writeText(el.href).then(function () {
+        shared(el);
         showToast('Link copied. Paste it wherever you want to share it.', 'success', 4000);
       }).catch(function () { window.location.href = el.href; });
     }

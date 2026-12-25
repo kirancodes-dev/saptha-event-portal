@@ -26,7 +26,7 @@
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.1-00185e?style=flat-square&logo=sqlalchemy&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-ready-00185e?style=flat-square&logo=postgresql&logoColor=white)
 ![Apache ECharts](https://img.shields.io/badge/Apache_ECharts-5.5-c69d67?style=flat-square&logo=apacheecharts&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-4191_passing-c69d67?style=flat-square&logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-5957_passing-c69d67?style=flat-square&logo=pytest&logoColor=white)
 ![Amazon Web Services](https://img.shields.io/badge/Amazon_Web_Services-live-00185e?style=flat-square)
 ![Razorpay](https://img.shields.io/badge/Razorpay-test_mode-c69d67?style=flat-square&logo=razorpay&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-c69d67?style=flat-square)
@@ -127,8 +127,8 @@ ticks what it should have.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/assets/certs.webp" alt="Certificate designer" />
-      <p align="center"><b>Certificate designer</b><br/><sub>Drag logos, names and signatures; check with real names; issue to all</sub></p>
+      <img src="docs/assets/certs.webp" alt="Certificate studio" />
+      <p align="center"><b>Certificate studio</b><br/><sub>1,192 templates in ten categories, or your own design, to change as you like; check with real names; send to all, now or later</sub></p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/assets/analytics.webp" alt="Analytics with a chart comparing events" />
@@ -239,7 +239,7 @@ with every permission, under **Users &amp; roles**.
   <tr>
     <td width="50%" valign="top">
       <h4>📜 Certificates</h4>
-      Ten designs or your own, in English, Kannada or Hindi. Each has a QR code anyone can check, and every student has a verified record of what they took part in.
+      1,192 designs or your own, in English, Kannada or Hindi. Each has a QR code anyone can check and a digital badge; the organiser sees who has opened theirs, and every student has a verified record of what they took part in.
     </td>
     <td width="50%" valign="top">
       <h4>🏛️ For the university</h4>
@@ -338,10 +338,9 @@ To put it on a server for real, follow [`docs/DEPLOY.md`](docs/DEPLOY.md). For a
 
 ## Quality
 
-**4191 pass** of the project&rsquo;s automated tests on SQLite, and 4200 on PostgreSQL 17 (full runs on
-24 December 2026; 10 are skipped on SQLite and 1 on PostgreSQL, because they need a setting or a system the run
-didn&rsquo;t have). A check that counts the dashboard&rsquo;s database reads can fail when other tests have
-left data behind it; it is open as UPG-675 in the review file.
+**5957 pass** of the project&rsquo;s automated tests on SQLite, and 5966 on PostgreSQL 17, the live portal&rsquo;s
+database (both on 25 December 2026). The 9 skipped on SQLite need PostgreSQL. A check that counts the
+dashboard&rsquo;s database reads can fail when other tests have left data behind it; it is open as UPG-675 in the review file.
 They drive the real app on a real database, and the page tests use a real browser at phone and computer sizes.
 
 Each kind of event is taken from creation to certificate by

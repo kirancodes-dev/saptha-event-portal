@@ -141,7 +141,10 @@ is missing or weak (UPG-20):
 Also set: `SUPPORT_EMAIL` (shown on the privacy, terms and payment-failed pages),
 `LOGIN_THROTTLE_IP_LIMIT=50` (many students share one campus IP),
 `SENTRY_DSN` (error reports), `STORAGE_TYPE=gcs` and `GCS_BUCKET_NAME` (uploads), the
-certificate settings (see "Certificates"), and the optional features in
+certificate settings (see "Certificates"), `BADGE_SIGNING_KEY` (signs digital badges;
+without it certificates work and badges are off; keep it for good, because a new key signs only new
+badges; `.env.example` says how to make one, and `sudo saptha update` on Amazon makes it by itself),
+and the optional features in
 `.env.example` (all off by default).
 
 **Time zone (UPG-657).** Nothing to set: the app and the worker keep India's time themselves
@@ -393,12 +396,12 @@ Reminders, event lifecycle changes and clean-up run on a schedule.
 
 | Job | Suggested schedule | What it does |
 |---|---|---|
-| `reminders` | every hour | Day-before ticket email and WhatsApp reminder, coordinators' briefing, and the 3-day reminder. Each registration is reminded once (`ticket_sent`, `early_reminder_sent`). |
+| `reminders` | every hour | Day-before ticket email and WhatsApp reminder, coordinators' briefing, and the 3-day reminder. Each registration is reminded once (`ticket_sent`, `early_reminder_sent`). Also reminds people who haven't opened their certificate, at events that switched this on (UPG-822). |
 | `lifecycle` | every 6 hours | Closes registration after the deadline, and marks events whose end date has passed as `completed`. It never deletes anything. Each change is in the workflow audit trail. |
 | `cleanup` | daily | Deletes expired sessions, login attempts older than the throttle window (one hour), and outbox rows sent more than 7 days ago or failed more than 30 days ago. Nothing else. |
 | `impact` | daily | Asks the organiser and a sample of attendees of each event that ended for a testimonial, once per event (UPG-145). |
 | `naac` | daily | Emails each organiser whose post-event NAAC report is overdue, once a day until it's submitted (UPG-144). |
-| `outbox` | every 15 minutes | Retries background tasks (emails, WhatsApp, notices) that failed or timed out inline; see "Background tasks" below. |
+| `outbox` | every 15 minutes | Retries background tasks (emails, WhatsApp, notices) that failed or timed out inline; see "Background tasks" below. Also begins the certificates an organiser planned for a time that has come (UPG-822). |
 
 Answers: `200` with a JSON summary; `403` for a missing or wrong secret;
 `503` when `CRON_SECRET` isn't set on the app; `404` for an unknown job;
@@ -874,9 +877,9 @@ Tick each before opening the portal to students.
   pages show it.
 - [ ] **Certificates:** set `COLLEGE_NAME` (and the logo and colours if the
   defaults aren't right). For each event, the organiser adds 1–3 signatories
-  with their names, titles and signature images (PNG or JPG, 1 MB or less, on
-  white paper or a transparent background) on the event's certificate page;
-  collect the signature scans from the people who will sign. Issue one test
+  with their names, titles and signatures on the event's certificate page: a
+  photo of the signature on white paper (PNG or JPG), or one drawn there;
+  ask the people who will sign for it in time. Issue one test
   certificate and check it at `/verify/<number>`.
 - [ ] **WhatsApp (optional):** a WhatsApp Business account, the four templates
   approved, the webhook set, then the provider's settings and a monthly cap

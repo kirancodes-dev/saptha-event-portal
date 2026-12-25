@@ -12,6 +12,7 @@ import time
 import pytest
 from PIL import Image
 
+import services_certificate_changes as changes
 import services_certificates as certs
 from tests.test_certificate_types import _signature
 from tests.test_integration_flow import _create_event, _login, _unique, _user
@@ -146,6 +147,35 @@ def test_my_certificates_lists_the_persons_own_including_team_members(site):
 
 
 # ── Criterion 3 ─────────────────────────────────────────────────────────────
+
+def test_my_certificates_shows_each_certificate_as_it_is_printed(site):
+    """UPG-807: a picture in the list and a larger one; only for its owner, never a revoked one."""
+    d = site
+    event_id = d['event']()
+    email = d['person'](event_id, 'Lata Looker')
+    _issue(d, event_id)
+    [cert] = [c for c in certs.for_event(event_id) if c['email'] == email]
+    student = _login(d['app'], email, 'Student')
+    small, large = (f"/certificates/c/{cert['number']}/look-{size}.webp" for size in (900, 1800))
+    page = student.get('/certificates/mine').get_data(as_text=True)
+    assert f'src="{small}"' in page and f'href="{large}"' in page and 'for Lata Looker' in page
+    for address, size in ((small, 900), (large, 1800)):
+        got = student.get(address)
+        image = Image.open(io.BytesIO(got.data))
+        assert got.mimetype == 'image/webp' and image.format == 'WEBP' and abs(max(image.size) - size) <= 1
+        assert 'private' in got.headers['Cache-Control'] and len(got.data) < 200_000
+        again = student.get(address, headers={'If-None-Match': got.headers['ETag']})
+        assert again.status_code == 304 and not again.data
+    assert student.get(small.replace('900', '901')).status_code == 404
+    stranger = d['person'](d['event'](), 'Sven Stranger')
+    assert _login(d['app'], stranger, 'Student').get(small).status_code == 403
+    assert d['visitor'].get(small).status_code in (302, 401)
+
+    changes.revoke(d['db'], cert['number'], 'spoc@test.edu', 'Test')
+    page = student.get('/certificates/mine').get_data(as_text=True)
+    assert cert['number'] in page and small not in page
+    assert student.get(small, headers={'If-None-Match': got.headers['ETag']}).status_code == 410
+
 
 def test_the_png_is_an_image_of_the_certificate_and_the_share_link_verifies(site):
     d = site

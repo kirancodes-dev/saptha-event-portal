@@ -1324,8 +1324,8 @@ def api_verify_certificate(cert_id):
                                                                  "date", "type_title", "position", "college",
                                                                  "issued_on", "revoked_on")},
                             "verify_url": certs.verify_url(view["number"])})
-    from services_certificate import CertificateService
-    valid, message, cert_data = CertificateService.verify_certificate(db, cert_id)
+    import services_certificate_older as older
+    valid, message, cert_data = older.api_check(db, cert_id)
     if not valid and not cert_data:
         return api_error("not_found", message, status=404)
 

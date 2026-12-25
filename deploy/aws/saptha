@@ -235,6 +235,7 @@ wait_ready() {
 # that is running keeps answering until its replacement is built.
 start_portal() {
   local checked
+  put_once BADGE_SIGNING_KEY "$(openssl genrsa 2048 2>/dev/null | base64 | tr -d '\n')"      # signs digital badges (UPG-823)
   say "Building the portal (about 5 minutes the first time)..."
   compose build web
   compose up -d --wait db

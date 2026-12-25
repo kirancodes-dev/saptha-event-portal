@@ -153,6 +153,7 @@ def revoke(db, number: str, actor: str, reason: str) -> dict:
 def restore(db, number: str, actor: str) -> dict:
     """Make a revoked certificate valid again: the same version, the same file
     (UPG-360). A place the published results no longer give stays revoked."""
+    import services_certificate_badge as badge
     import services_certificates as certs
     cert = certs.by_number(number)
     if not cert:
@@ -165,6 +166,7 @@ def restore(db, number: str, actor: str) -> dict:
         raise ChangeError(f"The results don't give {cert['name']} this place now, so the certificate stays revoked.")
     reason = cert.get('revoked_reason') or ''
     certs.update(cert['id'], status='valid', revoked_at=None, revoked_by=None, revoked_reason=None)
+    badge.made_valid_again(cert['number'], cert['version'])
     _audit(db, "CERT_RESTORED", f"{actor}: {cert['number']} ({cert['name']}, {cert['cert_type']}, "
                                 f"event {cert['event_id']}), revoked before because: {reason}")
     return certs.by_number(number)
@@ -196,11 +198,13 @@ def out_of_date(db, event_id: str, event: dict, owed: Optional[list] = None) -> 
         out.append({'number': cert['number'], 'name': cert['name'], 'cert_type': cert['cert_type'], 'was': was, 'now': now})
 
     if places:
-        owed = certs.recipients(db, event_id, event) if owed is None else owed
-        now = {r['person_key']: r for r in owed if r['cert_type'] in certs.POSITION_TYPES}
+        owed = [r for r in (certs.recipients(db, event_id, event) if owed is None else owed)
+                if r['cert_type'] in certs.POSITION_TYPES]
+        given = {(r['person_key'], r['cert_type'], r['position']) for r in owed}
+        now = {r['person_key']: r for r in owed if not r.get('listed')}     # one added by hand says nothing of the results
         for c in places if now else []:
-            r = now.get(c['person_key'])
-            if not r or (r['cert_type'], r['position']) != (c['cert_type'], c['position']):
+            if (c['person_key'], c['cert_type'], c['position']) not in given:
+                r = now.get(c['person_key'])
                 add(c, _place(c['position'], c['cert_type']), _place(r['position'], r['cert_type']) if r else '')
     meet = event.get('athletics') or {}
     if medals and meet.get('disciplines') and not ath.unfinished(meet):

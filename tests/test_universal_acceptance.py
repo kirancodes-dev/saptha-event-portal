@@ -28,7 +28,7 @@ from services_templates import TemplateService
 from services_workflow import WorkflowService
 from services_ticket import TicketService
 from services_evaluation import EvaluationService
-from services_certificate import CertificateService
+import services_certificates as certs
 from auth_jwt import create_access_token
 
 
@@ -41,6 +41,20 @@ def _register(event_id, email, name):
         "event_id": event_id, "lead_email": email, "lead_name": name, "status": "confirmed",
     })
     return reg_id
+
+
+def _certify(client, event_id, **person):
+    """Issued by the portal's one engine (since UPG-806): on record, printed, and
+    confirmed on its public page."""
+    import certificate_pdf
+    from utils_storage import get_private
+    event = dict(db.collection("events").document(event_id).get().to_dict(), id=event_id)
+    cert = certs.issue_one(event_id, event, dict(person, person_key=person["email"]), "admin-acceptance")
+    cert = certs.by_number(cert["number"])
+    assert person["name"] in certificate_pdf.text_of(get_private(cert["pdf_key"]))
+    page = client.get(f"/verify/{cert['number']}")
+    assert page.status_code == 200 and person["name"] in page.get_data(as_text=True)
+    return cert
 
 
 @pytest.fixture
@@ -138,16 +152,10 @@ class TestHackathonUniversalFlow:
         assert pub_res["success"] is True
 
         # G. Issue Certificate
-        cert = CertificateService.issue_certificate(
-            db,
-            event_id=event_id,
-            recipient_name="Alice Developer",
-            recipient_email="alice@ai.org",
-            certificate_type="winner",
-            title="First Prize Champion"
-        )
-        assert cert["certificate_id"] is not None
-        assert "verify_url" in cert
+        cert = _certify(client, event_id, name="Alice Developer", email="alice@ai.org", cert_type="winner", position=1,
+                        phrase="First Prize Champion of")
+        assert cert["number"] and cert["position"] == 1
+        assert cert["data"]["phrase"] == "First Prize Champion of"
 
 
 class TestConferenceUniversalFlow:
@@ -195,15 +203,9 @@ class TestConferenceUniversalFlow:
         assert checkin_res["status"] == "checked_in"
 
         # E. Issue Attendance Certificate
-        cert = CertificateService.issue_certificate(
-            db,
-            event_id=event_id,
-            recipient_name="Dr. Jane Speaker",
-            recipient_email="dr.speaker@mit.edu",
-            certificate_type="speaker",
-            title="Keynote Speaker"
-        )
-        assert cert["status"] == "valid"
+        cert = _certify(client, event_id, name="Dr. Jane Speaker", email="dr.speaker@mit.edu", cert_type="speaker",
+                        topic="Keynote Speaker")
+        assert cert["status"] == "valid" and cert["data"]["topic"] == "Keynote Speaker"
 
 
 class TestWorkshopUniversalFlow:
@@ -244,15 +246,8 @@ class TestWorkshopUniversalFlow:
         assert sync_res["synced_count"] == 1
 
         # Issue Workshop Completion Certificate
-        cert = CertificateService.issue_certificate(
-            db,
-            event_id=event_id,
-            recipient_name="Rustacean Student",
-            recipient_email="student-rust@snpsu.edu.in",
-            certificate_type="participation",
-            title="Workshop Completion"
-        )
-        assert cert["certificate_id"] is not None
+        cert = _certify(client, event_id, name="Rustacean Student", email="student-rust@snpsu.edu.in", cert_type="completion")
+        assert cert["number"] and cert["data"]["title"] == "Certificate of Completion"
 
 
 class TestSportsTournamentUniversalFlow:

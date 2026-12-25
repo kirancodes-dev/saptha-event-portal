@@ -81,8 +81,8 @@ Status: WORKING · PARTLY BUILT (says where it breaks) · NOT CONNECTED (code ex
 | Rounds, lock scoring, advance round | WORKING [T at UPG-149] | `services_rounds.py`, `routes_spoc.py` round panel / lock / advance, `routes_coordinator.py` promote | One round service for the SPOC panel and the coordinator: "Round X of N" with a final round that publishes results, top N (ties go through) or a cut-off on the average score, every round kept in `round_history`, no stranded or double-advanced teams, one result email per person; judges score only the current round's teams; students see their round on the dashboard and ticket. |
 | AI judge↔team matching | PARTLY BUILT [C] | `routes_ai_matching.py:87-116` | Reads `form_answers`/`team_name`, which persist since BLK-09/BLK-06 [R round-trip]; matching not re-run. A team is never given to a judge who is in it (UPG-633). One Gemini model for every AI feature (UPG-329 [T]); a judge's expertise is saved only by the event's own SPOC (UPG-639 [T]). |
 | Results + public leaderboard | WORKING [T, R at UPG-84] | `services_leaderboard.py`, `routes_spoc.py:651`, `routes_live.py:27`, `routes_participant.py:258`, `routes_judge.py:360`, `routes_coordinator.py:426` | One ranking for every board, results publishing and exports: both score fields, 2 decimals, shared places for ties, cancelled and eliminated left out; the results page lists scored teams with unscored ones apart (UPG-84). Hidden from the public until the event's SPOC makes it public, on every address; staff always see it (UPG-300). The judge panel's score table answers only for the event's own staff, or once the board is public (UPG-630). Since 2026-12-23: every board, summary, report and API answer has the same scores and places and says how a total was made (UPG-679, UPG-712, UPG-748, UPG-756); publishing with nobody marked asks for a tick (UPG-710, UPG-747); published results stay public after the certificates are done (UPG-691) [T]. |
-| Certificates | WORKING [T at UPG-122 to UPG-141] | `services_certificates.py`, `services_certificate_runs.py`, `services_certificate_changes.py`, `services_signatories.py`, `certificate_pdf.py`, `routes_certificates.py` | One `certificates` table (migration 0008). Every type (participation, completion, extension hours, winner, runner-up and other places from published results, merit, volunteer, coordinator, organiser, judge, speaker) for the people owed it (Present, the multi-day minimum, each team member); one per person, event and type, enforced by the database. Two templates with the college's branding, Kannada and Devanagari fonts, 1–3 signatories per event with private signature images, a random number and a QR code. Issued in the background in chunks (end-event, the bulk button, the certificate page, published results, the API) with progress and a retry, or by hand; each PDF stored privately with its SHA-256; one email with a signed, expiring link; "My certificates" with PDF, LinkedIn image and share link; corrections as new versions; revocation; lists, exports and college-wide counts; all audit-logged. The participant guard checks event completion before attendance (UPG-62). Since UPG-206 an event can use its own uploaded design (A4 PNG, JPG or one-page PDF, stored privately) for its attendance certificate: the organiser drags the name box (and optional team, USN and college boxes) on it, the app writes the names, the number and a small QR, no signatory needed for that type; each certificate keeps the design it was issued with [T]. Since UPG-310 the SPOC chooses who gets the participation certificate (checked in, every member of a team that submitted, everyone registered) and the portal only or email too [T]. Since UPG-315 the QR can go in a box the organiser drags onto the design (its own "scan to verify" box), printed there alone, and the certificate number is an optional box [T]. Since UPG-330 each box has a font: eight bundled ones or the organiser's own uploaded TrueType font, shown in the preview and kept by issued certificates [T]. Since UPG-331 "Issue certificates" can issue only the participation (or completion) certificates, the default on the page [T]. Add to LinkedIn profile [T at UPG-575]. Since 2026-12-23: the page names the certificates a corrected result has left wrong and one button puts them right (UPG-750); a place given back gives the next version, and a revoked certificate can be restored (UPG-360, UPG-757); each award has its own certificate (UPG-698, UPG-739, UPG-758) [T]. |
-| Certificate public verification | WORKING [T at UPG-126, UPG-127, UPG-134, UPG-135] | `routes_verification.py`, `templates/certificates/verify.html` | `/verify/<number>` shows valid, revoked (with the date) or replaced, with the name, event, dates, type and college and no personal data; a PDF can be checked against its versions; `SUPPORT_EMAIL` shown; rate-limited. Older IDs (`verified_certificates`, registration IDs) keep their legacy pages; API v1 verifies from the same table (UPG-137). |
+| Certificates | WORKING [T at UPG-122 to UPG-141] | `services_certificates.py`, `services_certificate_runs.py`, `services_certificate_changes.py`, `services_signatories.py`, `certificate_pdf.py`, `routes_certificates.py` | One `certificates` table (migration 0008). Every type (participation, completion, extension hours, winner, runner-up and other places from published results, merit, volunteer, coordinator, organiser, judge, speaker) for the people owed it (Present, the multi-day minimum, each team member); one per person, event and type, enforced by the database. Two templates with the college's branding, Kannada and Devanagari fonts, 1–3 signatories per event with private signature images, a random number and a QR code. Issued in the background in chunks (end-event, the bulk button, the certificate page, published results, the API) with progress and a retry, or by hand; each PDF stored privately with its SHA-256; one email with a signed, expiring link; "My certificates" with PDF, LinkedIn image and share link; corrections as new versions; revocation; lists, exports and college-wide counts; all audit-logged. The participant guard checks event completion before attendance (UPG-62). Since UPG-206 an event can use its own uploaded design (A4 PNG, JPG or one-page PDF, stored privately) for its attendance certificate: the organiser drags the name box (and optional team, USN and college boxes) on it, the app writes the names, the number and a small QR, no signatory needed for that type; each certificate keeps the design it was issued with [T]. Since UPG-310 the SPOC chooses who gets the participation certificate (checked in, every member of a team that submitted, everyone registered) and the portal only or email too [T]. Since UPG-315 the QR can go in a box the organiser drags onto the design (its own "scan to verify" box), printed there alone, and the certificate number is an optional box [T]. Since UPG-330 each box has a font: eight bundled ones or the organiser's own uploaded TrueType font, shown in the preview and kept by issued certificates [T]. Since UPG-331 "Issue certificates" can issue only the participation (or completion) certificates, the default on the page [T]. Add to LinkedIn profile [T at UPG-575]. Since 2026-12-23: the page names the certificates a corrected result has left wrong and one button puts them right (UPG-750); a place given back gives the next version, and a revoked certificate can be restored (UPG-360, UPG-757); each award has its own certificate (UPG-698, UPG-739, UPG-758) [T]. Since 2026-12-25 (UPG-800 to UPG-808): an editor of our own on the whole screen (`/certificates/studio`, `certstudio/`) with 292 templates (100 for single events) and 565 elements; a design is a drawing with text that can be searched, for every kind of certificate or one per kind, used again at other events or shared with the university; the QR code has its own place of at least 20 mm; the certificate page is four steps (Design, People, Check, Send) with lists from Excel, CSV or pasted text, a look at every certificate before it goes out, one print file and a ZIP; "My certificates" shows each one as it is printed [T]. Since UPG-814 to UPG-819: 359 templates and 111 fonts; an own PowerPoint, PDF, SVG or picture opens as a design that can be changed; a photographed signature loses its paper, or is drawn; a grid; elements in categories with one's own logos and stickers among them [T]. Since UPG-821 to UPG-824: counts of who opened, downloaded, shared and checked a certificate, with a filter for those not opened yet; sending at a chosen day and time, and reminders by a button or by themselves; a digital badge after Open Badges 3.0 for each certificate (`/badges/<number>`, with `BADGE_SIGNING_KEY`); 1,192 templates in ten categories, 62 topics and eight styles, 50 of them professional [T]. |
+| Certificate public verification | WORKING [T at UPG-126, UPG-127, UPG-134, UPG-135] | `routes_verification.py`, `templates/certificates/verify.html` | `/verify/<number>` shows valid, revoked (with the date) or replaced, with the name, event, dates, type and college and no personal data; a PDF can be checked against its versions; `SUPPORT_EMAIL` shown; rate-limited. Older IDs (`verified_certificates`, registration IDs) keep their legacy pages; API v1 verifies from the same table (UPG-137). Older ones are drawn by the portal's one PDF writer (`services_certificate_older.py`, UPG-806) [T]. |
 | Feedback | WORKING [R at UPG-05] | `routes_feedback.py`, `routes_participant.py:290-340` | Opens after check-in; each attendee (lead or team member) answers once; the event's staff see the summary and export it (others 403). An optional rule requires each person's feedback before their certificate. |
 | Website feedback rounds | WORKING [T at UPG-304] | `services_site_feedback.py`, `routes_site_feedback.py`, `app.py` `site_feedback_gate` | The Super Admin runs rounds of questions about the website (two samples, editable), for everyone registered or chosen events; while one is on, each participant must answer before using the portal (ticket, sign out, privacy and help stay open; staff never asked); answers anonymous, quotes only when allowed; results and a CSV with no names. App-only users aren't asked (UPG-305). |
 | Hackathon submission + kanban | WORKING (page load) [R] | `routes_hackathon.py:20-206` | Pipeline and project pages are public (`routes_hackathon.py:107,137`). Submitting should be refused [C]: the form posts without a CSRF token (UPG-66). **Since 2026-11-05:** the SPOC's hackathon page `/spoc/hackathon/<id>` (problem statements released now or at a set time, a submission form the SPOC builds with an opening time, a deadline and extensions, the submissions) and the team's page `/hackathon/<id>` (stages, countdowns, updates, team, WhatsApp link, the form; a 60-second poll), `services_hackathon.py`, `routes_hackathon.py:263-489` (UPG-190, UPG-191, UPG-196 [T]). The old fixed form redirects there once a form exists. **Since 2026-11-19:** a time when each team's lead chooses one problem statement on the team's page (a cap per problem statement, lock, reopen, extend, the SPOC assigns), then locked; the submission is for that one (UPG-321 [T]). The SPOC deletes an update (UPG-323 [T]); with outside evaluators the marks upload is always on the page, greyed out until submissions close (UPG-324 [T]). Marks and stage on the project page are decided by the project's own event (UPG-634 [T]). An edit keeps the project's stage and the time it was first submitted (UPG-640 [T]). |
@@ -169,7 +169,7 @@ Traced in code and, where marked, run in the sandbox against three SPOC-created 
 | Submit work (hackathon) | Page loads [R] | — |
 | See results | OK [R] | Names read back since BLK-09 [R round-trip]. |
 | Feedback | **Works** [R at UPG-05] | Every checked-in attendee, team members included, answers once; the SPOC dashboard links the summary and its CSV export. |
-| Certificate | **Works** [T at UPG-125, UPG-132, UPG-138, UPG-207] | "My certificates" lists each certificate with its PDF, a LinkedIn image and a share link (a team member listed by the lead signs in after confirming their email, UPG-207); the certificate page links the PDF; it's emailed (a signed link) when issued, and `/verify/<number>` confirms it. Fits a 375px phone. |
+| Certificate | **Works** [T at UPG-125, UPG-132, UPG-138, UPG-207] | "My certificates" shows each certificate as it is printed (UPG-807) with its PDF, a LinkedIn image and a share link (a team member listed by the lead signs in after confirming their email, UPG-207); the certificate page links the PDF; it's emailed (a signed link) when issued, and `/verify/<number>` confirms it. Fits a 375px phone. |
 | Portfolio | **Fixed** [R at `1f4cdc8`] | `/u/<usn>` shows the right student. |
 
 ### SPOC / organiser
@@ -183,7 +183,7 @@ Traced in code and, where marked, run in the sandbox against three SPOC-created 
 | Assign coordinators / judges / rooms | Judges and coordinators: assign and remove [R at UPG-29]; rooms: a draft only the SPOC sees, a final check, Allocate final by email to the lead and/or on the website [T, R at UPG-306]; a seat a person or a whole team (UPG-312); a room typed by hand (UPG-313) [T]; teams of 3 and 4 in separate rooms or mixed, chosen before Auto-fill, and a room for one size or any (UPG-316) [T]; the coordinator's room-and-judge allocation still skips the draft (UPG-307) | Tested end to end (`tests/test_assignment.py`, `tests/test_room_allocation_final.py`, `tests/test_room_team_sizes.py`). |
 | Run the day | QR scans and the manual list [R at UPG-02] | Scans go through the shared check-in; the manual list still uses its own route (UPG-14); the blast email's `spoc_id` gate (`routes_spoc.py:963`) passes for the owner since BLK-09 (not re-run). WhatsApp groups used instead. |
 | Results | Publish OK [R]; lock/advance not re-run | Their `spoc_id` gates (`routes_spoc.py:1652,1673`) pass for the owner since BLK-09. |
-| Certificates | **Works** [T at UPG-124, UPG-138] | Ending the event, the bulk button or the certificate page issues each person's certificates once, in the background through one path; position certificates when results are published. |
+| Certificates | **Works** [T at UPG-124, UPG-138] | Ending the event, the bulk button or the certificate page issues each person's certificates once, in the background through one path; position certificates when results are published. Since UPG-805 in four steps, each saying what is missing, with guests and helpers from a list. |
 | Report | **Event report** [R at UPG-03] | One click on the SPOC dashboard: registered vs present by department and year, feedback average, winners (Excel). The AI report still needs a Gemini key. |
 
 ### Coordinator / volunteer
@@ -222,7 +222,7 @@ Traced in code and, where marked, run in the sandbox against three SPOC-created 
 
 "Works today" is in postgres mode as verified at `694c729`. BLK-09 (`1f4cdc8`) removed most of the BLK-06 field loss these rows depended on; re-check a row before relying on it. Re-checked 2026-10-02 at `986d108`: every BLK item named here is DONE, so "Needed" lists only UPG items.
 
-Since 2026-11-15 (UPG-266 to UPG-273), for every type: one registration state on every page, open pages that follow changes, three registration modes, a run sheet with owners and statuses, offline check-in that reports back, and the event summary report.
+Since 2026-12-25 (UPG-802, UPG-808, UPG-824), for every type: at least a dozen certificate templates of its own come first in the picker, by the event's name, sport, art form or cause; 783 of the 1,192 are for one kind of event each, most with a picture of it (a dance, a hackathon, kabaddi, a blood donation camp). The elements that fit the event come first (UPG-818). Since 2026-11-15 (UPG-266 to UPG-273), for every type: one registration state on every page, open pages that follow changes, three registration modes, a run sheet with owners and statuses, offline check-in that reports back, and the event summary report.
 
 | Event type | Works today | Done outside the app | Needed |
 |---|---|---|---|
@@ -7905,6 +7905,7 @@ Asked by the owner on 22 Nov 2026: the scorer taps each team's players (jersey n
 - **Tests changed:** none.
 
 #### UPG-532 — A certificate designer in the portal, with bulk generation
+*This designer was replaced by the studio of UPG-801 (2026-12-25) and its code removed (UPG-806). The tests named here and in UPG-543 to UPG-555 ran on its page; `tests/test_certificate_designer.py` and `tests/test_certificate_designer_more.py` now ask the same of the studio.*
 - **Status:** DONE
 - **Last verified:** 2026-12-17, branch `claude/portal-refresh` [T]
 - **Problem:** Kinnu (owner), 2026-12-17: design certificates in the portal, working like Canva Pro, not in Canva.
@@ -11012,3 +11013,262 @@ The owner asked to "make the full portal user friendly" and chose: walk every ro
 - **Acceptance criteria:**
   1. ✅ Test: `saptha admin` never shows the password or writes it to a file, asks again when the two differ or it is too weak, and then the new password signs in and the old one doesn't. (`tests/test_aws_setup.py:132`, `:151`, `:164`)
   2. ✅ Test: a reset changes only the password. (`tests/test_aws_setup.py:164`)
+
+*UPG-800 to UPG-808 are the owner's order of 2026-12-24: "just focus on the certification part and make that better", "as much as possible templates", an editor "not less than Canva", "self build", "a best strategy for the certificate generation", and "if you found unwanted and extra thing not in use remove that, only in certificate". Built and shown on the owner's computer on 2026-12-24 and 25; not deployed until the owner says so.*
+
+#### UPG-800 — A certificate design is a drawing, not a photo
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, in a real browser and from printed pages]
+- **Problem:** the designer (UPG-553 and later) flattens the page to a JPEG and prints at most seven details over it in plain boxes (`services_certificate_design.py` `FIELDS`, `certificate_pdf.render_design`). Curved text, shadows, gradients and letter spacing are lost for the name, text in the picture is soft in print, and a sentence can't hold a detail ("for taking part in {{event}}").
+- **Who benefits:** everyone who gets or prints a certificate; every organiser.
+- **What was built:** a design is a document of items on an A4 page, landscape or portrait: text, shapes, lines, frames, artwork, pictures, patterns, the QR code and signatures (`certstudio/`; the format is in `certstudio/README.md`). A design from a browser is rebuilt with only what it may hold (`certstudio/document.py:321`). Two engines draw it by the same sums: SVG in the browser (`static/js/certstudio/draw.js:909`) and vectors in the PDF (`certstudio/pdf.py:566`); where everything goes is in `certstudio/layout.py:190`. Details stand anywhere in a text as `{{name}}`; words in `[square brackets]` go when their detail is empty. A design in use is kept whole, with its artwork, pictures and fonts (`services_certificate_studio.py:545`), so a certificate always prints the same.
+- **Effort:** L · **Depends on:** UPG-137, UPG-206 · **Risk:** medium: what is seen must be what is printed.
+- **Acceptance criteria:**
+  1. ✅ Test: a design with every kind of item becomes a one-page PDF with text that can be searched, and no picture of the page. (`tests/test_certificate_studio_engine.py:82`, `:88`, `:99`)
+  2. ✅ Test: the browser's picture and the PDF's agree within a small tolerance, for every template. (`tests/test_certificate_studio_engine.py:108`, `:121`, `tests/test_certificate_studio_library_print.py:20`, `tests/test_certificate_studio_library.py:275`)
+  3. ✅ Test: every detail prints inside a sentence, an empty one leaves out its brackets, and a long name shrinks to fit in both engines. (`tests/test_certificate_studio_engine.py:149`, `:170`)
+  4. ✅ Test: a design from a browser is checked item by item; unknown kinds, scripts, outside addresses, other events' files and oversized documents are refused or cleaned. (`tests/test_certificate_studio_engine.py:182`, `:207`, `:212`, `tests/test_certificate_studio_designs.py:287`)
+  5. ✅ Test: a certificate issued with a design prints the same after the design is changed, and every older certificate still prints. (`tests/test_certificate_studio_engine.py:265`, `tests/test_certificate_studio_designs.py:319`, `tests/test_certificate_designer.py:53`, `tests/test_certificate_verification.py:216`)
+
+#### UPG-801 — The certificate studio: an editor of our own
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, in a real browser and from printed pages]
+- **Problem:** the designer is drawn on a borrowed canvas library (Fabric.js 5.3.0, 1,947 lines around it), has 11 starting points and no panels for elements, text styles or uploads, and what it saves is a photo of the page.
+- **Who benefits:** SPOCs and their student teams, on a computer, a tablet and a phone.
+- **What was built:** a full-screen editor of our own (`templates/certificates/studio.html`, `static/js/certstudio/`, `routes_certificate_studio.py`), with no borrowed library. Panels for templates, elements, text, details, colours, pictures, background, layers and versions; a toolbar that follows what is chosen; moving, sizing and turning with guides that snap; several at once, groups, locks and order; copy, paste and copy of a style; undo and redo; crop, filters and background removal for pictures; text on a curve, outlines, shadows and gradients; zoom, rulers, the printer's edge, shortcuts and right-click. Work is saved by itself, also on the device until the server has it (`static/js/certstudio/studio.save.js:78`), and earlier versions can be looked at and brought back. The check names each problem, takes one to it and repairs what it can (`certstudio/checks.py:134`).
+- **Effort:** L · **Depends on:** UPG-800 · **Risk:** medium.
+- **Acceptance criteria:**
+  1. ✅ Test: choose a template, change its text, colours and a picture, move, size, turn, group, undo and redo, save, load again: everything is as it was left. (`tests/test_certificate_studio_editor.py:107`)
+  2. ✅ Test: it works by keyboard, by mouse and by touch at 375 px, without errors on the page and under the strict script policy. (`tests/test_certificate_studio_editor.py:180`, `:284`, `:481`, `tests/test_certificate_studio_layers.py:84`, `:121`, `:157`)
+  3. ✅ Test: work not yet saved survives closing the page; two people editing the same design can't overwrite each other unseen. (`tests/test_certificate_studio_editor.py:349`, `:385`, `tests/test_certificate_studio_designs.py:122`, `:139`)
+  4. ✅ Test: a design is used only after "Use this design", with its problems named first (no name, no QR code, text that doesn't fit or is covered, items off the page, weak contrast, missing signature). (`tests/test_certificate_studio_engine.py:291`, `:323`, `:337`, `:345`, `:355`, `tests/test_certificate_studio_designs.py:287`, `:302`)
+  5. ✅ Test: a design made in the old designer or uploaded as a picture opens in the studio. (`tests/test_certificate_studio_designs.py:419`, `tests/test_certificate_designer.py:53`)
+
+#### UPG-802 — A library of 100 or more ready certificate templates
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, in a real browser and from printed pages]
+- **Problem:** there are ten templates and a blank page, all drawn from rectangles and lines.
+- **Who benefits:** every organiser who isn't a designer.
+- **What was built:** 292 templates of our own (`certstudio/templates/`), 192 by look and by kind of event and 100 for single events (UPG-808): 236 landscape, 56 portrait, among them a set in Kannada and one in Hindi. Found by a search, by kind and by shape; one click recolours them. `python -m certstudio.build` writes the files and small pictures the browser reads, and `--check` says when they are out of date. The Kannada and Hindi wording waits for a reader who knows the languages.
+- **Effort:** L · **Depends on:** UPG-800, UPG-803 · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: more than 100 templates, each with a name, a category and words to search by; every one passes the studio's own checks with one, two and three signatories and the longest sample name. (`tests/test_certificate_studio_library.py:165`, `:181`, `:198`)
+  2. ✅ Test: no two are the same but for their colours; every one has a small picture made from the template as it is now. (`tests/test_certificate_studio_library.py:233`, `:245`, `:255`)
+  3. ✅ Test: every template prints in both engines the same. (`tests/test_certificate_studio_library_print.py:20`, `tests/test_certificate_studio_library.py:275`)
+
+#### UPG-803 — Elements for certificates: borders, seals, ribbons, icons
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, in a real browser and from printed pages]
+- **Problem:** the designer has a handful of shapes (star, ribbon, badge, corners, divider).
+- **Who benefits:** every organiser.
+- **What was built:** 410 pieces of artwork and 155 shapes, drawn for this portal as plain paths with colour slots (`certstudio/artwork/`): corners, borders, dividers, frames, seals, badges, ribbons, laurels, patterns and pictures for sports, technology, culture, study and service. Found by a search and recoloured slot by slot.
+- **Effort:** M · **Depends on:** UPG-800 · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: more than 200 elements, each with a name, a category and words to search by, valid paths only, and a size limit per file. (`tests/test_certificate_studio_library.py:78`, `:90`, `:109`)
+  2. ✅ Test: every element draws in both engines and takes its colours from the design. (`tests/test_certificate_studio_library.py:138`, `:149`)
+
+#### UPG-804 — One design for every certificate, or one per kind
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, in a real browser and from printed pages]
+- **Problem:** an own design covers only the certificate everyone who attended gets (`services_certificate_design.covers`). Winners, volunteers and judges get the built-in page, and a design can't be used at the next event unless the whole event is copied.
+- **Who benefits:** SPOCs; the university, whose certificates look alike.
+- **What was built:** "Use this design" asks for which certificates: all, or chosen kinds (`services_certificate_studio.py:574`); a kind with its own design prints on that one (`services_certificate_studio.py:537`). "My designs" keeps them for other events, and those who may can share one with the whole university (`services_certificate_studio.py:337`). A copied event and an event template bring their designs along. Certificates made already keep the design they were made on, and the page says how many (`services_certificate_studio.py:712`).
+- **Effort:** M · **Depends on:** UPG-800 · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: one design prints the right title and wording for each kind; a kind with its own design uses that one. (`tests/test_certificate_studio_designs.py:240`, `:269`)
+  2. ✅ Test: a saved design can be used at another event by its owner; a university template by every organiser; nobody else's private design can be seen or used. (`tests/test_certificate_studio_designs.py:178`, `:200`, `:223`)
+  3. ✅ Test: an event made from a template or a copy brings its designs along. (`tests/test_certificate_studio_designs.py:400`)
+
+#### UPG-805 — Issuing certificates in four clear steps
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, in a real browser and from printed pages]
+- **Problem:** everything is on one page of 512 lines (`templates/certificates/manage.html`): issuing before designing, eight cards and a table. People who didn't register (guests, volunteers of a partner college) can only be typed one by one, nobody sees all certificates before they go out, and there is no file to print them all.
+- **Who benefits:** SPOCs; the office that prints certificates.
+- **What was built:** the certificate page is four steps, Design, People, Check and Send (`templates/certificates/manage.html`, `routes_certificate_issue.py`, `services_certificate_check.py:227`), each with what is done and what is missing, and one main button for what comes next. Guests and helpers come from a pasted list, a CSV or an Excel file, with their problems beside them before anything is saved (`services_certificate_lists.py:97`, `services_certificate_people.py:280`). The check shows every certificate as it will print and names what looks wrong; most of it is put right there. Afterwards: one file to print, in the chosen order, one or two on a sheet, or a ZIP with a list (`services_certificate_print.py:287`, `:320`); emails again, taking back and correcting for chosen ones. Runs go on in the background and where they stopped (`services_certificate_runs.py:386`).
+- **Effort:** L · **Depends on:** UPG-800, UPG-804 · **Risk:** medium.
+- **Acceptance criteria:**
+  1. ✅ Test: each step says its state for an event without a design, without people, ready, running and finished; everything the old page could do is still there. (`tests/test_certificate_issue_centre.py:79`, `:117`, `:127`, `:162`, `:207`)
+  2. ✅ Test: a list of people is read from pasted text, CSV and Excel, shows its problems before anything is saved, and its people get certificates that can be checked like any other. (`tests/test_certificate_issue_centre.py:245`, `:252`, `:273`, `:312`, `:322`, `:332`, `:350`, `:358`)
+  3. ✅ Test: the check lists every certificate with its problems, and issuing the whole run gives the same certificates as were shown. (`tests/test_certificate_issue_centre.py:370`, `:398`, `:430`, `tests/test_certificate_issue_browser.py:37`)
+  4. ✅ Test: the print file holds every current certificate once, in the chosen order; the ZIP holds one file each and a list; both only for those who may issue. (`tests/test_certificate_issue_centre.py:464`, `:487`, `:505`, `:521`)
+  5. ✅ Test: 500 certificates are made without one request taking longer than the server allows, and a run that stops goes on where it stopped. (`tests/test_certificate_issue_centre.py:545`, `:611`)
+
+#### UPG-806 — Certificate code nobody uses is removed
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, in a real browser and from printed pages]
+- **Problem:** three ways to make a certificate PDF live side by side: `certificate_pdf.py` (in use), `utils_certificate.py` (775 lines, one old download route) and `services_certificate.py` (247 lines, one API answer). With UPG-801 the borrowed drawing library and its page script are no longer used either.
+- **Who benefits:** whoever works on the portal next.
+- **What was built:** removed: `services_certificate.py`, `utils_certificate.py`, the first designer's page, script and style, the borrowed drawing library (Fabric.js) and its test script; in all about 3,600 lines. Older certificates are drawn by the portal's one PDF writer and their numbers are still checked (`services_certificate_older.py`).
+- **Effort:** S · **Depends on:** UPG-801, UPG-805 · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: no certificate module, script, style or template is without a use. (`tests/test_certificate_parts_in_use.py:41`, `:49`, `:62`, `:83`)
+  2. ✅ Test: a certificate link from before still gives its certificate. (`tests/test_certificate_verification.py:123`, `:166`, `:182`, `:216`, `tests/test_certificate_designer.py:53`)
+- **Tests changed:** the tests of the first designer's page and of its library had nothing left to test. `tests/test_certificate_designer.py` and `tests/test_certificate_designer_more.py` now ask the same of the studio (the name must be there, only the organisers, saving, versions, Kannada and Hindi fonts, printing for everyone) and that designs made in the first designer still print and open. `tests/test_evaluation_and_certs.py`, `tests/test_universal_acceptance.py` and `tests/test_certificate_verification.py` issue through the portal's one engine instead of the removed one, and still check older numbers.
+
+#### UPG-807 — A student sees the certificate, not only its name
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, in a real browser and from printed pages]
+- **Problem:** "My certificates" lists words and buttons (`templates/certificates/mine.html`); to see the certificate a student has to download it.
+- **Who benefits:** every student and teacher who gets a certificate.
+- **What was built:** "My certificates" shows each certificate as it is printed (`routes_certificates.py:612`), larger with a tap. The picture is drawn from the stored PDF, only for its owner and the event's staff.
+- **Effort:** S · **Depends on:** UPG-125 · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: the page shows a picture of each valid certificate; nobody else can open it, and a revoked one is gone from the page and its address. (`tests/test_certificate_delivery.py:151`, `tests/test_certificate_studio_designs.py:491`)
+  2. ✅ Test: the picture is drawn once and then only checked for being current. (`tests/test_certificate_delivery.py:151`)
+
+#### UPG-808 — A proper place for the QR code, and 100 designs for single events
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, in a real browser and from printed pages]
+- **Problem:** a code could be small, turned, faded or crowded by a line, a word or a picture, and nothing said so. The owner also gave 100 certificate pictures for single events (`Certificate-Studio-100.zip`), which couldn't be edited here and had no place for a code.
+- **Who benefits:** whoever scans a certificate; every organiser of a cultural, technical or sports event.
+- **What was built:** the QR code has its own place, as on a real certificate: at least 20 mm, upright, solid, dark on light, an empty edge four squares wide, "Scan to verify" and the certificate's number under it. The check names a design that breaks this and stops one phones can't read (`certstudio/checks.py:18`, `:187`). The owner's 100 event designs are drawn anew as an extra set with pictures of our own (`certstudio/templates/event_set.py`); nothing of the zip's files is in the portal.
+- **Effort:** M · **Depends on:** UPG-800, UPG-802 · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: the checks name a code that is too small, turned, faded or crowded, and stop one that phones can't read. (`tests/test_certificate_studio_engine.py:291`, `:323`)
+  2. ✅ Test: 100 designs for culture, technology and sports; in each the code has its place, and a very long name and one to four signatories fit. (`tests/test_certificate_studio_event_set.py:23`, `:34`, `:48`, `:60`, `:74`)
+  3. ✅ Test: the title stands on two lines the same in the editor and in the PDF. (`tests/test_certificate_studio_engine.py:162`)
+  4. ✅ each template's code is read by a scanner from its printed page. (all 292 read by a computer's scanner on 2026-12-24, each leading to its own number; where the squares stand is tested in `tests/test_certificate_studio_engine.py:274`; not yet tried with a phone from paper)
+
+*UPG-814 to UPG-819 are the owner's order of 2026-12-25, with three screenshots: bring an own design and change it, a signature on white paper without the paper or drawn, own logos, more fonts, a grid to switch on and off, and elements, stickers and templates in categories. Built and shown on the owner's computer; not deployed until the owner says so.*
+
+#### UPG-814 — A signature is only its ink, and can be drawn
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, and tried on a computer and a phone, light and dark]
+- **Problem:** a signature photographed on white paper stands on a coloured certificate as a pale block, or can't be seen at all, and it can only be replaced by leaving the editor.
+- **Who benefits:** organisers, and everyone who signs.
+- **What was built:** a photographed or scanned signature loses its paper by itself, also with shadow, tinted paper, a table around the sheet or pale ink (`services_signatories.py:48`, `:105`). On the event's page a chosen photo is cleaned at once and shown under its field, ready to add (`static/js/certificates/sign.js:18`). One window (`static/js/certstudio/signature.js:511`) has an eraser, a brush that brings back and a strength, and takes a signature drawn with a mouse, a finger or the arrow keys, in the ink wanted; it shows the result on the certificate's own colour. Who signs is added, changed and put in order inside the editor. The check names a signature or logo nobody can see on its page (`certstudio/checks.py:320`). Certificates made already keep the signature they had.
+- **Effort:** M · **Depends on:** UPG-801, UPG-804 · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: photos with shadow, tinted paper, a table around the sheet and pale ink leave the ink alone, and nothing of the paper. (`tests/test_certificate_signature_pad.py:53`, `:65`)
+  2. ✅ Test: the addresses clean, add, change, put in order and remove; somebody else's event is refused; certificates already made keep their signature. (`tests/test_certificate_signature_pad.py:79`, `:113`)
+  3. ✅ Browser tests: a photo cleaned, rubbed out, brought back and undone; a signature drawn with the mouse, a finger and the arrow keys; who signs changed inside the editor on a computer and a phone. (`tests/test_certificate_signature_pad.py:145`, `:226`, `:241`, `:262`)
+  4. ✅ Test: the check names a signature or a logo that can't be seen on its page, and says nothing of the 359 templates. (`tests/test_certificate_signature_pad.py:309`; `tests/test_certificate_studio_library.py:198`)
+
+#### UPG-815 — Bring your own design and change it
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, and tried on a computer and a phone, light and dark]
+- **Problem:** a club with a design of its own can only upload it as a flat picture with boxes on it.
+- **Who benefits:** clubs and departments with a design from Canva, PowerPoint, Illustrator or a print shop.
+- **What was built:** "Your own design" opens PowerPoint, PDF, SVG and pictures as words, shapes and pictures that can be changed (`certstudio/importing/`, `services_certificate_import.py:206`, `:236`). The person sees the file as it will be, chooses the page and which words change for each participant; the QR code goes to the clearest place, clear of the words and the room to sign (`certstudio/importing/code.py:116`), or takes the place of the file's own code. What can't be taken over is said plainly: shadows and glows are left out, very detailed drawings come in as one picture, a font that isn't here is replaced by the nearest one until its file is added. Word, Photoshop and CorelDRAW files get the way to a PDF. A design can be kept as a file and brought back. `docs/certificate-template-prompt.txt` asks another assistant for templates that open here. Not opened: a real file from Canva or Illustrator; tried with PowerPoint files, PDFs of two programs and of 60 templates of our own, and hand-made SVGs.
+- **Effort:** L · **Depends on:** UPG-800, UPG-801, UPG-808 · **Risk:** medium: files from outside.
+- **Acceptance criteria:**
+  1. ✅ Test: a PowerPoint slide's words, shapes, lines, pictures, colours and background come back in their places, also through groups, the layout and the theme. (`tests/test_certificate_import.py:65`, `:82`, `:101`)
+  2. ✅ Test: a PDF's words can be changed, and the page without them looks as it did (compared picture with picture). (`tests/test_certificate_import.py:122`)
+  3. ✅ Test: an SVG's shapes, gradients, words, pictures and clipping come back in their places. (`tests/test_certificate_import.py:141`)
+  4. ✅ Test: harmful, broken, locked and far too large files are refused in plain words, and nothing outside the file is opened. (`tests/test_certificate_import.py:197`, `:205`, `:219`)
+  5. ✅ Test: every design brought in has a QR code on a clear place, and words such as "Your Name" are offered as details. (`tests/test_certificate_import.py:251`, `:262`, `:286`, `:296`, `:313`)
+  6. ✅ Browser test: a file is chosen or dropped, looked at, opened, changed, saved and printed; on a phone too. (`tests/test_certificate_import_window.py:39`, `:78`, `:96`)
+  7. ✅ Test: a design kept as a file and brought back is the same, with its pictures and fonts. (`tests/test_certificate_import.py:379`, `:360`)
+  8. ✅ Test: an SVG can mark its own places for the QR code, the signatures, the logo and long words; the example in `docs/certificate-template-prompt.txt`, a prompt with which other agents make templates, opens as a whole certificate without a fault. (`tests/test_certificate_import.py:410`, `:430`)
+
+#### UPG-816 — A grid on the page, on and off
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, and tried on a computer and a phone, light and dark]
+- **Problem:** there are guides and rulers, but no grid to line things up on.
+- **Who benefits:** everyone who puts a design together by hand.
+- **What was built:** a button and the key G show a grid over the page, as lines, dots or columns and rows in the size wanted; things snap to it, and the choice stays (`static/js/certstudio/studio.grid.js:32`). It is never part of a design, a picture or a print.
+- **Effort:** S · **Depends on:** UPG-801 · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Browser test: the button and its key show and hide the grid, on a computer and a phone, and the choice stays for the next visit. (`tests/test_certificate_grid.py:38`, `:78`)
+  2. ✅ Browser test: a dragged and a resized item stop at the grid's lines while the grid is shown, not when snapping is off. (`tests/test_certificate_grid.py:97`)
+  3. ✅ Test: the print has no grid. (`tests/test_certificate_grid.py:129`)
+
+#### UPG-817 — Many more fonts
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, and tried on a computer and a phone, light and dark]
+- **Problem:** eleven fonts are few for certificates of every kind.
+- **Who benefits:** everyone who designs, and everyone who brings a design in another font.
+- **What was built:** 100 more free fonts from Google Fonts, 111 in all, in seven groups (Elegant, Simple, Bold, Script, Historic, Technical, Indian), each with its licence beside it (`static/fonts/certificate/README.md`, `certificate_fonts.py`). The list shows each name in its own letters from one picture and loads a font only when it is used. Kannada and Hindi letters are joined as they should be, the same on the screen and in print.
+- **Effort:** M · **Depends on:** UPG-800 · **Risk:** low: the size of the portal grows.
+- **Acceptance criteria:**
+  1. ✅ Test: every font has its files, its licence and a group, prints the letters of an Indian name, and looks the same on the screen and in print. (`tests/test_certificate_more_fonts.py:39`, `:53`, `:68`, `:106`, `:116`)
+  2. ✅ Test: the editor loads only the fonts it shows. (`tests/test_certificate_more_fonts.py:145`)
+
+#### UPG-818 — Elements in categories, with your own among them
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, and tried on a computer and a phone, light and dark]
+- **Problem:** the elements are one long list, and a club's own logos and stickers are kept apart from them.
+- **Who benefits:** everyone who designs.
+- **What was built:** tiles with pictures for each kind of element, "Recently used" and "For this event" first; ready sets of a ribbon, stamp or seal with words to write over (`static/js/certstudio/studio.sets.js:69`); 41 stickers and 9 medals, trophies and ribbons are new. Own logos, stickers, signatures and pictures have folders of their own (`services_certificate_assets.py:28`), can be moved and renamed, and are found by the same search.
+- **Effort:** M · **Depends on:** UPG-801, UPG-804 · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Browser test: a category opens from its tile and leads back; the search finds library and own things together. (`tests/test_certificate_elements.py:50`, `:78`)
+  2. ✅ Test: an upload is kept as a logo, sticker, signature or picture, can be moved, and only its owner changes it. (`tests/test_certificate_elements.py:122`, `:144`)
+  3. ✅ Browser test: on a phone every tile can be reached and pressed, and the tiles stay where they are while one's own pictures arrive. (`tests/test_certificate_elements.py:183`, `:203`)
+
+#### UPG-819 — Templates like the ones people look for
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, and tried on a computer and a phone, light and dark]
+- **Problem:** the styles people know from other design tools (navy and gold waves, medals with ribbons, gold foil corners) are few among the templates.
+- **Who benefits:** everyone who starts from a template.
+- **What was built:** 67 new templates in seven styles: waves, gilded, vintage, poster, screens, handwritten and Indian (`certstudio/templates/`), 359 in all. "More like this" beside each template shows those nearest in colour, words and kind (`CS.alike` in `static/js/certstudio/studio.gallery.js:52`). A rule keeps any two from being alike but for their colours.
+- **Effort:** M · **Depends on:** UPG-803, UPG-808 · **Risk:** low.
+- **Acceptance criteria:**
+  1. ✅ Test: every new template passes the checks with long names, on both page shapes where it offers them, and has its planned place for the QR code. (`tests/test_certificate_more_templates.py:26`; `tests/test_certificate_studio_library.py:198`)
+  2. ✅ Browser test: "More like this" shows templates of the same style. (`tests/test_certificate_more_templates.py:50`, `:77`)
+
+*UPG-821 to UPG-824 are the owner's order of 2026-12-25 after a look at other certificate tools: three of the gaps found there (who opened a certificate, sending later with reminders, digital badges), and more than a thousand templates in clear categories, 50 of them professional. Prices are left for later. Built and shown on the owner's computer; not deployed until the owner says so.*
+
+#### UPG-821 — Who opened, downloaded and shared a certificate
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, and tried on a computer and a phone, light and dark]
+- **Problem:** a certificate records when it was made and emailed (`models_pg.py:798`, `issuedAt`, `emailedAt`), and nothing after that. An organiser can't see whether anybody opened theirs, so nobody knows whether the emails arrived, whom to remind, or how far the certificates were shared. The paid tools show this.
+- **Who benefits:** organisers, the university.
+- **What was built:** four counts for each certificate number (opened, downloaded, shared by its owner; checked by somebody else), each with its first and last time (`services_certificate_views.py:72`). Totals above "Made so far", the filters "Opened" and "Not opened yet", and the columns in the list and in Excel (`routes_certificate_issue.py:134`). Counts are written so that two at one moment both stay, on SQLite and PostgreSQL alike (`atomic_docs.py:63`). What staff look at, the small pictures and programs that only fetch a link aren't counted (`services_certificate_views.py:127`). A certificate issued before counting began says so and isn't called unopened. The person gets the counts in "Download my data"; they go with the account. No table changed.
+- **Effort:** M · **Depends on:** UPG-805 (DONE) · **Risk:** low; counting must never stop somebody from getting the certificate.
+- **Acceptance criteria:**
+  1. ✅ Test: the owner opening "My certificates" and the certificate counts as opened, with the first time; downloading the PDF or the picture counts as downloaded. (`tests/test_certificate_views.py:49`, `:71`)
+  2. ✅ Test: a visit of an organiser, an admin or a program that only fetches the link isn't counted; a look by QR code counts as checked, not as opened. (`tests/test_certificate_views.py:82`, `:105`, `:121`)
+  3. ✅ Test: pressing Share or Add to LinkedIn counts as shared. (`tests/test_certificate_views.py:128`, `:137`)
+  4. ✅ Test: two visits at the same moment are both counted. (`tests/test_certificate_views.py:169`, `:186`)
+  5. ✅ Test: when the counting fails, the certificate still opens and downloads. (`tests/test_certificate_views.py:203`)
+  6. ✅ Test: the page of the event shows the totals and the filters "Opened" and "Not opened yet"; the Excel download has the columns. (`tests/test_certificate_views.py:232`, `:269`)
+  7. ✅ Test: nothing about the visitor is stored except the counts and times. (`tests/test_certificate_views.py:285`, `:297`)
+
+#### UPG-822 — Send certificates later, and remind those who haven't opened them
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, and tried on a computer and a phone, light and dark]
+- **Problem:** certificates go out the moment somebody presses the button (`services_certificate_runs.py`), so whoever wants them to arrive after the closing speech or on Monday morning must be there at that time. And somebody who missed the email is never reminded.
+- **Who benefits:** organisers, participants.
+- **What was built:** "Send now" or "Send later" with a day and a time where the event is; it can be changed or cancelled until it begins, and the page says when, what and who (`services_certificate_later.py:69`, `:101`). The timed job that runs every 15 minutes starts it (`routes_cron.py:80`); whoever takes the plan first begins it, so it goes out once (`services_certificate_later.py:183`). Is something missing at that time, nothing goes out and the organiser is told what (`:241`). Reminders by a button, or by themselves 3, 7 or 14 days after the email, in the daytime, for people who haven't opened theirs: at most twice for each certificate and at least three days apart, one email for all of a person's certificates of the event (`:298`, `:325`, `:380`). A practice portal sends nothing by itself.
+- **Effort:** M · **Depends on:** UPG-821, UPG-805 (DONE) · **Risk:** middle: nobody may get two emails for one press; practice portals send nothing.
+- **Acceptance criteria:**
+  1. ✅ Test: a time in the past or more than a year away is refused in plain words; a good one is shown with its day, time and who chose it. (`tests/test_certificate_later.py:86`, `:92`, `:107`)
+  2. ✅ Test: before its time nothing is sent; at its time the timed job makes and sends the certificates once, even when two jobs run together. (`tests/test_certificate_later.py:125`, `:151`, `:173`, `:185`)
+  3. ✅ Test: it can be changed and cancelled; after a cancel nothing goes out. (`tests/test_certificate_later.py:207`, `:219`, `:229`)
+  4. ✅ Test: when the design or the results aren't ready at that time, nothing is sent, and the organiser is told what is missing. (`tests/test_certificate_later.py:250`, `:269`, `:277`)
+  5. ✅ Test: a reminder goes only to people who haven't opened theirs, at most twice, with days between. (`tests/test_certificate_later.py:308`, `:327`, `:337`, `:354`, `:372`)
+  6. ✅ Test: the automatic reminder is off until somebody switches it on, and can be switched off. (`tests/test_certificate_later.py:407`, `:430`, `:454`)
+
+#### UPG-823 — A digital badge with every certificate
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, and tried on a computer and a phone, light and dark]
+- **Problem:** a certificate is a PDF and a page to check it. Other systems (badge wallets, job portals, learning systems) can't read either by themselves. The open standard for that is Open Badges 3.0 of 1EdTech; paid tools have it.
+- **Who benefits:** participants, employers, the university's name.
+- **What was built:** a badge after Open Badges 3.0 for every valid certificate (`services_certificate_badge.py:228`): a credential signed with the university's own key (RS256), inside a badge picture drawn for each kind of certificate (`services_certificate_badge_picture.py:73`). Its page, picture and signed text are at `/badges/<number>`; the issuer, its public keys, the status list and the achievements have addresses of their own (`routes_certificate_badge.py`). "Digital badge" under "My certificates", and a link on the page behind the QR code. The key is `BADGE_SIGNING_KEY`; `sudo saptha update` makes it once by itself (`deploy/aws/saptha:238`), and `/admin/system` says when it is missing.
+- **Effort:** L · **Depends on:** UPG-806 (DONE) · **Risk:** middle: the key must never get out; a wrong credential would be refused elsewhere.
+- **Acceptance criteria:**
+  1. ✅ Test: the credential has every field the standard asks for, and fits the standard's published schema. (`tests/test_certificate_badge.py:194`, `:222`, `:238`)
+  2. ✅ Test: the signature is checked with the public key from the issuer's page; one altered letter makes it fail. (`tests/test_certificate_badge.py:246`, `:258`, `:273`)
+  3. ✅ Test: a certificate taken back or replaced is shown as no longer valid in the status, and its badge can't be downloaded as valid. (`tests/test_certificate_badge.py:291`, `:313`, `:327`)
+  4. ✅ Test: no email address and no number of the person's record is in the badge. (`tests/test_certificate_badge.py:349`, `:370`)
+  5. ✅ Test: the owner finds the badge under "My certificates"; the page behind the QR code offers it to anybody who has the link. (`tests/test_certificate_badge.py:380`, `:401`)
+  6. ✅ Test: without a key set, the portal works as before and says to the Super Admin what is missing. (`tests/test_certificate_badge.py:421`; the key at setup: `tests/test_aws_setup.py`)
+- **Decided while building:** in the standard a badge that is taken back stays taken back. A certificate that is restored therefore gets a new place in the status list, and its owner downloads the badge again. The salted mark of the email address is only in the file that the signed-in owner downloads; the copy anybody can open has the name alone. An award line with anything private in it is left out. Badges signed with an older key can still be checked.
+
+#### UPG-824 — A thousand templates, for every kind of event, in clear categories
+- **Status:** DONE
+- **Last verified:** 2026-12-25, on `8f6fbd5` [T, and tried on a computer and a phone, light and dark]
+- **Problem:** there are 359 templates. A table tennis match, a blood donation camp, a moot court or a Yakshagana evening has none with its own picture. The picker shows everything it finds at once (`static/js/certstudio/studio.gallery.js`), which would be slow with a thousand, and one row of twelve categories isn't enough to find one's way.
+- **Who benefits:** organisers.
+- **What was built:** 1,192 templates: the 359 from before, 783 for kinds of event (`certstudio/templates/event_*.py`) and 50 professional ones for training, internships, staff awards and membership (`certstudio/templates/event_professional.py`). 334 pictures of events and 68 small icons, all our own drawings (`certstudio/artwork/event_pictures.py`, `icons_events.py`). Ten shelves (Sports, Culture, Technology, Academics, Business, Service, Festivals, Awards, Professional, Any event) with 62 topics, and eight styles (`certstudio/shelves.py:123`). The picker begins with "For this event", then the shelves with "See all"; topics inside a shelf; filters for the kind of certificate, page, colour and style; favourites and those used lately; 24 cards at a time (`static/js/certstudio/studio.gallery.js:111`). A picture is loaded when a template that has it is drawn.
+- **Effort:** L · **Depends on:** UPG-802, UPG-819 (DONE) · **Risk:** the size of the portal's files and the speed on a phone.
+- **Acceptance criteria:**
+  1. ✅ Test: at least 1,000 templates; no two with the same name, or the same but for their colours. (`tests/test_certificate_event_templates.py:28`, `:35`)
+  2. ✅ Test: every type of event that the portal knows finds templates of its own, and so does every sport in its list. (`tests/test_certificate_template_shelves.py:72`, `:99`)
+  3. ✅ Test: on every template the QR code can be scanned from the printed page and stands in its place; a long name, one to three signatures and long event names fit. (`tests/test_certificate_event_templates.py:70`)
+  4. ✅ Test: browser and PDF draw the new designs alike. (`tests/test_certificate_event_print.py:20`, `tests/test_certificate_event_print_more.py:20`)
+  5. ✅ Test: every template has an occasion, a topic and a style; every topic has at least four templates. (`tests/test_certificate_template_shelves.py:28`)
+  6. ✅ Test: the picker shows "For this event" and the shelves first, draws at most a few dozen cards at a time, and works by keyboard and on a phone. (`tests/test_certificate_picker.py:39`, `:64`, `:81`, `:104`, `:124`, `:168`)
+  7. ✅ Test: the editor doesn't load the event pictures before they are needed. (`tests/test_certificate_template_shelves.py:122`, `:137`)
+  8. ✅ Test: 50 of them are professional certificates (added by the owner on 2026-12-25). (`tests/test_certificate_event_templates.py:28`)

@@ -818,6 +818,33 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-795 | Every page of the portal at the public website's address | DONE | https://saptha-events.pages.dev is the whole portal, with Amazon behind it; live scores come straight from the server. |
 | UPG-796 | The scoring button pressed last turns pale on a phone | DONE | Every scoring button keeps its colour and white text while pressed and after; a bonus button keeps its border. |
 | UPG-797 | No command gives the Super Admin a new password | DONE | `sudo saptha admin` asks for a new one on the server, hidden; only the password changes. |
+| UPG-798 | The live page of a cricket match speaks of raids | TODO | `/tournament/live/<event>/<match>` says "Not started" and "Raid by raid" for a match that isn't kabaddi, also while it is scored. No public page links to it. |
+| UPG-799 | A yellow note on the entry scanner breaks into two columns | TODO | On a phone, a note with bold words in it is laid out as columns side by side, because `.alert` is a flex row. |
+| UPG-800 | A certificate design is a drawing, not a photo | DONE | A design keeps its text, shapes and pictures; the browser and the PDF draw it the same way, sharp at any size, with any detail inside any sentence. |
+| UPG-801 | The certificate studio: an editor of our own | DONE | Templates, elements, text styles, uploads, layers, guides, effects, undo, autosave and checks on one screen, in place of the borrowed drawing library. |
+| UPG-802 | A library of 100 or more ready certificate templates | DONE | Made for the kinds of event the portal runs, in many colours, landscape and portrait, English, Kannada and Hindi. |
+| UPG-803 | Elements for certificates: borders, seals, ribbons, icons | DONE | Original artwork that takes the design's colours. |
+| UPG-804 | One design for every certificate, or one per kind | DONE | Winner, volunteer or judge can have a design of its own; a saved design can be used again and shared with the university. |
+| UPG-805 | Issuing certificates in four clear steps | DONE | Design, people, check, send: a list can be pasted or uploaded, every certificate is seen before it goes out, and all of them come as one print file or a ZIP. |
+| UPG-806 | Certificate code nobody uses is removed | DONE | The old drawing library, the old PDF writer and the old service, once nothing needs them. |
+| UPG-807 | A student sees the certificate, not only its name | DONE | "My certificates" shows each one as it is printed, and larger with a tap. |
+| UPG-808 | A proper place for the QR code, and 100 designs for single events | DONE | Every design keeps a clear place for the code, as real certificates do; the owner's 100 event designs are redrawn in the studio's own format as an extra set. |
+| UPG-809 | A name correction can leave a certificate without its file | TODO | The old version is replaced before the new one is drawn; if drawing fails, the current certificate has no file. |
+| UPG-810 | Certificates already made can't be made again on another design | TODO | A design changed after the certificates were made shows only on new ones; one button should make the earlier ones again, with the same numbers. |
+| UPG-811 | The boxes on an uploaded picture show a long name cut off | TODO | The page for an uploaded picture cuts a long name off, while the print makes it smaller until it fits. |
+| UPG-812 | Each stored file is read over a new connection | TODO | Print files and ZIPs read hundreds of files, each over a new connection to the storage. |
+| UPG-813 | The bar at the top scrolls away | TODO | The top bar is meant to stay in view, but `overflow-x: hidden` on the page makes it scroll away. |
+| UPG-814 | A signature is only its ink, and can be drawn | DONE | A photographed signature loses its paper by itself or is drawn on the screen; who signs is changed inside the editor. |
+| UPG-815 | Bring your own design and change it | DONE | PowerPoint, PDF, SVG and pictures open in the studio as words, shapes and pictures that can be changed. |
+| UPG-816 | A grid on the page, on and off | DONE | A button and the key G show a grid in the size the person wants, and things snap to it. |
+| UPG-817 | Many more fonts | DONE | 111 free fonts in seven groups, among them fourteen for Indian languages. |
+| UPG-818 | Elements in categories, with your own among them | DONE | Picture tiles for each kind of element; own logos, stickers and signatures kept in folders beside the library. |
+| UPG-819 | Templates like the ones people look for | DONE | 67 more templates in the styles people look for, 359 in all, and "More like this". |
+| UPG-820 | Three tests that can fail without a fault in the portal | TODO | One counts the event of another test; one alters a link in a way that, by chance, changes nothing; one takes the figures of a made-up email address for a score. |
+| UPG-821 | Who opened, downloaded and shared a certificate | DONE | For each certificate and for the whole event: opened, downloaded, shared and checked, with a filter for those who haven't opened theirs. |
+| UPG-822 | Send certificates later, and remind those who haven't opened them | DONE | A date and time for sending, which can be changed or cancelled, and a reminder to people who haven't opened theirs. |
+| UPG-823 | A digital badge with every certificate | DONE | An Open Badges 3.0 badge, signed by the university, that other systems can read and check. |
+| UPG-824 | A thousand templates, for every kind of event, in clear categories | DONE | 1,192 templates, 50 of them professional, most with a picture of their own event, sorted by occasion, topic and style, in a picker that stays quick. |
 
 ## Open items
 
@@ -1879,14 +1906,98 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 - **Acceptance criteria:**
   1. Test: without `K_REVISION`, `/health` says the top version of `config/releases.json`; with it, the revision, as now.
 
+#### UPG-798 — The live page of a cricket match speaks of raids
+- **Status:** TODO
+- **Last verified:** 2026-12-24, `8f6fbd5` [R, on the demo portal with a cricket match being scored]
+- **Problem:** `live_board` (`routes_sports.py:993`) draws the kabaddi scoreboard for any match. For a cricket match being scored it shows the runs, but also "Not started" and "Raid by raid: The score appears here when the match starts" (`templates/public/live_match.html:77`), because only kabaddi matches have a live record. No public page links there for such a match (the fixtures page shows the overs correctly); one gets there by typing or keeping the address.
+- **Who benefits:** a visitor who opens such an address.
+- **What to do:** for a match that isn't scored raid by raid, lead to the event's fixtures page, where its score is live.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: the live page of a cricket, points or goals match leads to `/tournament/fixtures/<event>`; a kabaddi match's page is as now.
+
+#### UPG-799 — A yellow note on the entry scanner breaks into two columns
+- **Status:** TODO
+- **Last verified:** 2026-12-24, `8f6fbd5` [R, at a phone's width on the demo portal]
+- **Problem:** `.alert` is a flex row (`static/css/global.css:1186`), so a note whose text has bold words is cut into columns. On the entry scanner (`templates/coordinator/scan.html:105`) "Only leave checkboxes checked…" and "Absent students will not receive certificates." stand side by side in narrow columns on a phone.
+- **Who benefits:** volunteers at the gate; everyone who reads such a note on a phone.
+- **What to do:** keep a note's text together in one block next to its icon; look at the other notes with bold words or links in them.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: the scanner's note has its icon and one block of text.
+  2. Every other note with an icon and bold words or a link is laid out as one text at 375 px.
+
+#### UPG-809 — A name correction can leave a certificate without its file
+- **Status:** TODO
+- **Last verified:** 2026-12-25, on `8f6fbd5` [R, code]
+- **Problem:** `services_certificate_changes.new_version` (`:113`) makes the new version the current one before its PDF is drawn. If drawing or storing fails (a design that can't be read, the storage not answering), the person's current certificate has no file: its page is there, its download isn't.
+- **Who benefits:** whoever has a name corrected.
+- **What to do:** draw and store the new PDF first, then make it the current version; when it fails, the old one stays and the organiser reads why.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: when drawing fails, the old certificate stays current with its file, and the organiser is told.
+  2. Test: a correction that works gives the same as today: same number, next version, one email.
+
+#### UPG-810 — Certificates already made can't be made again on another design
+- **Status:** TODO
+- **Last verified:** 2026-12-25, on `8f6fbd5` [R, code and pages]
+- **Problem:** a certificate keeps the design it was made on (UPG-800), also when its name is corrected (`services_certificates.next_version` keeps its `data`). When 200 certificates were made on the wrong design, the organiser can only take each one back. The page says how many keep the older design (UPG-804), but not how to change them.
+- **Who benefits:** SPOCs who find a mistake in the design after making the certificates.
+- **What to do:** beside that sentence, a button "Make the 28 again on this design": each gets a new version with the same number, so QR codes already printed keep working and say the paper was replaced. It asks first and says whether people get an email. In the background, like every run.
+- **Effort:** M · **Depends on:** UPG-804, UPG-805, UPG-809 · **Risk:** medium: papers already handed out show as replaced.
+- **Acceptance criteria:**
+  1. Test: the chosen kinds are made again on the design in use, with the same numbers and the next version; corrected names stay.
+  2. Test: nothing is made again without the question, and no email goes out unless it was chosen.
+  3. Test: a run that stops goes on where it stopped, and nobody gets a third version.
+
+#### UPG-811 — The boxes on an uploaded picture show a long name cut off
+- **Status:** TODO
+- **Last verified:** 2026-12-25, on `8f6fbd5` [R, code and pages]
+- **Problem:** on the page where boxes are placed on an uploaded picture, a long name is cut off at the edge of its box (`static/js/pages/certificates__design.js:40` sets one size), while the printed certificate makes it smaller until it fits. Organisers widen a box that was right.
+- **Who benefits:** organisers who upload their own picture.
+- **What to do:** make the name smaller in the preview by the same rule as in print.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Browser test: a long name stands whole in its box, at the size it is printed in.
+
+#### UPG-812 — Each stored file is read over a new connection
+- **Status:** TODO
+- **Last verified:** 2026-12-25, on `8f6fbd5` [R, code]
+- **Problem:** `utils_storage.get_private` makes a new storage client for each file (`utils_storage.py:247`). A print file or ZIP of 500 certificates reads 500 files, each with its own connection. Not measured on the live server yet.
+- **Who benefits:** the office that prints certificates; everyone who downloads files.
+- **What to do:** keep one client per process and use it again; measure before and after.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Test: reading many files makes one client; a change of the storage's settings makes a new one.
+
+#### UPG-813 — The bar at the top scrolls away
+- **Status:** TODO
+- **Last verified:** 2026-12-25, on `8f6fbd5` [R, home, console, event, calendar and profile pages at 375 px]
+- **Problem:** the top bar, and the days in the calendar, are meant to stay in view (`static/css/global.css:426`), but scroll away with the page: `overflow-x: hidden` on the page and its body (`static/css/global.css:324`) stops anything from staying. On a long page a phone's user has to scroll all the way up for the menu, the search or the way back.
+- **Who benefits:** everyone, most of all on a phone.
+- **What to do:** `overflow-x: clip` in its place, as on the certificate page (`static/css/certificates.css:25`), after looking at each kind of page: the bar takes room that a small phone may need, and parts of a page that stay in view themselves must stand below it.
+- **Effort:** S · **Depends on:** none · **Risk:** medium: it touches every page.
+- **Acceptance criteria:**
+  1. Browser test: at 375 px and 1440 px the bar stays at the top while a long page is scrolled, and no page scrolls sideways.
+  2. Browser test: a link to a place on the page doesn't end under the bar.
+
+#### UPG-820 — Three tests that can fail without a fault in the portal
+- **Status:** TODO
+- **Last verified:** 2026-12-25, on `8f6fbd5` [R]
+- **Problem:** `tests/test_notices.py` counts every reminder of the day (`tests/test_notices.py:131`), also the one for an event that `tests/test_words_fit_the_event_and_day.py` leaves behind for tomorrow. In the usual order by name it passes; with that file before it, it fails. And `tests/test_impact.py` alters a link by changing its last two characters to `xx` (`tests/test_impact.py:138`): when they were `xw`, `xy`, `xz` or `xx` already, about once in a thousand runs, the link still means the same and rightly opens. `tests/test_small_words_and_notices.py` looks for a student's score, `87`, anywhere on the profile page (`tests/test_small_words_and_notices.py:107`); the made-up email address on that page holds random figures, and about once in forty runs they contain an 87. Also, a browser test that opens a second browser while the first is still open is counted as skipped, not as failed (`tests/headless.py:26`), so a mistake in a test can hide.
+- **Who benefits:** whoever runs the tests in parts or in another order.
+- **What to do:** count only the messages of the test's own event; alter a character in the middle of the link's signature; look for `87.5`, or give the student an address without figures; skip only when the browser isn't installed, and fail on anything else.
+- **Effort:** S · **Depends on:** none · **Risk:** none.
+- **Acceptance criteria:**
+  1. Test: `tests/test_words_fit_the_event_and_day.py tests/test_notices.py`, in this order, pass together.
+  2. Test: an altered link is refused whatever its last characters were.
+  3. Test: the profile test passes with an address that contains 87, and still fails when the score is shown.
+  4. Test: opening a second browser inside the first fails; a missing browser is still skipped.
+
 ## Changelog (last 20)
 
 | Date | Commit | Item ID | What changed |
 |---|---|---|---|
-| 2026-12-23 | (on `b2bc3d2`) | UPG-360, UPG-750, UPG-751, UPG-757, UPG-758 | certificates and points follow corrected results: one button puts the certificates right, a revoked one can be restored, and latecomers get their points once. Not deployed. |
-| 2026-12-23 | (on `b2bc3d2`) | UPG-746, UPG-747, UPG-748, UPG-749, UPG-753, UPG-755, UPG-756, UPG-759, UPG-760, UPG-761, UPG-762, UPG-763 | three long phone pages cut to under 5 screens, every list's buttons on a phone's screen, one search box per list, calendar files for every day of an event, the same scores on every board and report, and the API refuses what the judge's page refuses. The last full runs found two faults in this round's own new tests (one left matches live for the tests after it, one searched for a name that other names contain); both are put right and run again. Not deployed. Full pytest on SQLite: 3,900 passed; on PostgreSQL 17: 3,908 passed. |
-| 2026-12-23 | (on `84be0e9`) | UPG-764 | the portal can also run on one Amazon Lightsail server with its database, https address, scheduled jobs and nightly backups (`deploy/aws/`, `docs/DEPLOY_AWS.md`). 19 new tests, and a rehearsal of the server's commands with the real portal on PostgreSQL 17. **Not yet run on a real Amazon server:** Docker and the https certificate are first proven there. |
-| 2026-12-23 | (on `84be0e9`) | BLK-22 | two people opening or issuing certificates at the same moment could crash the whole portal, because the PDF reader can't do two at once. It does one at a time now. 3 new tests. **The live site (v1.27) has this until the next deploy.** Not deployed. |
 | 2026-12-23 | (on `84be0e9`) | UPG-765 | a public website of one page that leads to the portal (`public-site/`), for Amazon Amplify's free plan. 47 new tests. Built and checked on this computer; nothing is published. |
 | 2026-12-23 | (on `84be0e9`) | UPG-766, UPG-767 | a background worker of its own shared one database connection between its processes and never ran four of the scheduled jobs; both corrected (the live site has no such worker). The college server's files and guide (`deploy/college/`, `docs/DEPLOY_COLLEGE.md`). 29 new tests. **The containers haven't been started on a real server.** Found on the way: UPG-768. Full pytest: 3,997 passed on SQLite and 4,004 on PostgreSQL 17. One test failed on both, the security scan of `public-site/build.py`; the line is gone and the test passes. One more failed on PostgreSQL only, the page-loading count (UPG-675), which passes on its own. |
 | 2026-12-23 | (on `84be0e9`) | UPG-769 | the public website is also packed as one file to drop on Cloudflare in a browser, with the steps and how to go back (`public-site/README.md`). 4 new tests. **The real site is live at https://saptha-events.pages.dev since 2026-12-23, checked there, after a preview at the same address.** Found on the way: UPG-770. Full pytest on SQLite: 4,000 passed, 2 failed, both in `tests/test_page_loading.py` (UPG-675 and UPG-770), and all 14 of its tests pass on their own. PostgreSQL's full run wasn't repeated: only the website builder, its tests and notes changed. |
@@ -1903,3 +2014,7 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 | 2026-12-24 | `070cf05` | UPG-795 | **every page of the portal at https://saptha-events.pages.dev, with Amazon behind it.** Sign-in, forms, uploads and scoring stay at that address; live scores come straight from the server, so a day of matches doesn't use up Cloudflare's free limit; the server's own address keeps working. 38 new tests. Found on the way: UPG-796. Full pytest: 4,172 passed on SQLite and 4,181 on PostgreSQL 17. One failed on both, the new setting's line missing from `.env.example`; it is there now and the test passes. **Live 2026-12-24:** Amazon runs `070cf05` (backup saved first), and the website is published as Cloudflare deployment `74a023d5`. Checked there at phone size: 16 public pages without errors, sideways scroll or links to the server's address; the sign-in form gets its answer; the server logs the visitor's own address; live scores answer from the server and private pages are refused to other sites; the server's own address and the old Google links still work. To go back: Cloudflare "Rollback to this deployment" (`e8a28957`), then `sudo saptha website off`. |
 | 2026-12-24 | (on `8566306`) | UPG-776, UPG-797 | **the portal sends emails again.** The owner set a new Super Admin password on the server, signed in at the public address and sent a test email, which Gmail took: the first since 2026-12-03. Only the old Google project is left of the move. Found on the way: UPG-797. No code changed. |
 | 2026-12-24 | `86d2ec7` | UPG-776, UPG-794, UPG-796, UPG-797 | **the old Google project is deleted, with the owner's yes; the portal is on Amazon and Cloudflare only.** Three fixes: the Super Admin is told when emails stop going out, scoring buttons keep their colour on a phone, and one command on the server gives the Super Admin a new password. 18 new tests; the ones for the buttons and the password fail on the code before. Full pytest: 4,190 passed on SQLite (10 skipped) and 4,199 on PostgreSQL 17 (1 skipped). One failed on both: the finished move wasn't listed in the new version; it is there now and the test passes. **Live 2026-12-24 as v1.30:** Amazon runs `86d2ec7` (backup `saptha-20261224T031852Z` saved first, no migration). Checked there at a phone's size: 13 public pages without errors or sideways scroll, the new button colours at both addresses, the forgotten-password page, the new command in the server's list, and no error in the portal's log. To go back: `sudo saptha update 070cf0566e1164a5d2894bb51bc8e998c71a244c`. |
+| 2026-12-25 | (on `8f6fbd5`) | UPG-800, UPG-801, UPG-802, UPG-803, UPG-804, UPG-806, UPG-807, UPG-808 | **a certificate studio of our own.** A full-screen editor for computer, tablet and phone, 292 templates (100 of them the owner's event designs, drawn anew), 565 elements, one design for every kind of certificate or one per kind, a proper place for the QR code, sharp vector PDFs, and "My certificates" with a picture of each. Designs from before still print and open. The borrowed drawing library and two unused PDF writers are gone. Not deployed. |
+| 2026-12-25 | (on `8f6fbd5`) | UPG-805; new UPG-809, UPG-810, UPG-811, UPG-812, UPG-813 | **certificates in four steps:** Design, People, Check, Send. Guests and helpers from Excel, CSV or pasted text; every certificate is seen, and most problems put right, before it goes out; then one print file or a ZIP. 500 are made without a long wait, and a stopped run goes on. Full pytest on SQLite: 4,757 passed, 9 skipped. Not deployed. |
+| 2026-12-25 | (on `8f6fbd5`) | UPG-814, UPG-815, UPG-816, UPG-817, UPG-818, UPG-819; new UPG-820 | **an own design can be opened and changed** (PowerPoint, PDF, SVG, picture), and a signature is only its ink, from a photo or drawn. A grid, 111 free fonts, elements in categories with the club's own logos among them, and 359 templates with "More like this". Full pytest on SQLite: 4,941 passed, 9 skipped (they need PostgreSQL). In the full run itself one test failed by chance (UPG-820) and passed when run again, and two font tests were left out because a second browser was opened while the first was open; the test file is corrected and both pass. Not deployed. |
+| 2026-12-25 | (on `8f6fbd5`) | UPG-821, UPG-822, UPG-823, UPG-824 | **who opened a certificate, sending later, digital badges, and 1,192 templates.** Each certificate counts how often it was opened, downloaded, shared and checked, without keeping anything about the visitor; certificates can go out at a chosen day and time, and whoever hasn't opened theirs can get a reminder; each one is also an Open Badges 3.0 badge signed with the university's own key (`BADGE_SIGNING_KEY`, made by itself at the next update on Amazon). The templates stand in ten categories with 62 topics, 50 of them professional, and the picker shows those for the event first. Full pytest on SQLite: 5,957 passed, 9 skipped; on PostgreSQL 17: 5,966 passed, 0 skipped, the first run there with the certificate studio. The full runs found two things, both mended and tested again: the scan for unsafe code objected to how `atomic_docs.py` built its SQL, and the Elements panel made every tile again when one's own pictures arrived, so that a tap at that moment was lost (a new test); the chance failure of UPG-820 passed the second time. Not deployed. |

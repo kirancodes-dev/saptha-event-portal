@@ -2,10 +2,12 @@
 services_signatories.py — each event's certificate signatories (UPG-123).
 
 An event has 1 to 3 signatories, each with a name, a title, an order (left to
-right on the certificate) and a signature image. The image must be a PNG or
-JPG of at most 1 MB on a white or transparent background; it is made
-transparent, trimmed to the signature and resized, then stored privately
-(utils_storage.put_private), never at a public URL. Changes are audit-logged.
+right on the certificate) and a signature image. The image is a PNG or JPG of
+at most 1 MB: a photo or scan of a signature on paper, or one that is
+see-through already. Only its ink is kept (UPG-814), trimmed and resized, then
+stored privately (utils_storage.put_private), never at a public URL. The page
+makes a large photo smaller first, and has a pen to sign with instead
+(static/js/certstudio/signature.js). Changes are audit-logged.
 A certificate keeps the signatories it was issued with (services_certificates
 puts a snapshot on the record), so a later change affects only certificates
 issued afterwards. A SPOC can copy the signatories of one of their own events.
@@ -30,49 +32,166 @@ class SignatoryError(ValueError):
 def process_signature(data: bytes) -> bytes:
     """A clean, transparent, trimmed PNG of the signature, or SignatoryError
     saying what's wrong with the upload."""
-    from PIL import Image, UnidentifiedImageError
-    if not data:
-        raise SignatoryError("Choose a signature image to upload.")
-    if len(data) > MAX_BYTES:
+    if data and len(data) > MAX_BYTES:
         raise SignatoryError("The signature image must be 1 MB or smaller.")
-    try:
-        image = Image.open(io.BytesIO(data))
-        kind = image.format
-        image.load()
-    except (UnidentifiedImageError, OSError):
-        raise SignatoryError("Upload the signature as a PNG or JPG image.")
-    if kind not in ('PNG', 'JPEG'):
-        raise SignatoryError("Upload the signature as a PNG or JPG image.")
-    image = image.convert('RGBA')
-    w, h = image.size
-    if w < 20 or h < 10:
-        raise SignatoryError("The signature image is too small; upload a clearer scan.")
+    return clean_signature(data, size=MAX_SIZE)
 
-    # The background: the image's edges must be white (or near it) or transparent
-    px = image.load()
-    edge = [px[x, y] for x in range(w) for y in (0, h - 1)] + [px[x, y] for y in range(h) for x in (0, w - 1)]
 
-    def background(p):
-        return p[3] < 16 or min(p[:3]) >= 225
-    if sum(1 for p in edge if background(p)) < 0.9 * len(edge):
-        raise SignatoryError("The signature needs a white or transparent background (sign on plain white paper).")
+# ── Taking the paper away (UPG-814) ─────────────────────────────────────────
 
-    # Make the background transparent and keep only the ink
-    cleaned = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-    out = cleaned.load()
-    for y in range(h):
-        for x in range(w):
-            r, g, b, a = px[x, y]
-            if a >= 16 and min(r, g, b) < 225:
-                out[x, y] = (r, g, b, a)
-    box = cleaned.getbbox()
+LONG = 1600                    # a photo is worked on at this many pixels
+GRID = 200                     # and its paper is looked for at this many
+MAX_PIXELS = 50_000_000
+NO_PAPER = "The signature needs a white or transparent background (sign on plain white paper)."
+
+
+def clean_signature(data: bytes, strength: int = 50, size=(LONG, LONG), trim: bool = True) -> bytes:
+    """Only the ink of a signature, as a see-through PNG, trimmed to it unless told not to.
+
+    A photo has shadows and grey paper, so each place is compared with the paper
+    around it, not with white; the edge of a stroke stays soft. `strength` (0 to
+    100) is how much counts as paper. A picture that is see-through already keeps
+    its own colours, also white ones."""
+    image = _opened(data)
+    image = image if _see_through(image) else _ink(image, strength)
+    box = image.getchannel('A').point(lambda a: 255 if a > 24 else 0).getbbox()
     if not box:
         raise SignatoryError("No signature found in the image: it's blank or too light.")
-    cleaned = cleaned.crop(box)
-    cleaned.thumbnail(MAX_SIZE)
-    buf = io.BytesIO()
-    cleaned.save(buf, format='PNG', optimize=True)
-    return buf.getvalue()
+    if trim:
+        image = image.crop(box)
+    if image.width > size[0] or image.height > size[1]:
+        image = _smaller(image, size)
+    out = io.BytesIO()
+    image.save(out, format='PNG', optimize=True)
+    return out.getvalue()
+
+
+def _opened(data: bytes):
+    from PIL import Image, ImageOps, UnidentifiedImageError
+    if not data:
+        raise SignatoryError("Choose a signature image to upload.")
+    try:
+        image = Image.open(io.BytesIO(data))
+        if image.format not in ('PNG', 'JPEG'):
+            raise SignatoryError("Upload the signature as a PNG or JPG image.")
+        if image.width * image.height > MAX_PIXELS:
+            raise SignatoryError("The signature image is too large. Take a smaller picture of only the signature.")
+        image.load()
+        image = ImageOps.exif_transpose(image).convert('RGBA')
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError, ValueError) as exc:
+        if isinstance(exc, SignatoryError):
+            raise
+        raise SignatoryError("Upload the signature as a PNG or JPG image.")
+    if image.width < 20 or image.height < 10:
+        raise SignatoryError("The signature image is too small; upload a clearer scan.")
+    return image if max(image.size) <= LONG else _smaller(image, (LONG, LONG))
+
+
+def _smaller(image, size):
+    """Made smaller with its colours weighed by how solid they are, so that no light edge appears."""
+    from PIL import Image
+    image = image.convert('RGBa')
+    image.thumbnail(size, Image.LANCZOS)
+    return image.convert('RGBA')
+
+
+def _see_through(image) -> bool:
+    """The background was taken out before: most of the picture's edge is see-through."""
+    alpha, (w, h) = image.getchannel('A'), image.size
+    edge = b''.join(alpha.crop(box).tobytes() for box in ((0, 0, w, 1), (0, h - 1, w, h), (0, 0, 1, h), (w - 1, 0, w, h)))
+    return sum(a < 16 for a in edge) >= 0.6 * len(edge)
+
+
+def _ink(image, strength: int):
+    """The ink on a sheet of paper, without the paper."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    ground = Image.new('RGBA', image.size, 'white')
+    seen = Image.alpha_composite(ground, image).convert('RGB')
+
+    # The paper: the lightest colour around each place, in small, then smoothed
+    k = min(1.0, GRID / max(seen.size))
+    small = seen.resize((max(3, round(seen.width * k)), max(3, round(seen.height * k))), Image.BOX)
+    reach = max(3, round(max(small.size) * 0.09) | 1)
+    light = small.filter(ImageFilter.MaxFilter(reach))
+    grey = np.asarray(small.convert('L'))
+    solid = _around(small)
+    if (~solid).mean() < 0.3 or np.median(grey[~solid]) < 70:
+        raise SignatoryError(NO_PAPER)
+    light = light.filter(ImageFilter.GaussianBlur(reach / 3))
+
+    paper = np.asarray(light.resize(seen.size, Image.BICUBIC), dtype=np.float32).clip(1, 255)
+    clear = (np.asarray(seen, dtype=np.float32) / paper).clip(0, 1)            # 1 is paper, whatever its shade
+    dark = 1 - (0.299 * clear[..., 0] + 0.587 * clear[..., 1] + 0.114 * clear[..., 2])
+    outside = np.asarray(Image.fromarray((solid * 255).astype('uint8')).resize(seen.size, Image.BILINEAR)) > 40
+    dark[outside] = 0
+    dark = np.maximum(dark, (1 - clear.min(axis=2)) * 0.6 * ~outside)          # a light blue or red pen is ink too
+
+    # What the paper's own grain is, stronger where there is less light, and how dark the ink gets
+    lit = paper.mean(axis=2)
+    grain = float(np.percentile(dark, 50)) * np.median(lit) / lit
+    ink = float(np.percentile(dark[dark > 0.2], 80)) if (dark > 0.2).sum() > 20 else 0.0
+    if ink < 0.2:
+        raise SignatoryError("No signature found in the image: it's blank or too light.")
+    much = 0.34 * ink * (max(0, min(100, strength)) / 100) ** 1.5
+    low = np.minimum(0.7 * ink, np.maximum(0.05, 3 * grain) + much + 0.03)
+    solidity = ((dark - low) / np.maximum(0.05, 0.75 * ink - low)).clip(0, 1)
+
+    # A speck stands alone; a stroke has more of itself around it
+    mask = Image.fromarray(((solidity > 0.25) * 255).astype('uint8'))
+    around = np.asarray(mask.filter(ImageFilter.BoxBlur(max(4, max(seen.size) // 160))), dtype=np.float32) / 255
+    solidity[around < 0.035] = 0
+
+    # The ink's own colour: the paper that shines through a soft edge is taken out again
+    share = solidity[..., None]
+    colour = (clear - (1 - share)) / np.maximum(share, 0.05)
+    strong = solidity > 0.9
+    usual = np.median(clear[strong], axis=0) if strong.any() else np.zeros(3)
+    colour = np.where(share > 0.6, colour, usual).clip(0, 1)
+    out = np.dstack([colour * 255, solidity * 255]).round().astype('uint8')
+    return Image.fromarray(out, 'RGBA')
+
+
+def _around(small):
+    """What is no paper, in small: the table around the sheet. Paper is where the
+    light only changes little by little from the lightest place on. The table
+    lies behind a hard step, is much darker and runs along the picture's edge."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    grey = np.asarray(small.convert('L')).astype(float)
+    level = np.asarray(small.filter(ImageFilter.MaxFilter(5)).convert('L')).astype(float)      # without the strokes
+    start = np.unravel_index(int(level.argmax()), level.shape)
+    paper = _spread([start], lambda here, there: level[there] > 0.9 * level[here], level.shape)
+    dark = ~paper & (grey < 0.62 * np.percentile(grey, 95))
+    high, wide = grey.shape
+    seeds, least = [], max(6, round(0.08 * max(high, wide)))
+    for side in ([(0, x) for x in range(wide)], [(high - 1, x) for x in range(wide)],
+                 [(y, 0) for y in range(high)], [(y, wide - 1) for y in range(high)]):
+        run: list = []
+        for cell in side + [None]:
+            if cell is not None and dark[cell]:
+                run.append(cell)
+                continue
+            seeds += run if len(run) >= least else []                # a stroke that leaves the picture is a short run
+            run = []
+    table = _spread(seeds, lambda _here, there: dark[there], grey.shape)
+    return np.asarray(Image.fromarray((table * 255).astype('uint8')).filter(ImageFilter.MaxFilter(9))) > 0
+
+
+def _spread(seeds, may, shape):
+    """The cells reached from the seeds by steps that `may` be taken."""
+    import numpy as np
+    found = np.zeros(shape, dtype=bool)
+    todo = [(int(y), int(x)) for y, x in seeds]
+    for cell in todo:
+        found[cell] = True
+    while todo:
+        y, x = todo.pop()
+        for there in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+            if 0 <= there[0] < shape[0] and 0 <= there[1] < shape[1] and not found[there] and may((y, x), there):
+                found[there] = True
+                todo.append(there)
+    return found
 
 
 def _event(db, event_id: str) -> dict:
@@ -125,6 +244,25 @@ def add(db, event_id: str, *, name: str, title: str, image: bytes, order: Option
              'order': order if order is not None else len(current) + 1}
     _save(db, event_id, current + [entry])
     _audit(db, actor, "CERT_SIGNATORY_ADDED", f"{name} ({title}) on event {event_id}")
+    return entry
+
+
+def change(db, event_id: str, sig_id: str, *, name: str = '', title: str = '', image: bytes = b'',
+           actor: str = '') -> dict:
+    """Another name, title or signature for a signatory, at the same place. The
+    old picture stays stored: certificates issued with it still show it."""
+    current = listing(db, event_id)
+    entry = next((s for s in current if s.get('id') == sig_id), None)
+    if entry is None:
+        raise SignatoryError("No such signatory.")
+    entry['name'] = (name or '').strip()[:120] or entry.get('name')
+    entry['title'] = (title or '').strip()[:160] or entry.get('title')
+    if image:
+        from utils_storage import put_private
+        entry['image_key'] = put_private(process_signature(image), f"signatures/{event_id}/{uuid.uuid4().hex}.png", 'image/png')
+    _save(db, event_id, current)
+    _audit(db, actor, "CERT_SIGNATORY_CHANGED", f"{entry['name']} ({entry['title']}) on event {event_id}"
+                                                f"{', with a new signature' if image else ''}")
     return entry
 
 

@@ -150,11 +150,14 @@ def own_data(db, email: str) -> dict:
 def _own_certificates(email: str) -> list:
     """The certificates issued to this person: what each one says, not its file."""
     try:
+        from services_certificate_views import KINDS, with_counts
         from services_certificates import for_person
         return [{'number': c.get('number'), 'version': c.get('version'), 'status': c.get('status'),
                  'type': c.get('cert_type'), 'event_id': c.get('event_id'),
-                 'name_on_certificate': c.get('name'), 'issued_at': str(c.get('issued_at') or '')}
-                for c in for_person([email])]
+                 'name_on_certificate': c.get('name'), 'issued_at': str(c.get('issued_at') or ''),
+                 **{f'times_{k}': c[k] for k in KINDS + ('reminded',)}, 'first_seen_at': str(c['seen_first'] or ''),
+                 'last_seen_at': str(c['seen_last'] or '')}
+                for c in with_counts(for_person([email]))]
     except Exception:
         logger.exception("Could not list certificates for a data export")
         return []
@@ -228,6 +231,12 @@ def anonymise_account(db, email: str) -> dict:
         counts['website_feedback'] = forget(db, email)
     except Exception:
         logger.exception("Removing website feedback records for a deletion failed")
+    try:   # when they opened and shared their certificates (UPG-821); the certificates themselves are kept
+        from services_certificate_views import forget
+        from services_certificates import for_person
+        forget(c['number'] for c in for_person([email]))
+    except Exception:
+        logger.exception("Removing the certificates' counts for a deletion failed")
     db.collection('user_consent').document(email).delete()
     db.collection('users').document(email).delete()   # no account: no login, no reset link
     import auth_jwt

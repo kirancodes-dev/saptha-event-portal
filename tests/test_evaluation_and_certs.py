@@ -7,13 +7,31 @@ Verifies:
 3. Cryptographic certificate issuance, anti-tampering verification, and revocation.
 4. Bulk certificate issuance based on leaderboard ranking and attendance.
 5. REST API v1 endpoints for scoring, leaderboard, and certificate verification.
+
+Since UPG-806 the certificates of 3 and 4 are issued by the portal's one engine
+(services_certificates); the separate one nothing used is gone. IDs the older
+API gave out are still checked: `_older` writes such a record as that API did.
 """
 
 import pytest
 import uuid
+
+import certificate_pdf
+import services_certificate_older as older
+import services_certificates as certs
 from auth_jwt import create_tokens
 from services_evaluation import EvaluationEngine
-from services_certificate import CertificateService
+from tests.test_certificates import ended, mail  # noqa: F401
+from utils_storage import get_private
+
+
+def _older(db, name, email, category="participant", **more):
+    cert_id = f"cert_{uuid.uuid4().hex[:12]}"
+    db.collection("certificates").document(cert_id).set(dict({
+        "id": cert_id, "cert_id": cert_id, "certificate_id": cert_id, "event_id": "ev_older", "event_title": "An Older Event",
+        "recipient_name": name, "recipient_email": email, "category": category, "status": "valid",
+        "verification_hash": older.api_hash(cert_id, "ev_older", email), "issued_at": "2026-01-01T10:00:00+00:00"}, **more))
+    return cert_id
 
 
 @pytest.fixture
@@ -202,100 +220,92 @@ class TestEvaluationAndTieBreaking:
 class TestCertificateEngine:
     """Verify certificate issuance, cryptographic tamper-proofing, and bulk generation."""
 
-    def test_certificate_issuance_and_verification(self, mock_db):
-        cert = CertificateService.issue_certificate(
-            mock_db,
-            event_id="ev_cert_1",
-            event_title="National AI Summit",
-            recipient_name="Grace Hopper",
-            recipient_email="grace@saptha.org",
-            category="winner",
-            rank=1,
-        )
-
-        cert_id = cert["cert_id"]
-        assert cert["category"] == "winner"
-        assert cert["title"] == "Certificate of Achievement — 1st Place"
-        assert cert["verification_hash"] is not None
+    def test_certificate_issuance_and_verification(self, ended, mock_db):  # noqa: F811
+        d = ended
+        event = dict(d["db"].collection("events").document(d["event_id"]).get().to_dict(), id=d["event_id"])
+        cert = certs.issue_one(d["event_id"], event, {
+            "person_key": "grace", "cert_type": "winner", "position": 1, "name": "Grace Hopper",
+            "email": "grace@saptha.org"}, "x")
+        cert = certs.by_number(cert["number"])
+        assert cert["cert_type"] == "winner"
+        assert cert["data"]["title"] == "Certificate of Merit" and "first place" in cert["data"]["phrase"]
+        assert len(cert["pdf_sha256"]) == 64
 
         # Verify authentic certificate
-        is_valid, msg, cert_obj = CertificateService.verify_certificate(mock_db, cert_id)
+        view = certs.public_view(cert["number"])
+        assert view["state"] == "valid" and view["name"] == "Grace Hopper"
+        answer = d["app"].test_client().get(f"/api/v1/certificates/{cert['number']}").get_json()["data"]
+        assert answer["verified"] is True and answer["certificate"]["name"] == "Grace Hopper"
+
+        # ... and one from the older API
+        is_valid, msg, cert_obj = older.api_check(mock_db, _older(mock_db, "Grace Hopper", "grace@saptha.org", "winner"))
         assert is_valid is True
         assert "authentic and verified" in msg
         assert cert_obj["recipient_name"] == "Grace Hopper"
 
-    def test_tampered_certificate_fails_verification(self, mock_db):
-        cert = CertificateService.issue_certificate(
-            mock_db,
-            event_id="ev_cert_tamper",
-            event_title="Cyber Defense Day",
-            recipient_name="Eve Hacker",
-            recipient_email="eve@saptha.org",
-            category="participant",
-        )
-        cert_id = cert["cert_id"]
+    def test_tampered_certificate_fails_verification(self, ended, mock_db):  # noqa: F811
+        cert_id = _older(mock_db, "Eve Hacker", "eve@saptha.org")
 
         # Tamper with recipient email in database
         mock_db.collection("certificates").document(cert_id).set({
             "recipient_email": "malicious@attacker.com"
         }, merge=True)
 
-        is_valid, msg, cert_obj = CertificateService.verify_certificate(mock_db, cert_id)
+        is_valid, msg, cert_obj = older.api_check(mock_db, cert_id)
         assert is_valid is False
         assert "tampered record" in msg
 
-    def test_revoked_certificate_status(self, mock_db):
-        cert = CertificateService.issue_certificate(
-            mock_db,
-            event_id="ev_cert_revoke",
-            event_title="Ethics in AI",
-            recipient_name="Bob Disqualified",
-            recipient_email="bob@saptha.org",
-            category="participant",
-        )
-        cert_id = cert["cert_id"]
+        # Today's: a changed PDF is not the one issued
+        import services_certificate_changes as changes
+        d = ended
+        certs.issue_event(d["db"], d["event_id"], "x", only=["participation"])
+        cert = certs.for_event(d["event_id"])[0]
+        pdf = get_private(cert["pdf_key"])
+        genuine, altered = (changes.check_file(cert["number"], data)["state"] for data in (pdf, pdf + b" "))
+        assert genuine != altered
 
+    def test_revoked_certificate_status(self, ended, mock_db):  # noqa: F811
+        cert_id = _older(mock_db, "Bob Disqualified", "bob@saptha.org")
         mock_db.collection("certificates").document(cert_id).set({
             "status": "revoked"
         }, merge=True)
 
-        is_valid, msg, _ = CertificateService.verify_certificate(mock_db, cert_id)
+        is_valid, msg, _ = older.api_check(mock_db, cert_id)
         assert is_valid is False
         assert "revoked" in msg
 
-    def test_bulk_certificate_issuance(self, mock_db):
-        event_id = f"ev_bulk_{uuid.uuid4().hex[:6]}"
-        mock_db.collection("events").document(event_id).set({
-            "id": event_id,
-            "title": "Quantum Hackathon 2026",
-            "evaluation_config": {"type": "rubric", "criteria": [{"key": "score", "max_score": 100, "weight": 100}]}
-        })
+        d = ended
+        certs.issue_event(d["db"], d["event_id"], "x", only=["participation"])
+        cert = certs.for_event(d["event_id"])[0]
+        certs.update(cert["id"], status="revoked")
+        assert certs.public_view(cert["number"])["state"] == "revoked"
+        assert d["app"].test_client().get(f"/api/v1/certificates/{cert['number']}").get_json()["data"]["verified"] is False
 
-        # Register 3 teams
-        mock_db.collection("registrations").document("reg_1").set({
-            "id": "reg_1", "event_id": event_id, "lead_name": "Alice Winner", "lead_email": "alice@saptha.org",
-            "attendance": "Present",
-        })
-        mock_db.collection("registrations").document("reg_2").set({
-            "id": "reg_2", "event_id": event_id, "lead_name": "Bob RunnerUp", "lead_email": "bob@saptha.org",
-            "attendance": "Present",
-        })
-        mock_db.collection("registrations").document("reg_3").set({
-            "id": "reg_3", "event_id": event_id, "lead_name": "Charlie Attendant", "lead_email": "charlie@saptha.org",
-            "attendance": "Present",
-        })
+    def test_bulk_certificate_issuance(self, ended):  # noqa: F811
+        """Three who came: places from the published results, participation for the third."""
+        d = ended
+        db, event_id = d["db"], d["event_id"]
+        people = {}
+        for key, name, total in (("alice", "Alice Winner", 95), ("bob", "Bob RunnerUp", 85), ("charlie", "Charlie Attendant", None)):
+            people[key] = f"{key}-{uuid.uuid4().hex[:6]}@saptha.org"
+            db.collection("registrations").document(f"REG-{uuid.uuid4().hex[:8]}").set({
+                "event_id": event_id, "lead_name": name, "lead_email": people[key], "attendance": "Present",
+                "status": "Confirmed", "payment_status": "Free", "members": [],
+                "scores": {"j1": {"total": total}} if total else {}})
+        for reg_id, _email in d["people"].values():
+            db.collection("registrations").document(reg_id).delete()
+        d["owner"].post(f"/spoc/end_event/{event_id}", data={"template_id": "1"})
+        d["owner"].post(f"/spoc/publish_results/{event_id}")
+        issued = [c for c in certs.for_event(event_id) if c["status"] == "valid" and c["email"] in people.values()]
 
-        # Give scores to rank them
-        EvaluationEngine.record_score(mock_db, event_id=event_id, registration_id="reg_1", judge_id="j1", judge_name="J", raw_scores={"score": 95})
-        EvaluationEngine.record_score(mock_db, event_id=event_id, registration_id="reg_2", judge_id="j1", judge_name="J", raw_scores={"score": 85})
-
-        issued = CertificateService.bulk_issue_event_certificates(mock_db, event_id)
-        assert len(issued) == 3
-
-        cat_map = {c["recipient_email"]: c["category"] for c in issued}
-        assert cat_map["alice@saptha.org"] == "winner"
-        assert cat_map["bob@saptha.org"] == "runner_up"
-        assert cat_map["charlie@saptha.org"] == "participant"
+        kinds = {}
+        for c in issued:
+            kinds.setdefault(c["email"], set()).add(c["cert_type"])
+            assert c["name"] in certificate_pdf.text_of(get_private(c["pdf_key"]))
+        assert "winner" in kinds[people["alice"]]
+        assert "runner_up" in kinds[people["bob"]]
+        assert kinds[people["charlie"]] == {"participation"}
+        assert len({c["number"] for c in issued}) == len(issued) >= 3
 
 
 class TestEvaluationAndCertificateEndpoints:
@@ -346,15 +356,7 @@ class TestEvaluationAndCertificateEndpoints:
         assert lb_data["leaderboard"][0]["composite_score"] == 90.0
 
     def test_verify_certificate_api(self, client, mock_db):
-        cert = CertificateService.issue_certificate(
-            mock_db,
-            event_id="ev_api_cert",
-            event_title="Web3 Showcase",
-            recipient_name="Satoshi",
-            recipient_email="satoshi@saptha.org",
-            category="speaker",
-        )
-        cert_id = cert["cert_id"]
+        cert_id = _older(mock_db, "Satoshi", "satoshi@saptha.org", "speaker")
 
         resp = client.get(f"/api/v1/certificates/{cert_id}")
         assert resp.status_code == 200

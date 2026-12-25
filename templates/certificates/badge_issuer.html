@@ -1,0 +1,16 @@
+{% extends "layouts/status.html" %}
+{% set site_footer_fixed = false %}
+{% set status_icon = 'fa-award' %}
+{#- Who gives the badges; programs get the same address as JSON (UPG-823). -#}
+{% block title %}Digital badges of {{ issuer.name }}{% endblock %}
+{% block status %}
+  <h1>{{ issuer.name }}</h1>
+  <p>gives digital badges with its certificates, in the open format Open Badges 3.0.</p>
+  <div class="text-start">
+    <h2 class="h6 mt-4">Is a badge real?</h2>
+    <p>Open the certificate’s page with its number or QR code. It says who received it, for what, and whether it is still valid.</p>
+    <h2 class="h6 mt-4">For programs</h2>
+    <p>Badges are signed with RS256. The public key is at <a href="/badges/keys/{{ key.rsplit('/', 1)[1] }}" class="text-break">{{ key }}</a>. This address gives the issuer profile as JSON when it is asked for that.</p>
+  </div>
+  <div class="status-actions"><a href="/verify" class="btn btn-primary">Check a certificate</a></div>
+{% endblock %}

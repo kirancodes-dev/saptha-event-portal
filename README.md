@@ -50,7 +50,7 @@
 | ⏱️ **Always on** | The site runs day and night, so the first page needs no time to wake up. |
 | 🩺 **Health** | [`/health/ready`](https://saptha-events.pages.dev/health/ready) answers `{"ready": true}` when the app and its database are up. |
 
-> The live site runs version **1.30** (told at once when emails stop; every page at one short address, with its own server on Amazon).
+> The live site runs version **1.31** (a certificate studio of its own, with 1,192 templates, planned sending and digital badges; every page at one short address, with its own server on Amazon).
 
 Hosted on Amazon: one small Lightsail server in Mumbai runs the app, its PostgreSQL database and the timed jobs, and a
 private S3 bucket keeps the uploads and the nightly backups. Cloudflare passes every page on at the short address;

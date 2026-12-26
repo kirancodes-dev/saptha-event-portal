@@ -7,18 +7,19 @@
 {% set k = data.kpis %}
 {% block title %}Analytics{% endblock %}
 {% block page_title %}Analytics{% endblock %}
-{% block page_sub %}{{ 'Every event on the portal' if scope == 'admin' else 'Your events' }} · {{ data.period_label }}{% if data.category %} · {{ data.category }}{% endif %}{% if data.range.start %} ({{ data.range.start }} to {{ data.range.end }}){% endif %}{% endblock %}
+{% block page_sub %}{{ 'Every event on the portal' if scope == 'admin' else 'Your events' }} · {{ data.period_label }}{% if data.category %} · {{ data.category }}{% endif %}{% if data.range.start %} ({{ data.range.start|day }} to {{ data.range.end|day }}){% endif %}{% endblock %}
 {% block page_actions %}
 {% if scope == 'admin' %}
 <div class="dropdown">
   <button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="fas fa-file-csv" aria-hidden="true"></i> Export</button>
   <ul class="dropdown-menu dropdown-menu-end">
-    <li><a class="dropdown-item" href="/admin/analytics/export/registrations">Registrations (CSV)</a></li>
-    <li><a class="dropdown-item" href="/admin/analytics/export/events">Events (CSV)</a></li>
-    <li><a class="dropdown-item" href="/admin/analytics/export/revenue">Revenue (CSV)</a></li>
+    <li><a data-pick-columns class="dropdown-item" href="/admin/analytics/export/registrations">Registrations (CSV)</a></li>
+    <li><a data-pick-columns class="dropdown-item" href="/admin/analytics/export/events">Events (CSV)</a></li>
+    <li><a data-pick-columns class="dropdown-item" href="/admin/analytics/export/revenue">Revenue (CSV)</a></li>
   </ul>
 </div>
 {% endif %}
+<a href="/reports/events" class="btn btn-secondary" data-summary-link><i class="fas fa-table-list" aria-hidden="true"></i> Event summary report</a>
 <button type="button" class="btn btn-secondary" data-h-click="analytics/hub:print"><i class="fas fa-print" aria-hidden="true"></i> Print</button>
 {% endblock %}
 {% block extra_css %}
@@ -114,7 +115,7 @@
   </div>
   <div class="an-kpi">
     <div class="an-kpi__label">Revenue</div>
-    <div class="an-kpi__value">₹{{ "{:,.0f}".format(k.revenue) }}</div>
+    <div class="an-kpi__value">{{ k.revenue|rupees }}</div>
     <div class="an-kpi__meta">{{ delta(k.revenue_delta, k.compared) }} {{ "{:,}".format(k.paid) }} paid registration{{ 's' if k.paid != 1 }}</div>
   </div>
   <div class="an-kpi">

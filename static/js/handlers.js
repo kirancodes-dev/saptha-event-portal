@@ -35,6 +35,11 @@
         } catch (e) { /* not a URL: follow the link */ }
       }
     },
+    // The rest of a long list whose first rows are enough to start with (UPG-783)
+    'se:show-all': function () {
+      var list = this.closest('[data-short-list]');
+      if (list) { list.classList.add('is-all'); this.hidden = true; }
+    },
     'se:call': function (event) {
       // data-call="fnName" data-args='["a", 1]' — this element is passed last
       var fn = window[this.dataset.call];

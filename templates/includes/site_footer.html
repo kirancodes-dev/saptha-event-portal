@@ -2,8 +2,16 @@
    `site_footer_fixed` pins it to the bottom of the screen, for pages whose body
    centres a single card. #}
 <footer class="site-footer{% if site_footer_fixed %} site-footer--fixed{% endif %}" role="contentinfo">
-    © 2026 Sapthagiri NPS University ·
-    <a href="/privacy">Privacy notice</a> ·
-    <a href="/terms">Terms</a>{% if powered_by() %} ·
+    © 2026 {{ institution().name }} ·
+    <a href="/about">{{ _t('footer_about_page') }}</a> ·
+    <a href="/privacy">{{ _t('footer_privacy') }}</a> ·
+    <a href="/terms">{{ _t('footer_terms') }}</a>{% if app_version() %} ·
+    <a href="/whats-new" data-app-version>{{ _t('footer_whats_new')|safe }} · {{ app_version() }}</a>{% endif %}{% if powered_by() %} ·
     <span class="site-footer__powered">Powered by SapthaEvent</span>{% endif %}
+    {# The language switch (UPG-173) #}
+    <nav class="site-footer__langs" aria-label="{{ _t('lang_label') }}">
+    {%- for code, loc in supported_locales.items() %}
+      {% if code == current_locale %}<strong lang="{{ code }}">{{ loc.native }}</strong>{% else %}<a href="/lang/{{ code }}?next={{ (request.full_path if request.query_string else request.path)|urlencode }}" lang="{{ code }}" hreflang="{{ code }}">{{ loc.native }}</a>{% endif %}
+    {%- endfor %}
+    </nav>
 </footer>

@@ -113,6 +113,14 @@ def _get_db(db_override=None):
         return None
 
 
+def _owns_event(event, user_id) -> bool:
+    """The event was made by, or is run by, this user (its SPOC)."""
+    if not event or not user_id:
+        return False
+    return user_id in {str(event.get(k) or '').strip().lower()
+                       for k in ('created_by_email', 'spoc_id', 'spoc_email', 'created_by')}
+
+
 # ── 2. Core Permission Check: can() ──────────────────────────────────────────
 
 def can(user, permission: str, target=None, db=None) -> bool:
@@ -186,6 +194,18 @@ def can(user, permission: str, target=None, db=None) -> bool:
             target_event_data = dict(target)
             target_unit_id = target.get('org_unit_id') or target.get('orgUnitId') or target.get('unit_id')
 
+    # The event's own staff list says who helps there, and with what: a student,
+    # or a SPOC, coordinator or judge named in another role than their own
+    # (UPG-630, UPG-632). A shift volunteer only during the shift (UPG-167).
+    import services_staff
+    if services_staff.may_help(user_role):
+        if target_event_data and services_staff.allows(permission, target_event_data, user_id):
+            return True
+        # The page itself, before any event is chosen
+        if target is None and hasattr(user, 'get') and any(
+                permission in ROLE_PERMISSIONS.get(r, set()) for r in user.get('staff_roles') or []):
+            return True
+
     # 3. Check explicit RoleAssignment table
     if db_client:
         try:
@@ -245,7 +265,10 @@ def can(user, permission: str, target=None, db=None) -> bool:
                     if (ra.get('scope_type') or '').lower() == 'unit'
                 ]
                 if user_unit_scopes and target_unit_id:
-                    if str(target_unit_id).lower() not in user_unit_scopes:
+                    # ...except on an event they own: a unit role never takes their own events
+                    # away from them (QA Q-16, UPG-513)
+                    if (str(target_unit_id).lower() not in user_unit_scopes
+                            and not _owns_event(target_event_data, user_id)):
                         return False
         except Exception as e:
             logger.debug("Role assignment check note: %s", e)
@@ -290,7 +313,8 @@ def can(user, permission: str, target=None, db=None) -> bool:
         if target_event_data:
             assigned = (
                 user_id in target_event_data.get('coordinators', []) or
-                any(s.get('email') == user_id for s in target_event_data.get('staff', [])) or
+                # named judge or volunteer there, they have only that (UPG-632)
+                services_staff.on_staff(target_event_data, user_id, except_as=('Judge', 'Volunteer')) or
                 target_event_data.get('created_by_email') == user_id or
                 target_event_data.get('created_by') == user_id or
                 user_cat == 'All'
@@ -317,9 +341,13 @@ def can(user, permission: str, target=None, db=None) -> bool:
         if permission != 'check_in':
             return False
         if target_event_data:
+            import services_volunteer
+            if services_volunteer.rota_entry(target_event_data, user_id):
+                # A shift volunteer scans only during their shift (UPG-167)
+                return services_volunteer.in_shift(target_event_data, user_id)
             # Only at events they're staff on (BLK-18)
             return (user_id in target_event_data.get('coordinators', []) or
-                    any(s.get('email') == user_id for s in target_event_data.get('staff', [])))
+                    services_staff.on_staff(target_event_data, user_id, except_as=('Judge',)))
         return True
 
     return False

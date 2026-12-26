@@ -1,9 +1,25 @@
 {% extends "base_classic.html" %}
+{% from "teams/_player_fields.html" import player_fields %}
 
 {% block title %}Join a team{% endblock %}
 {% block page_title %}Join a team{% endblock %}
 
 {% block content %}
+{% if questions %}
+{#- UPG-406: a sports team's player, one step after the code -#}
+<div class="panel" style="max-width:520px;" data-join-player>
+    <p>You're joining <strong>{{ team_name }}</strong>{% if event_title %} for {{ event_title }}{% endif %}. A few details for the team list:</p>
+    {% if problem %}<div class="alert alert-danger py-2" role="alert">{{ problem }}</div>{% endif %}
+    <form method="POST" action="/teams/join">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="join_code" value="{{ code }}">
+        <input type="hidden" name="player" value="1">
+        {{ player_fields(questions, values) }}
+        <button type="submit" class="btn btn-primary">Join team</button>
+        <a href="/teams/join" class="btn btn-link">Use another code</a>
+    </form>
+</div>
+{% else %}
 <div class="panel" style="max-width:520px;">
     <p class="text-muted">Enter the 6-character code your team lead shared. You'll be added to their registration and get the team ticket.</p>
     <form method="POST" action="/teams/join">
@@ -16,4 +32,5 @@
         </div>
     </form>
 </div>
+{% endif %}
 {% endblock %}

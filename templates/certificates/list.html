@@ -1,43 +1,110 @@
 {% extends "base_classic.html" %}
-{#- Every certificate an event issued, with search, pages and exports (UPG-128). -#}
+{#- Every certificate an event issued: search, filters, exports (UPG-128), and what can be
+    done with one, some or all of them (UPG-805). -#}
+{% from 'certificates/_issue_parts.html' import csrf_token_field %}
 {% block title %}Certificates issued — {{ event.title }}{% endblock %}
 {% block page_title %}Certificates issued{% endblock %}
 {% block page_sub %}{{ event.title }}{% endblock %}
-{% block page_actions %}<a href="/certificates/events/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Certificates</a>{% endblock %}
+{% block page_actions %}<a href="/certificates/events/{{ event.id }}#send" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Certificates</a>{% endblock %}
+{% block extra_css %}<link href="/static/css/certificates.css" rel="stylesheet">{% endblock %}
+{% set kind_now, state_now = request.args.get('kind', ''), request.args.get('state', '') %}
+{% set kept = {'q': page.q, 'kind': kind_now, 'state': state_now} %}
+{% macro often(n) %}{{ 'once' if n == 1 else n ~ ' times' }}{% endmacro %}
+{% set query %}{% for k, v in kept.items() if v %}{{ '?' if loop.first else '&' }}{{ k }}={{ v|urlencode }}{% endfor %}{% endset %}
 
 {% block content %}
 <div class="card">
     <div class="card-body">
-        <form method="GET" class="d-flex gap-2 flex-wrap align-items-end mb-2" role="search">
-            <div class="flex-grow-1">
+        <form method="GET" class="ci-line" role="search">
+            <div class="ci-wide">
                 <label class="form-label" for="cert-q">Search by name, number or certificate</label>
-                <input class="form-control" id="cert-q" name="q" value="{{ page.q }}" placeholder="e.g. Ananya, SE-7KQ4 or Winner">
+                <input class="form-control" type="search" id="cert-q" name="q" value="{{ page.q }}" data-filters="made-rows" placeholder="e.g. Ananya, SE-7KQ4 or Winner">
             </div>
+            <div><label class="form-label" for="cert-kind">Certificate</label>
+                <select class="form-select" id="cert-kind" name="kind"><option value="">All</option>
+                    {% for k, label in kinds %}<option data-kind value="{{ k }}" {% if k == kind_now %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+            <div><label class="form-label" for="cert-state">Status</label>
+                <select class="form-select" id="cert-state" name="state"><option value="">All</option>
+                    {% for k, label in states.items() %}<option value="{{ k }}" {% if k == state_now %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
             <button type="submit" class="btn btn-primary">Search</button>
         </form>
-        <div class="d-flex gap-2 flex-wrap mb-2">
-            <a class="btn btn-sm btn-outline-secondary" href="/certificates/events/{{ event.id }}/export.csv{% if page.q %}?q={{ page.q|urlencode }}{% endif %}"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV</a>
-            <a class="btn btn-sm btn-outline-secondary" href="/certificates/events/{{ event.id }}/export.xlsx{% if page.q %}?q={{ page.q|urlencode }}{% endif %}"><i class="fas fa-file-excel" aria-hidden="true"></i> Excel</a>
+        <div class="ci-actions">
+            <a data-pick-columns class="btn btn-sm btn-outline-secondary" href="/certificates/events/{{ event.id }}/export.csv{{ query }}"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV</a>
+            <a data-pick-columns class="btn btn-sm btn-outline-secondary" href="/certificates/events/{{ event.id }}/export.xlsx{{ query }}"><i class="fas fa-file-excel" aria-hidden="true"></i> Excel</a>
         </div>
+
+        {% if can_issue and page.items %}
+        <form method="POST" action="/certificates/events/{{ event.id }}/emails" id="chosen" class="ci-chosen" data-chosen>
+            {{ csrf_token_field() }}<input type="hidden" name="back" value="list"><input type="hidden" name="page" value="{{ page.page }}">
+            {% for k, v in kept.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+            <div class="ci-line">
+                <label class="ci-tick"><input type="checkbox" class="form-check-input" name="all" value="1" data-all> All {{ page.total }} in this list</label>
+                <span class="ci-note" role="status" data-chosen-says>Tick certificates below, then choose what to do with them.</span>
+            </div>
+            <div class="ci-actions">
+                <button type="submit" class="btn btn-sm btn-primary" data-needs-some><i class="fas fa-envelope" aria-hidden="true"></i> Send the email again</button>
+                <button type="submit" class="btn btn-sm btn-outline-primary" data-needs-some data-loading-text="Putting it together…" formaction="/certificates/events/{{ event.id }}/print"><i class="fas fa-print" aria-hidden="true"></i> Print file</button>
+                <button type="submit" class="btn btn-sm btn-outline-primary" data-needs-some data-loading-text="Putting it together…" formaction="/certificates/events/{{ event.id }}/zip"><i class="fas fa-file-zipper" aria-hidden="true"></i> ZIP file</button>
+                <details class="ci-more"><summary>Take back</summary>
+                    <div class="ci-line">
+                        <div class="ci-wide"><label class="form-label" for="back-reason">Why are they taken back?</label>
+                            <input class="form-control form-control-sm" id="back-reason" name="reason" maxlength="500" placeholder="e.g. Given to the wrong person"></div>
+                        <button type="submit" class="btn btn-sm btn-danger" data-needs-some formaction="/certificates/events/{{ event.id }}/take-back" data-confirm="Take the chosen certificates back? Whoever checks them sees that they no longer count.">Take back the chosen ones</button>
+                    </div>
+                </details>
+            </div>
+        </form>
+        {% endif %}
+
         {% if page.items %}
         <div class="table-responsive">
-        <table class="table table-sm align-middle">
-            <thead><tr><th scope="col">Name</th><th scope="col">Certificate</th><th scope="col">Number</th><th scope="col">Status</th><th scope="col">Issued</th></tr></thead>
+        <table class="table table-sm align-middle table-cards" id="made-rows">
+            <thead><tr>{% if can_issue %}<th scope="col"><input type="checkbox" class="form-check-input" data-all-here aria-label="Choose everybody on this page"></th>{% endif %}
+                <th scope="col">Name</th><th scope="col">Certificate</th><th scope="col">Number</th><th scope="col">Status</th><th scope="col">Issued</th>
+                <th scope="col">Emailed</th><th scope="col">Opened</th>{% if can_issue %}<th scope="col"><span class="visually-hidden">Actions</span></th>{% endif %}</tr></thead>
             <tbody>
             {% for c in page.items %}
             <tr>
-                <td>{{ c.name }}</td>
-                <td>{{ c.type_title }}{% if c.position %} ({{ c.position }}){% endif %}</td>
-                <td><code>{{ c.number }}</code>{% if c.version > 1 %} <span class="text-muted small">v{{ c.version }}</span>{% endif %}</td>
-                <td>{{ c.status|capitalize }}</td>
-                <td>{{ c.issued_on }}</td>
+                {% if can_issue %}<td class="tc-lead"><input type="checkbox" class="form-check-input" name="number" value="{{ c.number }}" form="chosen" data-one aria-label="Choose {{ c.name }}"></td>{% endif %}
+                <td class="tc-main"><strong>{{ c.name }}</strong></td>
+                <td data-label="Certificate">{{ c.type_title }}{% if c.position %} ({{ c.position }}){% endif %}{% if roles.get(c.cert_type) %} <span class="ci-note">{{ roles[c.cert_type] }}</span>{% endif %}</td>
+                <td data-label="Number"><code>{{ c.number }}</code>{% if c.version > 1 %} <span class="text-muted small">v{{ c.version }}</span>{% endif %}</td>
+                <td data-label="Status"><span class="se-badge se-badge--{{ 'success' if c.status == 'valid' else 'danger' }}">{{ c.status|capitalize }}</span></td>
+                <td data-label="Issued">{{ c.issued_on }}</td>
+                <td data-label="Emailed">{{ c.emailed_on or ('Not yet' if c.email else 'No address') }}</td>
+                <td data-label="Opened"><span>{{ c.seen_first_on if c.seen else 'Not yet' if c.counted and c.email else '–' }}{% if not c.seen and not (c.counted and c.email) %}<span class="visually-hidden">Not known</span>{% endif %}
+                    {%- set did = [] %}{% for k, word in [('downloaded', 'downloaded'), ('shared', 'shared'), ('checked', 'checked by others'), ('reminded', 'reminded')] if c[k] %}{% set _ = did.append(word ~ ' ' ~ often(c[k])) %}{% endfor %}
+                    {%- if did %} <span class="ci-note ci-did">{{ did|join(', ')|capitalize }}</span>{% endif %}</span></td>
+                {% if can_issue %}
+                <td class="tc-act"><div class="ci-actions">
+                    {% if c.status == 'valid' %}
+                    <a class="btn btn-sm btn-outline-secondary" href="/certificates/c/{{ c.number }}/pdf">PDF<span class="visually-hidden"> of {{ c.name }}</span></a>
+                    <details class="ci-more"><summary>Correct</summary>
+                        <form method="POST" action="/certificates/events/{{ event.id }}/correct">
+                            {{ csrf_token_field() }}<input type="hidden" name="back" value="list"><input type="hidden" name="page" value="{{ page.page }}">
+                            {% for k, v in kept.items() if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+                            <input type="hidden" name="number" value="{{ c.number }}">
+                            <label class="form-label" for="n-{{ c.number }}">Name on the certificate</label>
+                            <input class="form-control form-control-sm" id="n-{{ c.number }}" name="name" value="{{ c.name }}" required maxlength="120">
+                            <label class="form-label" for="e-{{ c.number }}">Email</label>
+                            <input class="form-control form-control-sm" type="email" id="e-{{ c.number }}" name="email" value="{{ c.email or '' }}" maxlength="254">
+                            <button type="submit" class="btn btn-sm btn-primary">Save and send again</button>
+                            <p class="ci-note">The number stays the same. A new name makes a new version.</p>
+                        </form>
+                    </details>
+                    {% endif %}
+                </div></td>
+                {% endif %}
             </tr>
             {% endfor %}
             </tbody>
         </table>
         </div>
+        {% elif page.q or kind_now or state_now %}
+        <p class="ci-empty">No certificate fits this search. <a href="/certificates/events/{{ event.id }}/list">Show all</a></p>
         {% endif %}
         {% include "includes/pagination.html" %}
     </div>
 </div>
 {% endblock %}
+{% block extra_js %}{% if can_issue %}<script src="/static/js/certificates/chosen.js"></script>{% endif %}{% endblock %}

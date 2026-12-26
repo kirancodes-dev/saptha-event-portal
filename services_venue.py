@@ -15,10 +15,13 @@ Features:
 
 import hashlib
 import json
+import logging
 import uuid
 import urllib.parse
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
 try:
     from zoneinfo import ZoneInfo
 except ImportError:
@@ -247,6 +250,106 @@ def create_or_update_venue_booking(
     return booking_data
 
 
+# ── Moving an event moves its room (UPG-651) ─────────────────────────────────
+
+def _live_bookings(db, event_id) -> list:
+    """The event's own bookings that still hold a room: (id, booking) pairs."""
+    rows = db.collection("venue_bookings").where("event_id", "==", str(event_id)).stream()
+    return [(b.id, d) for b, d in ((b, b.to_dict() or {}) for b in rows)
+            if not (d.get("session_id") or d.get("sessionId"))
+            and (d.get("status") or "confirmed").strip().lower() != "cancelled"]
+
+
+def moved_times(event: Dict[str, Any], updates: Dict[str, Any]) -> Dict[str, Any]:
+    """The stored start and end that go with a new day or time, for an edit form
+    that asks only for those two; the event keeps its length. {} when neither
+    changed, or when the day isn't a date."""
+    from services_registration_state import india_time
+    day = str(updates.get("date") or event.get("date") or "")[:10]
+    clock = str(updates.get("time") or event.get("time") or "")[:5]
+    if (day, clock) == (str(event.get("date") or "")[:10], str(event.get("time") or "")[:5]):
+        return {}
+    old_start = india_time(event.get("start_datetime"))[:16]
+    try:
+        start = datetime.fromisoformat(f"{day}T{clock or old_start[11:16] or '00:00'}")
+    except ValueError:
+        return {}
+    try:
+        before = datetime.fromisoformat(old_start)
+        length = datetime.fromisoformat(india_time(event.get("end_datetime"))[:16]) - before
+    except ValueError:
+        before, length = None, timedelta(0)
+    out = {"start_datetime": start.isoformat(), "end_datetime": (start + max(length, timedelta(0))).isoformat()}
+    last = str(event.get("end_date") or "")[:10]
+    if last and before and "end_date" not in updates:
+        try:
+            out["end_date"] = (datetime.fromisoformat(last) + (start.date() - before.date())).date().isoformat()
+        except ValueError:
+            pass
+    return out
+
+
+def _room_of(event: Dict[str, Any]) -> str:
+    return str((event["room_id"] if "room_id" in event else event.get("roomId")) or "")
+
+
+def clash_after(db, event_id: str, event: Dict[str, Any], updates: Dict[str, Any]) -> str:
+    """Why the event can't move to where `updates` puts it, or '' when its room
+    is free then or neither the room nor the time changes."""
+    from services_registration_state import india_time
+    new = {**event, **updates}
+    room, start = _room_of(new), new.get("start_datetime") or new.get("date")
+    same = all(india_time(new.get(k))[:16] == india_time(event.get(k))[:16] for k in ("start_datetime", "end_datetime"))
+    if not room or not start or (same and room == _room_of(event)):
+        return ""
+    clash, info = check_room_conflict(db, room_id=room, start_time=start, end_time=new.get("end_datetime") or start,
+                                      exclude_event_id=event_id)
+    return ((info or {}).get("message") or (info or {}).get("reason")
+            or "That room is already booked at that time.") if clash else ""
+
+
+def move_booking(db, event_id: str, event: Dict[str, Any]) -> str:
+    """Make the event's room booking say what the saved `event` says: moved with
+    it, made when a room was added, released when the room was taken away. A
+    tentative booking stays tentative and a confirmed one confirmed. '' when
+    done, else what to tell the person who saved the event."""
+    try:
+        _move_booking(db, event_id, event)
+        return ""
+    except Exception as exc:
+        logger.warning("Room booking of event %s not moved: %s", event_id, exc)
+        return "The event is saved, but its room couldn't be booked for the new time. Choose the room again."
+
+
+def _move_booking(db, event_id: str, event: Dict[str, Any]) -> None:
+    # A booking writes these a second time in another spelling: keep both the same
+    twins = {twin: event.get(name) for name, twin in (("room_id", "roomId"), ("start_datetime", "startDatetime"),
+                                                      ("end_datetime", "endDatetime"))
+             if name in event and event.get(twin) and event.get(twin) != event.get(name)}
+    if twins:
+        db.collection("events").document(str(event_id)).update(twins)
+    room, start = _room_of(event), event.get("start_datetime") or event.get("date")
+    live = _live_bookings(db, event_id)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    if not room or not start:
+        for bid, _ in ([] if room else live):
+            db.collection("venue_bookings").document(bid).update({"status": "cancelled", "updated_at": now_iso})
+        return
+    status = (event.get("status") or "").strip().lower()
+    if not live:
+        if status != "cancelled":
+            create_or_update_venue_booking(
+                db, room_id=room, start_time=start, end_time=event.get("end_datetime") or start, event_id=event_id,
+                status="tentative" if status in ("", "draft", "pending_approval", "rejected") else "confirmed",
+                notes=f"Booking for event '{event.get('title', '')}'")
+        return
+    begins, ends = parse_to_utc(start).isoformat(), parse_to_utc(event.get("end_datetime") or start).isoformat()
+    for bid, _ in live:
+        db.collection("venue_bookings").document(bid).update({
+            "room_id": room, "roomId": room, "start_time": begins, "startTime": begins,
+            "end_time": ends, "endTime": ends, "updated_at": now_iso})
+
+
 # ── Seeding Helper ───────────────────────────────────────────────────────────
 
 def seed_default_venues(db) -> Dict[str, int]:
@@ -370,23 +473,42 @@ def seed_default_venues(db) -> Dict[str, int]:
 
 # ── Calendar & Export Helpers ────────────────────────────────────────────────
 
+def calendar_times(event: Dict[str, Any]):
+    """When the event starts and ends, in UTC, for every calendar link and file
+    (UPG-660): its stored start and end, else its day with its time of day.
+    With no end it's given two hours, on its last day (UPG-746)."""
+    from datetime import timedelta
+
+    def moment(day, clock):
+        day, clock = str(day or '').strip()[:10], str(clock or '').strip()
+        for text in ([f'{day} {clock}'] if clock else []) + [day]:
+            try:
+                return parse_to_utc(text) if day else None
+            except (ValueError, OverflowError):   # a time typed in words: the day alone
+                continue
+        return None
+
+    start = (parse_to_utc(event["start_datetime"]) if event.get("start_datetime")
+             else moment(event.get("date"), event.get("time"))) or datetime.now(timezone.utc)
+    end = (parse_to_utc(event["end_datetime"]) if event.get("end_datetime")
+           else moment(event.get("end_date") or event.get("date"), event.get("end_time")) if event.get("end_time")
+           else None)
+    if not end or end <= start:
+        end = start + timedelta(hours=2)
+    last_day = str(event.get("end_date") or "").strip()[:10]
+    closing = moment(last_day, event.get("end_time") or event.get("time")) if last_day else None
+    if closing and closing > end:                # it goes on after the day it starts
+        end = closing if event.get("end_time") else closing + timedelta(hours=2)
+    return start, end
+
+
 def get_google_calendar_url(event_data: Dict[str, Any]) -> str:
     """Generate a direct 'Add to Google Calendar' URL."""
     title = event_data.get("title") or event_data.get("name") or "Campus Event"
     desc = event_data.get("description") or ""
     venue = event_data.get("room_name") or event_data.get("venue") or "Sapthagiri NPS University"
 
-    # Resolve timestamps
-    start_raw = event_data.get("start_datetime") or event_data.get("date")
-    end_raw = event_data.get("end_datetime") or start_raw
-
-    start_dt = parse_to_utc(start_raw) if start_raw else datetime.now(timezone.utc)
-    if end_raw and end_raw != start_raw:
-        end_dt = parse_to_utc(end_raw)
-    else:
-        # Default 2-hour event duration
-        from datetime import timedelta
-        end_dt = start_dt + timedelta(hours=2)
+    start_dt, end_dt = calendar_times(event_data)
 
     fmt_start = start_dt.strftime("%Y%m%dT%H%M%SZ")
     fmt_end = end_dt.strftime("%Y%m%dT%H%M%SZ")
@@ -408,15 +530,7 @@ def generate_event_ics(event_data: Dict[str, Any]) -> str:
     venue = (event_data.get("room_name") or event_data.get("venue") or "Sapthagiri NPS University").replace("\n", " ")
     ev_id = event_data.get("id") or "event"
 
-    start_raw = event_data.get("start_datetime") or event_data.get("date")
-    end_raw = event_data.get("end_datetime") or start_raw
-
-    start_dt = parse_to_utc(start_raw) if start_raw else datetime.now(timezone.utc)
-    if end_raw and end_raw != start_raw:
-        end_dt = parse_to_utc(end_raw)
-    else:
-        from datetime import timedelta
-        end_dt = start_dt + timedelta(hours=2)
+    start_dt, end_dt = calendar_times(event_data)
 
     dt_stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     dt_start = start_dt.strftime("%Y%m%dT%H%M%SZ")
@@ -463,14 +577,7 @@ def generate_calendar_feed_ics(events_list: List[Dict[str, Any]], calendar_name:
         venue = (ev.get("room_name") or ev.get("venue") or "Sapthagiri NPS University").replace("\n", " ")
         ev_id = ev.get("id") or uuid.uuid4().hex[:8]
 
-        start_raw = ev.get("start_datetime") or ev.get("date")
-        end_raw = ev.get("end_datetime") or start_raw
-        start_dt = parse_to_utc(start_raw) if start_raw else datetime.now(timezone.utc)
-        if end_raw and end_raw != start_raw:
-            end_dt = parse_to_utc(end_raw)
-        else:
-            from datetime import timedelta
-            end_dt = start_dt + timedelta(hours=2)
+        start_dt, end_dt = calendar_times(ev)
 
         dt_start = start_dt.strftime("%Y%m%dT%H%M%SZ")
         dt_end = end_dt.strftime("%Y%m%dT%H%M%SZ")
@@ -520,8 +627,10 @@ def notify_event_details_changed(
     new_date = str(new_data.get("date") or "").strip()
     prev_time = str(previous_data.get("time") or "").strip()
     new_time = str(new_data.get("time") or "").strip()
-    prev_start = str(previous_data.get("start_datetime") or previous_data.get("startDatetime") or "").strip()
-    new_start = str(new_data.get("start_datetime") or new_data.get("startDatetime") or "").strip()
+    from services_registration_state import event_when, india_time
+    # The same moment in another spelling (a booking keeps it in UTC) is no change (UPG-648)
+    prev_start = india_time(previous_data.get("start_datetime") or previous_data.get("startDatetime"))[:16]
+    new_start = india_time(new_data.get("start_datetime") or new_data.get("startDatetime"))[:16]
 
     venue_changed = (new_venue and new_venue != prev_venue) or (new_room and new_room != prev_room)
     time_changed = (new_date and new_date != prev_date) or (new_time and new_time != prev_time) or (new_start and new_start != prev_start)
@@ -532,7 +641,7 @@ def notify_event_details_changed(
     # Determine display info
     event_title = new_data.get("title") or previous_data.get("title") or "Event"
     display_venue = new_data.get("room_name") or new_data.get("venue") or prev_venue or "Campus"
-    display_time = new_data.get("date") or new_data.get("start_datetime") or prev_date or "Scheduled Date"
+    display_time = event_when(new_data) or prev_date or "Scheduled Date"
 
     changes = []
     if venue_changed:

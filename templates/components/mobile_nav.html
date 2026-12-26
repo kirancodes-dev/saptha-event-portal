@@ -1,3 +1,10 @@
+{#- The three-bar menu on phones (UPG-501): opens the same side menu as ☰ -#}
+{%- macro _mn_menu_button() -%}
+  <button type="button" class="mobile-nav-item" id="mn-menu" data-h-click="menu:toggle" aria-controls="side-menu" aria-expanded="false">
+    <i class="fas fa-bars" aria-hidden="true"></i>
+    <span>Menu</span>
+  </button>
+{%- endmacro -%}
 {# ── Mobile Bottom Navigation (styles: global.css §33, UPG-63) ── #}
 {%- set mn_role = session.get('role') -%}
 {%- set mn_path = request.path -%}
@@ -8,7 +15,8 @@
   {%- set mn_links = [('/coordinator/dashboard', 'fa-th-large', 'Dashboard', '/coordinator/dashboard'), ('/coordinator/scanner', 'fa-qrcode', 'Scanner', '/coordinator/scan'),
                       ('/calendar', 'fa-calendar-alt', 'Calendar', '/calendar'), ('/profile/', 'fa-user-circle', 'Profile', '/profile')] -%}
 {%- elif session.get('user_id') and mn_role == 'Volunteer' -%}
-  {%- set mn_links = [('/coordinator/scanner', 'fa-qrcode', 'Scanner', '/coordinator/scan'), ('/profile/', 'fa-user-circle', 'Profile', '/profile')] -%}
+  {%- set mn_links = [('/coordinator/scanner', 'fa-qrcode', 'Scanner', '/coordinator/scan'), ('/volunteer', 'fa-hands-helping', 'Shifts', '/volunteer'),
+                      ('/profile/', 'fa-user-circle', 'Profile', '/profile')] -%}
 {%- elif session.get('user_id') and mn_role == 'Judge' -%}
   {%- set mn_links = [('/judge/dashboard', 'fa-gavel', 'Judging', '/judge'), ('/calendar', 'fa-calendar-alt', 'Calendar', '/calendar'),
                       ('/profile/', 'fa-user-circle', 'Profile', '/profile')] -%}
@@ -21,17 +29,21 @@
 <nav class="mobile-nav-bar" aria-label="Mobile navigation">
 {%- if mn_links %}
   {#- Staff roles: the same workspace links as the app bar (UPG-63) #}
-  {%- for href, icon, label, prefix in mn_links %}
+  {%- for href, icon, label, prefix in mn_links if not (has_side_menu and href == '/profile/') %}
   <a href="{{ href }}" class="mobile-nav-item"{% if mn_path.startswith(prefix) %} aria-current="page"{% endif %}>
     <i class="fas {{ icon }}" aria-hidden="true"></i>
     <span>{{ label }}</span>
   </a>
   {%- endfor %}
+  {%- if has_side_menu %}{{ _mn_menu_button() }}{% endif %}
 {%- else %}
+  {#- Signed in, Home is in the ☰ menu: that leaves room for the winners -#}
+  {% if not (session.get('user_id') and has_side_menu) %}
   <a href="/" class="mobile-nav-item" id="mn-home"{% if request.path == '/' %} aria-current="page"{% endif %}>
     <i class="fas fa-home" aria-hidden="true"></i>
     <span>Home</span>
   </a>
+  {% endif %}
   <a href="/events" class="mobile-nav-item" id="mn-events"{% if request.path.startswith('/events') %} aria-current="page"{% endif %}>
     <i class="fas fa-compass" aria-hidden="true"></i>
     <span>Explore</span>
@@ -40,12 +52,20 @@
     <i class="fas fa-ticket-alt" aria-hidden="true"></i>
     <span>Tickets</span>
   </a>
-  <a href="/live/streams" class="mobile-nav-item" id="mn-results"{% if request.path.startswith('/live') %} aria-current="page"{% endif %}>
-    <i class="fas fa-trophy" aria-hidden="true"></i>
-    <span>Results</span>
+  {#- UPG-334: was "Results" → /live/streams, a demo page off in production (404); the tab keeps
+      its id. Winners of finished events (/results, UPG-501) have their own tab once signed in. #}
+  <a href="/certificates/mine" class="mobile-nav-item" id="mn-results"{% if request.path.startswith('/certificates/mine') %} aria-current="page"{% endif %}>
+    <i class="fas fa-award" aria-hidden="true"></i>
+    <span>Certificates</span>
   </a>
 
-  {% if session.get('user_id') %}
+  {% if session.get('user_id') and has_side_menu %}
+    <a href="/results" class="mobile-nav-item" id="mn-winners"{% if request.path.startswith('/results') %} aria-current="page"{% endif %}>
+      <i class="fas fa-trophy" aria-hidden="true"></i>
+      <span>Winners</span>
+    </a>
+    {{ _mn_menu_button() }}
+  {% elif session.get('user_id') %}
     <a href="/profile/" class="mobile-nav-item" id="mn-profile"{% if request.path.startswith('/profile') %} aria-current="page"{% endif %}>
       <i class="fas fa-user-circle" aria-hidden="true"></i>
       <span>Profile</span>
@@ -68,7 +88,7 @@
 </nav>
 
 <!-- PWA install sheet — Android prompt or iOS / Chrome steps -->
-<div id="pwaInstallModal" class="pwa-sheet-backdrop" data-h-click="components/mobile_nav:2">
+<div id="pwaInstallModal"{% if not session.get('user_id') or mn_role in ('Student', 'Participant') %} data-offer{% endif %} class="pwa-sheet-backdrop" data-h-click="components/mobile_nav:2">
   <div id="pwaModalSheet" class="pwa-sheet" role="dialog" aria-modal="true" aria-labelledby="pwaSheetTitle">
     <div class="pwa-sheet__handle" aria-hidden="true"></div>
 

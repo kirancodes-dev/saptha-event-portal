@@ -5,6 +5,8 @@ coordinator create-event form is gone; events are made in the wizard) and
 UPG-80 (a Super Admin's "Coordinator view" is labelled as that view and
 counts real registrations).
 """
+import re
+
 import pytest
 
 from tests.test_integration_flow import PASSWORD, _create_event, _login, _unique, _user
@@ -133,10 +135,15 @@ def test_super_admin_coordinator_view_is_labelled_as_that_view(s):
 
 def test_coordinator_view_counts_registrations_not_the_cached_counter(s):
     db = s['db']
-    db.collection('events').document(s['solo']).update({'status': 'active', 'registration_count': 645})
+    title = _unique('Event 645')   # a title may hold the number too (UPG-210)
+    db.collection('events').document(s['solo']).update({'status': 'active', 'registration_count': 645, 'title': title})
     for i in range(2):
         db.collection('registrations').document(_unique('reg')).set({
             'event_id': s['solo'], 'lead_email': f'p{i}@test.edu', 'lead_name': f'P {i}', 'status': 'confirmed'})
-    page = s['admin'].get(f"/coordinator/dashboard?q={db.collection('events').document(s['solo']).get().to_dict()['title']}")
-    text = page.get_data(as_text=True)
-    assert '645' not in text
+    text = s['admin'].get('/coordinator/dashboard', query_string={'q': title}).get_data(as_text=True)
+    assert title in text
+    # Each figure where it is shown: beside the event, and in its rooms panel
+    beside = re.findall(r'>Participants</small>\s*<span class="fw-bold fs-5">\s*([\d,]+)\s*<', text)
+    rooms = re.findall(r'Total Registered Teams:</strong>\s*([\d,]+)', text)
+    assert (beside, rooms) == (['2'], ['2'])
+    assert re.findall(r'>\s*645\s*<', text) == []            # nor the old counter anywhere on its own

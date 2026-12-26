@@ -1,8 +1,15 @@
 {% extends "base_classic.html" %}
-{#- The signed-in person's certificates (UPG-125): download, image for LinkedIn, share. -#}
+{#- The signed-in person's certificates (UPG-125): download, image for LinkedIn, share; each is shown as it is printed (UPG-807). -#}
 {% set app_active = 'certificates' %}
 {% block title %}My certificates{% endblock %}
 {% block page_sub %}Every certificate issued to you, ready to download or share.{% endblock %}
+
+{% block extra_css %}
+<style>
+.my-cert { display: block; margin: -.25rem 0 1rem; padding: .75rem; border-radius: var(--radius); background: var(--surface-sunken); }
+.my-cert img { display: block; width: 100%; height: auto; aspect-ratio: 297 / 210; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(10, 18, 48, .18)); }
+</style>
+{% endblock %}
 
 {% block content %}
 {% if certificates %}
@@ -11,23 +18,40 @@
     <div class="col-12 col-lg-6">
         <div class="card h-100">
             <div class="card-body">
-                <h2 class="h6 mb-1">{{ c.type_title }}{% if c.position %} ({{ c.position }}){% endif %}</h2>
-                <p class="mb-1"><strong>{{ c.event_title }}</strong></p>
-                <p class="text-muted small mb-3">No. <code>{{ c.number }}</code>{% if c.version > 1 %} · version {{ c.version }}{% endif %}{% if c.issued_at %} · issued {{ c.issued_at.strftime('%d %b %Y') }}{% endif %}</p>
+                {% if c.status == 'valid' and c.pdf_key %}
+                <a class="my-cert" href="/certificates/c/{{ c.number }}/look-1800.webp" target="_blank" rel="noopener">
+                    <img src="/certificates/c/{{ c.number }}/look-900.webp" width="900" height="636" loading="lazy" decoding="async"
+                         alt="{{ c.type_title }} for {{ c.name }}, {{ c.event_title }}. Open it larger in a new tab.">
+                </a>
+                {% endif %}
+                {#- The event first: every card has the same words for the kind of certificate (UPG-774) -#}
+                <h2 class="h6 mb-1">{{ c.event_title }}</h2>
+                <p class="mb-1">{{ c.type_title }}{% if c.position %} ({{ c.position }}){% endif %}</p>
+                {% if c.award_line %}<p class="mb-1 small">{{ c.award_line }} {{ c.event_title }}</p>{% endif %}
+                <p class="text-muted small mb-3">No. <span class="font-monospace">{{ c.number }}</span>{% if c.version > 1 %} · version {{ c.version }}{% endif %}{% if c.issued_at %} · issued {{ c.issued_at.strftime('%d %b %Y') }}{% endif %}</p>
                 {% if c.status == 'revoked' %}
                 <p class="text-danger small mb-0">This certificate was revoked{% if c.revoked_at %} on {{ c.revoked_at.strftime('%d %b %Y') }}{% endif %}.</p>
                 {% else %}
                 <div class="d-flex flex-wrap gap-2">
                     <a href="/certificates/c/{{ c.number }}/pdf" class="btn btn-primary btn-sm"><i class="fas fa-file-pdf" aria-hidden="true"></i> Download PDF</a>
-                    <a href="/certificates/c/{{ c.number }}/png" class="btn btn-outline-primary btn-sm"><i class="fas fa-image" aria-hidden="true"></i> Image for LinkedIn</a>
-                    <a href="{{ c.verify }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-link" aria-hidden="true"></i> Share link</a>
-                    <a href="https://www.linkedin.com/sharing/share-offsite/?url={{ c.verify|urlencode }}" class="btn btn-outline-secondary btn-sm"
-                       rel="noopener" target="_blank"><i class="fab fa-linkedin" aria-hidden="true"></i> Share on LinkedIn<span class="visually-hidden"> (opens in a new tab)</span></a>
+                    {#- A phone opens its own share list; a computer copies the link (global.js, data-share) -#}
+                    <a href="{{ c.verify }}" class="btn btn-outline-secondary btn-sm" data-share="{{ c.type_title }}: {{ c.event_title }}" data-shared="/certificates/c/{{ c.number }}/shared"><i class="fas fa-share-nodes" aria-hidden="true"></i> Share</a>
+                    {% if badges and c.pdf_key %}<a href="/badges/{{ c.number }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-award" aria-hidden="true"></i> Digital badge</a>{% endif %}
                 </div>
+                <details class="mt-3">
+                    <summary class="small">Put it on LinkedIn</summary>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <a href="{{ c.linkedin_add }}" class="btn btn-outline-secondary btn-sm" data-linkedin-add data-shared="/certificates/c/{{ c.number }}/shared"
+                           rel="noopener" target="_blank"><i class="fab fa-linkedin" aria-hidden="true"></i> Add to my profile<span class="visually-hidden"> (opens in a new tab)</span></a>
+                        <a href="https://www.linkedin.com/sharing/share-offsite/?url={{ c.verify|urlencode }}" class="btn btn-outline-secondary btn-sm" data-shared="/certificates/c/{{ c.number }}/shared"
+                           rel="noopener" target="_blank"><i class="fab fa-linkedin" aria-hidden="true"></i> Write a post<span class="visually-hidden"> (opens in a new tab)</span></a>
+                        <a href="/certificates/c/{{ c.number }}/png" class="btn btn-outline-secondary btn-sm"><i class="fas fa-image" aria-hidden="true"></i> Save as a picture</a>
+                    </div>
+                </details>
                 {% if c.pending %}
                 <p class="small text-muted mt-3 mb-0">You asked for the name to be corrected to <strong>{{ c.pending.new_name }}</strong>; the organiser hasn't decided yet.</p>
                 {% else %}
-                <details class="mt-3">
+                <details class="mt-2">
                     <summary class="small">Name wrong on the certificate?</summary>
                     <form method="POST" action="/certificates/c/{{ c.number }}/correction" class="mt-2">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -45,6 +69,7 @@
     </div>
     {% endfor %}
 </div>
+<p class="text-muted small mt-3 mb-0">The organiser can see whether you opened, downloaded or shared your certificate, and when. Nothing else about your visit is kept.</p>
 {% else %}
 <div class="card"><div class="card-body text-muted">No certificates yet. They appear here once an event you attended issues them.</div></div>
 {% endif %}

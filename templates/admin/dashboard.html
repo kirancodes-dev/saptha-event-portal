@@ -3,7 +3,7 @@
 {% set app_active = 'dashboard' %}
 {% block title %}Admin dashboard | SapthaEvent{% endblock %}
 {% block page_title %}Admin dashboard{% endblock %}
-{% block page_sub %}Hello, {{ user_name }}. Platform overview for {{ today }}.{% endblock %}
+{% block page_sub %}Hello, {{ user_name }}. Platform overview for {{ today | day }}.{% endblock %}
 {% block page_actions %}
 <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#appointSpocModal"><i class="fas fa-user-shield" aria-hidden="true"></i> New SPOC</button>
 <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#aiCopilotModal"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> AI copilot</button>
@@ -70,6 +70,15 @@
       color: var(--ink-400);
       margin-top: 4px;
     }
+/* On a phone: two a row, the icon beside the number, so the six take three short rows (UPG-370) */
+@media (max-width: 767.98px) {
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .stat-card { padding: 12px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; }
+  .stat-card .stat-icon { width: 34px; height: 34px; font-size: 14px; margin: 0; grid-row: span 3; align-self: start; }
+  .stat-card .stat-val { font-size: 19px; overflow-wrap: anywhere; }
+  .stat-card .stat-label { font-size: 10.5px; }
+  .stat-card .stat-sub { font-size: 10.5px; margin-top: 2px; }
+}
 /* ── QUICK ACCESS ── */
     .quick-grid {
       display: grid;
@@ -120,6 +129,12 @@
       font-weight: 700;
       font-family: var(--font-heading);
     }
+/* On a phone the picture stands beside the words: fifteen links in half the height (UPG-755) */
+@media (max-width: 575.98px) {
+  .quick-grid { gap: 8px; margin-bottom: 20px; }
+  .quick-card { padding: 7px 10px; display: flex; align-items: center; gap: 8px; text-align: left; min-height: 44px; }
+  .quick-icon { width: 28px; height: 28px; font-size: 13px; margin: 0; flex-shrink: 0; }
+}
 /* ── SECTION CARD ── */
     .section-card {
       background: var(--bg-card);
@@ -169,11 +184,20 @@
       color: var(--ink-900);
       font-size: 14px;
     }
-.ev-cat {
+.ev-venue {
       font-size: 11.5px;
       color: var(--ink-500);
       font-weight: 500;
     }
+/* On a phone each event is a card, with its buttons under it instead of off the edge (UPG-755) */
+@media (max-width: 575.98px) {
+  #eventsTable, #eventsTable tbody { display: block; }
+  #eventsTable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #eventsTable tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 14px; border-bottom: 1px solid var(--ink-200); }
+  #eventsTable td { display: block; padding: 0; border: 0; }
+  #eventsTable td:first-child, #eventsTable td:last-child { flex: 1 0 100%; }
+  #eventsTable td[data-label]::before { content: attr(data-label) ": "; font-size: 12px; color: var(--ink-500); }
+}
 .status-pill {
       font-size: 11px;
       font-weight: 700;
@@ -343,6 +367,8 @@
 
     
 
+    {% include 'admin/_email_trouble.html' %}
+
     <!-- ── NEEDS ATTENTION (UPG-75) ── -->
     {% if attention and (attention.pending or attention.failed_jobs or attention.drafts or attention.inactive) %}
     <section class="panel mb-4" aria-labelledby="attn-h">
@@ -362,7 +388,7 @@
         <div class="stat-icon si-blue"><i class="fas fa-calendar-alt"></i></div>
         <div class="stat-val">{{ events|length }}</div>
         <div class="stat-label">Total Events</div>
-        <div class="stat-sub">{{ events|selectattr('status','in',['published','registration_open','registration_closed','in_progress','evaluation','active'])|list|length }} live</div>
+        <div class="stat-sub">{{ events|selectattr('status','in',live_statuses)|list|length }} live</div>
       </div>
       <div class="stat-card">
         <div class="stat-icon si-green"><i class="fas fa-users"></i></div>
@@ -372,7 +398,7 @@
       </div>
       <div class="stat-card">
         <div class="stat-icon si-orange"><i class="fas fa-rupee-sign"></i></div>
-        <div class="stat-val">₹{{ "{:,.0f}".format(total_revenue) }}</div>
+        <div class="stat-val">{{ total_revenue|rupees }}</div>
         <div class="stat-label">Revenue</div>
         <div class="stat-sub">fees actually paid</div>
       </div>
@@ -418,7 +444,9 @@
 
     <!-- ── CHARTS ROW (ECharts, UPG-83; full analysis on /admin/analytics) ── -->
     {% if events %}
-    <div class="row g-4 mb-4">
+    <div class="fold mb-4" id="adminCharts">
+    <button type="button" class="btn btn-secondary w-100 mb-3 fold-btn" data-h-click="base_classic:fold" aria-expanded="false" aria-controls="adminCharts"><span class="fold__more">Show the charts</span><span class="fold__less">Hide the charts</span></button>
+    <div class="row g-4 fold__part">
       <div class="col-lg-7">
         <div class="chart-card h-100">
           <div class="d-flex justify-content-between align-items-center gap-2">
@@ -435,6 +463,7 @@
         </div>
       </div>
     </div>
+    </div>
     {% endif %}
 
     <!-- ── EVENT CONTROL CENTER ── -->
@@ -446,7 +475,7 @@
             <div class="search-wrap">
               <i class="fas fa-search" aria-hidden="true"></i>
               <label for="eventSearch" class="visually-hidden">Search events</label>
-              <input type="search" id="eventSearch" name="q" value="{{ page.q }}" placeholder="Search events…">
+              <input type="search" id="eventSearch" name="q" value="{{ page.q }}" placeholder="Search events…" autocomplete="off" data-filters="eventsTable">
             </div>
             <label for="statusFilter" class="visually-hidden">Status</label>
             <select id="statusFilter" name="status" class="form-select form-select-sm" style="width:120px;font-size:12px;" data-h-change="admin/dashboard:2">
@@ -458,6 +487,9 @@
           </form>
         </div>
       </div>
+      {#- On a phone, the first five; the rest at a tap (UPG-755) -#}
+      {% set more_events = (page.items | length) > 6 %}
+      <div class="fold" id="adminEvents">
       <div class="table-responsive">
         <table class="table ev-table mb-0" id="eventsTable">
           <thead>
@@ -474,34 +506,34 @@
           </thead>
           <tbody>
             {% for event in page.items %}
-            <tr data-title="{{ event.title|lower }}" data-status="{{ event.status }}">
+            <tr{% if more_events and loop.index > 5 %} class="fold__part"{% endif %} data-title="{{ event.title|lower }}" data-status="{{ event.status }}">
               <td>
                 <div class="ev-title">{{ event.title }}</div>
-                <div class="ev-cat"><i class="fas fa-map-marker-alt me-1"></i>{{ event.venue|default('TBA') }}</div>
+                <div class="ev-venue"><i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i>{{ event.venue|default('TBA', true) }}</div>{#- not "ev-cat", the label on a card's picture (UPG-646) #}
               </td>
-              <td style="white-space:nowrap;font-size:12.5px;">{{ event.date|default('TBA') }}</td>
+              <td style="white-space:nowrap;font-size:12.5px;">{{ event.date|default('TBA', true)|day }}</td>
               <td><span class="status-pill" style="background:rgba(124,58,237,.08);color:var(--purple);">{{ event.category|default('General') }}</span></td>
               <td>
-                <span class="status-pill {{ 'pill-active' if event.status == 'active' else 'pill-done' }}">
-                  <i class="fas fa-circle fa-xs me-1"></i>{{ event.status|capitalize }}
-                </span>
+                {% set os = organiser_status(event) %}{#- UPG-294: the status in plain words -#}
+                <span class="se-badge se-badge--{{ os.tone }}" title="{{ os.explanation }}" data-organiser-status="{{ os.key }}">{{ os.label }}</span>
               </td>
-              <td><strong style="color: var(--brand-ink);">{{ event.registration_count|default(0) }}</strong></td>
-              <td style="font-size:12.5px;">
+              <td data-label="Registered"><strong style="color: var(--brand-ink);">{{ event.registration_count|default(0) }}</strong></td>
+              <td data-label="Fee" style="font-size:12.5px;">
                 {% set fee = (event.fees or {}).get('regular', 0) or event.entry_fee or 0 %}
-                {% if fee %}₹{{ fee }}{% else %}<span class="text-success fw-bold">Free</span>{% endif %}
+                {% if fee %}{{ fee|rupees }}{% else %}<span class="text-success fw-bold">Free</span>{% endif %}
               </td>
-              <td style="font-size:12.5px;">{{ event.staff|default([])|length }}</td>
+              <td data-label="Staff" style="font-size:12.5px;">{{ event.staff|default([])|length }}</td>
               <td>
                 <div class="d-flex gap-1 flex-wrap">
-                  {% if event.status == 'active' %}
+                  {% if event_live(event) %}{#- UPG-626 -#}
                   <button class="action-btn" title="Edit Event" data-bs-toggle="modal" data-bs-target="#editEventModal{{ event.id }}"><i class="fas fa-edit"></i></button>
                   <button class="action-btn green" title="Appoint Staff" data-bs-toggle="modal" data-bs-target="#assignStaffModal{{ event.id }}"><i class="fas fa-user-plus"></i></button>
-                  <button class="action-btn" title="Allocate Rooms" style="color:#0891b2;border-color:#bae6fd;" data-bs-toggle="modal" data-bs-target="#allocateModal{{ event.id }}"><i class="fas fa-network-wired"></i></button>
-                  <button class="action-btn" title="Next Round" style="color:#f59e0b;border-color:#fde68a;" data-bs-toggle="modal" data-bs-target="#eliminateModal{{ event.id }}"><i class="fas fa-filter"></i></button>
-                  <button class="action-btn" title="Publish Results" style="color:#dc2626;border-color:#fecaca;" data-bs-toggle="modal" data-bs-target="#publishModal{{ event.id }}"><i class="fas fa-trophy"></i></button>
+                  {#- Only what this kind of event uses (UPG-747) -#}
+                  {% if event.people and 'judging' in event.offers %}<button class="action-btn" title="Allocate Rooms" style="color:#0891b2;border-color:#bae6fd;" data-bs-toggle="modal" data-bs-target="#allocateModal{{ event.id }}"><i class="fas fa-network-wired"></i></button>{% endif %}
+                  {% if 'rounds' in event.offers %}<button class="action-btn" title="Next Round" style="color:#f59e0b;border-color:#fde68a;" data-bs-toggle="modal" data-bs-target="#eliminateModal{{ event.id }}"><i class="fas fa-filter"></i></button>{% endif %}
+                  {% if event.competes %}<button class="action-btn" title="Publish Results" style="color:#dc2626;border-color:#fecaca;" data-bs-toggle="modal" data-bs-target="#publishModal{{ event.id }}"><i class="fas fa-trophy"></i></button>{% endif %}
                   {% endif %}
-                  <a href="/coordinator/export_registrations/{{ event.id }}" class="action-btn green" title="Export Excel"><i class="fas fa-file-excel"></i></a>
+                  <a data-pick-columns href="/coordinator/export_registrations/{{ event.id }}" class="action-btn green" title="Export Excel"><i class="fas fa-file-excel"></i></a>
                   <form method="POST" action="/coordinator/delete_event/{{ event.id }}" class="d-inline m-0"
                         data-h-submit="admin/dashboard:3" data-h-a0="{{ event.title }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -516,6 +548,8 @@
           </tbody>
         </table>
       </div>
+      {% if more_events %}<button type="button" class="btn btn-secondary w-100 mt-2 fold-btn" data-h-click="base_classic:fold" aria-expanded="false" aria-controls="adminEvents"><span class="fold__more">Show all {{ page.items|length }} events on this page</span><span class="fold__less">Show fewer events</span></button>{% endif %}
+      </div>
       <div class="px-3">{% include "includes/pagination.html" %}</div>
     </div>
 
@@ -526,17 +560,20 @@
         <h6><i class="fas fa-history me-2" style="color:var(--purple);"></i>Recent Activity</h6>
         <a href="/admin/audit_log" class="btn btn-sm btn-outline-primary fw-bold" style="font-size:12px;">View All</a>
       </div>
-      <div>
+      {% set more_log = (audit_log | length) > 5 %}
+      <div class="fold" id="adminActivity">
+        {#- Plain words and the time in India; signing in and out are on the audit log page (UPG-297 (a)) -#}
         {% for log in audit_log[:15] %}
-        <div class="log-row">
+        <div class="log-row{{ ' fold__part' if more_log and loop.index > 4 }}" data-activity="{{ log.action }}">
           <div class="log-dot"></div>
           <div>
-            <div class="log-action">{{ log.action|default('ACTION') }}</div>
-            <div class="log-detail">{{ log.detail|default(log.message|default('—')) }}</div>
+            <div class="log-action">{{ log.action | action_words }}</div>
+            <div class="log-detail">{{ log.details or log.detail or log.message or '—' }}</div>
           </div>
-          <div class="log-time">{{ log.timestamp|default('')|string|truncate(16,True,'') }}</div>
+          <div class="log-time">{{ log.timestamp | ist }}</div>
         </div>
         {% endfor %}
+        {% if more_log %}<button type="button" class="btn btn-secondary w-100 fold-btn" data-h-click="base_classic:fold" aria-expanded="false" aria-controls="adminActivity"><span class="fold__more">Show all {{ audit_log[:15]|length }} activities</span><span class="fold__less">Show fewer activities</span></button>{% endif %}
       </div>
     </div>
     {% endif %}
@@ -584,7 +621,7 @@
             <i class="fas fa-wand-magic-sparkles text-white"></i>
           </div>
           <div>
-            <h5 class="modal-title fw-bold m-0" id="aiCopilotModalLabel">AI Event Architect <span class="badge ms-2" style="background: rgba(139, 92, 246, 0.25); color: #c4b5fd; border: 1px solid rgba(139, 92, 246, 0.4); font-size: 11px;">Gemini 2.5 Flash</span></h5>
+            <h5 class="modal-title fw-bold m-0" id="aiCopilotModalLabel">AI Event Architect <span class="badge ms-2" style="background: rgba(139, 92, 246, 0.25); color: #c4b5fd; border: 1px solid rgba(139, 92, 246, 0.4); font-size: 11px;">Gemini</span></h5>
             <small class="text-white-50">Generate, review, and deploy production event configurations from natural language</small>
           </div>
         </div>
@@ -821,6 +858,7 @@ async function approveAiProposal() {
   </div>
 </div>
 
+{% if 'rounds' in event.offers %}
 <div class="modal fade" id="eliminateModal{{ event.id }}" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content border-danger">
@@ -834,7 +872,7 @@ async function approveAiProposal() {
         <div class="modal-body p-4">
           <div class="alert alert-warning text-center">
             <strong>Current Round: {{ event.active_round|default(1) }}</strong><br>
-            <small>Teams whose average judge score is at or above the cut-off advance to Round {{ (event.active_round|default(1)) + 1 }}.</small>
+            <small>Teams whose score is at or above the cut-off advance to Round {{ (event.active_round|default(1)) + 1 }}.</small>
           </div>
           <label class="form-label text-danger">Cut-off Score</label>
           <input aria-label="Cut-off Score" type="number" step="0.1" name="cutoff_score" class="form-control form-control-lg text-center fw-bold border-danger" placeholder="e.g. 75" required>
@@ -850,6 +888,9 @@ async function approveAiProposal() {
   </div>
 </div>
 
+{% endif %}
+
+{% if event.people and 'judging' in event.offers %}
 <div class="modal fade" id="allocateModal{{ event.id }}" tabindex="-1">
   <div class="modal-dialog modal-lg modal-dialog-centered">
     <div class="modal-content">
@@ -877,6 +918,9 @@ async function approveAiProposal() {
   </div>
 </div>
 
+{% endif %}
+
+{% if event.competes %}
 <div class="modal fade" id="publishModal{{ event.id }}" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
@@ -886,12 +930,15 @@ async function approveAiProposal() {
         <p class="text-muted mb-4">This generates the final leaderboard and closes registrations permanently.</p>
         <form action="/coordinator/publish_results/{{ event.id }}" method="POST">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% if event.unplaced %}{% include "includes/publish_tick.html" %}{% endif %}
           <button type="submit" class="btn w-100 py-3 fw-bold text-white" style="background:var(--brand-gold);">Publish Final Results</button>
         </form>
       </div>
     </div>
   </div>
 </div>
+
+{% endif %}
 
 <div class="modal fade" id="editEventModal{{ event.id }}" tabindex="-1">
   <div class="modal-dialog modal-xl modal-dialog-centered">
@@ -910,11 +957,14 @@ async function approveAiProposal() {
             <div class="col-md-4"><label class="form-label">Deadline</label><input aria-label="Deadline" type="text" name="deadline" class="form-control" value="{{ event.deadline|default('') }}" required></div>
             <div class="col-md-4"><label class="form-label">Venue</label><input aria-label="Venue" type="text" name="venue" class="form-control" value="{{ event.venue|default('') }}" required></div>
             <div class="col-12"><label class="form-label">Judging Criteria (comma-separated)</label>
-              <input aria-label="Judging Criteria (comma-separated)" type="text" name="criteria" class="form-control" value="{{ event.judging_criteria|default([])|join(', ') }}" required>
+              <input aria-label="Judging Criteria (comma-separated)" type="text" name="criteria" class="form-control" value="{{ event.judging_criteria | criteria_names }}" {% if event.judging_criteria %}required{% endif %}>
             </div>
             <div class="col-12"><label class="form-label">Overview</label><textarea aria-label="Overview" name="overview" class="form-control" rows="3">{{ event.overview|default('') }}</textarea></div>
-            <div class="col-md-6"><label class="form-label">Rules</label><textarea aria-label="Rules" name="rules" class="form-control" rows="3">{{ event.rules|default('') }}</textarea></div>
-            <div class="col-md-6"><label class="form-label">Prizes</label><textarea aria-label="Prizes" name="prizes" class="form-control" rows="3">{{ event.prizes|default('') }}</textarea></div>
+            <div class="col-12"><label class="form-label">Rules</label><textarea aria-label="Rules" name="rules" class="form-control" rows="3">{{ event.rules|default('') }}</textarea></div>
+            {% set prizes = event.prizes | prize_places %}
+            {% for place in ('1st', '2nd', '3rd') %}
+            <div class="col-md-4"><label class="form-label" for="prize{{ loop.index }}-{{ event.id }}">{{ place }} prize</label><textarea id="prize{{ loop.index }}-{{ event.id }}" name="prize_{{ loop.index }}" class="form-control" rows="2">{{ prizes.get(place, '') }}</textarea></div>
+            {% endfor %}
           </div>
         </div>
         <div class="modal-footer">

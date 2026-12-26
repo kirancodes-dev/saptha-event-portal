@@ -5,4 +5,8 @@ Object.assign(window.SE_H = window.SE_H || {}, {
   "public/calendar:1": function (event) { with (document) { with (this.form || {}) { with (this) {
     document.getElementById('calFilterForm').submit()
   } } } },
+  "public/calendar:2": function (event) {
+    // the cards behind the button, on a phone (UPG-718)
+    this.setAttribute('aria-expanded', String(this.closest('.fold').classList.toggle('fold--open')));
+  },
 });

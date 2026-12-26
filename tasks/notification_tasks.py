@@ -9,6 +9,7 @@ Queued on: 'email'  (shared with email — both are low-throughput I/O)
 
 import logging
 from celery_app import celery
+from services_registration_state import day_text
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +59,7 @@ def send_reminder_whatsapp_task(self, phone: str, name: str, event_title: str,
         from utils_email import _base_url
         if wa.provider() == 'meta':
             result = wa.notify(db, 'event_reminder', phone, {
-                'name': name, 'event': event_title, 'date': event_date, 'venue': venue,
+                'name': name, 'event': event_title, 'date': day_text(event_date), 'venue': venue,
                 'ticket_link': f"{_base_url().rstrip('/')}/ticket/{reg_id}"}, key=f"{reg_id}:{event_date}")
         elif not wa.claim_once(db, 'event_reminder', f"{reg_id}:{event_date}", phone):
             result = 'already'
@@ -116,4 +117,27 @@ def send_whatsapp_template(self, log_id: str, number: str, template: str, values
         deliver(log_id, number, template, values)
     except Exception as exc:
         logger.warning("WhatsApp template %s not sent: %s", template, exc)
+        raise self.retry(exc=exc)
+
+
+@celery.task(
+    bind=True,
+    queue='email',
+    max_retries=3,
+    default_retry_delay=60,
+    name='tasks.notification_tasks.push_match_notices',
+)
+def push_match_notices(self, key: str, link: str, notices: list):
+    """A tournament save's news as browser pushes (UPG-345): [[emails, title, body, kind], …],
+    once each per key however often this runs, to those who haven't turned pushes off."""
+    from models import db
+    from services_automation import NotificationAutomationEngine
+    from services_push import send_once
+    try:
+        for i, (emails, title, body, kind) in enumerate(notices):
+            for email in emails:
+                if NotificationAutomationEngine.check_user_preferences(db, email, 'push', kind):
+                    send_once(db, email, f'match_{key}_{i}', title, body, link)
+    except Exception as exc:
+        logger.warning("Match pushes not all sent: %s", exc)
         raise self.retry(exc=exc)

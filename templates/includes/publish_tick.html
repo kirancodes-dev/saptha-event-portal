@@ -1,0 +1,5 @@
+{#- Nobody has a place: publishing waits for this tick (UPG-710). Needs `event.unplaced`, from services_leaderboard.no_places. -#}
+<div class="form-check text-start mb-2">
+  <input class="form-check-input" type="checkbox" name="no_marks" value="yes" id="noMarks{{ event.id }}" required>
+  <label class="form-check-label small" for="noMarks{{ event.id }}">{{ no_places[event.unplaced][0] }}</label>
+</div>

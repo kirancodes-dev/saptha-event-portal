@@ -1,0 +1,39 @@
+{% extends "layouts/standalone.html" %}
+{#- UPG-522: a self sign-up waits here until it opens the emailed link (QA Q-47). -#}
+{% block head %}
+    <meta name="theme-color" content="#00185e">
+    <title>Confirm your email | SapthaEvent</title>
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    {% include 'includes/pwa_head.html' %}
+    <!-- Stylesheets -->
+    {% include "layouts/_bootstrap_css.html" %}
+    {% include "layouts/_fontawesome.html" %}
+    <link href="/static/css/global.css" rel="stylesheet">
+    <link href="/static/css/refresh.css" rel="stylesheet">
+    <!-- Scripts -->
+    {% include "layouts/_bootstrap_js.html" %}
+    <script src="/static/js/global.js" defer></script>
+{% endblock %}
+{% block body_attrs %} class="auth"{% endblock %}
+{% block body %}
+    <a href="#main-content" class="skip-link">Skip to the page</a>
+        <div class="auth-card" id="main-content" role="main" data-email-check>
+            <div class="auth-brand"><img loading="eager" src="/static/img/snpsu-logo-reversed.png" alt="Sapthagiri NPS University"></div>
+            <h1 class="auth-card-title text-center">Confirm your email</h1>
+            {% include 'includes/flash_messages.html' %}
+            <p class="text-muted text-center small">We sent a link to <strong>{{ email }}</strong>.
+               Open it to confirm this address is yours. Then you can register for events and see your certificates.</p>
+            <p class="text-muted text-center small">Can't find it? Check your spam folder, or send a new link.
+               The link works for 48 hours, and only the newest one works.</p>
+            <form action="/verify_email/resend" method="POST" class="mb-3">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-primary w-100"><i class="fas fa-paper-plane me-2" aria-hidden="true"></i> Send a new link</button>
+            </form>
+            <p class="text-muted text-center small mb-2">Wrong address? Log out and sign up again with the right one.</p>
+            <form action="/logout" method="POST" class="text-center">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-link small">Log out</button>
+            </form>
+            <div class="text-center mt-2"><a href="/events" class="small">Browse events meanwhile</a></div>
+        </div>
+{% endblock %}

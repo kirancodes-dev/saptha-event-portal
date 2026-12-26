@@ -3,25 +3,28 @@
     events and adds more (UPG-74). Publishing goes through WorkflowEngine. -#}
 {% set app_active = 'dashboard' %}
 {%- set status = (ev.status or 'draft')|lower -%}
-{%- set status_labels = {'draft': ('Draft', 'neutral'), 'pending_approval': ('Waiting for approval', 'warning'),
+{%- set status_labels = dict({'draft': ('Draft', 'neutral'), 'pending_approval': ('Waiting for approval', 'warning'),
     'published': ('Published', 'info'), 'registration_open': ('Registration open', 'success'),
     'registration_closed': ('Registration closed', 'neutral'), 'in_progress': ('Happening now', 'success'),
-    'active': ('Live', 'success'), 'completed': ('Completed', 'neutral'), 'cancelled': ('Cancelled', 'danger')} -%}
+    'active': ('Live', 'success'), 'completed': ('Completed', 'neutral'), 'cancelled': ('Cancelled', 'danger')}, **own_stages) -%}
 {%- set mode_labels = {'offline': 'In person', 'online': 'Online', 'hybrid': 'In person and online'} -%}
 {% block title %}Review: {{ ev.title }}{% endblock %}
 {% block page_title %}{{ ev.title }}{% endblock %}
-{% block page_sub %}<span class="se-badge se-badge--{{ status_labels.get(status, (status, 'neutral'))[1] }}">{{ status_labels.get(status, (status|replace('_', ' ')|capitalize, 'neutral'))[0] }}</span> <span class="ms-1">{{ spec.name }}{% if parent %} · part of <a href="/spoc/event/{{ parent.id }}/review">{{ parent.title }}</a>{% endif %}</span>{% endblock %}
+{% block page_sub %}<span class="se-badge se-badge--{{ status_labels.get(status, (status, 'neutral'))[1] }}">{{ status_labels.get(status, (status|replace('_', ' ')|capitalize, 'neutral'))[0] }}</span> <span class="ms-1" data-event-kind>{{ type_label(ev) }}{% if parent %} · part of <a href="/spoc/event/{{ parent.id }}/review">{{ parent.title }}</a>{% endif %}</span>{% endblock %}
 {% block page_actions %}
 <a href="/spoc/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Console</a>
 <a href="/spoc/event/{{ ev.id }}/setup" class="btn btn-outline-primary"><i class="fas fa-pen" aria-hidden="true"></i> Edit</a>
 <a href="/certificates/events/{{ ev.id }}" class="btn btn-outline-primary"><i class="fas fa-award" aria-hidden="true"></i> Certificates</a>
+<a href="/budgets/{{ ev.id }}" class="btn btn-outline-primary"><i class="fas fa-wallet" aria-hidden="true"></i> Budget</a>
+<a href="/spoc/event/{{ ev.id }}/od" class="btn btn-outline-primary"><i class="fas fa-file-signature" aria-hidden="true"></i> OD list</a>
+<a href="/coupons/event/{{ ev.id }}" class="btn btn-outline-primary"><i class="fas fa-ticket" aria-hidden="true"></i> Coupons</a>
+<a href="/payment/upi/review/{{ ev.id }}" class="btn btn-outline-primary"><i class="fas fa-indian-rupee-sign" aria-hidden="true"></i> UPI payments</a>
 <a href="/naac/events/{{ ev.id }}/report" class="btn btn-outline-primary"><i class="fas fa-file-lines" aria-hidden="true"></i> NAAC report</a>
+<a href="/spoc/event/{{ ev.id }}/volunteers" class="btn btn-outline-primary"><i class="fas fa-hands-helping" aria-hidden="true"></i> Volunteers</a>
+<a href="/event/{{ ev.id }}/gallery/manage" class="btn btn-outline-primary"><i class="fas fa-images" aria-hidden="true"></i> Photos</a>
+<a href="/spoc/event/{{ ev.id }}/stay" class="btn btn-outline-primary"><i class="fas fa-bed" aria-hidden="true"></i> Accommodation</a>
 <a href="/reach/events/{{ ev.id }}/listing-kit" class="btn btn-outline-primary"><i class="fas fa-bullhorn" aria-hidden="true"></i> Listing kit</a>
-<form method="POST" action="/reach/events/{{ ev.id }}/audience" class="d-inline">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <input type="hidden" name="audience" value="{{ 'campus' if ev.audience == 'open' else 'open' }}">
-  <button type="submit" class="btn btn-outline-secondary">{{ 'Open to other colleges: make campus only' if ev.audience == 'open' else 'Campus only: open to other colleges' }}</button>
-</form>
+<a href="#who-can-register" class="btn btn-outline-secondary"><i class="fas fa-user-check" aria-hidden="true"></i> Who can register</a>
 {% if status in ('draft', 'published') %}
 <form method="POST" action="/spoc/event/{{ ev.id }}/publish" class="d-inline">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -55,10 +58,16 @@
 {% endblock %}
 
 {% block content %}
+{%- set approval = ev.approval if ev.approval is mapping else {} %}
+{% if status == 'draft' and approval.last_rejection %}
+<div class="callout callout--danger mb-3" id="rejection-note"><i class="fas fa-rotate-left me-1" aria-hidden="true"></i> <strong>Sent back by {{ approval.last_rejection.step_name }}.</strong> {{ approval.last_rejection.reason }} Make the changes, then publish again.</div>
+{% endif %}
 {% if status == 'draft' %}
 <div class="callout callout--brand mb-3"><i class="fas fa-eye-slash me-1" aria-hidden="true"></i> <strong>Only you can see this draft.</strong> Nobody can find it or register until you publish it.</div>
 {% elif status == 'pending_approval' %}
-<div class="callout callout--warning mb-3"><i class="fas fa-hourglass-half me-1" aria-hidden="true"></i> <strong>Waiting for approval.</strong> It goes live once your unit approves it.</div>
+{%- set step_i = (approval.step or 0) | int %}
+<div class="callout callout--warning mb-3" id="approval-status"><i class="fas fa-hourglass-half me-1" aria-hidden="true"></i> <strong>Waiting for approval.</strong>
+{% if approval_chain %} Step {{ step_i + 1 }} of {{ approval_chain|length }}: {{ approval_chain[step_i if step_i < approval_chain|length else 0].name }}. It goes live after the last step.{% else %} It goes live once your unit approves it.{% endif %}</div>
 {% elif status == 'published' and not ev.is_fest %}
 <div class="callout callout--info mb-3"><i class="fas fa-circle-info me-1" aria-hidden="true"></i> <strong>Published, registration not open yet.</strong> Open registration when you're ready.</div>
 {% endif %}
@@ -69,18 +78,20 @@
       <h2 class="h5 mb-3">What participants will see</h2>
       {% if ev.banner_url %}<img class="rv-banner" src="{{ ev.banner_url }}" alt="">{% endif %}
       <dl class="rv-facts">
-        <dt>When</dt><dd>{{ ev.date }}{% if ev.time %} {{ ev.time }}{% endif %}{% if ev.end_date and (ev.end_date != ev.date or ev.end_time) %} to {{ ev.end_date }}{% if ev.end_time %} {{ ev.end_time }}{% endif %}{% endif %}</dd>
+        <dt>When</dt><dd>{{ (ev.date or 'No date yet')|day }}{% if ev.time %} {{ ev.time }}{% endif %}{% if ev.end_date and (ev.end_date != ev.date or (ev.end_time and ev.end_time != ev.time)) %} to {{ ev.end_date|day }}{% if ev.end_time %} {{ ev.end_time }}{% endif %}{% endif %}</dd>
         <dt>How</dt><dd>{{ mode_labels.get(ev.event_mode or 'offline', ev.event_mode) }}</dd>
-        {% if (ev.event_mode or 'offline') != 'online' %}<dt>Where</dt><dd>{{ ev.venue or ev.room_name or '—' }}{% if ev.map_link %} · <a href="{{ ev.map_link }}" target="_blank" rel="noopener">Map</a>{% endif %}</dd>{% endif %}
+        {% if (ev.event_mode or 'offline') != 'online' %}<dt>Where</dt><dd>{{ ev.venue or ev.room_name or 'No venue yet' }}{% if ev.map_link %} · <a href="{{ ev.map_link }}" target="_blank" rel="noopener">Map</a>{% endif %}</dd>{% endif %}
         {% if ev.online_link %}<dt>Meeting link</dt><dd><a href="{{ ev.online_link }}" target="_blank" rel="noopener">{{ ev.online_link }}</a> <span class="text-muted">(registered participants only)</span></dd>{% endif %}
         <dt>Category</dt><dd>{{ ev.category }}</dd>
+        {% set own_stages = stages_of(ev) %}{#- UPG-584 -#}
+        {% if own_stages %}{% from 'includes/event_stages.html' import event_stages %}<dt>Stages</dt><dd>{{ event_stages(own_stages) }}</dd>{% endif %}
         {% if not ev.is_fest %}
-        <dt>Registration</dt><dd>{% if ev.reg_opens %}From {{ ev.reg_opens }} {% endif %}until {{ ev.reg_deadline or '—' }}</dd>
-        <dt>Who can register</dt><dd>{{ (ev.allowed_participants or ['student'])|map('capitalize')|join(', ') }}{% if (ev.limits or {}).allowed_years %} · years {{ ev.limits.allowed_years|join(', ') }}{% endif %}</dd>
+        <dt>Registration</dt><dd>{% if ev.reg_opens %}From {{ ev.reg_opens|day }} {% endif %}{% if ev.date or ev.reg_deadline %}until {{ (ev.reg_deadline or '—')|day }}{% else %}No dates yet{% endif %}</dd>
+        <dt>Who can register</dt><dd>{{ eligibility(ev).line }}{% if (ev.limits or {}).allowed_years %} · years {{ ev.limits.allowed_years|join(', ') }}{% endif %}</dd>
         <dt>Seats</dt><dd>{{ ev.capacity if ev.capacity else 'No limit' }}</dd>
         <dt>Taking part as</dt><dd>{% if ev.is_team_event %}{{ 'Teams' if ev.participation_type == 'Team' else 'Individuals or teams' }} of {{ (ev.limits or {}).team_min }}–{{ (ev.limits or {}).team_max }}{% if (ev.limits or {}).max_teams %} · up to {{ ev.limits.max_teams }} teams{% endif %}{% else %}Individuals{% endif %}</dd>
         {% set fees = ev.fees or {} %}
-        <dt>Fee</dt><dd>{% if fees.regular %}₹{{ fees.regular|int }}{% else %}Free{% endif %}{% for g in ('student', 'faculty', 'external') if fees[g] is defined %} · {{ g|capitalize }}: {{ '₹' ~ fees[g]|int if fees[g] else 'free' }}{% endfor %}</dd>
+        <dt>Fee</dt><dd>{% if fees.regular %}{{ fees.regular|rupees }}{% else %}Free{% endif %}{% for g in ('student', 'faculty', 'external') if fees[g] is defined %} · {{ g|capitalize }}: {{ fees[g]|rupees if fees[g] else 'free' }}{% endfor %}</dd>
         {% endif %}
         {% for f in spec.details if (ev.details or {}).get(f.name) %}
         <dt>{{ f.label }}</dt><dd class="rv-text">{{ ev.details[f.name] }}</dd>
@@ -88,8 +99,9 @@
         {% if ev.is_placement and ev.placement %}
         <dt>Company</dt><dd>{{ ev.placement.company }}{% if ev.placement.role %} · {{ ev.placement.role }}{% endif %}{% if ev.placement.package %} · {{ ev.placement.package }}{% endif %}</dd>
         {% endif %}
-        {% if ev.prizes %}<dt>Prizes</dt><dd>{% for k, p in ev.prizes.items() %}{{ k }}: {{ p }}{{ ' · ' if not loop.last }}{% endfor %}{% if ev.prize_pool %} (pool {{ ev.prize_pool }}){% endif %}</dd>{% endif %}
-        {% if ev.judging_criteria %}<dt>Judging</dt><dd>{% for c in ev.judging_criteria %}{{ c.name }} (/{{ c.max_score }}){{ ', ' if not loop.last }}{% endfor %}{% if ev.total_rounds and ev.total_rounds > 1 %} · {{ ev.total_rounds }} rounds{% endif %}</dd>{% endif %}
+        {% if tools %}<dt>Tools</dt><dd data-review-tools>{{ tools | join(', ') }}</dd>{% endif %}
+        {% if ev.prizes and has_prizes(ev) %}<dt>Prizes</dt><dd>{% for k, p in ev.prizes.items() %}{{ k }}: {{ p }}{{ ' · ' if not loop.last }}{% endfor %}{% if ev.prize_pool %} (pool {{ ev.prize_pool }}){% endif %}</dd>{% endif %}
+        {% if ev.judging_criteria and not tool_off(ev, 'judging') %}<dt>Judging</dt><dd>{% for c in ev.judging_criteria %}{{ c.name }} (/{{ c.max_score }}){{ ', ' if not loop.last }}{% endfor %}{% if ev.total_rounds and ev.total_rounds > 1 and not tool_off(ev, 'rounds') %} · {{ ev.total_rounds }} rounds{% endif %}</dd>{% endif %}
         {% if ev.organizer %}<dt>Contact</dt><dd>{{ ev.organizer.name }} · {{ ev.organizer.email }}{% if ev.organizer.phone %} · {{ ev.organizer.phone }}{% endif %}</dd>{% endif %}
       </dl>
       {% if ev.description %}<h3 class="rv-h">About</h3><div class="rv-text">{{ ev.description }}</div>{% endif %}
@@ -105,17 +117,17 @@
       </div>
       {% if sub_events %}
       <div class="table-responsive">
-        <table class="table align-middle mb-0">
+        <table class="table align-middle mb-0 table-cards">
           <thead><tr><th scope="col">Event</th><th scope="col">Kind</th><th scope="col">When</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
           <tbody>
           {% for s in sub_events %}
           {% set st = (s.status or 'draft')|lower %}
           <tr>
-            <td class="fw-semibold">{{ s.title }}</td>
+            <td class="fw-semibold tc-main">{{ s.title }}</td>
             <td>{{ type_label(s) }}</td>
-            <td>{{ s.date }}{% if s.time %} {{ s.time }}{% endif %}</td>
+            <td>{{ s.date|day }}{% if s.time %} {{ s.time }}{% endif %}</td>
             <td><span class="se-badge se-badge--{{ status_labels.get(st, (st, 'neutral'))[1] }}">{{ status_labels.get(st, (st|replace('_', ' ')|capitalize, 'neutral'))[0] }}</span></td>
-            <td class="text-end"><a href="/spoc/event/{{ s.id }}/review" class="btn btn-sm btn-outline-primary">Review</a></td>
+            <td class="text-end tc-one"><a href="/spoc/event/{{ s.id }}/review" class="btn btn-sm btn-outline-primary">Review<span class="visually-hidden"> {{ s.title }}</span></a></td>
           </tr>
           {% endfor %}
           </tbody>
@@ -129,6 +141,35 @@
   </div>
 
   <aside class="panel">
+    {#- UPG-270: this institution only, invited institutions, or everyone -#}
+    {% if not ev.is_fest %}
+    {% set who = eligibility(ev) %}
+    <section id="who-can-register" aria-labelledby="who-h" class="mb-3">
+      <h2 class="h6 fw-bold mb-2" id="who-h"><i class="fas fa-user-check text-gold me-1" aria-hidden="true"></i> Who can register</h2>
+      <p class="small mb-2" data-eligibility="{{ who.mode }}">{{ who.line }}</p>
+      <form method="POST" action="/reach/events/{{ ev.id }}/audience" data-audience-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <fieldset>
+          <legend class="visually-hidden">Who can register</legend>
+          {% for value, name, hint in [
+              ('campus', 'This institution only', 'Nobody from outside can register.'),
+              ('invited', 'Invited institutions', 'Outside participants register with an email address of an institution you list.'),
+              ('open', 'Open to everyone', 'Anyone from another college or organisation can register. The event is listed on the open-events page.')] %}
+          <div class="form-check mb-1">
+            <input class="form-check-input" type="radio" name="audience" id="aud-{{ value }}" value="{{ value }}" {% if who.mode == value %}checked{% endif %}>
+            <label class="form-check-label" for="aud-{{ value }}">{{ name }}<span class="d-block small text-muted">{{ hint }}</span></label>
+          </div>
+          {% endfor %}
+        </fieldset>
+        <label class="form-label small mb-1 mt-2" for="invited-list">Invited institutions, one a line: name, email domain</label>
+        <textarea class="form-control form-control-sm" id="invited-list" name="invited" rows="3" maxlength="4000" aria-describedby="invited-help"
+                  placeholder="City Engineering College, cityengg.edu.in">{{ invited_typed if invited_typed is not none else invited_text }}</textarea>
+        <div class="form-text" id="invited-help">Used only with "Invited institutions". The domain is the part of the email address after the @.</div>
+        <button type="submit" class="btn btn-sm btn-primary mt-2">Save who can register</button>
+      </form>
+    </section>
+    <hr>
+    {% endif %}
     <h2 class="h6 fw-bold mb-2"><i class="fas fa-list-check text-gold me-1" aria-hidden="true"></i> Before you publish</h2>
     {% if checklist %}
     <ul class="rv-check">

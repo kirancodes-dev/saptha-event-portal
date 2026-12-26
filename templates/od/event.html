@@ -1,0 +1,22 @@
+{% extends "base_classic.html" %}
+{#- The organiser's OD list for one event (UPG-506) -#}
+{% from "includes/ui.html" import empty_state %}
+{% block title %}OD list: {{ ev.title }}{% endblock %}
+{% block page_sub %}Everyone registered, with roll number and attendance, to send to departments.{% endblock %}
+{% block page_actions %}
+<a href="/spoc/event/{{ ev.id }}/review" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to the event</a>
+<a href="/spoc/event/{{ ev.id }}/od?format=csv" class="btn btn-outline-primary"><i class="fas fa-download" aria-hidden="true"></i> CSV</a>
+<button class="btn btn-outline-primary" type="button" data-h-click="page:print"><i class="fas fa-print" aria-hidden="true"></i> Print</button>
+{% endblock %}
+{% block content %}
+<p>{{ ev.title }} · {{ (ev.date or '')|day }}{% if ev.time %} · {{ ev.time }}{% endif %}{% if ev.venue %} · {{ ev.venue }}{% endif %}</p>
+{% if rows %}
+<div class="table-responsive"><table class="table table-sm">
+  <thead><tr><th scope="col">#</th><th scope="col">Roll number</th><th scope="col">Name</th><th scope="col">Team</th><th scope="col">Attendance</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td>{{ loop.index }}</td><td>{{ r.usn or '—' }}</td><td>{{ r.name }}</td><td>{{ r.team }}</td><td>{{ r.attendance or 'Not marked' }}</td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="mt-4 small">Faculty coordinator: name, signature and date</p>
+{% else %}
+{{ empty_state('fa-users', 'Nobody registered yet', 'The OD list fills in as students register.') }}
+{% endif %}
+{% endblock %}

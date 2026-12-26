@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 from celery_app import celery
+from services_registration_state import day_text
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ logger = logging.getLogger(__name__)
 def send_ticket_email_task(self, to_email: str, name: str, event_title: str,
                             reg_id: str, event_date: str = '', venue: str = '',
                             is_new_user: bool = False, raw_password: str = '',
-                            with_qr: bool = False):
+                            with_qr: bool = False, last_day: str = ''):
     """Send the ticket email; with_qr attaches the entry QR (the day before)."""
     try:
         from utils_email import send_ticket_email
@@ -39,6 +40,7 @@ def send_ticket_email_task(self, to_email: str, name: str, event_title: str,
             reg_id=reg_id,
             qr_bytes=ticket_qr_png(reg_id) if with_qr else None,
             event_date=event_date,
+            last_day=last_day,
             venue=venue,
             is_new_user=is_new_user,
             raw_password=raw_password,
@@ -163,7 +165,7 @@ def _reminder_html(name, event_title, event_date, venue, reg_id, ticket_url):
         </tr>
         <tr>
           <td style="padding: 8px 0; color: #94a3b8; text-transform: uppercase; font-size: 11px; font-weight: 700;">Date</td>
-          <td style="padding: 8px 0; color: #0f172a; font-weight: 600; text-align: right;">📅 {event_date}</td>
+          <td style="padding: 8px 0; color: #0f172a; font-weight: 600; text-align: right;">📅 {day_text(event_date)}</td>
         </tr>
         <tr>
           <td style="padding: 8px 0; color: #94a3b8; text-transform: uppercase; font-size: 11px; font-weight: 700;">Venue</td>

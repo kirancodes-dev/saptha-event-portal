@@ -13,6 +13,11 @@ except ImportError:
     FieldFilter = None
 from models import db
 from extensions import limiter
+import services_gemini
+import services_registration_state as registration_state
+import services_rooms
+import services_sessions
+from services_event_types import LISTED_STATUSES, is_listed
 
 logger     = logging.getLogger(__name__)
 chatbot_bp = Blueprint('chatbot', __name__, url_prefix='/chatbot')
@@ -67,39 +72,46 @@ def ask():
         # Build live event context from Firestore
         events_ref = (
             db.collection('events')
-              .where(filter=FieldFilter('status', '==', 'active'))
+              .where(filter=FieldFilter('status', 'in', list(LISTED_STATUSES)))
               .stream()
         )
-        context    = f"Today's date: {current_date}\n\nActive events open for registration:\n"
+        context    = f"Today's date: {current_date}\n\nEvents coming up:\n"
         has_events = False
 
         for e in events_ref:
-            evt        = e.to_dict()
-            event_date = evt.get('date', '')
+            evt        = e.to_dict() or {}
+            if not is_listed(evt, viewer_clubs=()):   # only what anyone may see (UPG-626)
+                continue
+            event_date = str(evt.get('end_date') or evt.get('date') or '')[:10]
             if event_date < current_date:
                 continue
             has_events = True
 
+            # A judge without a name, or a list saved as something else, is left
+            # out: one odd event must not silence the assistant (UPG-641)
+            def rows(key):
+                return [row for row in (evt.get(key) or []) if isinstance(row, dict)] \
+                    if isinstance(evt.get(key), (list, tuple)) else []
+
             # Format judges/staff
-            staff_list = evt.get('staff', [])
-            judges     = [s.get('name') for s in staff_list if s.get('role') == 'Judge']
+            judges     = [str(s['name']) for s in rows('staff') if s.get('role') == 'Judge' and s.get('name')]
             judges_str = ", ".join(judges) if judges else "None assigned yet"
 
             # Format rooms
-            rooms_list = evt.get('rooms', [])
-            rooms      = [f"{r.get('name')} (capacity {r.get('capacity')})" for r in rooms_list]
+            rooms      = [f"{r.get('name')} (capacity {r.get('capacity')})" for r in rows('rooms')]
             rooms_str  = ", ".join(rooms) if rooms else "None configured yet"
 
             # Format agenda
-            agenda_list = evt.get('agenda', [])
+            agenda_list = services_sessions.dated(evt)
             agenda_str  = ""
             if agenda_list:
-                agenda_items = [f"  * {item.get('time')}: {item.get('title')} - {item.get('desc', '')}" for item in agenda_list]
+                agenda_items = [f"  * {item['day_label'] + ', ' if item.get('day_label') else ''}{item.get('time')}: {item.get('title')} - {item.get('desc', '')}"
+                                for item in agenda_list]
                 agenda_str   = "\nSchedule/Agenda:\n" + "\n".join(agenda_items)
 
             context += (
                 f"\n• {evt.get('title')} (ID: {e.id})\n"
-                f"  Date: {event_date} | Venue: {evt.get('venue')} | Fee: ₹{evt.get('entry_fee', 0)}\n"
+                f"  Date: {registration_state.day_text(evt.get('date'))} | {registration_state.organiser_status(evt)['label']} | Venue: {evt.get('venue')} | Fee: ₹{evt.get('entry_fee', 0)}\n"
                 f"  Details: {evt.get('overview', 'No details provided.')}\n"
                 f"  Judges: {judges_str}\n"
                 f"  Rooms: {rooms_str}\n"
@@ -127,7 +139,7 @@ def ask():
                         user_context += (
                             f"- Registered Event: {r_data.get('event_title')}\n"
                             f"  Ticket ID: {r_data.get('reg_id')}\n"
-                            f"  Assigned Room: {r_data.get('assigned_room') or 'Not assigned yet'}\n"
+                            f"  Assigned Room: {services_rooms.on_site(r_data) or 'Not assigned yet'}\n"
                             f"  Assigned Judge: {r_data.get('assigned_judge_name') or 'Not assigned yet'}\n"
                             f"  Attendance Status: {r_data.get('attendance') or 'Absent'}\n"
                         )
@@ -172,10 +184,7 @@ PORTAL FAQ:
 
         # Gemini Client fallback
         try:
-            response = _get_client().models.generate_content(
-                model='gemini-2.5-flash',
-                contents=system_prompt
-            )
+            response = services_gemini.ask(_get_client(), system_prompt)
             return jsonify({'reply': response.text})
         except Exception as g_err:
             logger.warning("Gemini API fallback error: %s", g_err)

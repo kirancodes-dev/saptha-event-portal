@@ -1,0 +1,64 @@
+{% extends "base_classic.html" %}
+{#- The public running order of a cultural competition (UPG-599): on stage now, up next, every act with its slot.
+    While the show is on the page reloads itself every 20 seconds, with no script (as the fixtures page). -#}
+{% set app_active = 'events' %}
+{% block robots %}index, follow{% endblock %}
+{% block extra_css %}{% if live %}{% from "includes/self_refresh.html" import self_refresh %}{{ self_refresh(20) }}{% endif %}{% endblock %}
+{% block title %}Line-up — {{ event.title }}{% endblock %}
+{% block breadcrumbs %}
+<ol class="crumbs" aria-label="Breadcrumb">
+  <li><a href="/events">Events</a></li>
+  <li><a href="/event/{{ event.id }}">{{ event.title }}</a></li>
+  <li><span aria-current="page">Line-up</span></li>
+</ol>
+{% endblock %}
+{% block page_title %}{{ event.title }}{% endblock %}
+{% block page_sub %}{% if discipline %}{{ discipline }} · {% endif %}<i class="fas fa-calendar me-1" aria-hidden="true"></i> {{ (stage.date or event.date or 'Date to be announced')|day }}{% if event.venue %} · <i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i> {{ event.venue }}{% endif %}{% endblock %}
+{% block page_actions %}<a href="/event/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Event details</a>{% endblock %}
+{% block content %}
+{% set acts = stage.acts or [] %}
+{% set timed = acts|selectattr('slot')|list %}{#- a show's acts can be in order with no time each (UPG-692) -#}
+{% if awards %}
+<div class="panel mb-3">
+  <h2 class="h5"><i class="fas fa-award text-warning" aria-hidden="true"></i> Special awards</h2>
+  <ul class="list-unstyled mb-0">{% for aw in awards %}<li class="py-1"><strong>{{ aw.title }}</strong>: {{ aw.name }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+<div class="panel">
+  {% if not acts %}
+  <div class="empty-state border-0">
+    <i class="fas fa-masks-theater" aria-hidden="true"></i>
+    <h3>Running order not out yet</h3>
+    <p>The order of performances appears here once the organisers make it.</p>
+  </div>
+  {% else %}
+  <div class="row g-3 mb-3">
+    <div class="col-md-6"><div class="p-3 rounded bg-success-subtle h-100" aria-live="polite">
+      <div class="small text-uppercase fw-semibold">On stage now</div>
+      <div class="fs-3 fw-bold">{{ nn.on_stage.name if nn.on_stage else '—' }}</div>
+    </div></div>
+    <div class="col-md-6"><div class="p-3 rounded bg-warning-subtle h-100">
+      <div class="small text-uppercase fw-semibold">Up next{% if nn.next and nn.next.slot %} · {{ nn.next.slot }}{% endif %}</div>
+      <div class="fs-3 fw-bold">{{ nn.next.name if nn.next else ('All acts have performed' if nn.done == nn.total else '—') }}</div>
+      {% if nn.after %}<div class="small">Then {{ nn.after.name }}</div>{% endif %}
+    </div></div>
+  </div>
+  {% if live %}<p class="small text-muted"><i class="fas fa-rotate me-1" aria-hidden="true"></i> The show is on: this page updates every 20 seconds.</p>{% endif %}
+  <div class="table-responsive">
+  <table class="table align-middle">
+    <caption class="visually-hidden">Running order</caption>
+    <thead><tr><th scope="col">#</th>{% if timed %}<th scope="col">Time</th>{% endif %}<th scope="col">Act</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+    {% for a in acts %}
+      <tr class="{% if a.status == 'on_stage' %}table-success{% elif a.status in ('done', 'no_show') %}text-muted{% endif %}">
+        <td>{{ loop.index }}</td>{% if timed %}<td>{{ a.slot or '—' }}</td>{% endif %}<td><strong>{{ a.name }}</strong></td>
+        <td>{% if a.status == 'on_stage' %}<span class="se-badge se-badge--gold se-badge--plain">On stage</span>{% elif a.status == 'done' %}Performed{% elif a.status == 'no_show' %}Did not perform{% else %}Waiting{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if stage.order_method == 'draw' and stage.seed %}<p class="small text-muted mb-0">Order by a draw of lots (draw number {{ stage.seed }}).</p>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

@@ -5,10 +5,19 @@
     <title>My Ticket | SapthaEvent</title>
     {% include "layouts/_bootstrap_css.html" %}
     <link href="/static/css/global.css" rel="stylesheet">
+    <link href="/static/css/refresh.css" rel="stylesheet">
     {% include 'includes/pwa_head.html' %}
     {% include "layouts/_fontawesome.html" %}
     <style>
         :root{--blue: var(--brand-navy); --orange: var(--brand-gold);}
+        /* On this dark page the words under the ticket are light */
+        .share-strip-wrap__label { color: rgba(255,255,255,.75); text-align: center; }
+        .share-strip-wrap__btns { justify-content: center; }
+        .site-footer { margin-top: 28px; color: rgba(255,255,255,.75); border-top-color: rgba(255,255,255,.18); }
+        .site-footer a { color: #fff; }
+        .qr-later { text-align: center; padding: 20px 0; }
+        .qr-later__title { margin-top: 10px; font-family: var(--font-heading); font-size: 17px; font-weight: 700; color: #00185e; }
+        .qr-later__text { margin: 6px auto 0; max-width: 300px; text-wrap: balance; font-size: 14px; line-height: 1.55; color: #475569; }
         body {
             background: #040b33;
             min-height: 100vh;
@@ -132,6 +141,7 @@
             align-items: center;
             background: #f8fafc;
             position: relative;
+            overflow: hidden;
         }
         .tear-line::before,
         .tear-line::after {
@@ -139,9 +149,11 @@
             width: 24px;
             height: 24px;
             border-radius: 50%;
-            background: #e2e8f0;
+            background: #040b33;      /* the page behind it, as if punched out */
             flex-shrink: 0;
         }
+        .tear-line::before { margin-left: -12px; }
+        .tear-line::after { margin-right: -12px; }
         .tear-line .dashes {
             flex: 1;
             border-top: 2px dashed #cbd5e1;
@@ -282,6 +294,7 @@
             background: #dcfce7;
             color: #166534;
         }
+        .status-banner.cancelled { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
         .status-banner.pending {
             background: #fef9c3;
             color: #854d0e;
@@ -300,13 +313,16 @@
         /* ---- Action buttons ---- */
         .action-row {
             display: flex;
+            flex-wrap: wrap;
             gap: 10px;
             justify-content: center;
             margin-top: 24px;
         }
+        .action-row > * { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; white-space: nowrap; }
+        @media (max-width: 480px) { .action-row > * { flex: 1 1 auto; padding-left: 14px !important; padding-right: 14px !important; } }
         .btn-download {
-            background: #00185e;
-            color: white;
+            background: var(--grad-gold, #d9b98a);
+            color: #001046;
             border: none;
             padding: 10px 22px;
             border-radius: 50px;
@@ -316,7 +332,7 @@
             transition: 0.2s;
             text-decoration: none;
         }
-        .btn-download:hover { background: var(--brand-navy-900); color: white; }
+        .btn-download:hover { background: var(--grad-gold-hover, #c69d67); color: #001046; }
         .btn-back {
             background: transparent;
             color: #fff;
@@ -334,7 +350,8 @@
 
         @media print {
             body { background: white; padding: 0; }
-            .action-row { display: none; }
+            .action-row, .share-strip-wrap, .site-footer { display: none; }
+            .tear-line::before, .tear-line::after { visibility: hidden; }
             .ticket { box-shadow: none; border: 1px solid #e2e8f0; }
         }
     </style>
@@ -356,12 +373,18 @@
                           <i class="fas fa-info"></i>
                         </button>
                         <div class="org">Sapthagiri NPS University</div>
-                        <div class="event-name">{{ event.get('title', 'Event') }}</div>
+                        <div class="event-name" role="heading" aria-level="1">{{ event.get('title', 'Event') }}</div>
                         <div class="event-meta">
-                            <i class="fas fa-calendar-alt me-1"></i>{{ event.get('date') or 'Date to be announced' }}
+                            <i class="fas fa-calendar-alt me-1"></i>{{ (event.get('date') or 'Date to be announced')|day }}
                             &nbsp;·&nbsp;
                             <i class="fas fa-map-marker-alt me-1"></i>{{ venue_label(event) }}
                         </div>
+                        {# The allotted stay (UPG-181) #}
+                        {% if reg.stay and reg.stay.status in ('allotted', 'checked_in') %}
+                        <div class="event-meta" id="ticket-stay"><i class="fas fa-bed me-1" aria-hidden="true"></i>{{ _t('ticket_stay') }}: {{ reg.stay.block_name }}{% if reg.stay.room %}, {{ _t('ticket_room') }} {{ reg.stay.room }}{% endif %}{% if event.accommodation and event.accommodation.check_in %} · {{ event.accommodation.check_in }} to {{ event.accommodation.check_out }}{% endif %}</div>
+                        {% elif reg.stay and reg.stay.status == 'requested' %}
+                        <div class="event-meta" id="ticket-stay"><i class="fas fa-bed me-1" aria-hidden="true"></i>Stay requested; the hospitality team will allot a room.</div>
+                        {% endif %}
                     </div>
 
                     <!-- Tear line -->
@@ -397,7 +420,7 @@
                             </div>
                             {% endif %}
                             <div class="info-item">
-                                <div class="label">Team Name</div>
+                                <div class="label">{{ 'Team Name' if reg.get('team_name') | own_team else 'Entry' }}</div>
                                 <div class="value">{{ reg.get('team_name', 'Individual') }}
                                     {% if reg.get('team_code') %}<a href="/teams/{{ reg.get('reg_id') }}" style="font-size:12px;">Team page</a>{% endif %}</div>
                             </div>
@@ -409,23 +432,23 @@
                             {% endif %}
                             <div class="info-item">
                                 <div class="label">Members</div>
-                                <div class="value">{{ reg.get('member_count', 1) }} Person{{ 's' if reg.get('member_count', 1) > 1 else '' }}</div>
+                                <div class="value">{{ reg.get('member_count', 1) }} {{ 'people' if reg.get('member_count', 1) > 1 else 'person' }}</div>
                             </div>
                             <div class="info-item">
                                 <div class="label">Payment</div>
                                 <div class="value">
-                                    {% if reg.get('payment_status') == 'Free' %}
-                                        Free Event
-                                    {% elif reg.get('payment_status') == 'Paid' %}
-                                        ₹{{ reg.get('amount_paid', 0) }} Paid
+                                    {% if reg|payment == 'Free' %}
+                                        Free
+                                    {% elif reg is paid %}
+                                        {{ reg.get('amount_paid', 0)|rupees }} Paid
                                     {% else %}
-                                        Pending
+                                        {{ reg|payment }}
                                     {% endif %}
                                 </div>
                             </div>
                             <div class="info-item">
                                 <div class="label">Registered</div>
-                                <div class="value">{{ reg.get('registered_at', '')[:10] if reg.get('registered_at') else '—' }}</div>
+                                <div class="value">{{ (reg.get('registered_at', '')[:10] if reg.get('registered_at') else '—')|day }}</div>
                             </div>
                         </div>
 
@@ -444,8 +467,15 @@
                         </div>
                         {% endif %}
 
-                        <!-- QR Code — only shown from 1 day before event -->
-                        {% if show_qr and qr_b64 %}
+                        <!-- QR Code — from the day before the event to its last day -->
+                        {% if cancelled %}
+                        <div class="text-center py-3" data-ticket-cancelled>
+                            <div class="mb-2" aria-hidden="true"><i class="fas fa-ban fa-2x text-danger"></i></div>
+                            <div class="fw-semibold">This registration was cancelled</div>
+                            {% if reg.get('cancel_reason') %}<div class="small text-muted mt-1">Reason: {{ reg.get('cancel_reason') }}</div>{% endif %}
+                            <div class="small text-muted mt-1">There is no entry ticket for it.</div>
+                        </div>
+                        {% elif show_qr and qr_b64 %}
                         <div class="qr-section">
                             <div class="qr-label">Scan at venue entry</div>
                             <div class="qr-wrapper">
@@ -478,37 +508,35 @@
                             {% endif %}
                         </div>
                         {% else %}
-                        <div style="text-align:center;padding:20px 0;">
-                            <div class="mb-2" aria-hidden="true"><i class="fas fa-lock fa-2x text-gold"></i></div>
-                            <div style="font-size:13px;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px;">
-                                Entry Ticket Locked
-                            </div>
-                            <div style="font-size:13px;color:#64748b;margin-top:8px;line-height:1.6;">
-                                Your QR entry ticket will be emailed and<br>
-                                unlocked here <strong>1 day before the event</strong>
-                                {% if event_date %} ({{ event_date }}){% endif %}.
-                            </div>
+                        <div class="qr-later" data-qr-closed>
+                            {% if ticket.key == 'over' %}
+                            <i class="fas fa-flag-checkered fa-2x text-gold" aria-hidden="true"></i>
+                            <div class="qr-later__title">The event is over</div>
+                            <div class="qr-later__text">It was on {{ ticket.days }}, so there is no QR code to show any more.</div>
+                            {% else %}
+                            <i class="fas fa-qrcode fa-2x text-gold" aria-hidden="true"></i>
+                            <div class="qr-later__title">Your QR code isn't open yet</div>
+                            <div class="qr-later__text">It opens here 1 day before the event, on <strong>{{ ticket.opens }}</strong>. It is emailed to you too, so there is nothing to do until then.</div>
+                            {% endif %}
                         </div>
                         {% endif %}
 
                         <!-- Status -->
-                        <div class="status-banner {{ 'confirmed' if reg.get('status') == 'Confirmed' else 'pending' }}">
-                            {% if reg.get('status') == 'Confirmed' %}
-                                <i class="fas fa-check-circle me-1"></i> Registration Confirmed
+                        {% set _st = (reg.get('status') or '')|lower %}
+                        <div class="status-banner {{ 'confirmed' if _st == 'confirmed' else ('cancelled' if cancelled else 'pending') }}">
+                            {% if cancelled %}
+                                <i class="fas fa-ban me-1"></i> Cancelled
+                            {% elif _st == 'confirmed' %}
+                                <i class="fas fa-check-circle me-1"></i> You're registered
                             {% else %}
-                                <i class="fas fa-clock me-1"></i> Awaiting Confirmation
+                                <i class="fas fa-clock me-1"></i> Waiting for the organiser to confirm
                             {% endif %}
                         </div>
                     </div>
 
                     <!-- Footer -->
                     <div class="ticket-footer">
-                        <img loading="eager" src="/static/snpsu-logo.png"
-                             alt="Sapthagiri NPS University"
-                             style="height:18px;width:auto;object-fit:contain;margin:0 4px;"
-                             data-h-error="participant/ticket:2">
                         Sapthagiri NPS University
-                        Powered by AI Event Management
                     </div>
                 </div>
 
@@ -519,11 +547,8 @@
                         <button class="flip-trigger-btn" data-h-click="participant/ticket:3" aria-label="Flip card for ticket" type="button">
                           <i class="fas fa-ticket-alt"></i>
                         </button>
-                        <div class="org">Event Guidelines &amp; SPOC</div>
+                        <div class="org">Before you come</div>
                         <div class="event-name" style="font-size: 18px;">{{ event.get('title', 'Event') }}</div>
-                        <div class="event-meta">
-                            <i class="fas fa-user-shield me-1"></i>Official SPOC Details
-                        </div>
                     </div>
 
                     <!-- Tear line -->
@@ -551,22 +576,17 @@
                             </div>
                             {% endif %}
 
+                            {#- UPG-700: the event's own organiser, as on its page; nothing when it names none -#}
+                            {% if organiser %}
                             <div style="font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; font-weight: 700;">
-                                Club Coordinator (SPOC)
+                                Organiser
                             </div>
-                            <div class="d-flex align-items-center gap-3" style="background: #f8fafc; padding: 12px; border-radius: 10px; border: 1px solid #e2e8f0;">
-                                <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--brand-navy-50); display: flex; align-items: center; justify-content: center; font-size: 16px; color: #00185e; flex-shrink: 0; font-weight: 700;">
-                                    {{ event.get('spoc_name', 'Student Coordinator')[0].upper() if event.get('spoc_name') else 'S' }}
-                                </div>
-                                <div style="overflow: hidden;">
-                                    <div style="font-size: 14px; font-weight: 700; color: #1e293b; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
-                                        {{ event.get('spoc_name', 'Student Coordinator') }}
-                                    </div>
-                                    <div style="font-size: 12px; color: #64748b; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
-                                        <i class="fas fa-envelope me-1"></i>{{ event.get('spoc_email', 'saptha@snpsu.edu.in') }}
-                                    </div>
-                                </div>
+                            <div style="background: #f8fafc; padding: 12px; border-radius: 10px; border: 1px solid #e2e8f0; overflow-wrap: anywhere;" data-ticket-organiser>
+                                {% if organiser.name %}<div style="font-size: 14px; font-weight: 700; color: #1e293b;">{{ organiser.name }}</div>{% endif %}
+                                {% if organiser.phone %}<div style="font-size: 13px;"><i class="fas fa-phone me-1" aria-hidden="true" style="color: #64748b;"></i><a href="tel:{{ organiser.phone|replace(' ', '') }}" style="color: #00185e;">{{ organiser.phone }}</a></div>{% endif %}
+                                {% if organiser.email %}<div style="font-size: 13px;"><i class="fas fa-envelope me-1" aria-hidden="true" style="color: #64748b;"></i><a href="mailto:{{ organiser.email }}" style="color: #00185e;">{{ organiser.email }}</a></div>{% endif %}
                             </div>
+                            {% endif %}
                         </div>
 
                         <div style="text-align: center; margin-top: 15px; font-size: 11px; color: var(--text-muted); font-weight: 500;">
@@ -586,7 +606,7 @@
         <!-- Action buttons (outside ticket so they don't print) -->
         <div class="action-row">
             <button class="btn-download" data-h-click="participant/ticket:4">
-                <i class="fas fa-print me-1"></i> Save / Print
+                <i class="fas fa-print me-1"></i> Save or print
             </button>
             {% if navigator_share_supported %}
             <button class="btn-back" id="shareBtn" style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);color:#fff;">
@@ -594,7 +614,7 @@
             </button>
             {% endif %}
             <button type="button" class="btn-back" id="copyLinkBtn">
-                <i class="fas fa-link me-1"></i> Copy Link
+                <i class="fas fa-link me-1"></i> Copy link
             </button>
             <a href="/participant/dashboard" class="btn-back">
                 <i class="fas fa-arrow-left me-1"></i> Dashboard

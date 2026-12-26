@@ -9,15 +9,36 @@ import datetime
 from tests.test_integration_flow import PASSWORD, _create_event, _login, _unique, _user
 
 
-def test_the_login_form_offers_the_five_roles_the_owner_chose(real_app):
-    # UPG-120 added "Volunteer" to the menu; the owner took it off again for
-    # now (UPG-204, 2026-11-06). A volunteer's login still works when the role
-    # is posted, which the next test checks.
+def test_the_login_form_offers_volunteer(real_app):
+    # UPG-120 added "Volunteer" to the menu, UPG-204 took it off, and volunteers
+    # then had no role to pick, so every login failed the role check. UPG-617
+    # puts it back.
     flask_app, _ = real_app
     page = flask_app.test_client().get('/login').get_data(as_text=True)
-    for role in ('Student', 'EventCoordinator', 'ClubSPOC', 'Judge', 'SuperAdmin'):
+    for role in ('Student', 'EventCoordinator', 'ClubSPOC', 'Judge', 'SuperAdmin', 'Volunteer'):
         assert f'<option value="{role}">' in page, role
-    assert '<option value="Volunteer">' not in page
+
+
+def test_a_volunteer_signs_in_with_the_menu_option_and_reaches_their_dashboard(real_app):
+    # The whole path a volunteer takes: open the login page, pick the role the
+    # menu offers, sign in, land on the scanner dashboard
+    import re
+    flask_app, db = real_app
+    email = f"{_unique('volform')}@test.edu"
+    _user(db, email, 'Volunteer', name='Vani Volunteer')
+    client = flask_app.test_client()
+    page = client.get('/login').get_data(as_text=True)
+    select = re.search(r'<select name="role" id="roleSelect".*?</select>', page, re.S).group(0)
+    offered = re.findall(r'<option value="(\w+)"', select)
+    assert 'Volunteer' in offered
+    token = re.search(r'name="csrf_token" value="([^"]+)"', page)
+    form = {'role': 'Volunteer', 'email': email, 'password': PASSWORD}
+    if token:
+        form['csrf_token'] = token.group(1)
+    resp = client.post('/login', data=form, follow_redirects=True)
+    assert resp.status_code == 200
+    assert resp.request.path == '/coordinator/scanner'
+    assert 'Wrong role selected' not in resp.get_data(as_text=True)
 
 
 def test_a_volunteer_logs_in_and_lands_on_the_scanner(real_app):

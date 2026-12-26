@@ -25,7 +25,7 @@ body{
 /* ── HEADER ─────────────────────────────────────────────────── */
 .hdr{
   display:flex;align-items:center;justify-content:space-between;
-  padding:14px 32px;
+  padding:14px 32px 14px 116px;   /* room for the Back link (UPG-649) */
   background:#00185e;
   border-bottom:3px solid #c69d67;
   flex-shrink:0;
@@ -73,7 +73,7 @@ body{
   padding:20px 24px 18px;text-align:center;
   border:1px solid var(--border);position:relative;
   transition:transform .3s ease;
-  flex:1;max-width:300px;
+  flex:1;min-width:0;max-width:300px;overflow-wrap:anywhere;
 }
 .podium-card.rank-1{
   border-color:rgba(255,215,0,.3);
@@ -107,7 +107,6 @@ body{
 .rank-1 .podium-score{color:var(--gold);}
 .rank-2 .podium-score{color:var(--silver);}
 .rank-3 .podium-score{color:var(--bronze);}
-.podium-score span{font-size:14px;font-weight:600;opacity:.7;margin-left:2px;}
 .judge-count{font-size:11px;color:var(--sub);margin-top:4px;}
 
 /* ── REST OF LEADERBOARD ─────────────────────────────────────── */
@@ -176,6 +175,35 @@ body{
 }
 .empty-state i{font-size:56px;opacity:.3;}
 
+/* A phone (UPG-649): the title under the logo, three places side by side, and the whole page scrolls */
+.live-badge.is-final{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.3);color:#e2e8f0;}
+.live-badge.is-final .live-dot{display:none;}
+@media (max-width:760px){
+  html,body{height:auto;overflow:visible;}
+  body{min-height:100dvh;}
+  .hdr{flex-wrap:wrap;gap:10px;padding:14px 16px 12px;}
+  .hdr-left{margin-left:88px;}
+  .hdr-logo{height:28px;}
+  .hdr-brand,.fullscreen-btn{display:none;}
+  .hdr-title{order:3;width:100%;}
+  .hdr-right{gap:8px;}
+  .round-pill,.live-badge{padding:4px 10px;font-size:11px;white-space:nowrap;}
+  .podium-row{gap:8px;padding:16px 12px 10px;}
+  .podium-card{padding:12px 6px;border-radius:14px;}
+  .podium-card.rank-1{transform:none;}
+  .podium-medal{font-size:28px;}
+  .podium-rank{font-size:10px;letter-spacing:.3px;margin-bottom:4px;}
+  .podium-team{font-size:13.5px;}
+  .podium-lead{margin-bottom:8px;}
+  .podium-score{font-size:20px;}
+  .board-wrap{overflow:visible;padding:0 12px 16px;}
+  .board-row td,.board-table th{padding-left:6px;padding-right:6px;}
+  .td-score{width:92px;}
+  .score-bar-wrap{width:auto;}
+  .td-judges{width:34px;}
+  .ftr{flex-wrap:wrap;gap:6px 16px;padding:10px 16px;}
+}
+
 /* ── SCROLL STYLING ─────────────────────────────────────────── */
 ::-webkit-scrollbar{width:4px;}
 ::-webkit-scrollbar-track{background:transparent;}
@@ -194,8 +222,8 @@ body{
     <span class="hdr-brand">SapthaEvent</span>
   </div>
 
-  <div style="text-align:center;">
-    <div class="hdr-event">
+  <div class="hdr-title" style="text-align:center;">
+    <div class="hdr-event" role="heading" aria-level="1">
       {{ event.title }}
       <small>Sapthagiri NPS University &nbsp;·&nbsp; {{ venue_label(event) }}</small>
     </div>
@@ -203,7 +231,7 @@ body{
 
   <div class="hdr-right">
     <span class="round-pill" id="roundPill">Round 1</span>
-    <span class="live-badge"><span class="live-dot"></span>LIVE</span>
+    <span class="live-badge{% if over %} is-final{% endif %}" id="liveBadge"><span class="live-dot"></span><span id="liveWord">{{ 'Final' if over else 'LIVE' }}</span></span>
     <button class="fullscreen-btn" data-h-click="live/leaderboard:2" title="Fullscreen">
       <i class="fas fa-expand"></i>
     </button>
@@ -227,11 +255,16 @@ body{
         <th class="td-rank">Rank</th>
         <th>Team / Participant</th>
         <th style="text-align:right;">Score</th>
-        <th class="td-judges" style="text-align:center;"><i class="fas fa-gavel"></i></th>
+        {% if judged %}<th class="td-judges" style="text-align:center;"><i class="fas fa-gavel"></i></th>{% endif %}
       </tr>
     </thead>
     <tbody id="boardBody"></tbody>
   </table>
+</div>
+
+<!-- Only the event's staff see the scores until the organiser makes the board public (UPG-300) -->
+<div class="empty-state" id="staffOnly" style="display:none;padding:10px 0;" data-leaderboard-staff-only>
+  <p><i class="fas fa-user-shield"></i> Only the event's staff can see these scores. The public sees "Not public yet" until the organiser makes the leaderboard public.</p>
 </div>
 
 <!-- EMPTY if no data -->
@@ -289,8 +322,23 @@ function render(data) {
 
   document.getElementById('roundPill').textContent  = data.round_label || `Round ${data.cur_round}`;
   document.getElementById('totalCount').textContent = data.total || 0;
+  document.getElementById('liveBadge').classList.toggle('is-final', !!data.over);
+  document.getElementById('liveWord').textContent   = data.over ? 'Final' : 'LIVE';
   document.getElementById('lastTs').textContent     = new Date().toLocaleTimeString('en-IN',
     { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+  document.getElementById('staffOnly').style.display = data.staff_only ? '' : 'none';
+  if (data.hidden) {
+    // Not public yet: no teams, no scores; the stream keeps asking, so the board appears once it is made public
+    document.getElementById('podiumRow').innerHTML = `
+      <div class="empty-state" style="flex:1;padding:40px 0;" data-leaderboard-hidden>
+        <i class="fas fa-eye-slash"></i><p>${escapeHtml(data.message || 'The leaderboard is not public yet.')}</p>
+      </div>`;
+    document.getElementById('boardWrap').style.display  = 'none';
+    document.getElementById('emptyState').style.display = 'none';
+    prevRanks = {};
+    return;
+  }
 
   const board = data.board || [];
   const scored = board.filter(r => r.score !== null);
@@ -318,10 +366,12 @@ function render(data) {
       <div class="podium-rank">${escapeHtml((r.tied ? 'Joint ' : '') + (labels[r.rank] || ('Place ' + r.rank)))}</div>
       <div class="podium-team">${escapeHtml(r.team)}</div>
       <div class="podium-lead">${escapeHtml(r.lead)}</div>
-      <div class="podium-score">${escapeHtml(r.score_text)}<span>/100</span></div>
-      <div class="judge-count">${escapeHtml(r.judges)} judge${r.judges !== 1 ? 's' : ''}</div>
+      <div class="podium-score">${escapeHtml(r.score_text)}</div>
+      ${r.penalty_text ? `<div class="judge-count">${escapeHtml(r.penalty_text)}</div>` : ''}
+      {% if judged %}<div class="judge-count">${escapeHtml(r.judges)} judge${r.judges !== 1 ? 's' : ''}</div>{% endif %}
     </div>`).join('');
   document.getElementById('podiumRow').innerHTML = podHtml;
+  fitNames();
 
   // ── Rest of board (rank 4+) ──────────────────────────────────────────
   const rest = scored.slice(3);
@@ -339,13 +389,14 @@ function render(data) {
         </td>
         <td class="td-score">
           <div class="score-val">${escapeHtml(r.score_text)}</div>
+          ${r.penalty_text ? `<div class="judge-count">${escapeHtml(r.penalty_text)}</div>` : ''}
           <div class="score-bar-wrap">
             <div class="score-bar">
               <div class="score-bar-fill" style="width:${escapeHtml(barPct)}%"></div>
             </div>
           </div>
         </td>
-        <td class="td-judges">${escapeHtml(r.judges)}</td>
+        {% if judged %}<td class="td-judges">${escapeHtml(r.judges)}</td>{% endif %}
       </tr>`;
     }).join('');
     document.getElementById('boardBody').innerHTML = rowsHtml;
@@ -363,6 +414,19 @@ function render(data) {
 }
 
 // ── Utilities ─────────────────────────────────────────────────────────
+// A name wraps between its words: one long word gets smaller letters instead
+// of being cut in two (UPG-748); below 9px it is cut after all.
+function fitNames() {
+  document.querySelectorAll('.podium-team, .podium-lead').forEach(el => {
+    el.style.fontSize = '';
+    el.style.overflowWrap = 'normal';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth && size > 9) el.style.fontSize = (size -= 0.5) + 'px';
+    el.style.overflowWrap = '';
+  });
+}
+window.addEventListener('resize', fitNames);
+
 function toggleFS() {
   if (!document.fullscreenElement) document.documentElement.requestFullscreen();
   else document.exitFullscreen();

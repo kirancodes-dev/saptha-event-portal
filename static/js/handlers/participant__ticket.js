@@ -5,9 +5,6 @@ Object.assign(window.SE_H = window.SE_H || {}, {
   "participant/ticket:1": function (event) { with (document) { with (this.form || {}) { with (this) {
     toggleCardFlip(event)
   } } } },
-  "participant/ticket:2": function (event) { with (document) { with (this.form || {}) { with (this) {
-    this.style.display='none'
-  } } } },
   "participant/ticket:3": function (event) { with (document) { with (this.form || {}) { with (this) {
     toggleCardFlip(event)
   } } } },

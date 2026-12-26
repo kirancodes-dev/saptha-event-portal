@@ -12,7 +12,7 @@
                 <div>
                     <span class="se-badge se-badge--gold se-badge--plain mb-2">Hackathon portal</span>
                     <h1 class="page-head__title" id="page-title">{{ event.title }}</h1>
-                    <p class="text-muted mb-0">Project Submission for Team <strong>{{ team_name }}</strong></p>
+                    <p class="text-muted mb-0">Project submission for <strong>{{ team_name }}</strong></p>
                 </div>
                 <a href="{{ url_for('hackathon.kanban_pipeline', event_id=event.id) }}" class="btn btn-outline-secondary btn-sm">
                     <i class="fas fa-columns me-1"></i> View Kanban Pipeline

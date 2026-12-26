@@ -1,0 +1,40 @@
+{% extends "base_classic.html" %}
+{#- The organiser's UPI ID for an event (UPG-533) -#}
+{% block title %}UPI payments · {{ event.title }}{% endblock %}
+{% block page_title %}UPI payments{% endblock %}
+{% block content %}
+<div class="card" style="max-width:44rem">
+    <div class="card-body">
+        <p>Participants pay the fee straight to this UPI ID from any UPI app. The QR code at checkout
+           carries the exact amount, so nobody types it. After paying they enter the 12-digit UTR their app
+           shows, and their seat is held until you match it.</p>
+        <form method="POST" action="{{ request.path }}" class="vstack gap-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div>
+                <label for="upi-vpa" class="form-label">UPI ID</label>
+                <input id="upi-vpa" name="vpa" class="form-control" value="{{ upi.vpa or '' }}" placeholder="clubname@okaxis"
+                       autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="email">
+                <div class="form-text">Leave empty to turn UPI payments off for this event.</div>
+            </div>
+            <div>
+                <label for="upi-payee" class="form-label">Name the payer sees</label>
+                <input id="upi-payee" name="payee" class="form-control" value="{{ upi.payee or '' }}" maxlength="60"
+                       placeholder="{{ event.title }}">
+            </div>
+            <div><button type="submit" class="btn btn-primary">Save</button>
+                 <a href="/payment/upi/review/{{ event_id }}" class="btn btn-link">Match payments</a></div>
+        </form>
+        <hr>
+        <h2 class="h6 fw-bold">How payments get verified</h2>
+        {% if demo %}
+        <p class="callout callout--warning">Demo mode is on (PAYMENT_SIMULATION, never in production): a submitted
+           UTR is accepted at once so the whole flow can be shown. Real payments are never confirmed this way.</p>
+        {% else %}
+        <p>A UTR alone never confirms a seat. You confirm it by uploading your bank statement (CSV) on
+           <a href="/payment/upi/review/{{ event_id }}">Match payments</a>, which verifies every UTR on it with the right
+           amount at once, or by checking your bank app and verifying one by one.
+           {% if verifier == 'api' %}A bank API check also runs as each UTR arrives.{% endif %}</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

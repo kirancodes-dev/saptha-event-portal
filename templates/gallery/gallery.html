@@ -1,0 +1,32 @@
+{% extends "base_classic.html" %}
+{#- An event's photo gallery (UPG-170) -#}
+{% block title %}Photos: {{ ev.title }}{% endblock %}
+{% block page_sub %}Photos from {{ ev.title }}. Download any photo, or ask for one to be taken down.{% endblock %}
+{% block page_actions %}{% if staff %}<a class="btn btn-primary" href="/event/{{ ev.id }}/gallery/manage"><i class="fas fa-upload" aria-hidden="true"></i> Manage photos</a>{% endif %}<a class="btn btn-secondary" href="/event/{{ ev.id }}">Back to the event</a>{% endblock %}
+{% block content %}
+{% if photos %}
+<div class="row g-2" id="gallery-grid">
+{% for p in photos %}
+  <figure class="col-6 col-md-4 col-lg-3 mb-2">
+    <img src="{{ p.src }}" alt="{{ p.caption or 'Photo from ' ~ ev.title }}" class="img-fluid rounded" loading="lazy">
+    <figcaption class="small d-flex justify-content-between align-items-center mt-1 gap-1">
+      <span class="text-muted text-truncate">{{ p.caption }}</span>
+      <a href="{{ p.download }}" class="btn btn-sm btn-link" aria-label="Download this photo"><i class="fas fa-download" aria-hidden="true"></i></a>
+    </figcaption>
+    {% if session.get('user_id') %}
+    <details class="small"><summary class="text-muted">Ask to take down</summary>
+      <form method="POST" action="/gallery/{{ p.id }}/takedown" class="mt-1">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-label small" for="td-{{ p.id }}">Why should it come down?</label>
+        <textarea class="form-control form-control-sm" id="td-{{ p.id }}" name="reason" rows="2" maxlength="500" required></textarea>
+        <button class="btn btn-sm btn-outline-danger mt-1" type="submit">Send request</button>
+      </form>
+    </details>
+    {% endif %}
+  </figure>
+{% endfor %}
+</div>
+{% else %}
+<section class="panel"><p class="text-muted mb-0">No photos yet.</p></section>
+{% endif %}
+{% endblock %}

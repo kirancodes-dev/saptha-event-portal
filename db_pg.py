@@ -38,10 +38,19 @@ DB_PASS           = os.environ.get("DB_PASS", "")
 DB_NAME           = os.environ.get("DB_NAME", "saptha")
 READ_REPLICA_URL  = os.environ.get("READ_REPLICA_URL", "")
 
-# PgBouncer Optimizations
-PGBOUNCER_POOL_SIZE = int(os.environ.get("PGBOUNCER_POOL_SIZE", "20"))
-PGBOUNCER_MAX_OVERFLOW = int(os.environ.get("PGBOUNCER_MAX_OVERFLOW", "10"))
+# Database connections per server process (UPG-319). The database has a fixed
+# number of connection slots (25 on Cloud SQL db-f1-micro, 3 kept for its own
+# administrator), and every Cloud Run copy of the app, the old ones during a
+# deploy too, holds its own pool. Past the limit every request, even a picture,
+# failed with "remaining connection slots are reserved". So each process keeps
+# at most POOL_SIZE connections open and opens at most MAX_OVERFLOW more under
+# load; a request that finds them all busy waits up to POOL_TIMEOUT seconds for
+# one instead of failing. docs/DEPLOY.md ("Traffic and database connections")
+# gives the numbers for each database size.
+PGBOUNCER_POOL_SIZE = int(os.environ.get("PGBOUNCER_POOL_SIZE", "2"))
+PGBOUNCER_MAX_OVERFLOW = int(os.environ.get("PGBOUNCER_MAX_OVERFLOW", "3"))
 PGBOUNCER_POOL_RECYCLE = int(os.environ.get("PGBOUNCER_POOL_RECYCLE", "1800"))
+PGBOUNCER_POOL_TIMEOUT = int(os.environ.get("PGBOUNCER_POOL_TIMEOUT", "15"))
 
 _engine = None
 _replica_engine = None
@@ -86,6 +95,7 @@ def _postgres_engine(url, **kwargs):
         pool_size=PGBOUNCER_POOL_SIZE,
         max_overflow=PGBOUNCER_MAX_OVERFLOW,
         pool_recycle=PGBOUNCER_POOL_RECYCLE,
+        pool_timeout=PGBOUNCER_POOL_TIMEOUT,
         **kwargs,
     )
 
@@ -168,6 +178,20 @@ def get_engine():
     return _engine
 
 
+def _forget_connections():
+    """In a process just copied from another one (a background worker copies
+    itself, UPG-766): the open connections it was born with still belong to the
+    first process. Two processes on one connection read each other's answers,
+    so this one leaves them alone and opens its own."""
+    for engine in (_engine, _replica_engine):
+        if engine is not None:
+            engine.dispose(close=False)
+
+
+if hasattr(os, 'register_at_fork'):      # not on Windows, which never copies a process
+    os.register_at_fork(after_in_child=_forget_connections)
+
+
 ALEMBIC_INI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "alembic.ini")
 
 
@@ -236,10 +260,18 @@ def init_db():
             # And indexes added to the models later, such as UPG-115's one active
             # registration per person. One that existing rows break is logged, not
             # forced: production gets it from its migration, which says what to fix.
+            # SQLite is asked for the names itself: the inspector leaves out an index on
+            # an expression, which was then added again, and logged as failed, at every
+            # start (UPG-659).
+            sqlite_names = None
+            if engine.dialect.name == 'sqlite':
+                with engine.connect() as conn:
+                    sqlite_names = {r[0] for r in conn.execute(text("SELECT name FROM sqlite_master WHERE type = 'index'"))}
             for table_name, table in Base.metadata.tables.items():
                 if table_name not in existing_tables:
                     continue
-                present = {ix['name'] for ix in inspect(engine).get_indexes(table_name)}
+                present = (sqlite_names if sqlite_names is not None
+                           else {ix['name'] for ix in inspect(engine).get_indexes(table_name)})
                 for index in table.indexes:
                     if index.name in present:
                         continue

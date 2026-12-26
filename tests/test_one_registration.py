@@ -164,3 +164,19 @@ def test_the_migration_refuses_to_run_over_duplicates(tmp_path):
         conn.execute("UPDATE registrations SET status = 'cancelled' WHERE id = 'ffffffffffffffffffffffffffffffff'")
     done = _run([sys.executable, '-m', 'alembic', 'upgrade', 'head'], url)
     assert done.returncode == 0, done.stderr[-1500:]
+
+
+def test_someone_already_listed_on_a_team_is_told_they_are_registered(paid):  # noqa: F811
+    """UPG-541: when the team check, not the duplicate check, catches the person
+    (another tab's registration seen by one lookup and not yet by the other, or
+    being listed on someone else's team), they're told they're already registered."""
+    d = paid
+    event_id = _free_event(d)
+    email = f"{_unique('member')}@test.edu"
+    create_registration(d['db'], _unique('REG'), {'event_id': event_id, 'lead_email': f"{_unique('lead')}@test.edu",
+                                                  'lead_name': 'Lead', 'status': 'Confirmed',
+                                                  'members': [{'email': email, 'name': 'Member'}]})
+    resp = d['app'].test_client().post(f'/forms/submit/{event_id}', data=_form(email, _unique('solo')),
+                                       follow_redirects=True)
+    assert "already registered for this event" in resp.get_data(as_text=True)
+    assert _regs_for(d, event_id, email) == []

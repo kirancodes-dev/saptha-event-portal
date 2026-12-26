@@ -8,7 +8,7 @@
 
     <div class="mb-4">
         <a href="{{ url_for('hackathon.kanban_pipeline', event_id=project.event_id) }}" class="text-secondary text-decoration-none small">
-            <i class="fas fa-arrow-left me-1"></i> Back to Kanban Pipeline
+            <i class="fas fa-arrow-left me-1"></i> Back to all projects
         </a>
     </div>
 
@@ -24,14 +24,14 @@
                             <h1 class="page-head__title" id="page-title">{{ project.project_title }}</h1>
                             <p class="text-info fs-5 mb-0">{{ project.tagline or '' }}</p>
                         </div>
-                        <div class="text-end">
+                        {% if may_mark %}<div class="text-end">
                             <span class="badge bg-secondary border text-warning p-2 fs-5">
                                 <i class="fas fa-star me-1 text-warning"></i> {{ project.total_score or '0.0' }} / 10
                             </span>
-                        </div>
+                        </div>{% endif %}
                     </div>
 
-                    <p class="text-secondary mb-4"><i class="fas fa-users text-warning me-1"></i> Team: <strong>{{ project.team_name }}</strong></p>
+                    <p class="text-secondary mb-4"><i class="fas fa-users text-warning me-1"></i> {% if project.team_name | own_team %}Team: <strong>{{ project.team_name }}</strong>{% else %}Individual entry{% endif %}</p>
 
                     <!-- RESOURCE LINKS -->
                     <div class="d-flex flex-wrap gap-3 mb-4">
@@ -97,6 +97,7 @@
                 </div>
                 <div class="card-body p-4">
 
+                    {% if may_mark %}
                     <div class="mb-3">
                         <label class="form-label d-flex justify-content-between">
                             <span>Impact & Innovation</span>
@@ -138,12 +139,11 @@
                         <h3 class="text-warning fw-bold mb-0" id="totalScoreVal">{{ project.total_score or 0.0 }} / 10</h3>
                     </div>
 
-                    {% if session.get('role') in ['Judge', 'ClubSPOC', 'Admin', 'SuperAdmin'] %}
                     <button class="btn btn-success w-100 fw-bold py-2" data-h-click="hackathon/project_detail:5">
                         <i class="fas fa-save me-2"></i> Save Rubric Scores
                     </button>
                     {% else %}
-                    <p class="text-muted small text-center mb-0"><i class="fas fa-lock me-1"></i> Log in as a Judge or SPOC to evaluate scores.</p>
+                    <p class="text-muted small text-center mb-0"><i class="fas fa-lock me-1"></i> This event's judges and organisers give the marks.</p>
                     {% endif %}
 
                 </div>

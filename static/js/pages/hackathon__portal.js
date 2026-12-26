@@ -20,19 +20,25 @@
         return parts.join(' ') + ' left';
     }
 
-    var offset = 0;   // server clock minus this browser's clock
+    // The countdowns go by the server's clock, which the first poll brings. A phone
+    // whose own clock is past a deadline reloaded this page every 1.5 s (UPG-624).
+    var offset = 0;        // server clock minus this browser's clock
+    var since = null;      // the server's time when it first answered
+    var running = false;   // it has answered, or can't be reached
     function tick() {
+        if (!running) { return; }
         var now = Date.now() + offset;
         document.querySelectorAll('[data-countdown]').forEach(function (el) {
             var at = Date.parse(el.getAttribute('data-countdown'));
-            if (!isNaN(at)) { el.textContent = left(at - now); }
-            if (!isNaN(at) && at - now <= 0 && !el.dataset.reloaded) {
+            if (isNaN(at)) { return; }
+            el.textContent = left(at - now);
+            if (since !== null && at > since && at - now <= 0 && !el.dataset.reloaded) {
                 el.dataset.reloaded = '1';
                 setTimeout(function () { window.location.reload(); }, 1500);
             }
         });
     }
-    tick();
+    function start() { running = true; tick(); }
     setInterval(tick, 1000);
 
     var url = root.getAttribute('data-state-url');
@@ -42,13 +48,18 @@
         fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (state) {
-                if (!state) { return; }
-                if (state.now) { offset = Date.parse(state.now) - Date.now(); }
+                if (!state) { start(); return; }
+                if (state.now) {
+                    offset = Date.parse(state.now) - Date.now();
+                    if (since === null) { since = Date.parse(state.now); }
+                }
+                start();
                 var typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
                 if (state.version && state.version !== version && !typing) { window.location.reload(); }
             })
-            .catch(function () { /* offline: try again next minute */ });
+            .catch(start);   // offline: this device's clock, and try again next minute
     }
+    document.addEventListener('visibilitychange', function () { if (since === null) { poll(); } });
     poll();
     setInterval(poll, 60000);
 })();

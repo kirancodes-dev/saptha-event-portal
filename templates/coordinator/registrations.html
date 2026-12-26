@@ -16,14 +16,14 @@
 <div class="container-fluid py-3">
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <div>
-      <a href="/coordinator/dashboard" class="text-decoration-none small"><i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Back to dashboard</a>
+      <a href="/coordinator/dashboard" class="text-decoration-none small page-back"><i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Back to dashboard</a>
       <h2 class="h4 fw-bold mb-0 mt-1">{{ event.title }}</h2>
-      <div class="text-muted small">{{ event.date }}{% if event.venue %} · {{ event.venue }}{% endif %}</div>
+      <div class="text-muted small">{{ event.date|day }}{% if event.venue %} · {{ event.venue }}{% endif %}</div>
     </div>
     <div class="d-flex flex-wrap align-items-center gap-2">
       {% if may_accept %}<a href="/forms/register/{{ event.id }}?add=team" class="btn btn-sm btn-primary" data-add-team><i class="fas fa-user-plus me-1" aria-hidden="true"></i>Add a team</a>{% endif %}
       <a href="#waitlist" class="badge {{ 'bg-warning text-dark' if waitlist else 'text-bg-light border' }} fs-6 text-decoration-none" data-waitlist-count>{{ waitlist|length }} on the waitlist</a>
-      <a href="/coordinator/export_registrations/{{ event.id }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-file-csv me-1" aria-hidden="true"></i>Export CSV</a>
+      <a data-pick-columns href="/coordinator/export_registrations/{{ event.id }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-file-csv me-1" aria-hidden="true"></i>Export CSV</a>
     </div>
   </div>
 
@@ -57,7 +57,8 @@
   <div class="alert alert-light border d-flex flex-wrap align-items-center justify-content-between gap-2" data-member-confirm>
     <div class="small">
       <strong>Team members' confirmation:</strong>
-      {% if not member_confirm %}off. Members the lead lists get no email and no login.
+      {% if not member_confirm and event.get('member_confirm') is none %}<span data-sports-lead-only>off for a sports event: the team is confirmed when the lead registers. Members get no email and no login.</span>
+      {% elif not member_confirm %}off. Members the lead lists get no email and no login.
       {% elif waiting.waiting %}{{ waiting.waiting }} member{{ '' if waiting.waiting == 1 else 's' }} waiting{% if waiting.unsent %}, {{ waiting.unsent }} never sent a link{% if waiting.held %} ({{ waiting.held }} held back by the daily email limit){% endif %}{% endif %}.
       {% else %}every member has confirmed.{% endif %}
     </div>
@@ -82,7 +83,7 @@
   {% if window %}
   {#- UPG-250: after registration closes, the SPOC lets registered teams add
       and remove members for a set time -#}
-  <section class="card border mb-3" id="add-members-window" data-add-members-window="{{ 'open' if window.closes else 'closed' }}" aria-labelledby="amw-title">
+  <section class="card border mb-3{{ ' d-none d-md-block' if window.why_not }}" id="add-members-window" data-add-members-window="{{ 'open' if window.closes else 'closed' }}" aria-labelledby="amw-title">
     <div class="card-body py-3">
       <h2 class="h6 fw-bold mb-1" id="amw-title"><i class="fas fa-user-clock me-1 text-primary" aria-hidden="true"></i>Let teams add members after the deadline</h2>
       {% if window.closes %}
@@ -188,7 +189,7 @@
 
   {#- UPG-230: the people waiting for a seat, and the hosting SPOC accepts them.
       UPG-234: folded away until the SPOC opens it -#}
-  <details class="card border mb-3 reg-fold" id="waitlist" data-waitlist data-remember="waitlist">
+  <details class="card border mb-3 reg-fold" id="waitlist" data-waitlist data-remember="waitlist"{% if wq %} open{% endif %}>
     <summary class="card-header bg-white">
       <h2 class="h6 fw-bold mb-0"><i class="fas fa-hourglass-half me-1 text-warning" aria-hidden="true"></i>Waitlist: {{ waitlist|length }} waiting</h2>
       <span class="small text-muted" data-seats>{% if seats.limit %}Seats: {{ seats.taken }} of {{ seats.limit }} taken · {% if seats.over %}{{ seats.over }} over the limit{% elif seats.free %}{{ seats.free }} free{% else %}full{% endif %}{% else %}No seat limit{% endif %}</span>
@@ -205,8 +206,27 @@
     {% endif %}
     {% if waitlist %}
     <p class="small text-muted px-3 pt-3 mb-2">In the order they joined. {% if waitlist_auto %}When a seat is freed, the first in line gets it on their own.{% else %}Nobody moves up on their own: a team stays here until you accept it.{% endif %} {% if may_accept %}You can also accept anyone now, even when the event is full: they're registered, emailed, and the count goes past the limit.{% endif %}</p>
-    <div class="table-responsive">
-      <table class="table table-sm align-top small mb-0" data-waitlist-table>
+    {% if may_accept %}
+    {#- UPG-317: delete the whole waitlist (one person: Delete on their row) -#}
+    <div class="px-3 mb-2">
+      <button type="button" class="btn btn-sm btn-outline-danger" data-dialog-open data-bs-target="#wl-delete-all" aria-haspopup="dialog" data-delete-waitlist-all><i class="fas fa-trash me-1" aria-hidden="true"></i>Delete the whole waitlist ({{ waitlist|length }})</button>
+    </div>
+    {% endif %}
+    {#- UPG-302: find one team in a long line; capitals don't matter -#}
+    <form method="get" action="{{ request.path }}#waitlist" class="px-3 d-flex flex-wrap gap-2 align-items-end mb-2" role="search" data-waitlist-search>
+      {% for k, v in waitlist_keep.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <div>
+        <label for="waitlist-q" class="form-label small fw-semibold mb-1">Find on the waitlist: name, email, USN, team or phone</label>
+        <input type="search" id="waitlist-q" name="wq" value="{{ wq }}" class="form-control form-control-sm" maxlength="200" autocomplete="off">
+      </div>
+      <button type="submit" class="btn btn-sm btn-outline-primary"><i class="fas fa-search me-1" aria-hidden="true"></i>Find</button>
+      {% if wq %}<a href="{{ request.path }}{% if waitlist_keep %}?{{ waitlist_keep|urlencode }}{% endif %}#waitlist" class="btn btn-sm btn-link" data-waitlist-clear>Show everyone waiting</a>{% endif %}
+    </form>
+    {% if wq %}<p class="small px-3 mb-2" role="status" data-waitlist-found>{% if waitlist_shown %}{{ waitlist_shown|length }} of {{ waitlist|length }} waiting match “{{ wq }}”. The place is their place in the whole line.{% else %}Nobody on the waitlist matches “{{ wq }}”.{% endif %}</p>{% endif %}
+    {% if waitlist_shown %}
+    {#- A long line scrolls inside the card, its headings staying in view -#}
+    <div class="table-responsive wl-scroll" tabindex="0" aria-label="The waitlist; scroll for more" data-waitlist-scroll>
+      <table class="table table-sm align-top small mb-0 table-cards" data-waitlist-table>
         <caption class="visually-hidden">People on the waitlist, first in line first</caption>
         <thead class="table-light">
           <tr>
@@ -219,12 +239,12 @@
           </tr>
         </thead>
         <tbody>
-          {% for w in waitlist %}
-          {% set wlabel = w.reg.team_name or w.reg.lead_name or w.reg.lead_email or 'this person' %}
+          {% for w in waitlist_shown %}
+          {% set wteam = w.reg.team_name|own_team %}{% set wlabel = wteam or w.reg.lead_name or w.reg.lead_email or 'this person' %}
           <tr data-waitlist-entry="{{ w.id }}">
-            <td class="fw-bold"><span class="visually-hidden">Place </span>#{{ w.place }}</td>
-            <td>
-              {% if w.reg.team_name %}<div class="fw-semibold">{{ w.reg.team_name }}</div><div><span class="text-muted">Lead:</span> {{ w.reg.lead_name or '—' }}</div>
+            <td class="fw-bold tc-lead"><span class="visually-hidden">Place </span>#{{ w.place }}</td>
+            <td class="tc-main">
+              {% if wteam %}<div class="fw-semibold">{{ wteam }}</div><div><span class="text-muted">Lead:</span> {{ w.reg.lead_name or '—' }}</div>
               {% else %}<div class="fw-semibold">{{ w.reg.lead_name or '—' }}</div>{% endif %}
               {% if w.reg.lead_usn %}<div class="text-muted">{{ w.reg.lead_usn }}</div>{% endif %}
               {% if w.members|length > 1 %}<div class="text-muted">{{ w.members|length }} members</div>{% endif %}
@@ -233,13 +253,14 @@
               <div class="text-break">{{ w.reg.lead_email or '—' }}</div>
               {% if w.reg.lead_phone %}<div class="text-muted">{{ w.reg.lead_phone }}</div>{% endif %}
             </td>
-            <td class="text-muted">{{ w.joined_at[:16]|replace('T', ' ') }}</td>
+            <td class="text-muted">{{ w.joined_at|day }}</td>
             <td><span class="badge text-bg-light border" data-waitlist-fee>{{ 'Pays to confirm' if w.paid else 'Free' }}</span></td>
-            <td class="text-end">
+            <td class="text-end tc-act">
               <div class="d-inline-flex flex-column align-items-stretch gap-1" style="min-width:6.5rem">
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-toggle-row data-bs-target="#wl-details-{{ w.id }}" aria-expanded="false" aria-controls="wl-details-{{ w.id }}" data-details-toggle><i class="fas fa-list me-1" aria-hidden="true"></i><span data-label>Details</span><span class="visually-hidden"> of {{ wlabel }}</span></button>
                 {% if may_accept %}
                 <button type="button" class="btn btn-sm btn-success" data-dialog-open data-bs-target="#accept-{{ w.id }}" aria-haspopup="dialog" data-accept-waitlist><i class="fas fa-check me-1" aria-hidden="true"></i>Accept<span class="visually-hidden"> {{ wlabel }}</span></button>
+                <button type="button" class="btn btn-sm btn-outline-danger" data-dialog-open data-bs-target="#wl-delete-{{ w.id }}" aria-haspopup="dialog" data-delete-waitlist><i class="fas fa-trash me-1" aria-hidden="true"></i>Delete<span class="visually-hidden"> {{ wlabel }} from the waitlist</span></button>
                 {% endif %}
               </div>
             </td>
@@ -251,6 +272,7 @@
         </tbody>
       </table>
     </div>
+    {% endif %}
     {% else %}
     <div class="card-body py-2 small text-muted" data-waitlist-empty>Nobody is on the waitlist. When the event is full, people who register join it here.</div>
     {% endif %}
@@ -338,13 +360,13 @@
       {% endif %}
     </div>
     {#- UPG-264: filters that combine, and a sort; the search is kept -#}
-    {% set labels = {'status': 'Status', 'members': 'Members', 'checkin': 'Check-in', 'size': 'Team size', 'entry': 'Entry list', 'pay': 'Payment', 'sort': 'Sort by'} %}
+    {% set labels = {'status': 'Status', 'members': 'Members', 'checkin': 'Check-in', 'size': 'Team size', 'entry': 'Entry list', 'pay': 'Payment', 'origin': 'From', 'sort': 'Sort by'} %}
     <details class="border rounded px-3 py-2 mb-2" data-filter-sort{% if picked %} open{% endif %}>
       <summary class="small fw-semibold">Filter and sort{% if picked %} <span class="badge text-bg-primary ms-1" data-filter-count>{{ picked | length }} on</span>{% endif %}</summary>
       <form method="get" action="{{ request.path }}#registrations" class="d-flex flex-wrap gap-2 align-items-end mt-2 mb-1" aria-label="Filter and sort the list">
         {% if page.q %}<input type="hidden" name="q" value="{{ page.q }}">{% endif %}
         {% if page.per_page != 25 %}<input type="hidden" name="per_page" value="{{ page.per_page }}">{% endif %}
-        {% for key in ['status', 'members', 'checkin', 'size', 'entry', 'pay', 'sort'] %}
+        {% for key in ['status', 'members', 'checkin', 'size', 'entry', 'pay', 'origin', 'sort'] %}
         {% set options = filter_choices[key] %}
         {% if options %}
         <div>
@@ -363,10 +385,11 @@
       </form>
     </details>
     {% if picked or page.q %}<p class="small text-muted mb-2" data-filter-summary>Showing {{ page.total }} of {{ total }}.</p>{% endif %}
+    {% if outside_count %}<p class="small text-muted mb-2" data-outside-count>{{ outside_count }} registration{{ '' if outside_count == 1 else 's' }} from outside this institution. <a href="{{ request.path }}?origin=outside#registrations">Show {{ 'it' if outside_count == 1 else 'them' }}</a></p>{% endif %}
     {#- UPG-265: this list as a file, and as a message for WhatsApp, with what to fix -#}
     {% if page.total %}
     <div class="d-flex flex-wrap gap-2 align-items-center mb-2" data-share-list>
-      <a href="/coordinator/registrations/{{ event.id }}/export_filtered{% if filtered_export %}?{{ filtered_export }}{% endif %}" class="btn btn-sm btn-outline-primary" data-export-filtered><i class="fas fa-download me-1" aria-hidden="true"></i>Download {{ 'this list' if picked or page.q else 'all' }} with full details (CSV)</a>
+      <a data-pick-columns href="/coordinator/registrations/{{ event.id }}/export_filtered{% if filtered_export %}?{{ filtered_export }}{% endif %}" class="btn btn-sm btn-outline-primary" data-export-filtered><i class="fas fa-download me-1" aria-hidden="true"></i>Download {{ 'this list' if picked or page.q else 'all' }} with full details (CSV)</a>
       <a href="https://wa.me/?text={{ share_text|urlencode }}" target="_blank" rel="noopener" class="btn btn-sm btn-success" data-whatsapp><i class="fab fa-whatsapp me-1" aria-hidden="true"></i>Send on WhatsApp</a>
       <button type="button" class="btn btn-sm btn-outline-secondary" data-copy-share><i class="fas fa-copy me-1" aria-hidden="true"></i><span data-label>Copy the message</span></button>
     </div>
@@ -379,7 +402,7 @@
   {#- UPG-229: one thing per column, the actions in their own column -#}
   {% set short = {'confirmed': 'Confirmed', 'waiting': 'Waiting', 'held': 'Email held', 'failed': 'Email failed', 'not_sent': 'No link sent'} %}
   <div class="table-responsive">
-    <table class="table table-hover align-top small" data-registrations-table>
+    <table class="table table-hover align-top small table-cards" data-registrations-table>
       <caption class="visually-hidden">Registered {{ people }}. Each row's Details button shows everything they filled in on the form.</caption>
       <thead class="table-light">
         <tr>
@@ -394,19 +417,21 @@
       </thead>
       <tbody>
         {% for reg in registrations %}
-        {% set label = reg.team_name or reg.lead_name or reg.name or 'this registration' %}
-        <tr data-reg="{{ reg.id }}">
+        {% set rteam = reg.team_name|own_team %}{% set label = rteam or reg.lead_name or reg.name or 'this registration' %}
+        <tr data-reg="{{ reg.id }}" data-row-folds>{#- on a phone, all but Details and Edit wait behind Manage (UPG-782) -#}
           {% if may_select %}
-          <td>
+          <td class="tc-lead">
             {% if not reg.cancelled %}
             <input type="checkbox" class="form-check-input" name="reg_id" value="{{ reg.id }}" form="entry-form" aria-label="Tick {{ label }}" data-entry-tick>
             {% endif %}
           </td>
           {% endif %}
-          <td data-team-cell>
-            {% if reg.team_name %}<div class="fw-semibold">{{ reg.team_name }}</div>{% endif %}
-            <div{% if not reg.team_name %} class="fw-semibold"{% endif %}>{% if reg.team_name %}<span class="text-muted">Lead:</span> {% endif %}{{ reg.lead_name or reg.name or '—' }}</div>
+          <td class="tc-main" data-team-cell>
+            {% if rteam %}<div class="fw-semibold">{{ rteam }}</div>{% endif %}
+            <div{% if not rteam %} class="fw-semibold"{% endif %}>{% if rteam %}<span class="text-muted">Lead:</span> {% endif %}{{ reg.lead_name or reg.name or '—' }}</div>
             {% if reg.lead_usn or reg.usn %}<div class="text-muted" data-lead-usn>{{ reg.lead_usn or reg.usn }}</div>{% endif %}
+            {#- UPG-270: someone from outside the institution is marked, with where they are from -#}
+            {% if reg.participant_type == 'external' %}<div data-outside><span class="se-badge se-badge--info">External</span>{% if reg.institution %} <span class="text-muted">{{ reg.institution }}</span>{% endif %}</div>{% endif %}
             {% if reg.members and reg.members|length > 1 %}<div class="text-muted">{{ reg.members|length }} members</div>{% endif %}
           </td>
           {% if team_event %}
@@ -437,7 +462,7 @@
             <div class="d-flex flex-wrap gap-1">
               <span class="badge {{ 'bg-danger' if reg.cancelled else 'text-bg-light border' }}"><span class="visually-hidden">Status: </span>{{ reg.status or 'Confirmed' }}</span>
               {% if not reg.cancelled %}<span class="badge {{ 'text-bg-success' if reg.on_list else 'text-bg-light border' }}" data-entry-state="{{ 'selected' if reg.on_list else 'not_selected' }}"><span class="visually-hidden">Entry list: </span>{{ 'Selected' if reg.on_list else 'Not selected' }}</span>{% endif %}
-              <span class="badge text-bg-light border" title="Payment"><span class="visually-hidden">Payment: </span>{{ reg.payment_status or reg.paymentStatus or 'Unpaid' }}</span>
+              <span class="badge text-bg-light border" title="Payment"><span class="visually-hidden">Payment: </span>{{ reg|payment if (reg.payment_status or reg.paymentStatus) else 'Unpaid' }}</span>
               <span class="badge {{ 'text-bg-success' if reg.checked_in else 'text-bg-light border' }}" title="Attendance"><span class="visually-hidden">Attendance: </span>{{ 'Checked in' if reg.checked_in else (reg.attendance or 'Not checked in') }}</span>
             </div>
             {% if reg.cancelled and reg.cancel_reason %}<div class="text-muted mt-1">{{ reg.cancel_reason }}</div>{% endif %}
@@ -447,7 +472,7 @@
             {% if reg.login %}
             <span class="badge text-bg-{{ reg.login.tone }}">{{ reg.login.label }}</span>
             {% if reg.login.can_send %}
-            <form method="post" action="/coordinator/registrations/{{ event.id }}/login_link" class="mt-1">
+            <form method="post" action="/coordinator/registrations/{{ event.id }}/login_link" class="mt-1 row-fold">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="reg_id" value="{{ reg.reg_id or reg.id }}">
               <button type="submit" class="btn btn-sm btn-outline-secondary" data-send-login{% if reg.members and member_confirm %} title="The lead and each member who hasn't confirmed"{% endif %}>Send password link{% if reg.members and member_confirm and reg.members|length > 1 %}s{% endif %}</button>
@@ -455,8 +480,8 @@
             {% endif %}
             {% endif %}
           </td>
-          <td class="text-end" data-actions>
-            <div class="d-inline-flex flex-column align-items-stretch gap-1" style="min-width:6.5rem">
+          <td class="text-end tc-act" data-actions>
+            <div class="d-inline-flex flex-column align-items-stretch gap-1 fold" style="min-width:6.5rem">
               <button type="button" class="btn btn-sm btn-outline-secondary" data-toggle-row data-bs-target="#details-{{ reg.id }}" aria-expanded="false" aria-controls="details-{{ reg.id }}" data-details-toggle><i class="fas fa-list me-1" aria-hidden="true"></i><span data-label>Details</span><span class="visually-hidden"> of {{ label }}</span></button>
               {#- UPG-225: the organiser corrects the details -#}
               {% if not reg.cancelled %}
@@ -464,23 +489,26 @@
               {% endif %}
               {#- UPG-256: the hosting SPOC corrects a lead's mistyped email; the right address gets the login -#}
               {% if may_edit and not reg.cancelled and not reg.checked_in %}
-              <a href="/coordinator/registrations/{{ event.id }}/edit/{{ reg.id }}#lead-email" class="btn btn-sm btn-outline-secondary" data-change-lead-email><i class="fas fa-at me-1" aria-hidden="true"></i>Lead's email<span class="visually-hidden"> of {{ label }}</span></a>
+              <a href="/coordinator/registrations/{{ event.id }}/edit/{{ reg.id }}#lead-email" class="btn btn-sm btn-outline-secondary row-fold" data-change-lead-email><i class="fas fa-at me-1" aria-hidden="true"></i>Lead's email<span class="visually-hidden"> of {{ label }}</span></a>
               {% endif %}
               {#- UPG-211: the hosting SPOC cancels a team until it is checked in -#}
               {% if may_cancel and not reg.cancelled %}
                 {% if reg.checked_in %}
-                <span class="text-muted text-start">Checked in: can't be cancelled</span>
+                <span class="small text-muted text-start align-self-center">Checked in: can't be cancelled</span>
                 {% else %}
-                <button type="button" class="btn btn-sm btn-outline-warning" data-dialog-open data-bs-target="#cancel-{{ reg.id }}" aria-haspopup="dialog"><i class="fas fa-ban me-1" aria-hidden="true"></i>Cancel<span class="visually-hidden"> {{ label }}</span></button>
+                <button type="button" class="btn btn-sm btn-outline-warning row-fold" data-dialog-open data-bs-target="#cancel-{{ reg.id }}" aria-haspopup="dialog"><i class="fas fa-ban me-1" aria-hidden="true"></i>Cancel<span class="visually-hidden"> {{ label }}</span></button>
                 {% endif %}
               {% endif %}
               {#- UPG-229: the hosting SPOC deletes it for good -#}
               {% if may_cancel %}
                 {% if reg.delete_block %}
-                <button type="button" class="btn btn-sm btn-outline-danger" disabled title="{{ reg.delete_block }}" data-delete-blocked><i class="fas fa-trash me-1" aria-hidden="true"></i>Delete<span class="visually-hidden">: {{ reg.delete_block }}</span></button>
+                <button type="button" class="btn btn-sm btn-outline-danger row-fold" disabled title="{{ reg.delete_block }}" data-delete-blocked><i class="fas fa-trash me-1" aria-hidden="true"></i>Delete<span class="visually-hidden">: {{ reg.delete_block }}</span></button>
                 {% else %}
-                <button type="button" class="btn btn-sm btn-outline-danger" data-dialog-open data-bs-target="#delete-{{ reg.id }}" aria-haspopup="dialog"><i class="fas fa-trash me-1" aria-hidden="true"></i>Delete<span class="visually-hidden"> {{ label }}</span></button>
+                <button type="button" class="btn btn-sm btn-outline-danger row-fold" data-dialog-open data-bs-target="#delete-{{ reg.id }}" aria-haspopup="dialog"><i class="fas fa-trash me-1" aria-hidden="true"></i>Delete<span class="visually-hidden"> {{ label }}</span></button>
                 {% endif %}
+              {% endif %}
+              {% if may_cancel or may_edit or (reg.login and reg.login.can_send) %}
+              <button type="button" class="btn btn-sm btn-outline-secondary fold-btn row-more" data-h-click="base_classic:fold" aria-expanded="false">Manage<span class="visually-hidden"> {{ label }}</span> <i class="fas fa-chevron-down" aria-hidden="true"></i></button>
               {% endif %}
             </div>
           </td>
@@ -504,12 +532,13 @@
 
   {#- The dialogs live outside the folds and the table, so they open from anywhere -#}
   {% if may_accept %}
-  {% for w in waitlist %}
-  {% set wlabel = w.reg.team_name or w.reg.lead_name or w.reg.lead_email or 'this person' %}
+  {% for w in waitlist_shown %}
+  {% set wteam = w.reg.team_name|own_team %}{% set wlabel = wteam or w.reg.lead_name or w.reg.lead_email or 'this person' %}
   <dialog class="reg-dialog" id="accept-{{ w.id }}" aria-labelledby="accept-title-{{ w.id }}">
     <form method="post" action="/coordinator/registrations/{{ event.id }}/accept_waitlist" data-accept-form>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="wl_id" value="{{ w.id }}">
+      {% if wq %}<input type="hidden" name="wq" value="{{ wq }}">{% endif %}
       <div class="reg-dialog__body small">
         <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
           <h2 class="h5 mb-0" id="accept-title-{{ w.id }}">Accept {{ wlabel }}?</h2>
@@ -525,12 +554,59 @@
       </div>
     </form>
   </dialog>
+  {#- UPG-317: delete one from the waitlist -#}
+  <dialog class="reg-dialog" id="wl-delete-{{ w.id }}" aria-labelledby="wl-delete-title-{{ w.id }}">
+    <form method="post" action="/coordinator/registrations/{{ event.id }}/delete_waitlist" data-delete-waitlist-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="wl_id" value="{{ w.id }}">
+      {% if wq %}<input type="hidden" name="wq" value="{{ wq }}">{% endif %}
+      <div class="reg-dialog__body small">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <h2 class="h5 mb-0 text-danger" id="wl-delete-title-{{ w.id }}">Delete {{ wlabel }} from the waitlist?</h2>
+          <button type="button" class="btn-close" data-dialog-close aria-label="Close"></button>
+        </div>
+        <p>{{ wlabel }} (#{{ w.place }} in line) is taken off the waitlist for good and won't get a seat from it. They aren't told. Their account stays, so they can sign up again.</p>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="confirm" value="yes" id="wl-confirm-{{ w.id }}" required>
+          <label class="form-check-label" for="wl-confirm-{{ w.id }}">I understand {{ wlabel }} will be deleted from the waitlist.</label>
+        </div>
+      </div>
+      <div class="reg-dialog__actions">
+        <button type="button" class="btn btn-outline-secondary" data-dialog-close autofocus>Keep them</button>
+        <button type="submit" class="btn btn-danger">Delete from the waitlist</button>
+      </div>
+    </form>
+  </dialog>
   {% endfor %}
+  {% if waitlist %}
+  {#- UPG-317: delete the whole waitlist -#}
+  <dialog class="reg-dialog" id="wl-delete-all" aria-labelledby="wl-delete-all-title">
+    <form method="post" action="/coordinator/registrations/{{ event.id }}/delete_waitlist" data-delete-waitlist-all-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="all" value="1">
+      <div class="reg-dialog__body small">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <h2 class="h5 mb-0 text-danger" id="wl-delete-all-title">Delete the whole waitlist?</h2>
+          <button type="button" class="btn-close" data-dialog-close aria-label="Close"></button>
+        </div>
+        <p>All {{ waitlist|length }} waiting{% if wq %} (everyone, not only the ones your search shows){% endif %} are taken off the waitlist for good and won't get a seat from it. They aren't told. Teams you already accepted stay registered. Their accounts stay, so they can sign up again.</p>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="confirm" value="yes" id="wl-confirm-all" required>
+          <label class="form-check-label" for="wl-confirm-all">I understand all {{ waitlist|length }} waiting will be deleted.</label>
+        </div>
+      </div>
+      <div class="reg-dialog__actions">
+        <button type="button" class="btn btn-outline-secondary" data-dialog-close autofocus>Keep the waitlist</button>
+        <button type="submit" class="btn btn-danger">Delete all {{ waitlist|length }}</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
   {% endif %}
 
   {% if may_cancel %}
   {% for reg in registrations %}
-  {% set label = reg.team_name or reg.lead_name or reg.name or 'this registration' %}
+  {% set rteam = reg.team_name|own_team %}{% set label = rteam or reg.lead_name or reg.name or 'this registration' %}
   {% if not reg.cancelled and not reg.checked_in %}
   <dialog class="reg-dialog" id="cancel-{{ reg.id }}" aria-labelledby="cancel-title-{{ reg.id }}">
     <form method="post" action="/coordinator/registrations/{{ event.id }}/cancel_team" data-cancel-team>

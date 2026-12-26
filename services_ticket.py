@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional, Tuple
 
 from utils_qr import generate_qr_base64
+from services_payment_state import is_paid, status as status_of
 
 
 def _utcnow_iso() -> str:
@@ -27,8 +28,13 @@ def _utcnow_iso() -> str:
 
 
 def _get_signing_key() -> bytes:
-    """Retrieve secret key for HMAC token signing."""
-    secret = os.environ.get("SECRET_KEY") or os.environ.get("JWT_SECRET_KEY") or "saptha-secure-ticket-secret-key-2026"
+    """The key tickets are signed with: the app's own secret. With none set,
+    signing stops; a key written in the code could be used by anyone (UPG-290)."""
+    from flask import current_app, has_app_context
+    secret = (os.environ.get("SECRET_KEY") or os.environ.get("JWT_SECRET_KEY")
+              or (current_app.config.get("SECRET_KEY") if has_app_context() else ""))
+    if not secret:
+        raise RuntimeError("SECRET_KEY must be set: tickets can't be signed without it.")
     return secret.encode("utf-8")
 
 
@@ -227,10 +233,12 @@ class TicketService:
         token_or_ticket_id: str,
         *,
         actor_id: str = "scanner_guard",
+        event_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Verify and check in a ticket token or ticket ID.
-        Guarantees anti-replay protection.
+        Guarantees anti-replay protection. With `event_id`, a ticket for any
+        other event is refused (a scanner set up for one event).
         """
         token_or_ticket_id = token_or_ticket_id.strip()
 
@@ -271,6 +279,15 @@ class TicketService:
                     break
             except Exception:
                 pass
+
+        if event_id:
+            ticket_event = (ticket_data or {}).get("event_id") or (payload.get("eid") if verified_offline else None)
+            if ticket_event != event_id:
+                return {
+                    "status": "invalid",
+                    "message": "This ticket is for another event",
+                    "ticket": None,
+                }
 
         if not ticket_data:
             if verified_offline:
@@ -316,8 +333,7 @@ class TicketService:
                 if reg_doc.exists:
                     reg_info = reg_doc.to_dict()
                     fee = float(reg_info.get("fee", 0.0) or 0.0)
-                    payment_status = (reg_info.get("payment_status") or "").lower()
-                    if fee > 0 and payment_status not in ("paid", "completed", "exempt", "free"):
+                    if fee > 0 and not is_paid(reg_info) and status_of(reg_info) not in ("exempt", "free"):
                         return {
                             "status": "unpaid",
                             "message": "Payment pending — entry cannot be granted",

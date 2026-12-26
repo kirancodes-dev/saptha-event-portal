@@ -1,7 +1,7 @@
 """
 routes_ai_matching.py  —  AI Judge–Team Matching
 =================================================
-Uses Gemini 2.5 Flash to intelligently match judges to teams
+Uses Gemini to intelligently match judges to teams
 based on project domain vs judge area of expertise.
 
 Replaces the random shuffle in allocate_rooms with a semantic
@@ -53,7 +53,7 @@ import json
 import logging
 import os
 
-from flask import Blueprint, current_app, jsonify, redirect, render_template, request, session
+from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request, session
 try:
     from google import genai
 except ImportError:
@@ -63,13 +63,42 @@ try:
 except ImportError:
     FieldFilter = None
 
+import services_gemini
 from models import db
+from services_registration_state import entrant
 from utils import login_required, role_required, log_action
 
 logger   = logging.getLogger(__name__)
 ai_bp    = Blueprint('ai', __name__, url_prefix='/ai')
 
 COORD_ROLES = ['ClubSPOC', 'Coordinator', 'SuperAdmin', 'Super Admin']
+
+
+def _may_run_ai_for(event_id) -> bool:
+    """Only the event's own SPOC, its coordinators or an admin (UPG-508)."""
+    if session.get('role') in ('SuperAdmin', 'Super Admin', 'UniversityAdmin', 'Admin'):
+        return True
+    doc = db.collection('events').document(str(event_id)).get() if event_id else None
+    if not doc or not doc.exists:
+        return True   # the route answers its own "not found"
+    from services_permission import can
+    return can(session, 'view_analytics', dict(doc.to_dict() or {}, id=doc.id), db=db)
+
+
+@ai_bp.before_request
+def _event_scope():
+    """Every per-event AI page and action is limited to that event's staff (UPG-508)."""
+    args = request.view_args or {}
+    event_id = args.get('event_id')
+    if not event_id and args.get('reg_id'):
+        reg = db.collection('registrations').document(args['reg_id']).get()
+        event_id = (reg.to_dict() or {}).get('event_id') if reg.exists else None
+    if not session.get('user_id') or not event_id or _may_run_ai_for(event_id):
+        return None
+    log_action(db, 'AI_SCOPE_DENIED', f"{session.get('user_id')} refused AI tools for event {event_id}")
+    if request.method == 'GET' and not request.path.startswith(('/ai/match_status', '/ai/summaries')):
+        abort(403)
+    return jsonify({'status': 'error', 'message': 'This event is not yours'}), 403
 
 
 # ── helpers ──────────────────────────────────────────────
@@ -105,7 +134,7 @@ def _project_info(reg: dict) -> dict:
         answers.get('project_title') or answers.get('Project Title') or
         answers.get('title') or answers.get('project_name') or
         answers.get('Project Name') or
-        reg.get('team_name', 'Unnamed Project')
+        entrant(reg, 'Unnamed Project')
     )
     desc = (
         reg.get('project_desc') or reg.get('abstract') or
@@ -175,7 +204,7 @@ def match_judges(event_id):
             proj = _project_info(d)
             regs.append({
                 'reg_id':    r.id,
-                'team_name': d.get('team_name', r.id),
+                'team_name': entrant(d, r.id),
                 'title':     proj['title'],
                 'desc':      proj['desc'],
                 'domain':    proj['domain'],
@@ -264,10 +293,7 @@ Return ONLY valid JSON in this exact schema — no prose, no markdown fences:
         except Exception as z_err:
             logger.warning("Zoho Zia match engine skipped: %s. Falling back to Gemini Client.", z_err)
             client   = _gemini_client()
-            response = client.models.generate_content(
-                model='gemini-2.5-flash',
-                contents=prompt
-            )
+            response = services_gemini.ask(client, prompt)
             raw = response.text.strip()
 
             # Strip markdown fences if present
@@ -372,16 +398,33 @@ def apply_match(event_id):
             matches   = event_doc.to_dict().get('ai_match_plan', {}).get('matches', [])
 
         applied = 0
+        # Nobody marks their own entry (UPG-633) or one they said they know
+        # (UPG-166): such a team goes to the judge with the fewest teams who
+        # can take it, or stays without one
+        import services_judge_conflicts
+        import services_own_entry
+        load = {m['judge_email']: len(m.get('assigned_teams', [])) for m in matches}
+        names = {m['judge_email']: m['judge_name'] for m in matches}
+        usns = {email: services_own_entry.usn_of(db, email) for email in names}
+        left = []
         for match in matches:
-            judge_email = match['judge_email']
-            judge_name  = match['judge_name']
-            # Use judge name as room label (clean, readable on tickets)
-            room_label  = f"Judge: {judge_name}"
-
             for team in match.get('assigned_teams', []):
+                judge_email = match['judge_email']
                 reg_id = team.get('reg_id')
                 if not reg_id:
                     continue
+                reg = db.collection('registrations').document(reg_id).get()
+                entry = (reg.to_dict() or {}) if reg.exists else {}
+                if services_judge_conflicts.why_not(entry, judge_email, usns[judge_email]):
+                    others = [e for e in names if not services_judge_conflicts.why_not(entry, e, usns[e])]
+                    if not others:
+                        left.append(str(entry.get('team_name') or reg_id))
+                        continue
+                    judge_email = min(others, key=lambda e: load[e])
+                    load[judge_email] += 1
+                judge_name = names[judge_email]
+                # Use judge name as room label (clean, readable on tickets)
+                room_label = f"Judge: {judge_name}"
                 db.collection('registrations').document(reg_id).update({
                     'assigned_judge_email': judge_email,
                     'assigned_judge_name':  judge_name,
@@ -397,7 +440,9 @@ def apply_match(event_id):
                    f'Applied AI match for event {event_id}: {applied} assignments')
 
         return jsonify({'status': 'ok', 'applied': applied,
-                        'message': f'{applied} teams assigned to judges successfully.'})
+                        'message': f'{applied} teams assigned to judges successfully.'
+                                   + (f" Not assigned, because every judge is in the team or knows it: {', '.join(left)}."
+                                      if left else '')})
 
     except Exception as exc:
         logger.error('Apply match error: %s', exc)
@@ -407,25 +452,29 @@ def apply_match(event_id):
 # =========================================================
 # 4. UPDATE JUDGE EXPERTISE (AJAX)
 # =========================================================
-@ai_bp.route('/update_expertise', methods=['POST'])
+@ai_bp.route('/update_expertise/<event_id>', methods=['POST'])
 @login_required
 @role_required(COORD_ROLES)
-def update_expertise():
+def update_expertise(event_id):
     """
-    POST /ai/update_expertise
+    POST /ai/update_expertise/<event_id>
     Body: {email: str, expertise: str}
-    Saves expertise to the judge's user doc.
+    Saves what one of this event's judges knows, on their account (UPG-639).
     """
-    body      = request.get_json() or {}
-    email     = body.get('email', '').strip().lower()
-    expertise = body.get('expertise', '').strip()
+    body      = request.get_json(silent=True) or {}
+    email     = str(body.get('email') or '').strip().lower()
+    expertise = str(body.get('expertise') or '').strip()[:300]
 
     if not email:
         return jsonify({'status': 'error', 'message': 'Email required'}), 400
 
-    db.collection('users').document(email).set(
-        {'expertise': expertise}, merge=True
-    )
+    event = db.collection('events').document(event_id).get()
+    judges = {str(s.get('email') or '').strip().lower() for s in ((event.to_dict() or {}).get('staff') or [])
+              if s.get('role') == 'Judge'} if event.exists else set()
+    account = db.collection('users').document(email)
+    if email not in judges or not account.get().exists:
+        return jsonify({'status': 'error', 'message': 'That person is not a judge of this event.'}), 404
+    account.update({'expertise': expertise})
     return jsonify({'status': 'ok', 'message': f'Expertise saved for {email}'})
 
 
@@ -471,7 +520,7 @@ def match_page(event_id):
         proj = _project_info(d)
         teams.append({
             'reg_id':     r.id,
-            'team_name':  d.get('team_name', r.id),
+            'team_name':  entrant(d, r.id),
             'lead_name':  d.get('lead_name', ''),
             'title':      proj['title'],
             'desc':       proj['desc'],
@@ -499,21 +548,60 @@ def match_page(event_id):
 # ─── AI RESULT SUMMARIES ────────────────────────────────
 # =========================================================
 
+def _criterion_names(criteria) -> list:
+    """The criteria's names. Events made in the wizard store each criterion as
+    {name, description, max_score}; older ones as plain strings (UPG-502: a dict
+    criterion crashed the summaries with "unhashable type: 'dict'")."""
+    if isinstance(criteria, dict):
+        criteria = list(criteria.keys())
+    if not isinstance(criteria, (list, tuple)):
+        criteria = [criteria] if criteria else []
+    names = []
+    for c in criteria:
+        if isinstance(c, dict):
+            c = c.get('name') or c.get('title') or c.get('label') or ''
+        c = str(c or '').strip()
+        if c and c not in names:
+            names.append(c)
+    return names or ['Overall Score']
+
+
+def _criterion_maxes(criteria) -> dict:
+    """{name: its maximum mark}, 100 for one saved without a maximum, as on
+    the judge's page (UPG-637)."""
+    if isinstance(criteria, dict):
+        given = {str(k).strip(): v for k, v in criteria.items()}
+    else:
+        given = {str(c.get('name') or c.get('title') or c.get('label') or '').strip(): c.get('max_score')
+                 for c in (criteria if isinstance(criteria, (list, tuple)) else []) if isinstance(c, dict)}
+    return {name: _num(given.get(name)) if _num(given.get(name)) > 0 else 100.0 for name in _criterion_names(criteria)}
+
+
+def _num(value) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def _build_score_block(reg_data: dict, criteria: list) -> dict:
     """
     Given a registration dict and the event's judging_criteria list,
     returns a tidy dict ready for the Gemini prompt and for storage.
     """
+    from services_leaderboard import judge_score, score_of
+    criteria = _criterion_names(criteria)
     scores      = reg_data.get('scores', {})      # {judge_email: {details, total, remarks}}
     per_judge   = []
-    all_totals  = []
     all_remarks = []
 
     for judge_email, entry in scores.items():
         if not isinstance(entry, dict):
             continue
-        total   = float(entry.get('total', 0))
-        details = entry.get('details', {})   # {criterion: value}
+        total   = judge_score(entry) or 0.0   # the marks added up, as on every board (UPG-756)
+        details = entry.get('details') or {}   # {criterion: value}
+        if not isinstance(details, dict):
+            details = {}
         remarks = (entry.get('remarks') or '').strip()
         per_judge.append({
             'judge':   entry.get('judge_name', judge_email),
@@ -521,16 +609,15 @@ def _build_score_block(reg_data: dict, criteria: list) -> dict:
             'details': details,
             'remarks': remarks,
         })
-        all_totals.append(total)
         if remarks:
             all_remarks.append(remarks)
 
-    avg_total = round(sum(all_totals) / len(all_totals), 2) if all_totals else 0.0
+    avg_total = score_of(reg_data)[0] or 0.0   # less a time penalty
 
     # Per-criterion averages across all judges
     crit_avgs = {}
     for c in criteria:
-        vals = [pj['details'].get(c, 0) for pj in per_judge if c in pj['details']]
+        vals = [_num(pj['details'].get(c, 0)) for pj in per_judge if c in pj['details']]
         crit_avgs[c] = round(sum(vals) / len(vals), 1) if vals else 0.0
 
     return {
@@ -548,11 +635,13 @@ def _build_summary_prompt(event_title: str, criteria: list,
     teams_data: list of dicts with reg_id, team_name, lead_name,
                 score_block, rank, project_title, project_domain
     """
+    maxes = _criterion_maxes(criteria)
+    criteria = _criterion_names(criteria)
     teams_block = ''
     for t in teams_data:
         sb = t['score_block']
         crit_lines = '\n'.join(
-            f'      {c}: {sb["crit_avgs"].get(c, "N/A")}/100'
+            f'      {c}: {sb["crit_avgs"].get(c, "N/A")} of {maxes[c]:g}'
             for c in criteria
         )
         remarks_text = ' | '.join(sb['remarks']) if sb['remarks'] else 'No remarks provided.'
@@ -560,7 +649,7 @@ def _build_summary_prompt(event_title: str, criteria: list,
   [{t['reg_id']}]
   Team: {t['team_name']}  |  Lead: {t['lead_name']}  |  Rank: #{t['rank']}
   Project: {t.get('project_title', t['team_name'])}  |  Domain: {t.get('project_domain', 'General')}
-  Average Score: {sb['avg_total']}/100  |  Judges: {sb['judge_count']}
+  Average Score: {sb['avg_total']:g} of {sum(maxes.values()):g}  |  Judges: {sb['judge_count']}
   Per-criterion averages:
 {crit_lines}
   Judge remarks: {remarks_text}
@@ -588,6 +677,33 @@ For EVERY team, write a JSON object with this exact schema:
 Return a JSON array of these objects — one per team, in the same order as listed above.
 Return ONLY valid JSON. No prose, no markdown fences, no preamble.
 """
+
+
+def _score_summary(team: dict) -> dict:
+    """A plain summary from the scores alone, for when Gemini can't be used
+    (UPG-502): strongest and weakest criteria and the judges' remarks."""
+    sb = team['score_block']
+    avgs = sorted(((v, k) for k, v in (sb.get('crit_avgs') or {}).items()), reverse=True)
+    rank = team.get('rank')
+    strengths = [f"{k} ({v:g})" for v, k in avgs[:2] if v > 0] or ['Completed the evaluation']
+    improvements = [f"{k} ({v:g})" for v, k in avgs[-1:] if len(avgs) > 1] or ['Ask the judges for detailed feedback']
+    remarks = sb.get('remarks') or []
+    narrative = (f"Ranked #{rank} with an average of {sb.get('avg_total', 0):g} from "
+                 f"{sb.get('judge_count', 0)} judge{'s' if sb.get('judge_count', 0) != 1 else ''}.")
+    if avgs:
+        narrative += f" Strongest in {avgs[0][1]}"
+        narrative += f", with most room to grow in {avgs[-1][1]}." if len(avgs) > 1 else '.'
+    if remarks:
+        narrative += ' Judges said: ' + ' | '.join(remarks[:3])
+    return {
+        'reg_id':          team['reg_id'],
+        'headline':        f"Rank #{rank}, average score {sb.get('avg_total', 0):g}",
+        'strengths':       strengths,
+        'improvements':    improvements,
+        'narrative':       narrative,
+        'student_message': 'Thank you for taking part. Your scorecard shows where you shone and what to work on next.',
+        'source':          'scores',
+    }
 
 
 @ai_bp.route('/generate_summaries/<event_id>', methods=['POST'])
@@ -628,7 +744,7 @@ def generate_summaries(event_id):
             proj = _project_info(d)
             scored.append({
                 'reg_id':         r.id,
-                'team_name':      d.get('team_name', r.id),
+                'team_name':      entrant(d, r.id),
                 'lead_name':      d.get('lead_name', ''),
                 'lead_email':     d.get('lead_email', ''),
                 'score_block':    sb,
@@ -644,22 +760,31 @@ def generate_summaries(event_id):
 
         # Sort by avg_total to assign ranks
         scored.sort(key=lambda x: x['score_block']['avg_total'], reverse=True)
-        for i, t in enumerate(scored):
-            t['rank'] = i + 1
+        from services_leaderboard import for_event
+        places = {str(row['id']): (row['score'], row['rank']) for row in for_event(db, event_id)
+                  if row.get('rank') is not None}
+        for i, t in enumerate(scored):   # the boards' place, shared by equal scores (UPG-756)
+            t['rank'] = places.get(str(t['reg_id']), (None, i + 1))[1]
 
-        # ── 2. Gemini batch call ──────────────────────────────────────
-        prompt   = _build_summary_prompt(event_title, criteria, scored, event_category)
-        client   = _gemini_client()
-        response = client.models.generate_content(
-            model='gemini-2.5-flash',
-            contents=prompt
-        )
-        raw = response.text.strip()
-        if raw.startswith('```'):
-            raw = raw.split('\n', 1)[1] if '\n' in raw else raw[3:]
-            raw = raw.rsplit('```', 1)[0].strip()
-
-        summaries = json.loads(raw)        # list of summary dicts
+        # ── 2. Gemini batch call; without Gemini (no key, quota, outage or
+        #       unreadable JSON) each team gets a summary from its scores (UPG-502)
+        summaries = None
+        source = 'gemini'
+        try:
+            prompt   = _build_summary_prompt(event_title, criteria, scored, event_category)
+            client   = _gemini_client()
+            response = services_gemini.ask(client, prompt)
+            raw = response.text.strip()
+            if raw.startswith('```'):
+                raw = raw.split('\n', 1)[1] if '\n' in raw else raw[3:]
+                raw = raw.rsplit('```', 1)[0].strip()
+            summaries = json.loads(raw)        # list of summary dicts
+            if not isinstance(summaries, list):
+                raise ValueError('Gemini did not return a list')
+        except Exception as exc:
+            logger.warning('AI summaries: Gemini unavailable for %s (%s); using score summaries', event_id, exc)
+            source = 'scores'
+            summaries = [_score_summary(t) for t in scored]
 
         # ── 3. Index by reg_id for easy lookup ───────────────────────
         summary_map = {s['reg_id']: s for s in summaries if isinstance(s, dict)}
@@ -674,23 +799,27 @@ def generate_summaries(event_id):
                 # Fallback if Gemini missed this team
                 summary = {
                     'reg_id':          rid,
-                    'headline':        f"Score: {t['score_block']['avg_total']}/100",
+                    'headline':        f"Score: {t['score_block']['avg_total']:g}",
                     'strengths':       ['Good effort', 'Completed the project'],
                     'improvements':    ['Could not be auto-summarised'],
                     'narrative':       'Summary generation encountered an issue for this team.',
                     'student_message': 'Great effort! Keep building and growing.',
                 }
 
+            summary.setdefault('source', source)
             summary['generated_at'] = now_ts
             summary['avg_score']    = t['score_block']['avg_total']
             summary['rank']         = t['rank']
             summary['crit_avgs']    = t['score_block']['crit_avgs']
 
-            db.collection('registrations').document(rid).update({
-                'ai_summary':   summary,
-                'final_rank':   t['rank'],
-                'final_score':  t['score_block']['avg_total'],
-            })
+            # The place and score every board shows (UPG-84), never this
+            # list's own: published results ran this in the background and
+            # overwrote shared places and decimals a moment later (UPG-527)
+            shared = places.get(str(rid))
+            update = {'ai_summary': summary}
+            if shared:
+                update['final_score'], update['final_rank'] = shared
+            db.collection('registrations').document(rid).update(update)
             written += 1
 
         # ── 5. Mark event as summarised ───────────────────────────────
@@ -704,6 +833,7 @@ def generate_summaries(event_id):
 
         return jsonify({
             'status':    'ok',
+            'source':    source,
             'count':     written,
             'summaries': [summary_map.get(t['reg_id'], {}) for t in scored],
             'teams':     scored,
@@ -747,7 +877,7 @@ def get_summaries(event_id):
             sb = _build_score_block(d, criteria)
             results.append({
                 'reg_id':       r.id,
-                'team_name':    d.get('team_name', ''),
+                'team_name':    entrant(d, ''),
                 'lead_name':    d.get('lead_name', ''),
                 'lead_email':   d.get('lead_email', ''),
                 'final_rank':   d.get('final_rank'),
@@ -796,7 +926,7 @@ def regenerate_summary(reg_id):
         proj = _project_info(reg_data)
         team = {
             'reg_id':         reg_id,
-            'team_name':      reg_data.get('team_name', reg_id),
+            'team_name':      entrant(reg_data, reg_id),
             'lead_name':      reg_data.get('lead_name', ''),
             'score_block':    sb,
             'project_title':  proj['title'],
@@ -808,8 +938,7 @@ def regenerate_summary(reg_id):
             event_data.get('title', 'Event'), criteria, [team],
             event_data.get('category', 'General'))
         client   = _gemini_client()
-        response = client.models.generate_content(
-            model='gemini-2.5-flash', contents=prompt)
+        response = services_gemini.ask(client, prompt)
         raw = response.text.strip()
         if raw.startswith('```'):
             raw = raw.split('\n', 1)[1] if '\n' in raw else raw[3:]
@@ -849,20 +978,24 @@ def results_page(event_id):
           .where(filter=_ff('event_id', '==', event_id))
           .stream()
     )
+    from services_leaderboard import for_event, score_text
+    places = {str(row['id']): row for row in for_event(db, event_id) if row.get('rank') is not None}
     results = []
     for r in regs_raw:
         d = r.to_dict()
         if d.get('is_eliminated') or not d.get('scores'):
             continue
         sb = _build_score_block(d, criteria)
+        shown = places.get(str(r.id)) or {}   # the place and score every board shows (UPG-756)
         results.append({
             'reg_id':      r.id,
-            'team_name':   d.get('team_name', ''),
+            'team_name':   entrant(d, ''),
             'lead_name':   d.get('lead_name', ''),
             'lead_email':  d.get('lead_email', ''),
-            'final_rank':  d.get('final_rank'),
+            'final_rank':  shown.get('rank') or d.get('final_rank'),
             'final_score': d.get('final_score', sb['avg_total']),
             'avg_score':   sb['avg_total'],
+            'score_text':  shown.get('score_text') or score_text(sb['avg_total']),
             'crit_avgs':   sb['crit_avgs'],
             'judge_count': sb['judge_count'],
             'ai_summary':  d.get('ai_summary'),
@@ -875,7 +1008,8 @@ def results_page(event_id):
         'coordinator/results_summary.html',
         event      = event_data,
         results    = results,
-        criteria   = criteria,
+        criteria   = _criterion_names(criteria),
+        maxes      = _criterion_maxes(criteria),
         summaries_generated = event_data.get('ai_summaries_generated', False),
         user_name  = session.get('name'),
     )

@@ -1,0 +1,47 @@
+{% extends "base_classic.html" %}
+{#- The club coordinator's page (UPG-182) -#}
+{% block title %}Manage {{ club.name or 'club' }}{% endblock %}
+{% block page_sub %}Join requests, members, office-bearers for {{ year }}, and messages to members.{% endblock %}
+{% block page_actions %}<a href="/clubs/{{ club.id }}" class="btn btn-secondary">Club page</a>
+<a href="/clubs/{{ club.id }}/report" class="btn btn-outline-primary">Activity report</a>{% endblock %}
+{% block content %}
+<section class="panel mb-3" id="requests">
+  <h2 class="h6">Join requests</h2>
+  {% for r in requests %}
+  <div class="border-bottom py-2 d-flex flex-wrap justify-content-between gap-2">
+    <span><strong>{{ r.name or r.email }}</strong> <span class="text-muted small">{{ r.email }}{% if r.note %} · {{ r.note }}{% endif %}</span></span>
+    <span class="d-flex gap-1">
+      <form method="post" action="/clubs/{{ club.id }}/requests/{{ r.id }}/approve"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-success">Approve</button></form>
+      <form method="post" action="/clubs/{{ club.id }}/requests/{{ r.id }}/decline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Decline</button></form>
+    </span>
+  </div>
+  {% else %}<p class="text-muted mb-0">No requests waiting.</p>{% endfor %}
+</section>
+<section class="panel mb-3" id="members">
+  <h2 class="h6">Members ({{ members|length }})</h2>
+  {% for m in members %}
+  <div class="border-bottom py-1 d-flex justify-content-between gap-2"><span>{{ m.name or m.email }} <span class="text-muted small">{{ m.email }}</span></span>
+    <form method="post" action="/clubs/{{ club.id }}/members/remove"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="email" value="{{ m.email }}"><button class="btn btn-sm btn-link text-danger">Remove</button></form></div>
+  {% else %}<p class="text-muted mb-0">No members yet.</p>{% endfor %}
+</section>
+<section class="panel mb-3" id="bearers">
+  <h2 class="h6">Office-bearers for {{ year }}</h2>
+  {% for b in bearers %}<div>{{ b.title }} · {{ b.email }}</div>{% endfor %}
+  <form method="post" action="/clubs/{{ club.id }}/bearers" class="row g-2 mt-1">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-sm-5"><label class="form-label small" for="b-email">Member</label>
+      <select class="form-select" id="b-email" name="email">{% for m in members %}<option value="{{ m.email }}">{{ m.name or m.email }}</option>{% endfor %}</select></div>
+    <div class="col-sm-5"><label class="form-label small" for="b-title">Post</label><input class="form-control" id="b-title" name="title" placeholder="President" maxlength="60"></div>
+    <div class="col-sm-2 d-flex align-items-end"><button class="btn btn-primary w-100">Save</button></div>
+  </form>
+</section>
+<section class="panel" id="announce">
+  <h2 class="h6">Tell every member</h2>
+  <form method="post" action="/clubs/{{ club.id }}/announce">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="visually-hidden" for="a-msg">Message</label>
+    <textarea class="form-control mb-2" id="a-msg" name="message" rows="3" maxlength="1000"></textarea>
+    <button class="btn btn-primary">Send to members</button>
+  </form>
+</section>
+{% endblock %}

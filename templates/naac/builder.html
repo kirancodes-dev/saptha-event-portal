@@ -36,7 +36,7 @@
     <h2 class="h6">{{ cat }}</h2>
     <div class="table-responsive"><table class="table table-sm">
         <thead><tr><th scope="col">Title</th><th scope="col">Dates</th><th scope="col">Department</th><th scope="col">Resource person</th><th scope="col">Participants</th><th scope="col">Report</th></tr></thead>
-        <tbody>{% for r in rows %}<tr><td>{{ r.title }}</td><td>{{ r.date }}{% if r.end_date and r.end_date != r.date %} to {{ r.end_date }}{% endif %}</td>
+        <tbody>{% for r in rows %}<tr><td>{{ r.title }}</td><td>{{ r.date|day }}{% if r.end_date and r.end_date != r.date %} to {{ r.end_date|day }}{% endif %}</td>
             <td>{{ r.department }}</td><td>{{ r.resource_person }}</td><td>{{ r.participants }}</td>
             <td><a href="{{ r.evidence_link }}">{{ r.report|capitalize }}</a>{% if r.evidence_files %} · {{ r.evidence_files }} file{{ '' if r.evidence_files == 1 else 's' }}{% endif %}</td></tr>{% endfor %}</tbody>
     </table></div>
@@ -45,7 +45,7 @@
 
 <div class="card mb-3"><div class="card-body">
     <h2 class="h5">Awards and positions won</h2>
-    {% if data.awards %}<ul class="mb-0">{% for a in data.awards %}<li>{{ a.name }}: {{ a.award }}{% if a.position %} ({{ a.position }}){% endif %}, {{ a.event }} ({{ a.date }})</li>{% endfor %}</ul>
+    {% if data.awards %}<ul class="mb-0">{% for a in data.awards %}<li>{{ a.name }}: {{ a.award }}{% if a.position %} ({{ a.position }}){% endif %}, {{ a.event }} ({{ a.date|day }})</li>{% endfor %}</ul>
     {% else %}<p class="text-muted mb-0">None in this selection.</p>{% endif %}
 </div></div>
 <div class="card mb-3"><div class="card-body">

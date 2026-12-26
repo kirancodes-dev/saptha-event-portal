@@ -1,0 +1,77 @@
+{% extends "base_classic.html" %}
+{#- One page with a tech event's tools (UPG-611): submissions, online test,
+    challenge board, stage scoring, and the contest-platform score import (UPG-612). -#}
+{% block title %}Tech tools — {{ event.title }}{% endblock %}
+{% block page_title %}Run the {{ kind | lower }}{% endblock %}
+{% block page_sub %}{{ event.title }} · {{ teams }} registration{{ '' if teams == 1 else 's' }} in{% endblock %}
+{% block page_actions %}<a href="/spoc/round_panel/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-layer-group" aria-hidden="true"></i> Rounds</a><a href="/spoc/results/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-trophy" aria-hidden="true"></i> Results</a><a href="/spoc/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Console</a>{% endblock %}
+{% block extra_css %}
+<style>
+.tt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-bottom:18px;}
+.tt-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:8px;}
+.tt-card h2{font-size:14px;font-weight:700;color:var(--brand-ink,#1a2557);text-transform:uppercase;letter-spacing:.4px;margin:0;display:flex;gap:8px;align-items:center;}
+.tt-stat{font-size:13px;color:#475569;}
+.tt-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;}
+.tt-links code{font-size:12px;}
+</style>
+{% endblock %}
+{% block content %}
+{% if not tools %}
+<div class="alert alert-info">{% if event.get('tools') is iterable %}None of these tools is ticked for this event. <a href="/spoc/event/{{ event.id }}/tools">Add or remove tools</a>.{% else %}This kind of event has no tech tools. Judging, rounds, results and certificates are on the event console.{% endif %}</div>
+{% endif %}
+<div class="tt-grid">
+  {% if 'submissions' in tools %}{% set s = summary.submissions %}
+  <section class="tt-card" data-tool="submissions">
+    <h2><i class="fas {{ labels.submissions[1] }}" aria-hidden="true"></i> Submissions</h2>
+    <div class="tt-stat">{{ s.problems }} problem statement{{ '' if s.problems == 1 else 's' }} · {{ s.fields }} form field{{ '' if s.fields == 1 else 's' }} · {{ s.submitted }} submitted</div>
+    <div class="tt-stat">Abstracts, papers, designs, decks or project links, with a deadline, AI-assisted ranking and a shortlist.</div>
+    <div class="tt-actions"><a class="btn btn-sm btn-primary" href="/spoc/hackathon/{{ event.id }}">Open submissions</a></div>
+  </section>
+  {% endif %}
+  {% if 'test' in tools %}{% set s = summary.test %}
+  <section class="tt-card" data-tool="test">
+    <h2><i class="fas {{ labels.test[1] }}" aria-hidden="true"></i> Online test</h2>
+    <div class="tt-stat">{{ s.questions }} question{{ '' if s.questions == 1 else 's' }} · {{ s.window }}</div>
+    <div class="tt-stat">Prelims, MCQ rounds or a workshop check, timed and marked automatically.</div>
+    <div class="tt-actions"><a class="btn btn-sm btn-primary" href="/tech/{{ event.id }}/test/manage">Open the test</a></div>
+  </section>
+  {% endif %}
+  {% if 'challenges' in tools %}{% set s = summary.challenges %}
+  <section class="tt-card" data-tool="challenges">
+    <h2><i class="fas {{ labels.challenges[1] }}" aria-hidden="true"></i> Challenge board</h2>
+    <div class="tt-stat">{{ s.total }} challenge{{ '' if s.total == 1 else 's' }}, {{ s.released }} released · {{ s.window }}</div>
+    <div class="tt-stat">CTF flags or coding answers, checked instantly, with a live scoreboard.</div>
+    <div class="tt-actions"><a class="btn btn-sm btn-primary" href="/tech/{{ event.id }}/challenges/manage">Open the board</a></div>
+  </section>
+  {% endif %}
+  {% if 'quizmaster' in tools %}{% set s = summary.quizmaster %}
+  <section class="tt-card" data-tool="quizmaster">
+    <h2><i class="fas {{ labels.quizmaster[1] }}" aria-hidden="true"></i> Stage scoring</h2>
+    <div class="tt-stat">{{ s.status | capitalize }}{% if s.teams %} · {{ s.teams }} finalist team{{ '' if s.teams == 1 else 's' }}{% endif %}</div>
+    <div class="tt-stat">Quiz finals or robotics runs: tap points per team from a phone, with a projector board.</div>
+    <div class="tt-actions"><a class="btn btn-sm btn-primary" href="/tech/{{ event.id }}/stage">Open stage scoring</a></div>
+  </section>
+  {% endif %}
+</div>
+
+{% if participant or public %}
+<section class="tt-card tt-links mb-3">
+  <h2><i class="fas fa-link" aria-hidden="true"></i> Links to share</h2>
+  {% for l in participant %}<div class="tt-stat">For registered teams: <strong>{{ l.label }}</strong> · <a href="{{ l.href }}">{{ l.href }}</a> (also on their dashboard)</div>{% endfor %}
+  {% for l in public %}<div class="tt-stat">For the projector, no login: <a href="{{ l.href }}" target="_blank" rel="noopener">{{ l.label }}</a></div>{% endfor %}
+</section>
+{% endif %}
+
+{% if 'scores_import' in tools %}
+<section class="tt-card" id="import">
+  <h2><i class="fas {{ labels.scores_import[1] }}" aria-hidden="true"></i> Import scores from a contest platform</h2>
+  <div class="tt-stat">Ran the contest on HackerRank, Codeforces, CodeChef or LeetCode? Paste one line per participant: their registered email (or team name), then the score. A header line is skipped. {{ imported }} registration{{ '' if imported == 1 else 's' }} already have an imported score; importing again replaces them.</div>
+  <form method="POST" action="/tech/{{ event.id }}/tools/import">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="form-label small fw-bold" for="ttRows">Rows</label>
+    <textarea class="form-control font-monospace" id="ttRows" name="rows" rows="6" placeholder="email,score&#10;asha@snpsu.edu.in,450&#10;Team Rocket,390"></textarea>
+    <button class="btn btn-primary btn-sm mt-2" type="submit">Import and use as scores</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

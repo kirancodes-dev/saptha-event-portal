@@ -20,6 +20,17 @@
 .judge-progress { height: 8px; background: var(--surface-sunken); border-radius: var(--radius-pill); overflow: hidden; }
 .judge-progress > div { height: 100%; background: var(--brand-gold); border-radius: var(--radius-pill); }
 .judge-event__body .btn { margin-top: auto; }
+.judge-later { margin-top: 18px; background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.judge-later > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 16px; cursor: pointer; font-weight: 700; color: var(--text-strong); list-style: none; }
+.judge-later > summary::-webkit-details-marker { display: none; }
+.judge-later > summary > .fa-hourglass-half { color: var(--brand-gold-700); }
+.judge-later__arrow { margin-left: auto; font-size: 0.8rem; color: var(--text-muted); transition: transform 150ms ease; }
+.judge-later[open] .judge-later__arrow { transform: rotate(180deg); }
+.judge-event--later { display: block; border: 0; border-top: 1px solid var(--divider); border-radius: 0; box-shadow: none; padding: 12px 16px; }
+.judge-event--later .judge-event__title { color: var(--text-strong); font-size: 0.95rem; }
+.judge-event__when, .judge-event__why { margin: 3px 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
+.judge-event__when { color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .judge-later__arrow { transition: none; } }
 </style>
 {% endblock %}
 {% block content %}
@@ -33,20 +44,21 @@
 {% if events %}
 {% set total = events|sum(attribute='teams_total') %}
 {% set scored = events|sum(attribute='teams_scored') %}
-<div class="judge-stats">
+<div class="judge-stats stat-strip">
   {{ ui.stat_tile('fa-calendar-check', events|length, 'Events assigned') }}
-  {{ ui.stat_tile('fa-people-group', total, 'Teams to judge') }}
-  {{ ui.stat_tile('fa-star', scored, 'Teams scored') }}
+  {{ ui.stat_tile('fa-people-group', total, 'Entries to judge') }}
+  {{ ui.stat_tile('fa-star', scored, 'Entries scored') }}
   {{ ui.stat_tile('fa-chart-pie', (((scored / total * 100)|round|int) if total > 0 else 0)|string ~ '%', 'Completion') }}
 </div>
 
+{% if events|selectattr('teams_total')|list %}
 <div class="judge-grid">
-  {% for event in events %}
+  {% for event in events if event.teams_total %}
   <article class="judge-event">
     <div class="judge-event__head">
       <h2 class="judge-event__title">{{ event.title }}</h2>
       <div class="judge-event__meta">
-        <span><i class="fas fa-calendar-alt me-1" aria-hidden="true"></i>{{ event.date or 'Date to be announced' }}</span>
+        <span><i class="fas fa-calendar-alt me-1" aria-hidden="true"></i>{{ (event.date or 'Date to be announced')|day }}</span>
         <span><i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i>{{ venue_label(event) }}</span>
       </div>
       {% if event.open_hall_mode %}
@@ -59,27 +71,37 @@
           <span>Scoring progress</span>
           <strong>{{ event.teams_scored }} / {{ event.teams_total }}</strong>
         </div>
-        {% if event.teams_total > 0 %}
         {% set pct = (event.teams_scored / event.teams_total * 100)|int %}
         <div class="judge-progress mt-2" role="progressbar" aria-label="Scoring progress" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100"><div style="width: {{ pct }}%;"></div></div>
-        {% endif %}
       </div>
 
-      {% if event.teams_total == 0 %}
-      <p class="text-muted small mb-0">No present teams assigned yet. Check back after the event starts.</p>
-      {% else %}
       <a href="/judge/event/{{ event.id }}" class="btn {{ 'btn-outline-primary' if event.teams_scored == event.teams_total else 'btn-gold' }} w-100">
-        {% if event.teams_scored == event.teams_total and event.teams_total > 0 %}
+        {% if event.teams_scored == event.teams_total %}
           <i class="fas fa-check-circle" aria-hidden="true"></i> Review scores
         {% else %}
-          <i class="fas fa-star" aria-hidden="true"></i> Score teams
+          <i class="fas fa-star" aria-hidden="true"></i> Score {{ event | entry_word }}s
         {% endif %}
       </a>
-      {% endif %}
     </div>
   </article>
   {% endfor %}
 </div>
+{% endif %}
+
+{#- Nobody to mark yet: a short list, not a card each (UPG-780). Open when it is all there is. -#}
+{% set later = events|rejectattr('teams_total')|list %}
+{% if later %}
+<details class="judge-later" data-judge-later{{ ' open' if later|length == events|length }}>
+  <summary><i class="fas fa-hourglass-half" aria-hidden="true"></i> Nothing to mark yet <span class="se-badge se-badge--neutral">{{ later|length }}</span><i class="fas fa-chevron-down judge-later__arrow" aria-hidden="true"></i></summary>
+  {% for event in later %}
+  <article class="judge-event judge-event--later">
+    <h2 class="judge-event__title">{{ event.title }}</h2>
+    <p class="judge-event__when"><i class="fas fa-calendar-alt" aria-hidden="true"></i> {{ (event.date or 'Date to be announced')|day }} · {{ venue_label(event) }}<span class="visually-hidden"> · Marked <strong>{{ event.teams_scored }} / {{ event.teams_total }}</strong></span></p>
+    <p class="judge-event__why">No {{ event | entry_word }}s here yet for you to score. {{ event.nobody_yet }}</p>
+  </article>
+  {% endfor %}
+</details>
+{% endif %}
 
 {% else %}
 <div class="panel">

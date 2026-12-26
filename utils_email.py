@@ -30,6 +30,10 @@ import os
 import logging
 import base64
 
+import services_email_trouble as trouble
+from services_payment_state import rupees
+from services_registration_state import day_text
+
 logger = logging.getLogger(__name__)
 
 # Last outbound send error — populated by _send_via_* on failure, read by /diag/email
@@ -370,6 +374,8 @@ def _brevo(to_email, subject: str, html: str, attachments, api_key: str, from_ra
 
     except Exception as exc:
         LAST_EMAIL_ERROR = f"{name}: {exc}"
+        if getattr(exc, 'code', None) in (401, 403):       # the key itself, whoever the email is for (UPG-794)
+            trouble.refused(trouble.BACKUP if name == 'Brevo backup' else trouble.BREVO)
         logger.error("%s failed → %s | %s", name, to_email, exc)
         return False
 
@@ -398,6 +404,8 @@ def _send_via_resend(to_email, subject: str, html: str,
         return True
     except Exception as exc:
         LAST_EMAIL_ERROR = f"Resend: {exc}"
+        if type(exc).__name__ in ('MissingApiKeyError', 'InvalidApiKeyError'):   # (UPG-794)
+            trouble.refused(trouble.RESEND)
         logger.error("Resend failed → %s | %s", to_email, exc)
         return False
 
@@ -500,6 +508,8 @@ def _send_via_gmail(to_email, subject: str, html: str,
         LAST_EMAIL_ERROR = (f"Gmail refused the login ({exc.smtp_code}): MAIL_USER must be the exact "
                             "Gmail address the App Password was made for, and MAIL_PASS that "
                             "16-letter App Password (myaccount.google.com/apppasswords).")
+        if exc.smtp_code >= 500:      # 4xx is "try again later", not a wrong password (UPG-794)
+            trouble.refused(trouble.GMAIL)
         logger.error(LAST_EMAIL_ERROR)
         return False
     except Exception as exc:
@@ -520,6 +530,11 @@ def _send(to_email, subject: str, html: str,
       2. RESEND_API_KEY → Resend HTTP API (free but verified emails only)
       3. neither        → Gmail SMTP      (blocked on Railway)
     """
+    from services_institution import is_practice
+    if is_practice():      # the same screens, and nobody gets anything (UPG-771)
+        logger.info("Practice copy: an email was not sent")
+        return True
+
     # The daily limit (UPG-152): every recipient counts; at the limit nothing is
     # sent through that account. A backup Brevo account (UPG-224) takes over
     # when the main one is at its limit or refuses the email.
@@ -527,6 +542,7 @@ def _send(to_email, subject: str, html: str,
     count = 1 if isinstance(to_email, str) else len(to_email or [])
     counted = bool(mail_provider())
 
+    trouble.start()
     ok = False
     if not counted or quota.reserve(count):
         if os.environ.get('BREVO_API_KEY'):
@@ -541,6 +557,7 @@ def _send(to_email, subject: str, html: str,
         ok = send_via_smtp_fallback(to_email, subject, html, attachments)
     if not ok and quota.backup_configured():
         ok = send_via_backup(to_email, subject, html, attachments)
+    trouble.after(ok)       # when no service can send, the Super Admin is told (UPG-794)
 
     if ok:
         to_list = [to_email] if isinstance(to_email, str) else to_email
@@ -597,6 +614,8 @@ def _instructions_block(instructions: dict | None) -> str:
         return ''
     portal = instructions.get('portal_url') or ''
     group = instructions.get('group_link') or ''
+    page = _e(instructions.get('page_name') or 'hackathon page')   # "team page" for other kinds (UPG-584)
+    first = 'Problem statements, the' if instructions.get('problems', True) else 'The'
     wa = (f"""<li style="margin-bottom:8px;"><strong>Join the WhatsApp group:</strong>
               <a href="{_e(group)}" style="color:#15803d;font-weight:700;">{_e(group)}</a></li>""" if group else '')
     return f"""
@@ -604,9 +623,9 @@ def _instructions_block(instructions: dict | None) -> str:
           <p style="color:#92400e;font-size:14px;margin:0 0 10px;font-weight:700;">📌 What to do next</p>
           <ol style="color:#475569;font-size:14px;margin:0;padding-left:18px;line-height:1.6;">
             {wa}
-            <li style="margin-bottom:8px;"><strong>Check your hackathon page regularly:</strong>
+            <li style="margin-bottom:8px;"><strong>Check your {page} regularly:</strong>
               <a href="{_e(portal)}" style="color:#1a2557;font-weight:700;">{_e(portal)}</a><br>
-              Problem statements, the submission form, deadlines, shortlists and all
+              {first} submission form, deadlines, shortlists and all
               news appear there. <strong>We won't email them.</strong></li>
             <li>Log in as <strong>Student</strong> with this email. Only the team lead submits.</li>
           </ol>
@@ -629,11 +648,16 @@ def send_registration_confirmed_email(to_email: str, name: str, event_title: str
                                        raw_password: str | None = None,
                                        added_by: str = '', team_name: str = '',
                                        cancel_url: str = '', instructions: dict | None = None,
-                                       support_email: str = '') -> bool:
+                                       support_email: str = '', ticket: dict | None = None,
+                                       last_day: str = '') -> bool:
     """
     Sent immediately at registration. Simple confirmation — no QR, no ticket ID.
     The actual entry ticket (with QR) is sent 1 day before the event.
+    `ticket` is the event's services_registration_state.ticket_note (UPG-735) and
+    `last_day` its later_last_day, for the calendar file (UPG-746).
     """
+    from services_registration_state import ticket_note
+    ticket = ticket or ticket_note({'date': event_date})
     credentials_block = ""
     if is_new_user and raw_password:
         base = _base_url()
@@ -655,14 +679,17 @@ def send_registration_confirmed_email(to_email: str, name: str, event_title: str
         </div>"""
     details = ""
     if event_date:
-        details += f"<tr><td style='color:#64748b;padding:4px 0;width:30%;'>Date</td><td style='font-weight:600;color:#1a2557;'>📅 {_e(event_date)}</td></tr>"
+        details += f"<tr><td style='color:#64748b;padding:4px 0;width:30%;'>Date</td><td style='font-weight:600;color:#1a2557;'>📅 {_e(ticket['days'] or day_text(event_date))}</td></tr>"
     if venue:
         details += f"<tr><td style='color:#64748b;padding:4px 0;'>Venue</td><td style='font-weight:600;color:#1a2557;'>📍 {_e(venue)}</td></tr>"
+    when = f" ({_e(ticket['opens'])})" if ticket['opens'] else ''
+    qr_line = {'open': f"""Your entry QR ticket is <strong>ready now</strong>:
+          <a href="{_e(_base_url())}/participant/dashboard" style="color:#1a2557;font-weight:700;">open your dashboard</a>
+          and show it at the entrance.""",
+               'before': f"""Your entry QR ticket will be emailed to you <strong>1 day before the event</strong>{when}.
+          Keep an eye on your inbox!"""}.get(ticket['key'], '')
     # A portal-only hackathon's next steps replace the ticket line (UPG-195)
-    next_steps = _instructions_block(instructions) or """<p style="color:#475569;font-size:13px;">
-          Your entry QR ticket will be emailed to you <strong>1 day before the event</strong>.
-          Keep an eye on your inbox!
-        </p>"""
+    next_steps = _instructions_block(instructions) or f'<p style="color:#475569;font-size:13px;">{qr_line}</p>'
     html = _html_wrapper(f"""
         <p style="color:#475569;">Dear <strong>{_e(name)}</strong>,</p>
         <p style="color:#475569;">{
@@ -686,7 +713,7 @@ def send_registration_confirmed_email(to_email: str, name: str, event_title: str
     atts = []
     if event_date:
         try:
-            ics_data = generate_ics_content(event_title, event_date, venue)
+            ics_data = generate_ics_content(event_title, event_date, venue, last_day)
             ics_b64 = base64.b64encode(ics_data).decode()
             atts.append({
                 'filename': 'invite.ics',
@@ -713,7 +740,7 @@ def send_ticket_email(to_email: str, name: str, event_title: str,
                       is_new_user: bool = False,
                       raw_password: str | None = None,
                       event_date: str = '', venue: str = '',
-                      cancel_url: str = '') -> bool:
+                      cancel_url: str = '', last_day: str = '') -> bool:
     """The ticket: after payment, at the desk, and the day before the event
     (with the QR, tasks/scheduled_tasks.send_24h_reminders). Date and venue
     come from the caller, else from the registration's event."""
@@ -787,12 +814,14 @@ def send_ticket_email(to_email: str, name: str, event_title: str,
                         event_dict = event_doc.to_dict()
                         event_date = event_dict.get('date_display') or event_dict.get('date') or ''
                         venue = event_dict.get('venue') or ''
+                        from services_registration_state import later_last_day
+                        last_day = later_last_day(event_dict)
     except Exception as e:
         logger.warning("Failed to fetch event date/venue for ICS ticket email attachment: %s", e)
 
     if event_date:
         try:
-            ics_data = generate_ics_content(event_title, event_date, venue)
+            ics_data = generate_ics_content(event_title, event_date, venue, last_day)
             ics_b64 = base64.b64encode(ics_data).decode()
             atts.append({
                 'filename': 'invite.ics',
@@ -881,9 +910,13 @@ def _registration_block(registration: dict) -> str:
     rows = ''
     for label, key in (('Event', 'event_title'), ('Date', 'event_date'), ('Venue', 'venue'),
                        ('Team', 'team_name'), ('Registration ID', 'reg_id')):
-        if registration.get(key):
+        said = registration.get(key)
+        if said and key == 'event_date':         # every day of it (UPG-746)
+            last = registration.get('last_day')
+            said = day_text(said) + (f' to {day_text(last)}' if last else '')
+        if said:
             rows += (f"<tr><td style='color:#64748b;padding:4px 0;width:35%;'>{label}</td>"
-                     f"<td style='font-weight:600;color:#1a2557;'>{_e(registration[key])}</td></tr>")
+                     f"<td style='font-weight:600;color:#1a2557;'>{_e(said)}</td></tr>")
     heading = registration.get('heading') or 'Registration confirmed'
     return f"""
         <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:16px;margin:16px 0;">
@@ -934,7 +967,8 @@ def send_set_password_email(to_email: str, name: str, set_password_url: str,
         subject = f"Registration Confirmed — {title}" if title else subject
         if registration.get('event_date'):
             try:
-                ics = generate_ics_content(title, registration['event_date'], registration.get('venue', ''))
+                ics = generate_ics_content(title, registration['event_date'], registration.get('venue', ''),
+                                           registration.get('last_day') or '')
                 atts = [{'filename': 'invite.ics', 'name': 'invite.ics',
                          'content': base64.b64encode(ics).decode(), 'data': ics}]
             except Exception as exc:
@@ -1002,7 +1036,7 @@ def send_payment_receipt_email(to_email: str, name: str, event_title: str, amoun
     """The receipt after a verified payment (UPG-30)."""
     import html as _html
     e = lambda v: _html.escape(str(v or ''))  # noqa: E731
-    rows = [('Event', event_title), ('Amount paid', f"₹{amount}"), ('Registration', reg_id),
+    rows = [('Event', event_title), ('Amount paid', rupees(amount)), ('Registration', reg_id),
             ('Payment ID', payment_id), ('Paid on', paid_on or __import__('datetime').date.today().isoformat())]
     table = ''.join(
         f'<tr><td style="padding:6px 0;color:#64748b;">{e(label)}</td>'
@@ -1025,7 +1059,7 @@ def send_refund_email(to_email: str, name: str, event_title: str, amount, reg_id
     body = _html_wrapper(f"""
         <p style="color:#475569;">Dear <strong>{e(name) or 'Participant'}</strong>,</p>
         <p style="color:#475569;"><strong>{e(event_title)}</strong> was cancelled, so we have refunded
-           your payment of <strong>₹{e(amount)}</strong> (registration {e(reg_id)}).</p>
+           your payment of <strong>{e(rupees(amount))}</strong> (registration {e(reg_id)}).</p>
         <p style="color:#475569;">Razorpay refund reference: <strong>{e(refund_id) or '—'}</strong>.
            Refunds usually reach your account in 5–7 working days.</p>
     """, "Refund")
@@ -1033,13 +1067,17 @@ def send_refund_email(to_email: str, name: str, event_title: str, amount, reg_id
 
 
 def send_appointment_email(to_email: str, name: str, role: str,
-                           event_title: str) -> bool:
+                           event_title: str, student: bool = False) -> bool:
     base = _base_url()
+    # A student keeps their account and tickets (UPG-630)
+    how = ('<p style="color:#475569;">Sign in with your student account, as you do now. '
+           "Your tickets stay where they are, and the menu has this event's pages.</p>" if student else '')
     html = _html_wrapper(f"""
         <p style="color:#475569;">Dear <strong>{_e(name)}</strong>,</p>
         <p style="color:#475569;">You have been appointed as
            <strong style="color:#1a2557;">{_e(role)}</strong>
            for <strong>{_e(event_title)}</strong>.</p>
+        {how}
         <p style="margin-top:20px;">
           <a href="{_e(base)}/login"
              style="background:#c9a227;color:#fff;padding:10px 24px;
@@ -1052,16 +1090,18 @@ def send_appointment_email(to_email: str, name: str, role: str,
 
 
 def send_result_email(to_email: str, name: str, event_title: str,
-                      rank: int, score: float) -> bool:
+                      rank: int, score: 'float | str | None') -> bool:   # "8.5 (…)" with a penalty (UPG-712)
     rank_labels = {1: '🥇 1st Place', 2: '🥈 2nd Place', 3: '🥉 3rd Place'}
     rank_text   = rank_labels.get(rank, f'Rank {rank}')
+    # A tournament's result is a place, without a score (UPG-342)
+    score_line = ('' if score is None else '<p style="color:#1a2557;font-weight:700;font-size:16px;margin:0;">'
+                  f'Final Score: {_e(score)}</p>')
     html = _html_wrapper(f"""
         <p style="color:#475569;">Dear <strong>{_e(name)}</strong>,</p>
         <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;
                     padding:24px;text-align:center;margin:16px 0;">
           <p style="font-size:32px;margin:0 0 6px;">{rank_text}</p>
-          <p style="color:#1a2557;font-weight:700;font-size:16px;margin:0;">
-            Final Score: {_e(score)}</p>
+          {score_line}
         </div>
         <p style="color:#475569;">Congratulations in
            <strong>{_e(event_title)}</strong>!
@@ -1070,26 +1110,32 @@ def send_result_email(to_email: str, name: str, event_title: str,
     return _send(to_email, f"🏆 Results — {event_title}", html)
 
 
+def _team_label(name):
+    from services_registration_state import team_label   # "Team Phoenix", never "Team Team Phoenix" (UPG-377)
+    return team_label(name)
+
+
 def send_hackathon_result_email(to_email: str, name: str, event_title: str, team_name: str,
-                                result: str, rank=None, score=None, portal_url: str = '') -> bool:
+                                result: str, rank=None, score=None, portal_url: str = '',
+                                page_name: str = 'hackathon page') -> bool:
     """The one result email a hackathon team's lead gets (UPG-194): the
     team's outcome and a link to the hackathon page, where the winners and
     certificates are."""
     rank_line = f"Rank {_e(rank)}" + (f" · score {_e(score)}" if score is not None else '') if rank else ''
     link = (f'<p style="text-align:center;margin:20px 0;"><a href="{_e(portal_url)}" '
             'style="background:#1a2557;color:#fff;padding:12px 22px;border-radius:8px;'
-            'text-decoration:none;font-weight:700;">Open the hackathon page</a></p>') if portal_url else ''
+            'text-decoration:none;font-weight:700;">Open the ' + _e(page_name) + '</a></p>') if portal_url else ''
     html = _html_wrapper(f"""
         <p style="color:#475569;">Dear <strong>{_e(name)}</strong>,</p>
         <p style="color:#475569;">The results of <strong>{_e(event_title)}</strong> are out.</p>
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;
                     padding:20px;text-align:center;margin:16px 0;">
-          <p style="color:#64748b;margin:0 0 4px;">Team {_e(team_name)}</p>
+          <p style="color:#64748b;margin:0 0 4px;">{_e(_team_label(team_name) or name)}</p>
           <p style="font-size:24px;font-weight:800;color:#1a2557;margin:0;">{_e(result)}</p>
           {f'<p style="color:#475569;margin:6px 0 0;">{rank_line}</p>' if rank_line else ''}
         </div>
         <p style="color:#475569;">The winners, your team's certificates and the rest of the
-           results are on the hackathon page. Please share this with your team.</p>
+           results are on the {_e(page_name)}. Please share this with your team.</p>
         {link}
     """, f"Results — {_e(event_title)}")
     return _send(to_email, f"Results — {event_title}", html)
@@ -1225,7 +1271,7 @@ def send_room_assignment_email(to_email: str, name: str, event_title: str,
     details = ''
     if event_date:
         details += (f"<tr><td style='color:#64748b;padding:6px 0;width:30%;'>Date</td>"
-                    f"<td style='font-weight:600;color:#1a2557;'>📅 {_e(event_date)}</td></tr>")
+                    f"<td style='font-weight:600;color:#1a2557;'>📅 {_e(day_text(event_date))}</td></tr>")
     if event_time:
         details += (f"<tr><td style='color:#64748b;padding:6px 0;'>Time</td>"
                     f"<td style='font-weight:600;color:#1a2557;'>🕐 {_e(event_time)}</td></tr>")
@@ -1303,15 +1349,11 @@ def send_round_not_qualified_email(to_email: str, name: str, event_title: str,
     return _send(to_email, f"Round {round_num} result — {event_title}", html)
 
 
-# Alias used by utils_certificate.py
-def _get_mail():
-    return None
-
-
-def generate_ics_content(event_title: str, date_val: str, venue: str = '') -> bytes:
+def generate_ics_content(event_title: str, date_val: str, venue: str = '', last_day: str = '') -> bytes:
     """
     Generate an RFC 5545 compliant .ics calendar invite as bytes.
     Accepts ISO dates '2026-06-15' or display dates like 'June 15, 2026 — 9:00 AM'.
+    `last_day` ('2026-06-17') is the last day of an event longer than a day (UPG-746).
     """
     import re
     import datetime
@@ -1362,6 +1404,9 @@ def generate_ics_content(event_title: str, date_val: str, venue: str = '') -> by
     # DTEND is default 3 hours later, capped at 23:59:00
     end_hour = min(23, hour + 3)
     dtend = f"{year:04d}{month:02d}{day:02d}T{end_hour:02d}{minute:02d}00"
+    later = re.match(r"(\d{4})-(\d{2})-(\d{2})", str(last_day or ''))
+    if later and ''.join(later.groups()) > dtstart[:8]:
+        dtend = ''.join(later.groups()) + dtend[8:]
 
     # Generate unique UID
     import uuid
@@ -1414,3 +1459,31 @@ def send_certificate_issued_email(to_email: str, name: str, event_title: str, ty
     <p style="margin-top:30px; border-top:1px solid #e2e8f0; padding-top:20px; color:#64748b;">&mdash; Team SapthaEvent</p>
     """
     return _send(to_email, f"Your certificate: {event_title}", _html_wrapper(content, f"Certificate: {_e(event_title)}"))
+
+
+def send_certificate_reminder_email(to_email: str, name: str, event_title: str, certificates: list, mine_url: str,
+                                    link_days: int, last: bool) -> bool:
+    """To somebody who hasn't opened their certificates yet (UPG-822): one email for all
+    of an event, each certificate a dict with `title`, `number` and `url`."""
+    one = len(certificates) == 1
+    buttons = ''.join(f"""
+      <p style="text-align:center; margin:18px 0;"><a href="{_e(c['url'])}" style="background-color:#1d4ed8; color:#ffffff;
+         padding:14px 32px; border-radius:8px; text-decoration:none; font-weight:700; display:inline-block;">Download your
+         {_e(c['title'][:1].lower() + c['title'][1:])} (PDF)</a><br>
+         <span style="font-size:13px; color:#475569;">Number <span style="font-family:monospace;">{_e(c['number'])}</span></span></p>"""
+                      for c in certificates)
+    content = f"""
+    <h3 style="color:#0f172a; font-size:20px; font-weight:700; margin-top:0;">Your {'certificate is' if one else 'certificates are'} waiting for you</h3>
+    <p>Dear {_e(name)},</p>
+    <p>You haven't opened your {'certificate' if one else f'{len(certificates)} certificates'} for
+      <strong>{_e(event_title)}</strong> yet. Here {'it is' if one else 'they are'} again:</p>
+    {buttons}
+    <p style="font-size:13px; color:#475569;">{'This link works' if one else 'These links work'} for {int(link_days)} days. After that, sign in and
+      open <a href="{_e(mine_url)}">My certificates</a>.</p>
+    <p style="font-size:13px; color:#475569;">{'This is the last reminder.' if last else
+                                               'Once you have opened it, you get no more reminders.' if one else
+                                               'Once you have opened them, you get no more reminders.'}</p>
+    <p style="margin-top:30px; border-top:1px solid #e2e8f0; padding-top:20px; color:#64748b;">&mdash; Team SapthaEvent</p>
+    """
+    return _send(to_email, f"Reminder: your certificate{'' if one else 's'} for {event_title}",
+                 _html_wrapper(content, f"Certificate: {_e(event_title)}"))

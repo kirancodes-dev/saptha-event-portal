@@ -1,0 +1,89 @@
+{#- Step 3: every certificate before it goes out, and what is wrong with it (UPG-805). -#}
+{% from 'certificates/_issue_parts.html' import csrf_token_field, step_head %}
+{% set some = 40 %}
+<section class="card ci-card" id="check" aria-labelledby="step-check"><div class="card-body">
+    {{ step_head(steps[2], 3, 'Look at every certificate before it goes out') }}
+    {% if not to_make %}
+    <p class="ci-empty">{{ 'Every certificate is made. New people appear here before theirs are made.' if owed_count else 'There is nothing to check yet: nobody gets a certificate.' }}</p>
+    {% else %}
+
+    {% if groups %}
+    <div class="ci-problems" data-problems>
+        {% for g in groups %}
+        <details class="ci-problem {% if g.weighty %}ci-problem--weighty{% endif %}" id="check-{{ g.code }}" data-problem="{{ g.code }}" {% if loop.first or g.weighty or looks_wrong <= 6 %}open{% endif %}>
+            <summary><span>{{ g.title }}</span> <span class="ci-count" data-left>{{ g.people|length }}</span></summary>
+            <p class="ci-note">{{ g.help }}</p>
+            {% if can_issue and g.people|length > 1 %}
+            <div class="ci-actions">
+                {% if g.code == 'capitals' %}
+                <form method="POST" action="/certificates/events/{{ event.id }}/people/names">
+                    {{ csrf_token_field() }}<input type="hidden" name="all" value="1">
+                    <button type="submit" class="btn btn-sm btn-primary">Write all {{ g.people|length }} names properly</button>
+                </form>
+                {% endif %}
+                <form method="POST" action="/certificates/events/{{ event.id }}/people/right">
+                    {{ csrf_token_field() }}<input type="hidden" name="code" value="{{ g.code }}">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">All {{ g.people|length }} are right as they are</button>
+                </form>
+            </div>
+            {% endif %}
+            <ul class="ci-people">
+            {% for p in g.people[:some] %}{% set id = g.code ~ loop.index %}
+                <li data-person="{{ p.pair }}">
+                    <div class="ci-people__who"><strong>{{ p.name }}</strong><span class="ci-note">{{ p.text }}</span></div>
+                    {% if can_issue %}
+                    <div class="ci-people__do">
+                    {% if g.code in ('email', 'lacks') %}
+                        {% if p.listed %}<a class="btn btn-sm btn-outline-primary" href="?edit={{ p.listed }}#add-people">Add it</a>
+                        {% elif p.reg %}<a class="btn btn-sm btn-outline-primary" href="/coordinator/registrations/{{ event.id }}/edit/{{ p.reg }}">Open the registration</a>{% endif %}
+                    {% else %}
+                        <form method="POST" action="/certificates/events/{{ event.id }}/people/names" class="ci-name" data-quiet>
+                            {{ csrf_token_field() }}<input type="hidden" name="key" value="{{ p.key }}">
+                            <label class="visually-hidden" for="name-{{ id }}">Name on the certificate of {{ p.name }}</label>
+                            <input class="form-control form-control-sm" id="name-{{ id }}" name="name" value="{{ p.better or p.name }}" maxlength="120" required>
+                            <button type="submit" class="btn btn-sm btn-outline-primary">{{ 'Write it so' if p.better else 'Save name' }}</button>
+                        </form>
+                    {% endif %}
+                        <form method="POST" action="/certificates/events/{{ event.id }}/people/right" data-quiet>
+                            {{ csrf_token_field() }}<input type="hidden" name="mark" value="{{ g.code }}|{{ p.pair }}"><input type="hidden" name="said" value="{{ p.said }}">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">It's right<span class="visually-hidden">: {{ p.name }}</span></button>
+                        </form>
+                    </div>
+                    {% endif %}
+                </li>
+            {% endfor %}
+            </ul>
+            {% if g.people|length > some %}<p class="ci-note">These are the first {{ some }} of {{ g.people|length }}. The others come here when these are done.</p>{% endif %}
+        </details>
+        {% endfor %}
+    </div>
+    <p class="ci-good" data-all-good hidden><i class="fas fa-circle-check" aria-hidden="true"></i> All looked at. Now the certificates can go out.</p>
+    {% else %}
+    <p class="ci-good"><i class="fas fa-circle-check" aria-hidden="true"></i> Nothing wrong found with {{ 'this certificate' if to_make == 1 else 'these ' ~ to_make ~ ' certificates' }}. Names, letters and details were checked.</p>
+    {% endif %}
+
+    <div class="ci-part" data-sheet="/certificates/events/{{ event.id }}/check.json" data-picture="/certificates/events/{{ event.id }}/check.webp" hidden>
+        <div class="ci-sheet__top">
+            <h3>All {{ to_make }} as they will be printed</h3>
+            <div class="ci-line">
+                <div><label class="form-label" for="sheet-q">Find a name</label><input class="form-control" type="search" id="sheet-q" autocomplete="off"></div>
+                {% if groups %}<label class="ci-tick"><input type="checkbox" class="form-check-input" id="sheet-wrong"> Only those to look at</label>{% endif %}
+            </div>
+        </div>
+        <p class="ci-note" role="status" data-sheet-says>Drawing the certificates…</p>
+        <ul class="ci-sheet" data-sheet-list></ul>
+        <button type="button" class="btn btn-outline-primary" data-sheet-more hidden>Show more</button>
+    </div>
+    <dialog class="ci-large" data-large aria-labelledby="large-name">
+        <div class="ci-large__top"><h3 id="large-name" data-large-name></h3>
+            <button type="button" class="btn btn-icon btn-outline-secondary" data-large-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+        <div class="ci-large__page" data-large-page></div>
+        <div class="ci-large__foot">
+            <button type="button" class="btn btn-outline-primary" data-large-step="-1"><i class="fas fa-arrow-left" aria-hidden="true"></i> Previous</button>
+            <span class="ci-note" data-large-kind></span>
+            <button type="button" class="btn btn-outline-primary" data-large-step="1">Next <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+        </div>
+    </dialog>
+    <noscript><p class="ci-note">With scripts turned on, every certificate is shown here as a small picture.</p></noscript>
+    {% endif %}
+</div></section>

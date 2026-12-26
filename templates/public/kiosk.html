@@ -289,7 +289,7 @@
                 return;
             }
 
-            resultsPanel.innerHTML = '<div class="text-center p-4 text-muted"><i class="fas fa-spinner fa-spin fs-4 mb-2"></i> Querying Access Records...</div>';
+            resultsPanel.replaceChildren(seSkeleton(3, 'Looking you up…'));
             resultsPanel.style.display = 'block';
 
             var csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';

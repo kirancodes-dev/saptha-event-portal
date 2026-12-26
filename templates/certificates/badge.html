@@ -1,0 +1,49 @@
+{% extends "layouts/status.html" %}
+{% set site_footer_fixed = false %}
+{% set status_tone = 'success' %}
+{#- The digital badge of one certificate (UPG-823), for anybody with its link: the same facts as /verify/<number>. -#}
+{% block title %}{{ badge.name }}{% endblock %}
+{% block extra_css %}
+<meta name="robots" content="noindex">
+<meta property="og:title" content="{{ badge.name }}">
+<meta property="og:description" content="{{ view.name }} received this digital badge from {{ view.college }}.">
+<meta property="og:image" content="{{ badge.image.id }}">
+<meta property="og:url" content="{{ address }}">
+<style>
+.badge-picture { display: block; width: min(16rem, 70vw); height: auto; margin: 0 auto 1rem; }
+.badge-do { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin: 1.25rem 0; }
+.badge-more { text-align: left; border-top: 1px solid var(--border, #d9dce6); padding: .75rem 0; }
+.badge-more summary { font-weight: 600; min-height: 2rem; }
+.badge-more ol, .badge-more p { margin: .5rem 0 0; }
+.badge-more li + li { margin-top: .35rem; }
+</style>
+{% endblock %}
+{% block status %}
+  <img class="badge-picture" src="{{ picture }}" width="720" height="720" alt="Badge: {{ badge.name }}">
+  <h1>{{ badge.name }}</h1>
+  <p>Given to <strong>{{ view.name }}</strong> by {{ view.college }} on {{ view.issued_on }}.</p>
+  <div class="badge-do">
+    <a href="/badges/{{ view.number }}.png" class="btn btn-primary"><i class="fas fa-download" aria-hidden="true"></i> Download the badge</a>
+    <a href="/badges/{{ view.number }}" class="btn btn-outline-secondary" data-share="{{ badge.name }}"{% if own %} data-shared="/certificates/c/{{ view.number }}/shared"{% endif %}><i class="fas fa-share-nodes" aria-hidden="true"></i> Share</a>
+  </div>
+  <details class="badge-more">
+    <summary>What is a digital badge?</summary>
+    <p>A picture with a signed record inside. The record says who received it, for what and from whom. Nobody can change it without the check failing.</p>
+  </details>
+  <details class="badge-more">
+    <summary>How do I use it?</summary>
+    <ol>
+      <li>Download the badge. {% if own %}Do it while you are signed in, as you are now: then a badge collection can see that it is yours.{% else %}If it is yours, sign in first and download it from My certificates: then a badge collection can see that it is yours.{% endif %}</li>
+      <li>Upload the picture to a badge collection or wallet that takes <strong>Open Badges 3.0</strong>.</li>
+      <li>Or put the picture in your email signature or on your website, with a link to this page.</li>
+    </ol>
+    <p class="small text-muted">Send the file itself, not a screenshot or a chat photo: those lose the record inside.</p>
+  </details>
+  <details class="badge-more">
+    <summary>How is it checked?</summary>
+    <p><a href="/verify/{{ view.number }}">The certificate’s own page</a> always says whether it is still valid. A program checks the signature with <a href="/badges/issuer">our public key</a>.</p>
+    <p class="small"><a href="/badges/{{ view.number }}.jwt">The signed record as a file</a>, for programs that don’t take the picture.</p>
+  </details>
+  {% if own %}<div class="status-actions"><a href="/certificates/mine" class="btn btn-link">Back to My certificates</a></div>{% endif %}
+{% endblock %}
+{% block extra_js %}<script src="/static/js/global.js" defer></script>{% endblock %}

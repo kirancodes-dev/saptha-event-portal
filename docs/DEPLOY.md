@@ -4,8 +4,9 @@ How to run SapthaEvent in production on Google Cloud (Cloud Run for the app,
 Cloud SQL PostgreSQL 16 for the data, Secret Manager for secrets, Cloud Storage
 for uploads, Cloud Scheduler for timed jobs), the way the test deployment of
 2026-10-17 was built. The same image runs anywhere with Docker and a
-PostgreSQL database (Supabase works; set `DATABASE_URL`). `docs/DEPLOYMENT.md`
-has the container basics. The go-live checklist at the end lists what only the
+PostgreSQL database (Supabase works; set `DATABASE_URL`). For one small
+Amazon server, see [DEPLOY_AWS.md](DEPLOY_AWS.md); for the college's own server,
+[DEPLOY_COLLEGE.md](DEPLOY_COLLEGE.md). `docs/DEPLOYMENT.md` has the container basics. The go-live checklist at the end lists what only the
 owner can do.
 
 Contents: Google Cloud set-up · Settings · Database migrations · First Super
@@ -14,6 +15,9 @@ Restore drill · Rollback · Monitoring · Android app · Release check · Go-li
 checklist.
 
 ## Google Cloud set-up
+
+The portal itself has run on Amazon since 2026-12-23, and this Google project was
+deleted on 2026-12-24. The steps stay for anyone who wants Google Cloud.
 
 Values used below (change them to yours): project `saptha-event-261017`,
 region `asia-south1` (Mumbai), service `saptha`, database instance `saptha-db`.
@@ -49,17 +53,69 @@ gcloud artifacts repositories create saptha --repository-format=docker --locatio
 gcloud builds submit --tag "$IMAGE"
 # Migrations first (next section), then the service:
 gcloud run deploy saptha --image "$IMAGE" --region "$REGION" --allow-unauthenticated \
-  --min-instances=0 --max-instances=3 --memory=1Gi --timeout=1800 \
+  --min-instances=1 --max-instances=3 --concurrency=8 --memory=1Gi --timeout=1800 \
   --add-cloudsql-instances="$PROJECT:$REGION:saptha-db" \
-  --set-env-vars=FLASK_ENV=production,CLOUD_SQL_INSTANCE=$PROJECT:$REGION:saptha-db,DB_USER=saptha,DB_NAME=saptha,BASE_URL=https://<your-service-url>,WEB_CONCURRENCY=2 \
+  --set-env-vars=FLASK_ENV=production,CLOUD_SQL_INSTANCE=$PROJECT:$REGION:saptha-db,DB_USER=saptha,DB_NAME=saptha,BASE_URL=https://<your-service-url>,WEB_CONCURRENCY=1,GUNICORN_THREADS=8,PGBOUNCER_POOL_SIZE=2,PGBOUNCER_MAX_OVERFLOW=3 \
   --set-secrets=SECRET_KEY=SECRET_KEY:latest,MASTER_SECRET_KEY=MASTER_SECRET_KEY:latest,JWT_SECRET_KEY=JWT_SECRET_KEY:latest,DB_PASS=DB_PASS:latest,CRON_SECRET=CRON_SECRET:latest,BREVO_API_KEY=BREVO_API_KEY:latest
 ```
+
+The sizes (one copy always running, 8 requests at once per copy, at most 3
+copies, 2 + 3 database connections per copy) fit the smallest database, db-f1-micro;
+see "Traffic and database connections" below before changing any of them.
 
 Add the Razorpay, mail sender, storage and optional settings the same way. The
 first deploy prints the service URL; set `BASE_URL` to it (or to the university
 domain once it points there) and deploy again. The service account Cloud Run
 uses needs **Cloud SQL Client**, **Secret Manager Secret Accessor** and, for
 uploads, **Storage Object Admin** on the bucket.
+
+## Traffic and database connections
+
+The database has a fixed number of connection slots: 25 on Cloud SQL
+**db-f1-micro**, 50 on **db-g1-small**, 100 on **db-custom-1-3840**, of which 3
+are kept for Google's administrator. Every copy of the app Cloud Run starts holds
+its own connections, and during a deploy the old copies keep theirs for a while.
+When they all add up to more than the database has, every request fails with
+"Internal Server Error", pictures and fonts too; the log says `remaining
+connection slots are reserved for roles with the SUPERUSER attribute`. That
+happened on 2026-11-19 (UPG-319), with 2 processes per copy holding up to 30
+connections each.
+
+What decides it, per copy of the app:
+
+| Setting | Where | Value for db-f1-micro |
+|---|---|---|
+| Processes | `WEB_CONCURRENCY` | 1 |
+| Threads per process (requests worked on at once) | `GUNICORN_THREADS` | 8 |
+| Requests Cloud Run sends one copy at once | `--concurrency` | 8 (processes × threads) |
+| Connections kept open per process | `PGBOUNCER_POOL_SIZE` | 2 |
+| Extra connections under load per process | `PGBOUNCER_MAX_OVERFLOW` | 3 |
+| Seconds a request waits for a free connection | `PGBOUNCER_POOL_TIMEOUT` | 15 |
+| Copies at most | `--max-instances` | 3 |
+| Copies always running (no slow first visit) | `--min-instances` | 1 |
+
+The rule: max-instances × (POOL_SIZE + MAX_OVERFLOW) for the new copies, plus
+max-instances × POOL_SIZE for old copies still alive after a deploy, plus 1 for
+the migration job, must not exceed the database's slots minus 3. For db-f1-micro:
+3 × 5 + 3 × 2 + 1 = 22 = 25 − 3. When all of a process's connections are busy, a
+request waits for one (up to the timeout) instead of failing.
+
+So db-f1-micro serves about 24 requests at once (3 copies × 8); more wait in
+Cloud Run's queue for a moment. For more, make the database bigger first, then
+raise `--max-instances` by the rule: db-g1-small allows 6 copies
+(6 × 5 + 6 × 2 + 1 = 43 ≤ 47), db-custom-1-3840 allows 12 (85 ≤ 97). Pictures,
+fonts, scripts and the health checks don't touch the database.
+
+To change them on the running service (no rebuild):
+
+```bash
+gcloud run services update saptha --region "$REGION" --min-instances=1 --max-instances=3 --concurrency=8 \
+  --update-env-vars=WEB_CONCURRENCY=1,GUNICORN_THREADS=8,PGBOUNCER_POOL_SIZE=2,PGBOUNCER_MAX_OVERFLOW=3
+```
+
+`--min-instances=1` keeps one copy running all the time, which Google bills
+whether or not anyone visits; `--min-instances=0` saves that, and the first
+visitor after a quiet spell waits 10 to 20 seconds while a copy starts.
 
 ## Settings
 
@@ -85,8 +141,14 @@ is missing or weak (UPG-20):
 Also set: `SUPPORT_EMAIL` (shown on the privacy, terms and payment-failed pages),
 `LOGIN_THROTTLE_IP_LIMIT=50` (many students share one campus IP),
 `SENTRY_DSN` (error reports), `STORAGE_TYPE=gcs` and `GCS_BUCKET_NAME` (uploads), the
-certificate settings (see "Certificates"), and the optional features in
+certificate settings (see "Certificates"), `BADGE_SIGNING_KEY` (signs digital badges;
+without it certificates work and badges are off; keep it for good, because a new key signs only new
+badges; `.env.example` says how to make one, and `sudo saptha update` on Amazon makes it by itself),
+and the optional features in
 `.env.example` (all off by default).
+
+**Time zone (UPG-657).** Nothing to set: the app and the worker keep India's time themselves
+(`india_clock.py`), whatever the server is set to.
 
 **Daily email limit (UPG-152).** `EMAIL_DAILY_LIMIT` (default 450) caps the emails the
 app sends in a UTC day, every kind and every instance together, one per recipient;
@@ -247,6 +309,20 @@ gcloud iam service-accounts add-iam-policy-binding "$SA" \
   --member="serviceAccount:$SA" --role=roles/iam.serviceAccountTokenCreator
 ```
 
+## Registration limits
+
+A whole campus usually shares one Wi-Fi
+address, so the limits per address are high and one person is held by their email:
+
+| Setting | What it limits |
+|---|---|
+| `REGISTRATION_ADDRESS_LIMIT` | Forms sent from one address (default `3000 per hour`) |
+| `REGISTRATION_EMAIL_LIMIT` | Forms sent for one email (default `5 per minute`) |
+| `REGISTRATION_PAGE_LIMIT` | Times the form is opened from one address (default `10000 per hour`) |
+
+Without `REDIS_URL` each server worker counts on its own, so the real limit is
+the setting times the workers and instances running.
+
 ## Certificates
 
 Certificates are PDFs stored **privately** (in the bucket above, never under a
@@ -305,9 +381,9 @@ message once, and never more than the monthly cap the Super Admin sets
 
 Reminders, event lifecycle changes and clean-up run on a schedule.
 
-- **Self-hosted with `docker-compose.yml`:** the `celery-beat` and
-  `celery-worker` services run them (schedule in `celery_app.py`). Nothing
-  else to set up.
+- **Self-hosted with `docker-compose.yml` or on the college's server:** the
+  `beat` and `worker` services run all of them (schedule in `celery_app.py`).
+  Nothing else to set up, and no outside scheduler should call the app as well.
 - **A single web service (Cloud Run, or any host without Celery beat):** an
   outside scheduler calls the app. Set this up once, with **one** scheduler:
   Cloud Scheduler (below) or the GitHub Actions workflow. Calling from both is
@@ -320,12 +396,12 @@ Reminders, event lifecycle changes and clean-up run on a schedule.
 
 | Job | Suggested schedule | What it does |
 |---|---|---|
-| `reminders` | every hour | Day-before ticket email and WhatsApp reminder, coordinators' briefing, and the 3-day reminder. Each registration is reminded once (`ticket_sent`, `early_reminder_sent`). |
+| `reminders` | every hour | Day-before ticket email and WhatsApp reminder, coordinators' briefing, and the 3-day reminder. Each registration is reminded once (`ticket_sent`, `early_reminder_sent`). Also reminds people who haven't opened their certificate, at events that switched this on (UPG-822). |
 | `lifecycle` | every 6 hours | Closes registration after the deadline, and marks events whose end date has passed as `completed`. It never deletes anything. Each change is in the workflow audit trail. |
 | `cleanup` | daily | Deletes expired sessions, login attempts older than the throttle window (one hour), and outbox rows sent more than 7 days ago or failed more than 30 days ago. Nothing else. |
 | `impact` | daily | Asks the organiser and a sample of attendees of each event that ended for a testimonial, once per event (UPG-145). |
 | `naac` | daily | Emails each organiser whose post-event NAAC report is overdue, once a day until it's submitted (UPG-144). |
-| `outbox` | every 15 minutes | Retries background tasks (emails, WhatsApp, notices) that failed or timed out inline; see "Background tasks" below. |
+| `outbox` | every 15 minutes | Retries background tasks (emails, WhatsApp, notices) that failed or timed out inline; see "Background tasks" below. Also begins the certificates an organiser planned for a time that has come (UPG-822). |
 
 Answers: `200` with a JSON summary; `403` for a missing or wrong secret;
 `503` when `CRON_SECRET` isn't set on the app; `404` for an unknown job;
@@ -486,8 +562,9 @@ period is a good second guard.
 **Storage settings the app shares** (UPG-17, folded in here, D-5):
 `STORAGE_TYPE=s3` with `AWS_*` and, for Supabase Storage,
 `S3_ENDPOINT_URL=https://<project>.supabase.co/storage/v1/s3`. Exports are
-uploaded as private objects and handed out through links that expire after
-15 minutes. In production a storage error is an error: nothing is written to
+made when someone downloads them and aren't kept in storage; the private
+files that are (certificate PDFs, submitted files) are sent by the app after
+it has checked who asks, never through a public link. In production a storage error is an error: nothing is written to
 the container's disk.
 
 ## Restore drill
@@ -587,6 +664,12 @@ record the results in `docs/FEATURE_REVIEW.md` (UPG-32 has the first run's).
    checks on every test run where Chromium is installed.
 9. **Container:** `docker compose up --build` starts the app, worker and
    database (Cloud Build builds the same `Dockerfile` on deploy).
+10. **Version (UPG-373):** the top entry of `config/releases.json` is what this
+   deploy carries, shown at `/whats-new` and in the footer. Once the deploy is
+   live, write its Cloud Run revision (e.g. `saptha-47ab`) into that entry's
+   `revision`; the next finished item then starts a new entry with the next
+   number. `tests/test_releases.py` fails if a finished item in the changelog is
+   in no version, or if more than the newest version has no revision.
 
 ## Hackathon release (UPG-199)
 
@@ -709,6 +792,61 @@ gcloud run services update-traffic saptha --region "$REGION" --to-revisions="$OL
 `docs/FEATURE_REVIEW.md` (UPG-199). Keep the step 2 backup until the first real
 hackathon is over.
 
+### Claude as the AI scorer (UPG-326)
+
+With `ANTHROPIC_API_KEY` set, Claude (`claude-opus-5-5`, low effort) scores the
+submissions instead of Gemini: same criteria, same 0-10 per criterion, total out of
+100, but **25 teams per step**, their calls made at the same time. Gemini stays as it
+was when only `GEMINI_API_KEY` is set. The key must come from **platform.claude.com**
+(Settings → API keys) and use that account's API credits; a Claude.ai Pro/Max plan
+can't be used by an app. Rough cost: 2-3 US cents a team.
+
+1. **Make the key** at platform.claude.com → Settings → API keys → Create key. Check
+   Billing shows credits.
+2. **Store it, in the browser** (never in a terminal or chat): Google Cloud console →
+   Secret Manager → Create secret → name `ANTHROPIC_API_KEY`, paste the key as the
+   value → Create.
+3. **Let the service read it** (Cloud Shell; no key in this command):
+
+   ```bash
+   gcloud secrets add-iam-policy-binding ANTHROPIC_API_KEY \
+     --member="serviceAccount:967997581752-compute@developer.gserviceaccount.com" \
+     --role="roles/secretmanager.secretAccessor"
+   ```
+
+4. **Deploy with it**, adding to the usual deploy command (keep the database-size
+   flags from "Traffic and database connections"):
+
+   ```bash
+   --update-secrets=ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest
+   ```
+
+5. **Check:** on a hackathon whose round is set to "AI evaluation", the SPOC's page
+   says "Scored by Claude (claude-opus-5-5), 25 team(s) at a time". After the
+   deadline, press "Start AI scoring" once and keep the page open: 25 teams are scored
+   per step until all are done. A team marked "Not scored" says why (busy, out of
+   credits, key refused); "Score the rest again" retries only those, and "Re-run"
+   scores one team again.
+
+To go back to Gemini, remove the secret from the service:
+`gcloud run services update saptha --region "$REGION" --remove-secrets=ANTHROPIC_API_KEY`.
+
+### Gemini's model (UPG-328)
+
+Every AI feature asks **`gemini-3.8-flash`** (hackathon scoring, matching, summaries, the chatbot and the writing helpers; UPG-329): keys made since late 2026 can't use
+`gemini-2.5-flash` (Google answers 404 "no longer available to new users"). To use
+another model, add `--update-env-vars=GEMINI_MODEL=<model>` to the deploy command;
+leave it out to keep the default. When Gemini answers busy (429 or 503), the call is
+tried again after 1 s, then 2 s; a team still not scored says "The AI service was busy", and
+"Score the rest again" retries it a few minutes later. A model the key can't use says
+"This AI model isn't available to the key set for the portal."
+
+A **new version** of the `GEMINI_API_KEY` secret (Secret Manager → the secret → New
+version, in the browser) reaches the site only with a new revision, so deploy (or run
+`gcloud run services update saptha --region "$REGION" --update-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest`)
+after adding it. The SPOC's page then says "Scored by Gemini (gemini-3.8-flash), 2
+team(s) at a time".
+
 ## Go-live checklist (what only the owner can do)
 
 Tick each before opening the portal to students.
@@ -739,9 +877,9 @@ Tick each before opening the portal to students.
   pages show it.
 - [ ] **Certificates:** set `COLLEGE_NAME` (and the logo and colours if the
   defaults aren't right). For each event, the organiser adds 1–3 signatories
-  with their names, titles and signature images (PNG or JPG, 1 MB or less, on
-  white paper or a transparent background) on the event's certificate page;
-  collect the signature scans from the people who will sign. Issue one test
+  with their names, titles and signatures on the event's certificate page: a
+  photo of the signature on white paper (PNG or JPG), or one drawn there;
+  ask the people who will sign for it in time. Issue one test
   certificate and check it at `/verify/<number>`.
 - [ ] **WhatsApp (optional):** a WhatsApp Business account, the four templates
   approved, the webhook set, then the provider's settings and a monthly cap

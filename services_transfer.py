@@ -20,6 +20,8 @@ import datetime as _dt
 import re
 from typing import Dict, Optional, Tuple
 
+from services_registration_state import india_time
+
 IST = _dt.timezone(_dt.timedelta(hours=5, minutes=30))
 NOT_TRANSFERABLE = ('cancelled', 'refunded', 'waitlisted', 'pending_payment', 'pending payment', 'rejected')
 EMAIL = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
@@ -35,7 +37,7 @@ def _now() -> _dt.datetime:
 
 def event_start(event: dict) -> Optional[_dt.datetime]:
     """When the event starts, in IST."""
-    raw = str(event.get('start_datetime') or '')
+    raw = india_time(event.get('start_datetime'))   # a booked room keeps it in UTC (UPG-648)
     if not raw:
         day = str(event.get('date') or '')[:10]
         raw = f"{day}T{(str(event.get('time') or '') or '00:00')[:5]}" if day else ''

@@ -4,7 +4,7 @@
     change are checked (on the server), so an old answer never blocks a save,
     and an answer no longer among the options stays selectable, so it isn't lost. -#}
 
-{% block title %}Edit details — {{ reg.team_name or reg.lead_name or 'Registration' }}{% endblock %}
+{% block title %}Edit details — {{ reg | entrant('Registration') }}{% endblock %}
 {% block page_title %}Edit details{% endblock %}
 
 {% macro field(f) %}

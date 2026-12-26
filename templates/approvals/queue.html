@@ -1,0 +1,45 @@
+{% extends "base_classic.html" %}
+{#- Events waiting on this approver (UPG-503) -#}
+{% from "includes/ui.html" import empty_state %}
+{% block title %}Approvals{% endblock %}
+{% block page_sub %}Events waiting on you. Approve to move them on, or send them back with a reason.{% endblock %}
+{% block content %}
+{% if is_super %}<p class="text-muted small mb-3">{% if chain %}{{ chain|length }} approval step(s) are set. As an admin you can decide at any step.{% else %}No approval steps are set, so you approve in one step.{% endif %} <a href="/admin/approval_chain">Change the steps</a></p>{% endif %}
+{% if rows %}
+<div class="d-grid gap-3">
+{% for ev in rows %}
+  <section class="panel" id="approval-{{ ev.id }}">
+    <div class="d-flex flex-wrap justify-content-between gap-2 align-items-start">
+      <div>
+        <h2 class="h5 mb-1">{{ ev.title or 'Untitled event' }}</h2>
+        <p class="mb-1 text-muted small">{{ (ev.date or 'No date')|day }}{% if ev.venue %} · {{ ev.venue }}{% endif %}{% if ev.department %} · {{ ev.department }}{% endif %}</p>
+        <span class="badge bg-warning text-dark">{{ ev.step_label }}</span>
+      </div>
+      <form method="POST" action="/approvals/{{ ev.id }}/approve">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="step" value="{{ ev.step_index }}">
+        <button class="btn btn-success" type="submit"><i class="fas fa-check" aria-hidden="true"></i> Approve</button>
+      </form>
+    </div>
+    {% if ev.description %}<p class="mt-2 mb-2">{{ ev.description|truncate(280) }}</p>{% endif %}
+    {% if ev.history %}
+    <details class="mt-2"><summary class="small">Decisions so far ({{ ev.history|length }})</summary>
+      <ul class="small mb-0">{% for h in ev.history %}<li>{{ h.step_name }}: {{ h.decision }} by {{ h.by }}{% if h.reason %}: {{ h.reason }}{% endif %}</li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+    <form method="POST" action="/approvals/{{ ev.id }}/reject" class="mt-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="step" value="{{ ev.step_index }}">
+      <label class="form-label small" for="reason-{{ ev.id }}">Send back with a reason</label>
+      <div class="input-group">
+        <input class="form-control" id="reason-{{ ev.id }}" name="reason" required maxlength="1000" placeholder="What should the organiser change?">
+        <button class="btn btn-outline-danger" type="submit">Send back</button>
+      </div>
+    </form>
+  </section>
+{% endfor %}
+</div>
+{% else %}
+{{ empty_state('fa-circle-check', 'Nothing waiting on you', 'Events sent for approval show up here.') }}
+{% endif %}
+{% endblock %}

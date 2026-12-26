@@ -1,0 +1,56 @@
+{#- A person's certificate designs, the shared ones, and the templates to begin with (UPG-801).
+    For an event it is where its design is chosen. Scripts: static/js/certstudio/studio.home.js. -#}
+{% extends "base_classic.html" %}
+{% block title %}Certificate designs{% endblock %}
+{% block page_title %}Certificate designs{% endblock %}
+{% block page_sub %}{% if event %}For {{ event.title }}. Open a design to look at it, change it and use it.{% else %}Make a design once and use it at every event.{% endif %}{% endblock %}
+{% block page_actions %}{% if event %}<a href="{{ home.urls.back }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Certificates</a>{% endif %}{% endblock %}
+{% block extra_css %}<link href="/static/css/certstudio.css" rel="stylesheet">{% endblock %}
+
+{% set fresh = '/certificates/events/' ~ event.id ~ '/designer?new=1&page=' if event else home.urls.new ~ '?page=' %}
+
+{% block content %}
+<div class="cs cs-home" data-studio-home>
+    <section class="cs-home__part" aria-labelledby="home-new">
+        <h2 id="home-new">Start a new design</h2>
+        <div class="cs-new">
+            <a class="cs-new__page" href="{{ fresh }}landscape"><span class="cs-new__sheet" aria-hidden="true"><i class="fas fa-plus"></i></span><span><strong>Landscape</strong><small>A4, wide</small></span></a>
+            <a class="cs-new__page" href="{{ fresh }}portrait"><span class="cs-new__sheet cs-new__sheet--portrait" aria-hidden="true"><i class="fas fa-plus"></i></span><span><strong>Portrait</strong><small>A4, tall</small></span></a>
+            <a class="cs-new__page" href="#home-templates"><span class="cs-new__sheet cs-new__sheet--many" aria-hidden="true"><i class="fas fa-table-cells-large"></i></span><span><strong>From a template</strong><small data-template-count>The quickest way</small></span></a>
+            <a class="cs-new__page" href="{{ fresh }}landscape&amp;bring=1" data-bring-own><span class="cs-new__sheet cs-new__sheet--many" aria-hidden="true"><i class="fas fa-file-import"></i></span><span><strong>Your own design</strong><small>PowerPoint, PDF, SVG or a picture</small></span></a>
+        </div>
+    </section>
+
+    {% if event and home.kinds %}
+    <section class="cs-home__part" aria-labelledby="home-uses">
+        <h2 id="home-uses">What this event uses now</h2>
+        <ul class="cs-uses">
+            {% for kind in home.kinds if kind.key == 'all' or kind.own %}
+            <li><i class="fas fa-certificate" aria-hidden="true"></i><span>{{ kind.title }}</span><strong>{{ kind.uses }}</strong></li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    <section class="cs-home__part" aria-labelledby="home-mine">
+        <div class="cs-home__head"><h2 id="home-mine">Designs</h2><div class="cs-home__find" data-find></div></div>
+        <div data-designs></div>
+    </section>
+
+    <section class="cs-home__part" aria-labelledby="home-templates">
+        <h2 id="home-templates">Templates</h2>
+        <div class="cs-gallery--wide" data-templates><div class="cs-wait cs-wait--in"><span class="cs-spin" aria-hidden="true"></span><p>Loading the templates</p></div></div>
+    </section>
+
+    <div data-pops></div>
+    <div class="cs-toast" data-toast role="status" hidden></div>
+    <div class="visually-hidden" data-live role="status" aria-live="polite"></div>
+</div>
+<script type="application/json" id="studio-home">{{ home | tojson }}</script>
+{% endblock %}
+
+{% block extra_js %}
+{% for part in ('draw', 'studio.base', 'studio.start', 'studio.controls', 'studio.gallery', 'studio.home') %}
+<script src="/static/js/certstudio/{{ part }}.js"></script>
+{% endfor %}
+{% endblock %}

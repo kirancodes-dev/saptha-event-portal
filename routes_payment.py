@@ -5,6 +5,7 @@ import json
 import os
 import secrets
 from flask import (Blueprint, flash, jsonify, redirect, render_template, request, session)
+from services_payment_state import is_paid
 from services_payments import (PaymentError, amount_inr, attach_registration, check_order, claim_order,
                                claim_paid_order, get_order, give_back_coupon_use, mark_unmatched,
                                note_failed_attempt, note_order, order_for_payment, priced_as, record_order,
@@ -374,11 +375,25 @@ def checkout(event_id):
         'email': reg_data.get('lead_email'),
     }
 
+    # UPI straight to the organiser, when they set a UPI ID (UPG-533)
+    import services_upi
+    upi = services_upi.settings(event)
+    upi_link = ''
+    if upi:
+        if not reg_data.get('reg_id'):
+            reg_data = dict(reg_data, reg_id=generate_reg_id())
+            session['pending_reg_data'] = reg_data
+        upi_link = services_upi.pay_link(upi['vpa'], upi['payee'] or event.get('title', ''), amount,
+                                         f"SapthaEvent {reg_data['reg_id']}")
+
     return render_template('payment/checkout.html',
                             event=event,
                             event_id=event_id,
                             user=user,
-                            amount=amount)
+                            amount=amount,
+                            upi=upi,
+                            upi_link=upi_link,
+                            razorpay_on=bool(RAZORPAY_KEY_ID))
 
 
 # =========================================================
@@ -467,15 +482,16 @@ def _complete_registration(event_id, reg_data, payment_status='Paid',
         if held is None:
             event_ref.update({'registration_count': firestore.Increment(1)})
 
+        from services_registration_state import later_last_day
         event_title = event_data.get('title', 'Event')
         event_date  = event_data.get('date', '')
         venue       = event_data.get('venue', '')
 
         send_ticket_email_task.delay(
             to_email=email, name=name, event_title=event_title,
-            reg_id=reg_id, event_date=event_date, venue=venue,
+            reg_id=reg_id, event_date=event_date, venue=venue, last_day=later_last_day(event_data),
         )
-        if str(payment_status).lower().startswith('paid') and float(amount_paid or 0) > 0:
+        if is_paid(payment_status) and float(amount_paid or 0) > 0:
             send_payment_receipt_email_task.delay(  # UPG-30
                 to_email=email, name=name, event_title=event_title, amount=amount_paid,
                 reg_id=reg_id, payment_id=razorpay_payment_id,

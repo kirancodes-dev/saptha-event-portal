@@ -1,0 +1,61 @@
+{#- Small pieces the steps of the certificate page share (UPG-805). -#}
+{% macro csrf_token_field() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{#- A step's heading: its number, its name, what it is for, and where it stands. -#}
+{% macro step_head(step, number, about) %}
+<header class="ci-head">
+    <span class="ci-head__n" aria-hidden="true">{{ number }}</span>
+    <div class="ci-head__text"><h2 id="step-{{ step.key }}">{{ step.title }}</h2><p>{{ about }}</p></div>
+    {{ state(step) }}
+</header>
+{% endmacro %}
+
+{% macro state(step) -%}
+{% if step.state == 'done' %}<span class="se-badge se-badge--success">Done</span>
+{%- elif step.state == 'you' %}<span class="se-badge se-badge--warning">Needs you</span>
+{%- elif step.state == 'busy' %}<span class="se-badge se-badge--info">Working</span>
+{%- else %}<span class="se-badge se-badge--neutral">Waiting</span>{% endif %}
+{%- endmacro %}
+
+{#- One kind of certificate to choose. The script reads these for the rows of a list. -#}
+{% macro kind_options(kinds, chosen) %}
+{% for k, label in kinds %}<option data-kind="{{ label }}" value="{{ k }}" {% if k == chosen %}selected{% endif %}>{{ label }}</option>{% endfor %}
+{% endmacro %}
+
+{% macro take_back(event, cert) %}
+<details class="ci-more"><summary>Revoke</summary>
+    <form method="POST" action="/certificates/events/{{ event.id }}/revoke" class="mt-1">
+        {{ csrf_token_field() }}<input type="hidden" name="number" value="{{ cert.number }}">
+        <label class="form-label small" for="revoke-{{ cert.number }}">Why is it taken back?</label>
+        <input class="form-control form-control-sm" id="revoke-{{ cert.number }}" name="reason" required maxlength="500">
+        <button type="submit" class="btn btn-sm btn-outline-danger mt-1">Revoke certificate</button>
+    </form>
+</details>
+{% endmacro %}
+
+{% macro restore(event, cert) %}
+<form method="POST" action="/certificates/events/{{ event.id }}/restore">
+    {{ csrf_token_field() }}<input type="hidden" name="number" value="{{ cert.number }}">
+    <button type="submit" class="btn btn-sm btn-outline-secondary">Restore<span class="visually-hidden"> the certificate of {{ cert.name }}</span></button>
+</form>
+{% endmacro %}
+
+{#- How far a run is. The script keeps the bar going (certificates/page.js). -#}
+{% macro run_bar(event, run, can_issue) %}
+<div class="ci-run" data-run="{{ run.id }}" data-run-state="{{ run.status }}">
+    <p class="ci-run__text" role="status"><strong data-run-title>
+        {%- if run.stopped %}Stopped{% elif run.status == 'queued' %}Starting{% elif run.what == 'emails' %}Sending the emails{% else %}Making the certificates{% endif -%}
+        </strong> <span data-run-count>{{ run.done }} of {{ run.total }} done, {{ run.failed }} failed</span></p>
+    <progress class="ci-bar" data-run-bar max="{{ run.total or 1 }}" value="{{ run.done + run.failed }}" aria-label="How far it is"></progress>
+    {% if run.stopped %}
+    <p class="ci-note">It stopped before the end, for example because the server was restarted. What is made is kept.</p>
+    {% if can_issue %}
+    <form method="POST" action="/certificates/events/{{ event.id }}/runs/{{ run.id }}/go-on" data-starts-run>
+        {{ csrf_token_field() }}<button type="submit" class="btn btn-primary"><i class="fas fa-play" aria-hidden="true"></i> Go on where it stopped</button>
+    </form>
+    {% endif %}
+    {% else %}
+    <p class="ci-note">You can leave this page. It goes on by itself, and nobody gets the same certificate twice.</p>
+    {% endif %}
+</div>
+{% endmacro %}

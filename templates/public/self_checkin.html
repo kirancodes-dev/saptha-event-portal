@@ -5,7 +5,7 @@
   <h1>Venue check-in</h1>
   <p class="mb-1"><strong>{{ event.title }}</strong></p>
   <p class="small text-subtle">
-    <i class="fas fa-calendar-alt me-1" aria-hidden="true"></i>{{ event.get('date','TBD') }}
+    <i class="fas fa-calendar-alt me-1" aria-hidden="true"></i>{{ event.get('date','TBD')|day }}
     &nbsp;·&nbsp;
     <i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i>{{ venue_label(event) }}
   </p>

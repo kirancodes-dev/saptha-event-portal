@@ -1,0 +1,65 @@
+{% extends "base_classic.html" %}
+{#- Event templates (UPG-586): what every SPOC may start an event from. A template
+    never changes after it is saved, so what is read here is what they get. -#}
+{% from "spoc/_event_templates.html" import template_facts %}
+{% set app_active = 'events' %}
+{% block title %}Event templates | Admin{% endblock %}
+{% block page_title %}Event templates{% endblock %}
+{% block page_sub %}Set-ups that SPOCs saved from their events. Publish the good ones and every SPOC can start from them; the event still goes through approval.{% endblock %}
+{% block extra_css %}
+<style>
+.et-list { display: grid; gap: 12px; }
+.et-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.et-head > div { min-width: 0; overflow-wrap: anywhere; }
+.et-name { font-size: 1rem; font-weight: 700; margin: 0; color: var(--text-strong); }
+.et-meta { font-size: var(--fs-xs); color: var(--text-muted); margin: 2px 0 0; }
+.et-do { display: flex; flex-wrap: wrap; gap: 6px; }
+.et-do form { margin: 0; }
+.et-text { white-space: pre-wrap; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+</style>
+{% endblock %}
+{% block content %}
+{% if rows %}
+<div class="et-list">
+  {% for t in rows %}
+  {% set e = t.event %}
+  <section class="panel" data-template="{{ t.id }}" aria-labelledby="et-{{ loop.index }}">
+    <div class="et-head">
+      <div>
+        <h2 class="et-name" id="et-{{ loop.index }}">{{ t.name }} {% if t.published %}<span class="se-badge se-badge--success">For everyone</span>{% else %}<span class="se-badge se-badge--neutral">Only its owner</span>{% endif %}</h2>
+        <p class="et-meta">{{ t.holds.kind }} · saved by {{ t.owner_name or t.owner }} · {{ t.created_at[:10] | day }}</p>
+        <p class="et-meta">{{ template_facts(t.holds) }}</p>
+      </div>
+      <div class="et-do">
+        <form method="POST" action="/admin/event_templates/{{ t.id }}/{{ 'withdraw' if t.published else 'publish' }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-sm {{ 'btn-outline-secondary' if t.published else 'btn-primary' }}" aria-label="{{ 'Withdraw' if t.published else 'Publish for everyone' }}: {{ t.name }}">{{ 'Withdraw' if t.published else 'Publish for everyone' }}</button>
+        </form>
+        <form method="POST" action="/admin/event_templates/{{ t.id }}/delete">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Delete the template '{{ t.name }}'? Events made from it stay as they are." aria-label="Delete the template {{ t.name }}">Delete</button>
+        </form>
+      </div>
+    </div>
+    <details class="mt-2">
+      <summary class="small">Read it before you publish</summary>
+      <div class="mt-2">
+        <h3 class="h6 mb-1">Description</h3><div class="et-text">{{ e.description or 'None' }}</div>
+        <h3 class="h6 mb-1 mt-3">Rules</h3><div class="et-text">{{ e.rules or 'None' }}</div>
+        {% if e.judging_criteria %}<h3 class="h6 mb-1 mt-3">Judging</h3><div class="et-text">{% for c in e.judging_criteria %}{{ c.name }} (/{{ c.max_score }}){{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
+        {% if t.holds.stages %}<h3 class="h6 mb-1 mt-3">Stages</h3><div class="et-text">{{ t.holds.stages | join(', ') }}</div>{% endif %}
+        {% if (t.form or {}).fields %}<h3 class="h6 mb-1 mt-3">Registration form</h3><div class="et-text">{{ t.form.fields | map(attribute='label') | join(', ') }}</div>{% endif %}
+        {% if e.banner_url %}<h3 class="h6 mb-1 mt-3">Banner</h3><img src="{{ e.banner_url }}" alt="Banner of {{ t.name }}" loading="lazy" style="max-width:100%;width:320px;border-radius:var(--radius)">{% endif %}
+      </div>
+    </details>
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel text-center py-5">
+  <i class="fas fa-bookmark fa-2x text-gold mb-3" aria-hidden="true"></i>
+  <h2 class="h5">No templates yet</h2>
+  <p class="text-muted mb-0">On the console, open an event, then Settings and "Save as template". It then appears here for you to publish.</p>
+</div>
+{% endif %}
+{% endblock %}

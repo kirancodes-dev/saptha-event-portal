@@ -34,7 +34,7 @@
             </div>
             <div class="mb-3">
                 <p class="lbl">Date</p>
-                <div class="fw-semibold">{{ event.date }}</div>
+                <div class="fw-semibold">{{ event.date|day }}</div>
             </div>
             <div class="mb-3">
                 <p class="lbl">Participant</p>
@@ -57,7 +57,7 @@
             <div id="price-breakdown">
                 <div class="d-flex justify-content-between align-items-center mb-1 small muted">
                     <span>Base Fee</span>
-                    <span id="base-fee-display">₹{{ amount }}</span>
+                    <span id="base-fee-display">{{ amount|rupees }}</span>
                 </div>
                 <div id="discount-row" class="d-flex justify-content-between align-items-center mb-1 small d-none" style="color:#86efac;">
                     <span>Discount</span>
@@ -67,7 +67,7 @@
 
             <div class="d-flex justify-content-between align-items-center pt-2 rule">
                 <span>Total Amount</span>
-                <span class="fs-3 fw-bold" id="total-amount-display" style="color: var(--brand-gold-300);">₹{{ amount }}</span>
+                <span class="fs-3 fw-bold" id="total-amount-display" style="color: var(--brand-gold-300);">{{ amount|rupees }}</span>
             </div>
         </div>
     </div>
@@ -81,7 +81,36 @@
         {# Payment results, failures and retries are shown here, never in a browser alert (UPG-94) #}
         <div id="pay-status" class="callout d-none mb-3" role="alert" aria-live="polite"></div>
 
-        <div id="rzp-section">
+        {% if upi %}
+        {# UPI straight to the organiser's UPI ID (UPG-533): the QR carries the exact amount #}
+        <section id="upi-section" class="mb-4" data-upi data-event-id="{{ event_id }}">
+            <h3 class="h6 fw-bold">Pay by UPI</h3>
+            <div class="d-flex flex-wrap gap-3 align-items-start">
+                <img id="upi-qr" src="/payment/upi/qr/{{ event_id }}.png" width="200" height="200"
+                     alt="UPI QR code for {{ amount|rupees }} to {{ upi.payee or event.title }}" class="border rounded">
+                <div class="flex-grow-1" style="min-width:14rem">
+                    <ol class="small ps-3 mb-2">
+                        <li>Scan the code with any UPI app (GPay, PhonePe, Paytm, BHIM), or on this phone
+                            <a id="upi-open" href="{{ upi_link }}" data-upi-link="{{ upi_link }}">open your UPI app</a>.</li>
+                        <li>Pay <strong id="upi-amount">{{ amount|rupees }}</strong> to <strong>{{ upi.payee or event.title }}</strong>
+                            (<code>{{ upi.vpa }}</code>).</li>
+                        <li>Enter the 12-digit UTR (UPI reference) your app shows after paying.</li>
+                    </ol>
+                    <form method="POST" action="/payment/upi/pay/{{ event_id }}" class="vstack gap-2">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="coupon" id="upi-coupon" value="">
+                        <label for="upi-utr" class="form-label mb-0">UTR / UPI reference number</label>
+                        <input id="upi-utr" name="utr" class="form-control" required inputmode="numeric"
+                               pattern="[0-9 ]{12,15}" maxlength="15" autocomplete="off" placeholder="12 digits">
+                        <button type="submit" class="btn btn-gold">I've paid, submit UTR</button>
+                    </form>
+                    <p class="small text-muted mt-2 mb-0">Your seat is held until the organiser matches the payment; then the ticket is emailed.</p>
+                </div>
+            </div>
+        </section>
+        {% if razorpay_on %}<details class="mb-3"><summary>Pay by card or net banking instead</summary>{% endif %}
+        {% endif %}
+        <div id="rzp-section"{% if upi and not razorpay_on %} class="d-none"{% endif %}>
             <p class="text-muted mb-4">Click below to open the secure Razorpay payment window. You can pay via UPI, Card, Net Banking, or Wallet.</p>
             <div class="d-flex gap-3 mb-4 flex-wrap">
                 {# Razorpay's logo files refuse outside requests (403), so the methods are named (UPG-60) #}
@@ -90,7 +119,7 @@
                 <span class="chip">Net banking</span>
             </div>
             <button id="pay-btn" type="button" class="btn btn-gold btn-lg rzp-btn mb-3">
-                <i class="fas fa-shield-alt me-2"></i> <span id="pay-btn-text">Pay ₹{{ amount }} Securely</span>
+                <i class="fas fa-shield-alt me-2"></i> <span id="pay-btn-text">Pay {{ amount|rupees }} Securely</span>
             </button>
             <div id="sim-note" class="callout callout--warning d-none">
                 <i class="fas fa-info-circle me-2"></i>
@@ -98,6 +127,7 @@
             </div>
         </div>
 
+        {% if upi and razorpay_on %}</details>{% endif %}
         <!-- Fallback simulation form (shown only when Razorpay unavailable) -->
         <form id="sim-form" action="/payment/process" method="POST" class="d-none">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -297,4 +327,5 @@
     }
 })();
 </script>
+{% if upi %}<script src="/static/js/pages/payment__upi.js" defer></script>{% endif %}
 {% endblock %}

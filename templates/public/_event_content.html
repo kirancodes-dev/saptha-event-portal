@@ -11,21 +11,21 @@
             <li><a href="/">Home</a></li><li><a href="/events">Events</a></li><li><span aria-current="page">{{ event.title }}</span></li>
         </ol></nav>{% endif %}
         <div class="ev-hero__chips">
-            {% if spec and spec.key != 'custom' %}<span class="ev-hero__chip"><i class="fas {{ spec.icon }}" aria-hidden="true"></i> {{ spec.name }}</span>{% endif %}
+            {% if spec and shown_kind(event) %}<span class="ev-hero__chip" data-event-kind><i class="fas {{ spec.icon }}" aria-hidden="true"></i> {{ shown_kind(event) }}</span>{% endif %}
             <span class="ev-hero__chip"><i class="fas fa-tag" aria-hidden="true"></i> {{ event.category }}</span>
             {% if not event.is_fest %}<span class="ev-hero__chip"><i class="fas fa-users" aria-hidden="true"></i> {{ {'Team': 'Teams', 'Both': 'Individuals or teams'}.get(event.participation_type, 'Individuals') }}</span>{% endif %}
             {% if event.event_mode in ('online', 'hybrid') %}<span class="ev-hero__chip"><i class="fas fa-video" aria-hidden="true"></i> {{ 'Online' if event.event_mode == 'online' else 'In person and online' }}</span>{% endif %}
             {% if parent_fest %}<a class="ev-hero__chip" href="/event/{{ parent_fest.id }}"><i class="fas fa-flag" aria-hidden="true"></i> Part of {{ parent_fest.title }}</a>{% endif %}
             {% if event.fees and event.fees.regular and event.fees.regular|int > 0 %}
-            <span class="ev-hero__chip ev-hero__chip--fee"><i class="fas fa-rupee-sign" aria-hidden="true"></i> ₹{{ event.fees.regular }}</span>
+            <span class="ev-hero__chip ev-hero__chip--fee"><i class="fas fa-rupee-sign" aria-hidden="true"></i> {{ event.fees.regular|rupees }}</span>
             {% else %}
             <span class="ev-hero__chip ev-hero__chip--fee"><i class="fas fa-ticket-alt" aria-hidden="true"></i> Free entry</span>
             {% endif %}
         </div>
         <h1 class="ev-hero__title">{{ event.title }}</h1>
         <div class="ev-hero__meta">
-            <span><i class="fas fa-calendar-alt" aria-hidden="true"></i> {{ event.date }}{% if event.end_date and event.end_date != event.date %} – {{ event.end_date }}{% endif %}</span>
-            {% if not event.is_fest %}<span><i class="fas fa-clock" aria-hidden="true"></i> {{ event.time or "Time to be announced" }}{% if event.end_time %} – {{ event.end_time }}{% endif %}</span>{% endif %}
+            <span><i class="fas fa-calendar-alt" aria-hidden="true"></i> {{ event.date | day }}{% if event.end_date and event.end_date != event.date %} – {{ event.end_date | day }}{% endif %}</span>
+            {% if not event.is_fest %}<span><i class="fas fa-clock" aria-hidden="true"></i> {{ event.time or "Time to be announced" }}{% if event.end_time and event.end_time != event.time %} – {{ event.end_time }}{% endif %}</span>{% endif %}
             {% if event.venue %}<span><i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ event.venue }}</span>{% endif %}
         </div>
     </div>
@@ -54,6 +54,8 @@
         <section class="panel">
             <h2 class="ev-section-title"><i class="fas fa-align-left" aria-hidden="true"></i>About this event</h2>
             <p class="desc-text">{{ event.description }}</p>
+            {% if not event.is_fest %}{% set who = eligibility(event) %}{#- UPG-270: who may register, before the form -#}
+            <p class="mb-0 mt-3" data-eligibility="{{ who.mode }}"><i class="fas fa-user-check me-1" aria-hidden="true"></i><strong>Who can register:</strong> {{ who.line }}</p>{% endif %}
         </section>
 
         {% if event.is_fest %}
@@ -62,12 +64,14 @@
             <h2 class="ev-section-title"><i class="fas fa-flag" aria-hidden="true"></i>Programme</h2>
             {% if fest_events %}
             {% for day, items in fest_events|groupby('date') %}
-            <h3 class="h6 fw-bold mt-3 mb-2">{{ day }}</h3>
+            <h3 class="h6 fw-bold mt-3 mb-2">{{ day|nice_date if day else 'Date to be announced' }}</h3>
             <ul class="list-unstyled mb-0">
                 {% for e in items %}
                 <li class="d-flex flex-wrap justify-content-between gap-2 py-2 border-bottom">
                     <span><a href="/event/{{ e.id }}" class="fw-semibold">{{ e.title }}</a>{% if e.time %} <span class="text-muted small">· {{ e.time }}</span>{% endif %}{% if e.venue %} <span class="text-muted small">· {{ e.venue }}</span>{% endif %}</span>
-                    <a href="/event/{{ e.id }}" class="btn btn-sm btn-outline-primary">Details &amp; register</a>
+                    {#- UPG-686: an event that is over stays, with its results -#}
+                    {% if e.results_shown %}<a href="/results/{{ e.id }}" class="btn btn-sm btn-outline-primary">Results</a>
+                    {% else %}<a href="/event/{{ e.id }}" class="btn btn-sm btn-outline-primary">{{ 'Details & register' if reg_state_of(e).registerable else 'Details' }}</a>{% endif %}
                 </li>
                 {% endfor %}
             </ul>
@@ -75,6 +79,15 @@
             {% else %}
             <p class="text-muted mb-0">The programme will be announced soon.</p>
             {% endif %}
+        </section>
+        {% endif %}
+
+        {% set own_stages = stages_of(event) %}{#- UPG-584: a custom event's own stages -#}
+        {% if own_stages %}
+        {% from 'includes/event_stages.html' import event_stages %}
+        <section class="panel" id="stages">
+            <h2 class="ev-section-title"><i class="fas fa-route" aria-hidden="true"></i>Stages</h2>
+            {{ event_stages(own_stages) }}
         </section>
         {% endif %}
 
@@ -86,6 +99,14 @@
                 <dt class="col-sm-4 text-muted">{{ f.label }}</dt><dd class="col-sm-8" style="white-space:pre-wrap">{{ event.details[f.name] }}</dd>
                 {% endfor %}
             </dl>
+        </section>
+        {% endif %}
+
+        {# Event photos (UPG-170): the gallery is open to everyone who can see the event #}
+        {% if not event.is_fest %}
+        <section class="panel" id="photos">
+            <h2 class="ev-section-title"><i class="fas fa-images" aria-hidden="true"></i>Photos</h2>
+            <a href="/event/{{ event.id }}/gallery" class="btn btn-sm btn-outline-primary">See the event photos</a>
         </section>
         {% endif %}
 
@@ -104,7 +125,7 @@
             <ul class="list-unstyled mb-0">
                 {% for g, label in [('student', 'Students'), ('faculty', 'Faculty'), ('external', 'External participants')] %}
                 {% set amount = gfees.get(g) if gfees.get(g) is not none else gfees.get('regular', 0) %}
-                <li class="py-1">{{ label }}: <strong>{{ '₹' ~ (amount|int) if amount|float > 0 else 'Free' }}</strong></li>
+                <li class="py-1">{{ label }}: <strong>{{ amount|rupees if amount|float > 0 else 'Free' }}</strong></li>
                 {% endfor %}
             </ul>
         </section>
@@ -123,9 +144,28 @@
         {% endif %}
 
         <!-- Tournament fixtures & standings (UPG-13) -->
-        {% if event.get('tournament') %}
+        {% if event.get('tournament') and not tool_off(event, 'fixtures') %}
         <section class="panel" id="tournament">
             {% include "includes/tournament.html" %}
+        </section>
+        {% endif %}
+
+        <!-- Cultural running order (UPG-599) -->
+        {% set _stage = stage_of(event) %}
+        {% if _stage.get('acts') and not tool_off(event, 'running_order') %}
+        <section class="panel" id="lineup">
+            <h2 class="ev-section-title"><i class="fas fa-masks-theater" aria-hidden="true"></i>Line-up</h2>
+            <p class="mb-2">{{ _stage.get('acts')|length }} acts{% if _stage.get('start') %}, from {{ _stage.get('start') }}{% endif %}.
+            {% for a in _stage.get('acts') if a.get('status') == 'on_stage' %}On stage now: <strong>{{ a.get('name') }}</strong>.{% endfor %}</p>
+            <a href="/cultural/lineup/{{ event.id }}" class="btn btn-outline-primary btn-sm"><i class="fas fa-list-ol" aria-hidden="true"></i> See the running order</a>
+        </section>
+        {% endif %}
+
+        {#- UPG-615, UPG-616: athletics results and chess standings have their own public pages -#}
+        {% if (event.get('athletics') or event.get('chess')) and not tool_off(event, 'fixtures') %}
+        <section class="panel" id="sport-results">
+            {% if event.get('athletics') %}<a href="/athletics/results/{{ event.id }}" class="btn btn-outline-primary me-2 mb-1"><i class="fas fa-person-running" aria-hidden="true"></i> Athletics start lists, results &amp; medals</a>{% endif %}
+            {% if event.get('chess') %}<a href="/chess/standings/{{ event.id }}" class="btn btn-outline-primary mb-1"><i class="fas fa-chess" aria-hidden="true"></i> Chess pairings &amp; standings</a>{% endif %}
         </section>
         {% endif %}
 
@@ -139,17 +179,22 @@
         {% if event.get('agenda') %}
         <section class="panel">
             <h2 class="ev-section-title"><i class="fas fa-calendar-check" aria-hidden="true"></i>Event schedule</h2>
+            {% for day, items in schedule_of(event) | by_day %}
+            {% if day %}<h3 class="schedule-day" data-schedule-day>{{ day }}</h3>{% endif %}
             <div class="agenda-timeline">
-                {% for item in event.agenda %}
+                {% for item in items %}
                 <div class="agenda-item">
                     <span class="agenda-dot" aria-hidden="true"></span>
                     <div class="agenda-time">{{ item.time }}{% if item.end %}–{{ item.end }}{% endif %}</div>
-                    <div class="agenda-name">{{ item.title }}</div>
+                    <div class="agenda-name">{{ item.title }}
+                        {%- if item.status == 'cancelled' %} <span class="se-badge se-badge--danger" data-agenda-status="cancelled">Cancelled</span>
+                        {%- elif item.status == 'delayed' %} <span class="se-badge se-badge--warning" data-agenda-status="delayed">Delayed</span>{% endif %}</div>
                     {% if item.room %}<div class="agenda-desc"><i class="fas fa-door-open" aria-hidden="true"></i> {{ item.room }}</div>{% endif %}
                     {% if item.desc %}<div class="agenda-desc">{{ item.desc }}</div>{% endif %}
                 </div>
                 {% endfor %}
             </div>
+            {% endfor %}
             {% if event.id and event.agenda | selectattr('id') | list %}
             <a href="/participant/agenda/{{ event.id }}" class="btn btn-outline-primary btn-sm mt-2">
                 <i class="far fa-star" aria-hidden="true"></i> Build my agenda</a>
@@ -157,24 +202,24 @@
         </section>
         {% endif %}
 
-        {% if event.prizes %}
+        {% if event.prizes and has_prizes(event) %}
         <section class="panel">
             <h2 class="ev-section-title"><i class="fas fa-trophy" aria-hidden="true"></i>Prizes &amp; rewards</h2>
             <div class="prizes-grid">
                 <div class="prize-card gold">
                     <div class="prize-icon"><i class="fas fa-medal" aria-hidden="true"></i></div>
                     <div class="prize-rank">Winner</div>
-                    <div class="prize-val">{{ event.prizes.get('1st', '—') }}</div>
+                    <div class="prize-val">{{ event.prizes.get('1st', '—') | prize }}</div>
                 </div>
                 <div class="prize-card silver">
                     <div class="prize-icon"><i class="fas fa-medal" aria-hidden="true"></i></div>
                     <div class="prize-rank">Runner-up</div>
-                    <div class="prize-val">{{ event.prizes.get('2nd', '—') }}</div>
+                    <div class="prize-val">{{ event.prizes.get('2nd', '—') | prize }}</div>
                 </div>
                 <div class="prize-card bronze">
                     <div class="prize-icon"><i class="fas fa-medal" aria-hidden="true"></i></div>
                     <div class="prize-rank">Third place</div>
-                    <div class="prize-val">{{ event.prizes.get('3rd', '—') }}</div>
+                    <div class="prize-val">{{ event.prizes.get('3rd', '—') | prize }}</div>
                 </div>
             </div>
         </section>
@@ -196,7 +241,12 @@
                 <div class="cap-fill {{ 'full' if reg_count >= max_p|int else '' }}" style="width:{{ pct }}%;"></div>
             </div>
             {% if reg_count >= max_p|int %}
-            <p class="cap-msg cap-msg--full"><i class="fas fa-ban" aria-hidden="true"></i> Fully booked</p>
+            {#- the same words as the registration state beside it (UPG-266) -#}
+            {% if reg_state is defined and reg_state.key == 'waitlist' %}
+            <p class="cap-msg cap-msg--full" data-seats-full="waitlist"><i class="fas fa-hourglass-half" aria-hidden="true"></i> All seats taken: waitlist open</p>
+            {% else %}
+            <p class="cap-msg cap-msg--full" data-seats-full><i class="fas fa-ban" aria-hidden="true"></i> All seats taken</p>
+            {% endif %}
             {% else %}
             <p class="cap-msg">{{ max_p|int - reg_count }} spot{{ 's' if (max_p|int - reg_count) != 1 }} remaining</p>
             {% endif %}
@@ -210,16 +260,17 @@
                 <div class="tl-icon tl-icon--deadline" aria-hidden="true"><i class="fas fa-hourglass-end"></i></div>
                 <div>
                     <div class="tl-label">Registration deadline</div>
-                    <div class="tl-val">{{ event.reg_deadline }}</div>
+                    <div class="tl-val">{{ event.reg_deadline | day }}</div>
                 </div>
             </div>
             {% endif %}
             <div class="tl-item">
                 <div class="tl-icon" aria-hidden="true"><i class="fas fa-calendar-day"></i></div>
                 <div>
-                    <div class="tl-label">Event date</div>
-                    <div class="tl-val">{{ event.date }}</div>
-                    <div class="tl-sub">{{ event.time or "Time to be announced" }}</div>
+                    {% set more_days = event.end_date and event.end_date != event.date %}{#- UPG-713 -#}
+                    <div class="tl-label">Event date{{ 's' if more_days }}</div>
+                    <div class="tl-val">{{ event.date | day }}{% if more_days %} – {{ event.end_date | day }}{% endif %}</div>
+                    {% if not event.is_fest %}<div class="tl-sub">{{ event.time or "Time to be announced" }}</div>{% endif %}
                 </div>
             </div>
             {% if event.venue %}
@@ -236,13 +287,15 @@
         <section class="panel">
             <h2 class="ev-section-title"><i class="fas fa-calendar-plus" aria-hidden="true"></i>Add to calendar</h2>
             <div class="d-flex flex-column gap-2">
-                <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&text={{ (event.title or event.name)|urlencode }}&dates={{ (event.date|replace('-', '')) if event.date else '20260901' }}T090000Z/{{ (event.date|replace('-', '')) if event.date else '20260901' }}T180000Z&details={{ (event.description or '')|urlencode }}&location={{ (event.venue or '')|urlencode }}"
+                <a href="{{ google_calendar_url }}"
                    target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary w-100">
                     <i class="fab fa-google" aria-hidden="true"></i> Google Calendar
                 </a>
+                {% if calendar_file %}
                 <a href="/events/{{ event.slug or event.id }}/calendar.ics" class="btn btn-outline-secondary w-100">
                     <i class="fas fa-download" aria-hidden="true"></i> Download .ics file
                 </a>
+                {% endif %}
             </div>
         </section>
 
@@ -275,7 +328,7 @@
         <section class="panel">
             <h2 class="ev-section-title"><i class="fas fa-share-nodes" aria-hidden="true"></i>Share this event</h2>
             <div class="share-strip">
-                {%- set share_text = 'Check out: ' ~ event.title ~ ' on ' ~ event.date ~ (' at ' ~ event.venue if event.venue else '') ~ '. Register now!' %}
+                {%- set share_text = 'Check out: ' ~ event.title ~ ' on ' ~ (event.date | day) ~ (' at ' ~ event.venue if event.venue else '') ~ '. Register now!' %}
                 <a class="btn btn-outline-secondary btn-sm" href="https://api.whatsapp.com/send?text={{ (share_text ~ ' ' ~ share_url)|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp</a>
                 <a class="btn btn-outline-secondary btn-sm" href="https://www.linkedin.com/sharing/share-offsite/?url={{ share_url|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-linkedin-in" aria-hidden="true"></i> LinkedIn</a>
                 <a class="btn btn-outline-secondary btn-sm" href="https://twitter.com/intent/tweet?text={{ share_text|urlencode }}&amp;url={{ share_url|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-x-twitter" aria-hidden="true"></i> X</a>

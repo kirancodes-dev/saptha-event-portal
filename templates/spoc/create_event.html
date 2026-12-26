@@ -4,10 +4,12 @@
     steps show one at a time. Nothing here publishes: the event is saved as a draft
     and checked on the review page. -#}
 {% set app_active = 'dashboard' %}
+{% from "spoc/_tool_ticks.html" import tool_ticks %}
+{% from "spoc/_event_templates.html" import template_list with context %}
 {% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
 {% block title %}{% if editing %}Edit {{ editing.title }}{% elif parent %}Add an event to {{ parent.title }}{% else %}Create an event{% endif %}{% endblock %}
 {% block page_title %}{% if editing %}Edit event{% elif parent %}Add an event to {{ parent.title }}{% else %}Create an event{% endif %}{% endblock %}
-{% block page_sub %}{% if editing %}{{ editing.title }}. Changes are saved straight away; people already registered are told about date, time or venue changes.{% elif parent %}It must take place during the fest ({{ parent.date }}{% if parent.end_date and parent.end_date != parent.date %} to {{ parent.end_date }}{% endif %}).{% else %}Pick the kind of event, fill in the steps, and you'll get a draft to check before it goes live.{% endif %}{% endblock %}
+{% block page_sub %}{% if editing %}{{ editing.title }}. Changes are saved straight away; people already registered are told about date, time or venue changes.{% elif parent %}It must take place during the fest ({{ parent.date|day }}{% if parent.end_date and parent.end_date != parent.date %} to {{ parent.end_date|day }}{% endif %}).{% else %}Pick the kind of event, fill in the steps, and you'll get a draft to check before it goes live.{% endif %}{% endblock %}
 {% block page_actions %}{% if editing %}<a href="/spoc/event/{{ editing.id }}/review" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to review</a>{% else %}<a href="{{ '/spoc/event/' ~ parent.id ~ '/review' if parent else '/spoc/dashboard' }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> {{ 'Back to the fest' if parent else 'Console' }}</a>{% endif %}{% endblock %}
 
 {%- set v = values or {} -%}
@@ -33,6 +35,12 @@
 .wz-step { margin-bottom: 20px; }
 .js .wz-step { display: none; }
 .js .wz-step.is-active { display: block; }
+.wz-picked { display: none; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--brand-gold); border-radius: var(--radius); background: var(--surface-sunken); }
+.wz-picked > i { font-size: 1.3rem; color: var(--brand-gold-700); }
+.wz-picked > span { flex: 1; min-width: 0; }
+.wz-picked small { display: block; color: var(--text-muted); line-height: 1.4; }
+.js .wz-kinds[data-folded] > .wz-picked { display: flex; }
+.js .wz-kinds[data-folded] > .wz-group { display: none; }
 .wz-step > .panel > h2 { font-size: 1.1rem; margin: 0 0 4px; }
 .wz-step > .panel > h2[tabindex="-1"]:focus { outline: none; }
 .wz-step > .panel > .wz-lead { color: var(--text-muted); font-size: var(--fs-sm); margin-bottom: 18px; }
@@ -47,6 +55,16 @@
 .type-opt:checked + .type-card { border-color: var(--brand-navy); box-shadow: inset 0 0 0 1px var(--brand-navy); background: var(--brand-navy-50); }
 .type-opt:checked + .type-card i { background: var(--brand-navy); color: #fff; }
 .type-opt:focus-visible + .type-card { box-shadow: var(--focus-ring); }
+/* On a phone: two kinds a row by name; the one picked says what it is (UPG-755) */
+@media (max-width: 575.98px) {
+  .type-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .type-card { padding: 8px; gap: 8px; align-items: center; min-height: 48px; }
+  .type-card i { width: 28px; height: 28px; font-size: 13px; }
+  .type-card strong { overflow-wrap: anywhere; }
+  .type-card small { display: none; }
+  div:has(> .type-opt:checked) { grid-column: 1 / -1; }
+  .type-opt:checked + .type-card small { display: block; }
+}
 .wz-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 14px; }
 .wz-hint { font-size: var(--fs-xs); color: var(--text-muted); margin-top: 4px; }
 .seg-choice { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -60,8 +78,9 @@
 .builder-row.sponsor { grid-template-columns: 2fr 1fr 2fr 2fr 40px; }
 .builder-row.field { grid-template-columns: 2fr 1fr 2fr 90px 40px 40px 40px; }
 .builder-row.field.fixed { grid-template-columns: 2fr 3fr; padding: 8px 12px; border-radius: 8px; background: var(--surface-2, #f4f5f8); font-weight: 600; }
+.builder-row.stage { grid-template-columns: 3fr 170px 130px 40px 40px 40px; }
 .builder-row .is-unused { visibility: hidden; }
-@media (max-width: 767.98px) { .builder-row, .builder-row.sponsor, .builder-row.field { grid-template-columns: 1fr; padding-bottom: 10px; border-bottom: 1px solid var(--divider); } .builder-row.field { grid-template-columns: 1fr 44px 44px 44px; } .builder-row.field > .form-control, .builder-row.field > .form-select { grid-column: 1 / -1; } .builder-row.field.fixed { grid-template-columns: 1fr; } .builder-row .is-unused { display: none; } }
+@media (max-width: 767.98px) { .builder-row, .builder-row.sponsor, .builder-row.field { grid-template-columns: 1fr; padding-bottom: 10px; border-bottom: 1px solid var(--divider); } .builder-row.field { grid-template-columns: 1fr 44px 44px 44px; } .builder-row.stage { grid-template-columns: 1fr 1fr 44px 44px 44px; } .builder-row.stage input:first-child { grid-column: 1 / -1; } .builder-row.field > .form-control, .builder-row.field > .form-select { grid-column: 1 / -1; } .builder-row.field.fixed { grid-template-columns: 1fr; } .builder-row .is-unused { display: none; } }
 .wz-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 18px; }
 .wz-summary dl { display: grid; grid-template-columns: 200px 1fr; gap: 6px 16px; margin: 0; font-size: var(--fs-sm); }
 .wz-summary dt { color: var(--text-muted); font-weight: 600; }
@@ -69,10 +88,31 @@
 @media (max-width: 575.98px) { .wz-summary dl { grid-template-columns: 1fr; } .wz-summary dd { margin-bottom: 6px; } }
 .banner-preview { max-width: 360px; aspect-ratio: 2 / 1; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); display: block; margin-top: 8px; }
 .only-when-hidden { display: none !important; }
+/* Start from a template (UPG-586) */
+.tpl-panel { margin-bottom: 20px; }
+.tpl-panel h2 { font-size: 1.1rem; margin: 0 0 4px; }
+.tpl-panel .wz-lead { color: var(--text-muted); font-size: var(--fs-sm); margin-bottom: 14px; }
+.tpl-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 10px; }
+.tpl-card { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; background: var(--surface-card); }
+.tpl-card > i { width: 34px; height: 34px; flex: 0 0 34px; border-radius: var(--radius-sm); background: var(--brand-navy-50); color: var(--brand-ink); display: inline-flex; align-items: center; justify-content: center; }
+.tpl-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tpl-text strong { display: block; font-size: var(--fs-sm); color: var(--text-strong); }
+.tpl-text small, .tpl-kind { display: block; color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.45; margin-top: 2px; }
+.tpl-do { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.tpl-do form { margin: 0; }
+/* On a phone the templates are one row to slide along, so the kinds of event come next (UPG-782) */
+@media (max-width: 767.98px) {
+  .tpl-list { display: flex; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 6px; }
+  .tpl-card { flex: 0 0 min(82%, 290px); scroll-snap-align: start; }
+  .tpl-text small { display: none; }
+}
 </style>
+<noscript><style>[data-tool-part][hidden], [data-custom-only][hidden] { display: block !important; }</style></noscript>
 {% endblock %}
 
 {% block content %}
+{#- Whether step 5 shows a part: one of its tools is ticked (UPG-583) -#}
+{% macro part(keys) %}data-tool-part="{{ keys }}"{% if is_fest or not (keys.split() | select('in', on_tools) | list) %} hidden{% endif %}{% endmacro %}
 <div class="wz">
   {% if errors %}
   <div class="alert alert-danger" role="alert" id="wz-errors" tabindex="-1">
@@ -80,6 +120,8 @@
     <ul class="mb-0 mt-1">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
   </div>
   {% endif %}
+
+  {% if templates %}{{ template_list(templates, parent) }}{% endif %}
 
   <ol class="wz-steps" aria-label="Steps" hidden id="wz-nav">
     {% for label in ['Kind of event', 'Basics', 'When & where', 'Who can take part', 'Details & judging', 'Form & extras', 'Check & save'] %}
@@ -97,6 +139,17 @@
         <h2 id="st1">What kind of event is it?</h2>
         <p class="wz-lead">This sets sensible defaults and the details we ask for. You can change everything later.</p>
         {% set chosen = v.get('event_type') or ('custom' if not parent else '') %}
+        {#- UPG-782: an event being edited has its kind already: that kind and "Change", not the whole list -#}
+        {% set picked = namespace(kind=none) %}
+        {% if editing %}{% for g in groups %}{% for t in g.types if t.key == chosen %}{% set picked.kind = t %}{% endfor %}{% endfor %}{% endif %}
+        <div class="wz-kinds" id="wz-kinds"{{ ' data-folded' if picked.kind }}>
+        {% if picked.kind %}
+        <div class="wz-picked" data-kind-picked>
+          <i class="fas {{ picked.kind.icon }}" aria-hidden="true"></i>
+          <span><strong>{{ v.get('kind_name') or picked.kind.name }}</strong><small>{{ picked.kind.blurb }}</small></span>
+          <button type="button" class="btn btn-outline-primary btn-sm" data-change-kind aria-controls="wz-kinds">Change<span class="visually-hidden"> the kind of event</span></button>
+        </div>
+        {% endif %}
         {% for g in groups %}
           {% set group_types = g.types if not parent else (g.types | rejectattr('fest') | list) %}
           {% if group_types %}
@@ -117,13 +170,31 @@
           </fieldset>
           {% endif %}
         {% endfor %}
+        </div>
+
+        {#- UPG-584: a custom event is called what its SPOC calls it -#}
+        <div class="wz-sub" data-custom-only{% if chosen != 'custom' %} hidden{% endif %}>
+          <label class="form-label" for="f-kind-name">What do you call this kind of event?</label>
+          <input class="form-control" id="f-kind-name" name="kind_name" maxlength="40" style="max-width:420px" value="{{ val('kind_name') }}" placeholder="e.g. Treasure hunt, Blood donation camp, Alumni meet">
+          <div class="wz-hint">Shown on the event page, to students and on your console. Tick the tools it needs below, and list its stages in step 3.</div>
+        </div>
+
+        {#- UPG-531, UPG-583: the kind is only a preset. The SPOC picks the tools
+            the event uses, one tick each; step 5 asks only what they need. -#}
+        <fieldset class="wz-sub" data-features data-hide-for-fest>
+          <legend class="form-label">Tools this event uses <span class="text-muted fw-normal">(ticked from the kind you picked; change any)</span></legend>
+          <input type="hidden" name="features_set" value="1">
+          <input type="hidden" name="tools_set" value="1">
+          {{ tool_ticks(tools, on_tools, tool_defaults) }}
+          <div class="wz-hint">Registration, tickets, check-in, messages, payments and certificates are there for every event. Leave every box empty if that is all you need. You can add or remove tools later from the event's panel.</div>
+        </fieldset>
 
         {% if not parent and fests %}
         <div class="wz-sub" data-hide-for-fest>
           <label class="form-label" for="parent-pick">Part of a fest?</label>
           <select class="form-select" id="parent-pick" name="parent_event_id" style="max-width:420px">
             <option value="">No, a standalone event</option>
-            {% for f in fests %}<option value="{{ f.id }}" {{ 'selected' if v.get('parent_event_id') == f.id }}>{{ f.title }} ({{ f.date }})</option>{% endfor %}
+            {% for f in fests %}<option value="{{ f.id }}" {{ 'selected' if v.get('parent_event_id') == f.id }}>{{ f.title }} ({{ f.date|day }})</option>{% endfor %}
           </select>
           <div class="wz-hint">Events inside a fest appear on the fest's page and must fall within its dates.</div>
         </div>
@@ -161,6 +232,7 @@
             <select class="form-select" id="f-visibility" name="visibility">
               <option value="Public" {{ 'selected' if val('visibility','Public') == 'Public' }}>Everyone (listed publicly)</option>
               <option value="Department" {{ 'selected' if val('visibility') == 'Department' }}>My department only</option>
+              <option value="Members" {{ 'selected' if val('visibility') == 'Members' }}>My club's members only</option>
               <option value="Private" {{ 'selected' if val('visibility') == 'Private' }}>Only people with the link</option>
             </select>
           </div>
@@ -221,6 +293,14 @@
         <div class="wz-row" data-mode="online hybrid">
           <div><label class="form-label" for="f-online">Meeting link</label><input class="form-control" type="url" id="f-online" name="online_link" value="{{ val('online_link') }}" placeholder="https://meet.google.com/…"><div class="wz-hint">Shown to registered participants, not on the public page.</div></div>
         </div>
+        {#- UPG-584: a custom event's own stages, in order, with a date each -#}
+        <fieldset class="wz-sub" id="stages" data-custom-only{% if (v.get('event_type') or ('custom' if not parent else '')) != 'custom' %} hidden{% endif %}>
+          <legend class="form-label">Stages of the event <span class="text-muted fw-normal">(optional)</span></legend>
+          <input type="hidden" name="stages_json" id="stages-json" value="{{ val('stages_json', '[]') or '[]' }}">
+          <div id="stage-rows"></div>
+          <button type="button" class="btn btn-outline-primary btn-sm" id="stage-add"><i class="fas fa-plus" aria-hidden="true"></i> Add a stage</button>
+          <div class="wz-hint">For example Auditions, Rehearsal, Final. Everyone sees which one is on now, from the dates.</div>
+        </fieldset>
       </div>
     </section>
 
@@ -354,7 +434,7 @@
         </fieldset>
         {% endfor %}
 
-        <fieldset class="type-details" data-for-type="placement_drive">
+        <fieldset class="type-details" data-for-type="placement_drive" data-for-tool="placement">
           <legend class="form-label fs-6">Company and eligibility</legend>
           <div class="wz-row">
             <div><label class="form-label" for="placement_company">Company</label><input class="form-control" id="placement_company" name="placement_company" value="{{ val('placement_company') }}" required></div>
@@ -368,25 +448,20 @@
           </div>
         </fieldset>
 
-        <div id="competition-block" class="wz-sub">
+        <div id="competition-block" class="wz-sub" {{ part(prize_tools ~ ' submissions') }}>
           <h3>Competition setup</h3>
           <div class="wz-row">
-            <div><label class="form-label" for="f-rounds">Number of rounds</label><input class="form-control" type="number" min="1" max="10" id="f-rounds" name="total_rounds" value="{{ val('total_rounds', '1') }}"></div>
-            <div>
-              <label class="form-label" for="f-submission">Participants submit</label>
-              <select class="form-select" id="f-submission" name="submission_type">
-                {% for s, label in [('none', 'Nothing'), ('github', 'A GitHub link'), ('drive', 'A Drive / document link'), ('file', 'A file')] %}<option value="{{ s }}" {{ 'selected' if val('submission_type') == s }}>{{ label }}</option>{% endfor %}
-              </select>
-            </div>
+            <div {{ part('rounds') }}><label class="form-label" for="f-rounds">Number of rounds</label><input class="form-control" type="number" min="1" max="10" id="f-rounds" name="total_rounds" value="{{ val('total_rounds', '1') }}"></div>
+            <p class="form-text mb-0" {{ part('submissions') }} data-submissions-note>You choose what teams send, and until when, on the event's Submissions page once it's created.</p>
           </div>
-          <div class="mb-3" id="judging-block">
+          <div class="mb-3" id="judging-block" {{ part('judging') }}>
             <span class="form-label d-block">Judging criteria <span class="text-muted fw-normal">(judges score each one)</span></span>
             <div id="crit-rows"></div>
             <button type="button" class="btn btn-outline-primary btn-sm" id="crit-add"><i class="fas fa-plus" aria-hidden="true"></i> Add a criterion</button>
             <button type="button" class="btn btn-link btn-sm" id="crit-defaults">Use a standard rubric</button>
             <input type="hidden" name="judging_criteria_json" id="crit-json" value="{{ val('judging_criteria_json', '[]') }}">
           </div>
-          <div class="wz-row">
+          <div class="wz-row" id="prizes-block" {{ part(prize_tools) }}>
             <div><label class="form-label" for="f-prize1">1st prize</label><input class="form-control" id="f-prize1" name="prize_1" value="{{ val('prize_1') }}" placeholder="e.g. ₹10,000 + trophy"></div>
             <div><label class="form-label" for="f-prize2">2nd prize</label><input class="form-control" id="f-prize2" name="prize_2" value="{{ val('prize_2') }}"></div>
             <div><label class="form-label" for="f-prize3">3rd prize</label><input class="form-control" id="f-prize3" name="prize_3" value="{{ val('prize_3') }}"></div>
@@ -430,7 +505,7 @@
           <fieldset class="mb-3" id="member-fields">
             <legend class="form-label">Team members <span class="text-muted fw-normal">(each member gives their name and email)</span></legend>
             <div class="wz-row">
-              {% for key, label in [('usn', 'Member USN'), ('phone', 'Member phone')] %}
+              {% for key, label in [('usn', 'Member USN'), ('phone', 'Member phone'), ('jersey_name', 'Member jersey name')] %}
               {% set chosen = v.get('member_' ~ key) or ('optional' if key == 'usn' else 'off') %}
               <div><label class="form-label" for="f-member-{{ key }}">{{ label }}</label>
                 <select class="form-select" id="f-member-{{ key }}" name="member_{{ key }}">

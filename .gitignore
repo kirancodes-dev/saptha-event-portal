@@ -1,6 +1,7 @@
 # Secrets — NEVER commit (tests/test_repo_hygiene.py and CI enforce this)
 .env*
 !.env.example
+*.env
 serviceAccountKey.json
 service-account*.json
 *.pem
@@ -80,3 +81,5 @@ test_event_id.txt
 
 # Integrity-checked copies of the CDN files, for browser tests (tests/headless.py)
 tests/.cdn-cache/
+# scripts/record_demo.py's videos
+demo/

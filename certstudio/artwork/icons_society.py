@@ -1,0 +1,163 @@
+"""certstudio/artwork/icons_society.py — icons for law, business, service, nature and everyday signs (UPG-803)."""
+from ._geo import around, place, poly, rounded, star
+from ._icon import box, circle, glow, icon, ink, solid, spots
+
+WORK, SERVICE, SIGNS = 'Law and business icons', 'Service and nature icons', 'Signs'
+HEART = 'M32 56C10 40 6 30 6 21A13 13 0 0 1 32 17A13 13 0 0 1 58 21C58 30 54 40 32 56Z'
+STAR = rounded(star(32, 34, 5, 27, 12), 2)
+PERSON = 'M-9 14C-9 4 -5 1 0 1C5 1 9 4 9 14'
+
+
+def heart(x, y, size):
+    return place('M0 24C-22 8 -26 -2 -26 -11A13 13 0 0 1 0 -15A13 13 0 0 1 26 -11C26 -2 22 8 0 24Z', x, y, 0, size)
+
+
+ART = [
+    # ── Law and business ────────────────────────────────────────────────────
+    icon('scales', 'Scales of justice', 'law legal moot court balance', WORK,
+         glow('M4 38H24A10 8 0 0 1 4 38ZM40 38H60A10 8 0 0 1 40 38Z'),
+         ink('M32 9V54M20 56H44M12 16H52M14 16L4 38H24ZM50 16L40 38H60ZM4 38A10 8 0 0 0 24 38M40 38A10 8 0 0 0 60 38'),
+         spots((32, 9), r=3.4)),
+    icon('gavel', 'Gavel', 'law judge court legal hammer', WORK,
+         glow(place('M-14 -9H14V9H-14Z', 27, 22, -45), box(8, 52, 30, 6, 2)),
+         ink(place('M-14 -9H14V9H-14Z', 27, 22, -45), 'M33 29L56 52M12.6 23L24 34.4M29.6 6L41 17.4',
+             box(8, 52, 30, 6, 2))),
+    icon('briefcase', 'Briefcase', 'business office work internship job placement', WORK,
+         glow('M6 33H58V50A4 4 0 0 1 54 54H10A4 4 0 0 1 6 50Z'),
+         ink(box(6, 19, 52, 35, 4), 'M23 19V13A3 3 0 0 1 26 10H38A3 3 0 0 1 41 13V19M6 33H27M37 33H58',
+             box(27, 29, 10, 9, 1.5))),
+    icon('chart', 'Bar chart', 'graph data statistics analytics business', WORK,
+         glow(box(13, 36, 8, 18), box(27, 26, 8, 28), box(41, 14, 8, 40)),
+         ink('M7 7V57H58', box(13, 36, 8, 18), box(27, 26, 8, 28), box(41, 14, 8, 40), width=2.8)),
+    icon('pie-chart', 'Pie chart', 'data share statistics market analytics', WORK, glow('M37 27V6A21 21 0 0 1 58 27Z'),
+         ink('M37 27V6A21 21 0 0 1 58 27ZM29 13A22 22 0 1 0 51 35H29Z')),
+    icon('growth', 'Growth', 'arrow rising success stock market finance', WORK, glow('M8 54V44L22 32L33 41L54 18V54Z'),
+         ink('M6 44L22 30L33 39L55 14M42 13H56V27M6 56H58')),
+    icon('target', 'Target', 'aim goal bullseye strategy focus', WORK, glow(circle(29, 35, 12)),
+         ink(circle(29, 35, 22), circle(29, 35, 12), 'M29 35L52 12M46 18V10L53 4V11H60L54 18Z')),
+    icon('coins', 'Coins', 'money finance commerce bank economics', WORK, glow(circle(41, 41, 16)),
+         ink(circle(41, 41, 16), 'M23 38A16 16 0 1 1 38 23M41 33V49M36 37H44M36 45H46'),
+         ink('M18 22H30M18 29H22', width=2.6)),
+    icon('clipboard', 'Clipboard', 'list plan coordinator survey checklist', WORK, glow(box(22, 6, 20, 10, 3)),
+         ink(box(11, 11, 42, 48, 4), box(22, 6, 20, 10, 3), 'M19 28L22 31L27 25M33 28H45M19 43L22 46L27 40M33 43H45')),
+    icon('presentation', 'Presentation', 'speaker slides seminar talk training', WORK, glow('M10 10H54V18H10Z'),
+         ink('M5 8H59M10 8V42H54V8M32 42V48M22 58L32 48L42 58M19 34L27 26L34 31L45 21')),
+    icon('handshake', 'Handshake', 'partner agreement mou together deal', WORK,
+         glow('M4 18L14 15V40L4 42ZM60 18L50 15V40L60 42Z'),
+         ink('M4 18L14 15V40L4 42M60 18L50 15V40L60 42M14 18L27 16L34 19M50 18L38 16L25 26C27 31 33 31 37 27L51 39M14 '
+             '37L29 50C31 52 34 51 34 48'
+             'M34 48C37 50 40 48 39 45C42 46 45 43 43 40C46 41 49 39 47 35')),
+    icon('contract', 'Signed paper', 'document agreement letter sign', WORK, glow('M40 5V17H52Z'),
+         ink('M40 5H15A3 3 0 0 0 12 8V56A3 3 0 0 0 15 59H49A3 3 0 0 0 52 56V17ZV17H52M20 26H44M20 34H44',
+             'M20 50C24 40 28 44 26 50C30 44 34 46 34 50H44')),
+
+    # ── Service and nature ──────────────────────────────────────────────────
+    icon('tree', 'Tree', 'environment plant green nature', SERVICE,
+         glow('M32 5C45 5 52 14 50 23C58 27 57 42 44 42H20C7 42 6 27 14 23C12 14 19 5 32 5Z'),
+         ink('M32 5C45 5 52 14 50 23C58 27 57 42 44 42H20C7 42 6 27 14 23C12 14 19 5 32 5ZM32 59V24M32 38L41 30M32 '
+             '32L25 26M22 59H42')),
+    icon('sapling', 'Sapling', 'plant growth environment tree planting green', SERVICE,
+         glow('M32 32C32 18 42 11 56 11C56 25 46 32 32 32ZM32 40C32 29 23 22 9 23C10 35 19 40 32 40Z'),
+         ink('M32 52V26M32 32C32 18 42 11 56 11C56 25 46 32 32 32ZM32 40C32 29 23 22 9 23C10 35 19 40 32 40ZM10 56Q32 '
+             '44 54 56')),
+    icon('leaf', 'Leaf', 'green nature environment eco', SERVICE, glow('M12 50C4 26 20 8 55 8C57 40 38 58 12 50Z'),
+         ink('M12 50C4 26 20 8 55 8C57 40 38 58 12 50ZM7 58L38 26M22 42V28M27 37H42')),
+    icon('recycle', 'Recycling', 'environment waste reuse green', SERVICE,
+         glow('M32 43C22 39 23 29 32 23C41 29 42 39 32 43Z'),
+         ink(around('M22 13L27 6H37L47 23M53 14L48 25L36 23', 3, 32, 33), width=3.4)),
+    icon('water', 'Water drop', 'rain save water blue', SERVICE,
+         glow('M32 6C44 22 51 31 51 40A19 19 0 0 1 13 40C13 31 20 22 32 6Z'),
+         ink('M32 6C44 22 51 31 51 40A19 19 0 0 1 13 40C13 31 20 22 32 6ZM23 41A10 10 0 0 0 32 50')),
+    icon('blood', 'Blood donation', 'blood drop donor camp health', SERVICE,
+         glow('M32 5C44 21 51 30 51 39A19 19 0 0 1 13 39C13 30 20 21 32 5Z'),
+         ink('M32 5C44 21 51 30 51 39A19 19 0 0 1 13 39C13 30 20 21 32 5Z'),
+         solid(poly([(29, 30), (35, 30), (35, 37), (42, 37), (42, 43), (35, 43), (35, 50), (29, 50), (29, 43),
+             (22, 43), (22, 37), (29, 37)]))),
+    icon('heart', 'Heart', 'love care kindness thanks', SERVICE, glow(HEART), ink(HEART, 'M16 22A6 6 0 0 1 21 17')),
+    icon('heart-hand', 'Heart in a hand', 'care volunteer charity give help service', SERVICE,
+         glow(heart(36, 18, 0.62)),
+         ink(heart(36, 18, 0.62),
+             'M4 40H12V58H4M12 43L20 40C26 39 28 43 33 43H40C46 43 45 50 40 50H29M43 47L54 39C58 37 61 41 58 44L43 '
+             '57C41 58 38 58 36 58L12 55')),
+    icon('people', 'People', 'team group community volunteers', SERVICE, glow(place(PERSON + 'Z', 32, 32, 0, 1.45)),
+         ink(circle(32, 21, 9), place(PERSON, 32, 34, 0, 1.6), circle(12, 28, 6), circle(52, 28, 6),
+             'M2 50C2 42 5 38 12 38M62 50C62 42 59 38 52 38')),
+    icon('home', 'House', 'home village community', SERVICE, glow(box(26, 36, 12, 20)),
+         ink('M5 31L32 8L59 31M12 26V56H52V26M26 56V36H38V56')),
+    icon('windmill', 'Wind turbine', 'energy renewable environment green power', SERVICE,
+         glow('M29.8 28L28 59H36L34.2 28Z'),
+         ink('M30 27L28 59H36L34 27', around('M29.6 20C26 13 29 6 32 2C35 6 38 13 34.4 20', 3, 32, 23),
+             circle(32, 23, 3.4), width=2.8)),
+    icon('sun', 'Sun', 'summer light day energy', SERVICE, glow(circle(32, 32, 12)),
+         ink(circle(32, 32, 12), around('M32 12V5', 8, 32, 32))),
+    icon('solar', 'Solar panel', 'energy renewable electricity environment', SERVICE, glow('M14 32H50L57 52H7Z'),
+         ink('M14 32H50L57 52H7ZM32 32V52M10.6 42H53.4M32 52V59M22 59H42', circle(32, 12, 6),
+             'M32 25V22M18 12H21M43 12H46M22 22L24 20M42 22L40 20', width=2.8)),
+    icon('globe', 'Globe', 'world earth international geography', SERVICE,
+         glow('M19 32A13 26 0 0 1 45 32A13 26 0 0 1 19 32Z'),
+         ink(circle(32, 32, 26), 'M19 32A13 26 0 0 1 45 32A13 26 0 0 1 19 32ZM6 32H58M10 19H54M10 45H54', width=2.8)),
+    icon('dove', 'Dove', 'peace bird unity', SERVICE, glow('M34 34C30 22 34 11 46 5C48 16 47 26 44 33Z'),
+         ink('M58 22L52 20C49 17 44 18 43 23C41 28 38 30 34 32L6 18C6 34 14 44 26 46L14 56C34 60 50 48 50 28L58 22M34 '
+             '32C30 22 34 11 45 5C47 11 48 15 47 19')),
+    icon('ribbon', 'Cause ribbon', 'cancer support cause health drive', SERVICE,
+         glow('M32 8C22 8 22 18 26 25L46 58L54 50L38 24C42 17 42 8 32 8Z'),
+         ink('M32 8C22 8 22 18 26 25L46 58L54 50L38 25C42 18 42 8 32 8ZM32 34L18 58L10 50L25 24')),
+    icon('megaphone', 'Megaphone', 'announce campaign awareness rally', SERVICE, glow('M20 24L48 10V48L20 36Z'),
+         ink('M20 24H12A6 6 0 0 0 12 36H20L48 48V10ZM20 24V36M15 36L20 55H28L25 38M54 23A9 9 0 0 1 54 35')),
+    icon('first-aid', 'First aid', 'health medical kit camp emergency', SERVICE, glow(box(6, 19, 52, 36, 5)),
+         ink(box(6, 19, 52, 36, 5), 'M22 19V13A4 4 0 0 1 26 9H38A4 4 0 0 1 42 13V19'),
+         solid(poly([(28, 27), (36, 27), (36, 33), (42, 33), (42, 41), (36, 41), (36, 47), (28, 47), (28, 41), (22, 41),
+                     (22, 33), (28, 33)]))),
+    icon('tent', 'Tent', 'camp nss ncc trek outdoor', SERVICE, glow('M32 24L42 54H22Z'),
+         ink('M32 12L6 54H58ZM32 12L36 5M32 12L28 5M32 24L22 54M32 24L42 54')),
+    icon('broom', 'Clean-up', 'swachh cleaning cleanliness drive service', SERVICE,
+         glow('M22 34L42 42L36 59H9Q20 50 22 34Z'),
+         ink('M52 5L36 33M22 34L44 43M22 34Q26 26 36 30Q46 35 44 43M22 34Q20 50 9 59H36L44 43M20 59Q25 53 27 46M29 '
+             '59Q33 53 35 47', width=2.8)),
+
+    # ── Signs ───────────────────────────────────────────────────────────────
+    icon('flag', 'Flag', 'goal finish milestone', SIGNS, glow('M14 9C26 3 34 16 52 8V34C34 42 26 29 14 35Z'),
+         ink('M14 60V6M14 9C26 3 34 16 52 8V34C34 42 26 29 14 35')),
+    icon('star', 'Star outline', 'award favourite best', SIGNS, glow(STAR), ink(STAR)),
+    icon('spark', 'Sparkles', 'shine magic new', SIGNS, glow('M26 12Q29 31 48 34Q29 37 26 56Q23 37 4 34Q23 31 26 12Z'),
+         ink('M26 12Q29 31 48 34Q29 37 26 56Q23 37 4 34Q23 31 26 12Z', 'M50 5V19M43 12H57M53 46V56M48 51H58',
+             width=2.8)),
+    icon('check', 'Check mark', 'done verified correct tick', SIGNS, glow(circle(32, 32, 26)), ink(circle(32, 32, 26)),
+         ink('M20 33L29 42L45 23', width=4.4)),
+    icon('location', 'Place', 'map pin venue location address', SIGNS, glow(circle(32, 25, 8)),
+         ink('M32 59C20 43 12 34 12 25A20 20 0 0 1 52 25C52 34 44 43 32 59Z', circle(32, 25, 8))),
+    icon('calendar', 'Calendar', 'date day event schedule', SIGNS,
+         glow('M7 15A4 4 0 0 1 11 11H53A4 4 0 0 1 57 15V24H7Z'),
+         ink(box(7, 11, 50, 46, 4), 'M7 24H57M20 5V16M44 5V16'),
+         spots(*[(x, y) for y in (34, 45) for x in (20, 32, 44)], r=2.8)),
+    icon('clock', 'Clock', 'time hours schedule', SIGNS, glow('M32 32V12A20 20 0 0 1 49.3 42Z'),
+         ink(circle(32, 32, 26), 'M32 15V32L43 38')),
+    icon('key', 'Key', 'open secret success', SIGNS, glow(circle(20, 44, 14)),
+         ink(circle(20, 44, 14), 'M30 34L56 8M48 16L56 24M40 24L46 30'), spots((17, 47), r=3)),
+    icon('gift', 'Gift', 'present prize birthday', SIGNS, glow(box(6, 20, 52, 11, 2)),
+         ink(box(6, 20, 52, 11, 2),
+             'M11 31V57H53V31M32 20V57M32 20C18 20 16 6 24 6C30 6 32 14 32 20C32 14 34 6 40 6C48 6 46 20 32 20')),
+    icon('flame', 'Fire', 'flame hot spirit torch', SIGNS,
+         glow('M32 57C24 57 21 50 24 44C26 40 31 38 31 31C38 36 43 42 42 48C41 54 37 57 32 57Z'),
+         ink('M32 58C17 58 10 47 14 35C16 29 22 25 21 15C27 17 30 22 30 27C34 22 35 13 32 5C46 12 53 26 52 39C51 51 43 '
+             '58 32 58Z')),
+    icon('ticket', 'Ticket', 'entry pass event show', SIGNS, glow('M42 16H58V26A6 6 0 0 0 58 38V48H42Z'),
+         ink('M6 16H58V26A6 6 0 0 0 58 38V48H6V38A6 6 0 0 0 6 26ZM14 27H32M14 37H26'),
+         ink('M42 19V21M42 27V29M42 35V37M42 43V45')),
+    icon('envelope', 'Envelope', 'letter mail message invitation', SIGNS, glow('M6 14H58L32 36Z'),
+         ink(box(6, 13, 52, 38, 4), 'M7 15L32 36L57 15M8 49L25 31M56 49L39 31')),
+    icon('chat', 'Speech bubble', 'talk debate discussion conversation message', SIGNS,
+         glow('M22 28H54A4 4 0 0 1 58 32V48A4 4 0 0 1 54 52V60L44 52H26A4 4 0 0 1 22 48Z'),
+         ink('M22 40L12 48V38H10A4 4 0 0 1 6 34V12A4 4 0 0 1 10 8H44A4 4 0 0 1 48 12V28M26 28H54A4 4 0 0 1 58 32V48A4 '
+             '4 0 0 1 54 52V60L44 52H26A4 4 0 0 1 22 48V32A4 4 0 0 1 26 28Z')),
+    icon('thumbs-up', 'Thumbs up', 'like good well done appreciation', SIGNS, glow(box(6, 28, 12, 28, 2)),
+         ink(box(6, 28, 12, 28, 2),
+             'M18 31C25 27 29 19 29 8C36 6 40 11 38 18L36 26H52C57 26 59 30 58 34L54 51C53 54 51 56 47 56H27L18 52')),
+    icon('compass', 'Compass', 'direction explore travel navigation', SIGNS, glow(poly([(41, 23), (36, 36), (28, 28)])),
+         ink(circle(32, 32, 26), poly([(43, 21), (36, 36), (21, 43), (28, 28)])),
+         spots((32, 11), (32, 53), (11, 32), (53, 32), r=1.8)),
+    icon('plane', 'Plane', 'travel flight aviation tour aerospace', SIGNS,
+         glow('M30 26L10 34V40L30 36ZM34 26L54 34V40L34 36Z'),
+         ink('M28 14C28 8 30 5 32 5C34 5 36 8 36 14V25L58 35V41L36 36V49L43 54V58L32 55L21 58V54L28 49V36L6 41V35'
+             'L28 25Z')),
+]

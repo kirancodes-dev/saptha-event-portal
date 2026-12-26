@@ -36,6 +36,28 @@ ROLE_ALIASES = {
 }
 
 
+# A role as people say it, for messages (UPG-784)
+_ROLE_WORDS = {
+    'SuperAdmin': 'the admin', 'Super Admin': 'the admin', 'UniversityAdmin': 'the admin', 'Admin': 'the admin',
+    'ClubSPOC': 'event organisers', 'SPOC': 'event organisers', 'UnitAdmin': 'event organisers',
+    'EventOrganizer': 'event organisers', 'EventCoordinator': 'event coordinators', 'Coordinator': 'event coordinators',
+    'Volunteer': 'volunteers', 'Judge': 'judges', 'Student': 'students', 'Participant': 'students',
+}
+
+
+def _other_roles_page(role, wanted) -> str:
+    """What somebody reads who opened a page of another role: whose page it is,
+    in words. The admin opens every page, so is named only when it is theirs alone."""
+    whose = list(dict.fromkeys(_ROLE_WORDS[r] for r in wanted if r in _ROLE_WORDS))
+    whose = [w for w in whose if w != 'the admin'] or whose
+    if not whose:
+        return "That page isn't part of your account."
+    names = whose[0] if len(whose) == 1 else f"{', '.join(whose[:-1])} and {whose[-1]}"
+    mine = _ROLE_WORDS.get(role)
+    tail = f' Your account is for {mine}.' if mine and mine != 'the admin' and mine not in whose else ''
+    return f'That page is for {names}.{tail}'
+
+
 def role_required(roles):
     """
     Restrict a route to one or more roles.
@@ -69,14 +91,15 @@ def role_required(roles):
                 for alias in ROLE_ALIASES.get(r, []):
                     valid_roles.add(alias)
 
-            # Check if user's role or any of its aliases match
-            user_roles_to_test = {user_role} | set(ROLE_ALIASES.get(user_role, []))
+            # Check if user's role or any of its aliases match. Someone on
+            # an event's staff also opens that role's pages (UPG-630, UPG-632);
+            # the page itself still checks the event.
+            from services_staff import of_session
+            user_roles_to_test = set()
+            for held in [user_role] + of_session(session):
+                user_roles_to_test |= {held} | set(ROLE_ALIASES.get(held, []))
             if not user_roles_to_test.intersection(valid_roles):
-                flash(
-                    f"🛑 Access denied. You are logged in as '{session.get('role')}', "
-                    f"but this page requires {list(valid_roles)}.",
-                    "danger"
-                )
+                flash(_other_roles_page(session.get('role'), raw_roles), 'warning')
                 return redirect('/login')
             return f(*args, **kwargs)
         return decorated

@@ -11,6 +11,7 @@ except ImportError:
 def _db():
     from app import db
     return db
+import services_gemini
 from utils import login_required, role_required
 
 logger = logging.getLogger(__name__)
@@ -66,10 +67,7 @@ Return ONLY the raw JSON string — no markdown tags, no backticks."""
 
     try:
         client = _gemini_client()
-        response = client.models.generate_content(
-            model='gemini-2.5-flash',
-            contents=prompt
-        )
+        response = services_gemini.ask(client, prompt)
 
         raw_text = response.text.strip()
         if raw_text.startswith('```'):
@@ -122,10 +120,7 @@ Keep the response warm, clean, and professional.
 Student's question: {message}"""
 
         client = _gemini_client()
-        response = client.models.generate_content(
-            model='gemini-2.5-flash',
-            contents=prompt
-        )
+        response = services_gemini.ask(client, prompt)
 
         return jsonify({
             'status': 'success',

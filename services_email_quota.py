@@ -134,7 +134,8 @@ def sent_this_month() -> int:
         return 0
 
 
-def _room(n: int, account: str) -> bool:
+def has_room(n: int = 1, account: str = 'main') -> bool:
+    """True when n more emails fit under this one account's limits."""
     cap = limit(account)
     if cap and sent_today(account) + n > cap:
         return False
@@ -144,8 +145,8 @@ def _room(n: int, account: str) -> bool:
 
 def available(n: int = 1) -> bool:
     """True when n more emails fit under today's limit, the backup account's included."""
-    return (_room(n, 'main') or (smtp_fallback_configured() and _room(n, SMTP))
-            or (backup_configured() and _room(n, BACKUP)))
+    return (has_room(n, 'main') or (smtp_fallback_configured() and has_room(n, SMTP))
+            or (backup_configured() and has_room(n, BACKUP)))
 
 
 def _take(s, key: str, n: int, cap: int) -> bool:

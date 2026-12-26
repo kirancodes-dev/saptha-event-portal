@@ -12,6 +12,9 @@ services_hackathon.py — a hackathon run through the portal, Hack2skill style.
   with deadline extensions.
 - UPG-196: what the student's hackathon page shows (stages, countdowns,
   updates).
+- UPG-321: a time when each team's lead chooses one problem statement (a cap
+  per problem statement, lock, reopen, extend, the SPOC assigns); the
+  submission is for the chosen one.
 
 Everything lives on the event document under `hackathon` (the events table
 keeps unknown fields in extra_json); submissions are `project_submissions`
@@ -22,6 +25,8 @@ import logging
 import re
 import uuid
 from zoneinfo import ZoneInfo
+
+from services_registration_state import entrant, taking_part
 
 log = logging.getLogger(__name__)
 
@@ -34,7 +39,7 @@ PORTAL_MODE_EMAILS = frozenset({'registration', 'password', 'result', 'member_co
 FIELD_KINDS = {
     'text': 'Short text',
     'textarea': 'Long text',
-    'link': 'Link (GitHub, deployed app, video…)',
+    'link': 'Link (code, app or video)',
     'pdf': 'PDF upload',
     'problem': 'Choose a problem statement',
 }
@@ -61,8 +66,34 @@ def is_hackathon(event: dict) -> bool:
     return get_type(str((event or {}).get('event_type') or '')) is TYPES['hackathon']
 
 
+def has_part(event: dict, tool: str) -> bool:
+    """Whether the team's page has this part: 'problems' or 'submissions', one
+    tick each (UPG-583). True for an event with no saved ticks."""
+    from services_event_types import ticked
+    return ticked(event, tool) is not False
+
+
+def submissions_off(event: dict) -> bool:
+    """The SPOC unticked both parts of the team's page: problem statements and
+    submissions. False for an event with no saved ticks."""
+    return not has_part(event, 'problems') and not has_part(event, 'submissions')
+
+
+def page_name(event: dict) -> str:
+    """What texts call the team's page: only a hackathon has a "hackathon page" (UPG-584)."""
+    return 'hackathon page' if is_hackathon(event) else 'team page'
+
+
+def _the_event(event: dict) -> str:
+    return 'the hackathon' if is_hackathon(event) else 'the event'
+
+
 def email_mode(event: dict) -> str:
-    """'portal' or 'all'. Not set: portal for a hackathon, all for the rest."""
+    """'portal' or 'all'. Not set: portal for a hackathon, all for the rest.
+    With submissions unticked there is no portal page to read, so every email
+    goes out whatever was set before (UPG-582)."""
+    if submissions_off(event):
+        return ALL
     mode = str((event or {}).get('participant_emails') or '').strip().lower()
     if mode in EMAIL_MODES:
         return mode
@@ -115,7 +146,8 @@ def registration_instructions(event: dict, event_id: str) -> dict | None:
     """What the registration email tells a portal-mode team (UPG-195)."""
     if not portal_only(event):
         return None
-    return {'group_link': group_link(event), 'portal_url': portal_url(event_id)}
+    return {'group_link': group_link(event), 'portal_url': portal_url(event_id), 'page_name': page_name(event),
+            'problems': has_part(event, 'problems')}
 
 
 # ── Times (the SPOC types the event's local time; stored in UTC) ────────────
@@ -204,6 +236,25 @@ def updates(event: dict) -> list:
     return sorted(data(event).get('updates') or [], key=lambda u: u.get('at') or '', reverse=True)
 
 
+def update_key(item: dict) -> str:
+    """How one update is named for deleting: its id (older ones: its time)."""
+    return str(item.get('id') or item.get('at') or '')
+
+
+def remove_update(db, event_id: str, event: dict, key: str):
+    """Take one update off the feed (UPG-323). Returns the removed update,
+    or None when there is no such update."""
+    h = data(event)
+    items = list(h.get('updates') or [])
+    gone = next((u for u in items if key and update_key(u) == key), None)
+    if gone is None:
+        return None
+    h['updates'] = [u for u in items if u is not gone]
+    _save(db, event_id, h)
+    event['hackathon'] = h
+    return gone
+
+
 def set_email_mode(db, event_id: str, mode: str) -> bool:
     if mode not in EMAIL_MODES:
         return False
@@ -223,11 +274,15 @@ def is_released(problem: dict, now: datetime.datetime | None = None) -> bool:
 
 
 def released_problems(event: dict, now: datetime.datetime | None = None) -> list:
+    if not has_part(event, 'problems'):
+        return []
     return [p for p in problems(event) if is_released(p, now)]
 
 
 def next_release(event: dict, now: datetime.datetime | None = None):
     """The earliest scheduled release still to come, or None."""
+    if not has_part(event, 'problems'):
+        return None
     now = now or _now()
     times = [parse_iso(p.get('release_at')) for p in problems(event)]
     future = [t for t in times if t and t > now]
@@ -316,15 +371,334 @@ def find_problem(event: dict, pid: str) -> dict | None:
     return next((p for p in problems(event) if p.get('id') == pid), None)
 
 
+# ── Choosing a problem statement (UPG-321) ──────────────────────────────────
+#
+# The SPOC sets a time when teams choose (opens_at, closes_at), optionally a
+# cap of teams per problem statement, and can lock it early, reopen it and
+# extend it. Each team's lead chooses one released problem statement on the
+# hackathon page while it is open and may change it until it closes; then it
+# is locked and the submission uses it, whatever the form sends. The SPOC
+# assigns one to a team that didn't choose (or changes one). A hackathon with
+# no selection time works as before: the team picks on the submission form.
+#
+# The cap is counted in ticket_type_sales under "<event_id>:problem:<pid>"
+# (the seat counter of UPG-155), taken with one conditional UPDATE, so two
+# teams can't both get the last place.
+
+def selection(event: dict) -> dict:
+    s = data(event).get('selection')
+    return dict(s) if isinstance(s, dict) else {}
+
+
+def _selection_times(event: dict) -> tuple:
+    """(opens, closes) as datetimes, or (None, None) when either isn't set or
+    the event has no problem statements to choose."""
+    if not has_part(event, 'problems'):
+        return None, None
+    s = selection(event)
+    start, end = parse_iso(s.get('opens_at')), parse_iso(s.get('closes_at'))
+    return (start, end) if start and end else (None, None)
+
+
+def selection_on(event: dict) -> bool:
+    """The SPOC has set a time for teams to choose."""
+    return _selection_times(event)[0] is not None
+
+
+def selection_window(event: dict, now: datetime.datetime | None = None) -> str:
+    """not_set, not_open, open, locked (by the SPOC) or closed (time over)."""
+    start, end = _selection_times(event)
+    if start is None or end is None:
+        return 'not_set'
+    now = now or _now()
+    if selection(event).get('locked'):
+        return 'locked'
+    if now < start:
+        return 'not_open'
+    if now >= end:
+        return 'closed'
+    return 'open'
+
+
+def selection_cap(event: dict) -> int:
+    try:
+        return max(0, int(selection(event).get('cap') or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def choice_of(reg: dict | None) -> dict:
+    c = (reg or {}).get('problem_choice')
+    return dict(c) if isinstance(c, dict) and c.get('pid') else {}
+
+
+def _save_selection(db, event_id: str, event: dict, s: dict) -> None:
+    h = data(event)
+    h['selection'] = s
+    _save(db, event_id, h)
+    event['hackathon'] = h
+
+
+def save_selection(db, event_id: str, event: dict, form_data, by: str = '') -> tuple:
+    """(ok, message): when teams choose, and the most teams per problem statement."""
+    start = parse_local(form_data.get('sel_opens_at'), event)
+    end = parse_local(form_data.get('sel_closes_at'), event)
+    if not start or not end:
+        return False, "Set when teams start and stop choosing."
+    if end <= start:
+        return False, "Choosing must close after it opens."
+    try:
+        cap = int(str(form_data.get('cap') or '0').strip() or 0)
+    except ValueError:
+        return False, "The most teams per problem statement is a whole number (0 for no limit)."
+    if cap < 0 or cap > 10000:
+        return False, "The most teams per problem statement is between 0 (no limit) and 10000."
+    old = selection(event)
+    s = {'opens_at': _iso(start), 'closes_at': _iso(end), 'cap': cap, 'locked': bool(old.get('locked')),
+         'extensions': list(old.get('extensions') or []), 'updated_at': _iso(_now()), 'updated_by': by}
+    _save_selection(db, event_id, event, s)
+    cap_note = f" Each problem statement takes at most {cap} team{'s' if cap != 1 else ''}." if cap else ''
+    if not old.get('opens_at'):
+        post_update(db, event_id, event, "Choose your problem statement",
+                    f"Team leads choose one problem statement on this page between {show(s['opens_at'], event)} "
+                    f"and {show(s['closes_at'], event)}. Your submission will be for the one you choose."
+                    + cap_note, kind='problems', by=by)
+    elif (old.get('opens_at'), old.get('closes_at'), old.get('cap')) != (s['opens_at'], s['closes_at'], cap):
+        post_update(db, event_id, event, "Problem statement choice: times changed",
+                    f"Choosing is open {show(s['opens_at'], event)} to {show(s['closes_at'], event)}." + cap_note,
+                    kind='problems', by=by)
+    return True, "The time to choose a problem statement is saved."
+
+
+def extend_selection(db, event_id: str, event: dict, minutes, reason: str = '', by: str = '') -> tuple:
+    """Move the close later by `minutes` from the current close, even after it
+    passed; an extension also lifts the SPOC's lock (it gives teams more time)."""
+    try:
+        minutes = int(minutes)
+    except (TypeError, ValueError):
+        return False, "Choose how long to extend by."
+    if minutes <= 0 or minutes > MAX_EXTENSION_MINUTES:
+        return False, "An extension is between 1 minute and 7 days."
+    end = _selection_times(event)[1]
+    if end is None:
+        return False, "Set the time to choose a problem statement first."
+    s = selection(event)
+    new_end = end + datetime.timedelta(minutes=minutes)
+    if new_end <= _now():
+        return False, (f"Extending by {_duration(minutes)} still ends in the past "
+                       f"({show(_iso(new_end), event)}). Choose a longer extension.")
+    s['extensions'] = list(s.get('extensions') or []) + [{
+        'minutes': minutes, 'from': _iso(end), 'to': _iso(new_end), 'at': _iso(_now()), 'by': by,
+        'reason': str(reason or '').strip()[:300]}]
+    s['closes_at'], s['locked'] = _iso(new_end), False
+    _save_selection(db, event_id, event, s)
+    note = f" Reason: {s['extensions'][-1]['reason']}" if s['extensions'][-1]['reason'] else ''
+    post_update(db, event_id, event, f"Problem statement choice extended by {_duration(minutes)}",
+                f"Team leads can choose or change until {show(s['closes_at'], event)}.{note}",
+                kind='problems', by=by)
+    return True, f"Choosing extended by {_duration(minutes)} to {show(s['closes_at'], event)}."
+
+
+def lock_selection(db, event_id: str, event: dict, by: str = '') -> tuple:
+    if not selection_on(event):
+        return False, "Set the time to choose a problem statement first."
+    s = selection(event)
+    if s.get('locked'):
+        return False, "Choosing is already locked."
+    s.update(locked=True, locked_at=_iso(_now()), locked_by=by)
+    _save_selection(db, event_id, event, s)
+    post_update(db, event_id, event, "Problem statements are locked",
+                "Choosing is closed. Your team's problem statement is the one shown on this page; "
+                "your submission will be for it.", kind='problems', by=by)
+    return True, "Locked. Teams can no longer choose or change."
+
+
+def reopen_selection(db, event_id: str, event: dict, by: str = '') -> tuple:
+    if not selection_on(event):
+        return False, "Set the time to choose a problem statement first."
+    s, end = selection(event), _selection_times(event)[1]
+    if not s.get('locked'):
+        return False, "Choosing isn't locked."
+    if end is None or end <= _now():
+        return False, "The time to choose has passed. Extend it to reopen."
+    s.update(locked=False, locked_at='', locked_by='')
+    _save_selection(db, event_id, event, s)
+    post_update(db, event_id, event, "Problem statement choice reopened",
+                f"Team leads can choose or change until {show(s['closes_at'], event)}.", kind='problems', by=by)
+    return True, "Reopened."
+
+
+def _cap_key(pid: str) -> str:
+    return f"problem:{pid}"
+
+
+def taken(event_id: str, event: dict) -> dict:
+    """{problem id: teams that have it}, from the counter (one query)."""
+    from db_pg import get_session
+    from models_pg import TicketTypeSale
+    import services_ticket_types as tt
+    keys = {tt._key(str(event_id), _cap_key(p['id'])): p['id'] for p in problems(event)}
+    if not keys:
+        return {}
+    out = {pid: 0 for pid in keys.values()}
+    with get_session() as s:
+        for key, sold in s.query(TicketTypeSale.key, TicketTypeSale.sold).filter(TicketTypeSale.key.in_(list(keys))):
+            out[keys[key]] = int(sold or 0)
+    return out
+
+
+def _take(event_id: str, pid: str, cap: int) -> bool:
+    import services_ticket_types as tt
+    return tt.take_seat(str(event_id), {'id': _cap_key(pid), 'seats': cap})
+
+
+def _give_back(event_id: str, pid: str) -> None:
+    import services_ticket_types as tt
+    if pid:
+        tt.give_back_seat(str(event_id), _cap_key(pid))
+
+
+def _free_cancelled(db, event_id: str, pid: str) -> int:
+    """Give back the places of teams that chose `pid` and were cancelled (or
+    moved to the waitlist) since. Each team's place is given back once: a row
+    "<event_id>:problem-freed:<pid>:<reg_id>" is created first, and only the
+    request that creates it gives the place back, so two requests at once
+    can't free it twice. The team's choice is cleared. Returns how many."""
+    from sqlalchemy.exc import IntegrityError
+
+    from db_pg import get_session
+    from models_pg import TicketTypeSale
+    from services_event_types import id_variants
+    import services_ticket_types as tt
+    freed = 0
+    for eid in id_variants(event_id):
+        for doc in db.collection('registrations').where('event_id', '==', eid).stream():
+            reg = doc.to_dict() or {}
+            if choice_of(reg).get('pid') != pid or _status(reg) not in INACTIVE | {'refunded'}:
+                continue
+            try:
+                with get_session() as s:
+                    s.add(TicketTypeSale(key=tt._key(str(event_id), f"problem-freed:{pid}:{doc.id}"), sold=1))
+            except IntegrityError:
+                continue                       # freed already, by this or another request
+            _give_back(event_id, pid)
+            db.collection('registrations').document(doc.id).update({'problem_choice': None})
+            freed += 1
+    return freed
+
+
+def _set_choice(db, event: dict, reg_id: str, problem: dict, by: str, by_spoc: bool) -> None:
+    choice = {'pid': problem['id'], 'title': problem.get('title', ''), 'at': _iso(_now()), 'by': by,
+              'set_by_spoc': by_spoc}
+    db.collection('registrations').document(str(reg_id)).update({'problem_choice': choice})
+    # A submission made before the change follows it, so everything after
+    # (scoring, marks, results) reads the team's one problem statement
+    sub_id, sub = submission_for(db, reg_id)
+    if sub_id:
+        answers = dict(sub.get('answers') or {})
+        field = next((f for f in form(event).get('fields') or [] if f.get('kind') == 'problem'), None)
+        if field:
+            answers[field['id']] = problem['id']
+        db.collection('project_submissions').document(sub_id).set(
+            {'problem_id': problem['id'], 'problem_title': problem.get('title', ''), 'answers': answers}, merge=True)
+
+
+def choose(db, event_id: str, event: dict, reg_id: str, reg: dict, pid: str, by: str) -> tuple:
+    """(ok, message): the team lead chooses, or changes, the team's problem
+    statement while choosing is open. Checked here, by the server's clock."""
+    state = selection_window(event)
+    s = selection(event)
+    if state == 'not_set':
+        return False, "Choosing a problem statement isn't open."
+    if state == 'not_open':
+        return False, f"Choosing opens on {show(s['opens_at'], event)}."
+    if state in ('closed', 'locked'):
+        return False, "Choosing is closed; your team's problem statement is locked."
+    if str(reg.get('lead_email') or '').strip().lower() != str(by or '').strip().lower():
+        return False, "Only the team lead can choose."
+    if reg.get('is_eliminated'):
+        return False, f"Your team is no longer in {_the_event(event)}."
+    problem = next((p for p in released_problems(event) if p['id'] == str(pid or '')), None)
+    if problem is None:
+        return False, "Choose one of the released problem statements."
+    old = choice_of(reg).get('pid', '')
+    if old == problem['id']:
+        return True, f"Your team already has “{problem['title']}”."
+    cap = selection_cap(event)
+    if not _take(event_id, problem['id'], cap):
+        if not _free_cancelled(db, event_id, problem['id']) or not _take(event_id, problem['id'], cap):
+            return False, f"“{problem['title']}” is full ({cap} teams). Choose another."
+    _set_choice(db, event, reg_id, problem, by, by_spoc=False)
+    _give_back(event_id, old)
+    reg['problem_choice'] = {'pid': problem['id'], 'title': problem.get('title', '')}
+    return True, (f"Your team's problem statement is “{problem['title']}”. You can change it until "
+                  f"{show(s['closes_at'], event)}.")
+
+
+def assign(db, event_id: str, event: dict, reg_id: str, pid: str, by: str) -> tuple:
+    """(ok, message): the SPOC sets a team's problem statement, at any time and
+    past the cap (the SPOC decides). The team is told on its page."""
+    if not selection_on(event):
+        return False, "Set the time to choose a problem statement first."
+    problem = next((p for p in released_problems(event) if p['id'] == str(pid or '')), None)
+    if problem is None:
+        return False, "Choose one of the released problem statements."
+    from services_event_types import id_variants
+    doc = db.collection('registrations').document(str(reg_id)).get()
+    reg = (doc.to_dict() or {}) if doc.exists else {}
+    if not doc.exists or str(reg.get('event_id') or '') not in set(id_variants(event_id)) | {str(event_id)} \
+            or not taking_part(reg):
+        return False, "Team not found."
+    old = choice_of(reg).get('pid', '')
+    team = entrant(reg, 'The team')
+    if old == problem['id']:
+        return True, f"{team} already has “{problem['title']}”."
+    _take(event_id, problem['id'], 0)
+    _set_choice(db, event, reg_id, problem, by, by_spoc=True)
+    _give_back(event_id, old)
+    notify(db, {**event, 'id': event_id}, reg, "Your problem statement",
+           f"The organisers set your team's problem statement to “{problem['title']}”. "
+           "Your submission will be for it.", link=f"/hackathon/{event_id}", kind='announcement')
+    return True, f"{team} now has “{problem['title']}”."
+
+
+def selection_board(db, event_id: str, event: dict) -> dict:
+    """For the SPOC: each released problem statement with its teams, and the
+    teams that haven't chosen."""
+    import services_hackathon_eval as ev
+    released = released_problems(event)
+    by_pid = {p['id']: [] for p in released}
+    not_chosen = []
+    for reg_id, reg in ev._event_regs(db, event_id):
+        if reg.get('is_eliminated'):
+            continue
+        row = {'id': reg_id, 'team': entrant(reg, 'Team'),
+               'lead': reg.get('lead_email') or '', 'choice': choice_of(reg)}
+        pid = row['choice'].get('pid')
+        (by_pid[pid] if pid in by_pid else not_chosen).append(row)
+    key = lambda r: str(r['team']).lower()
+    return {'problems': [{**p, 'teams': sorted(by_pid[p['id']], key=key)} for p in released],
+            'not_chosen': sorted(not_chosen, key=key), 'cap': selection_cap(event)}
+
+
 # ── The submission form (UPG-191) ───────────────────────────────────────────
 
-def form(event: dict) -> dict:
+def _saved_form(event: dict) -> dict:
     f = data(event).get('submission_form')
     return dict(f) if isinstance(f, dict) else {}
 
 
+def form(event: dict) -> dict:
+    """The submission form. Its "choose a problem statement" field is left out
+    while problem statements are unticked (UPG-583); it stays saved."""
+    f = _saved_form(event)
+    if f.get('fields') and not has_part(event, 'problems'):
+        f['fields'] = [x for x in f['fields'] if x.get('kind') != 'problem']
+    return f
+
+
 def has_form(event: dict) -> bool:
-    return bool(form(event).get('fields'))
+    return bool(form(event).get('fields')) and has_part(event, 'submissions')
 
 
 def closes_at(event: dict):
@@ -396,7 +770,9 @@ def save_form(db, event_id: str, event: dict, form_data, by: str = '') -> tuple:
     if end <= start:
         return False, "Submissions must close after they open."
     h = data(event)
-    old = form(event)
+    old = _saved_form(event)
+    if not has_part(event, 'problems') and not any(f['kind'] == 'problem' for f in fields):
+        fields += [f for f in old.get('fields') or [] if f.get('kind') == 'problem']   # not shown now, not lost
     h['submission_form'] = {'fields': fields, 'opens_at': _iso(start), 'closes_at': _iso(end),
                             'extensions': list(old.get('extensions') or []),
                             'updated_at': _iso(_now()), 'updated_by': by}
@@ -458,7 +834,7 @@ def _status(reg: dict) -> str:
 
 
 def team_for(db, event_id: str, email):
-    """(reg_id, reg) of the active registration this account leads, or (None, None).
+    """(reg_id, reg) of the registration taking part (UPG-661) that this account leads, or (None, None).
     Looks only at this event's registrations, by lead email (indexed)."""
     email = str(email or '').strip().lower()
     if not email:
@@ -467,7 +843,7 @@ def team_for(db, event_id: str, email):
     for eid in id_variants(event_id):
         for doc in db.collection('registrations').where('event_id', '==', eid).where('lead_email', '==', email).stream():
             reg = doc.to_dict() or {}
-            if _status(reg) not in INACTIVE:
+            if taking_part(reg):
                 return doc.id, reg
     return None, None
 
@@ -498,7 +874,13 @@ def submit(db, event_id: str, event: dict, reg_id: str, reg: dict, form_data, fi
     if str(reg.get('lead_email') or '').strip().lower() != str(by or '').strip().lower():
         return False, "Only the team lead can submit.", {}
     if reg.get('is_eliminated'):
-        return False, "Your team is no longer in the hackathon.", {}
+        return False, f"Your team is no longer in {_the_event(event)}.", {}
+    # UPG-321: with a time to choose, the team's chosen problem statement is
+    # the one submitted, whatever the form sends
+    chosen = choice_of(reg) if selection_on(event) else {}
+    if selection_on(event) and not chosen:
+        return False, ("Your team hasn't chosen a problem statement, so it can't submit yet. "
+                       "Ask the organisers to assign one."), {}
 
     sub_id, existing = submission_for(db, reg_id)
     old_answers = dict(existing.get('answers') or {})
@@ -520,6 +902,9 @@ def submit(db, event_id: str, event: dict, reg_id: str, reg: dict, form_data, fi
                 answers[fid] = old_answers[fid]
             elif field.get('required'):
                 errors[fid] = f"Upload {label}."
+            continue
+        if kind == 'problem' and chosen:
+            answers[fid] = chosen['pid']
             continue
         value = str(form_data.get(f'f_{fid}') or '').strip()
         if not value:
@@ -548,14 +933,16 @@ def submit(db, event_id: str, event: dict, reg_id: str, reg: dict, form_data, fi
 
     problem_field = next((f for f in form(event)['fields'] if f['kind'] == 'problem'), None)
     problem_id = answers.get(problem_field['id'], '') if problem_field else ''
+    if chosen:
+        problem_id = chosen['pid']
     title_field = next((f for f in form(event)['fields'] if f['kind'] == 'text' and answers.get(f['id'])), None)
-    team_name = reg.get('team_name') or reg.get('lead_name') or 'Team'
+    team_name = entrant(reg, 'Team')
     now = _iso(_now())
     record = {
         'event_id': str(event_id), 'registration_id': str(reg_id), 'team_name': team_name,
         'project_title': (answers[title_field['id']] if title_field else '') or team_name,
         'answers': answers, 'problem_id': problem_id,
-        'problem_title': (released.get(problem_id) or {}).get('title', ''),
+        'problem_title': (released.get(problem_id) or find_problem(event, problem_id) or {}).get('title', ''),
         'updated_at': now, 'last_edited_by': by,
         'versions': int(existing.get('versions') or 0) + 1,
     }
@@ -621,17 +1008,42 @@ def stages(event: dict, reg: dict | None = None, submission: dict | None = None,
     if reg_end and now < reg_end:
         out[-1]['note'] = f"Registration closes {show(_iso(reg_end), event)}."
 
+    from services_event_tools import chosen
+    ticks = chosen(event)   # None: made before the ticks, so every stage, as before (UPG-583)
+
+    def used(*tools):
+        return ticks is None or any(t in ticks for t in tools)
+
     released, upcoming = released_problems(event, now), next_release(event, now)
-    if released:
+    if not has_part(event, 'problems'):
+        pass
+    elif released:
         add('problems', 'Problem statements', 'done', f"{len(released)} released.")
     elif upcoming:
         add('problems', 'Problem statements', 'current', f"Released on {show(_iso(upcoming), event)}.", upcoming)
     else:
         add('problems', 'Problem statements', 'upcoming', "Coming soon. Check back here.")
 
+    sel = selection_window(event, now)
+    if sel != 'not_set':                                  # UPG-321
+        mine = choice_of(reg).get('title', '')
+        s_open, s_close = _selection_times(event)
+        if sel == 'not_open':
+            add('selection', 'Choose a problem statement', 'upcoming',
+                f"Team leads choose from {show(_iso(s_open), event)}.", s_open)
+        elif sel == 'open':
+            add('selection', 'Choose a problem statement', 'current',
+                (f"Yours: {mine}. You can change it until {show(_iso(s_close), event)}." if mine else
+                 f"Not chosen yet. Choose before {show(_iso(s_close), event)}."), s_close)
+        else:
+            add('selection', 'Choose a problem statement', 'done',
+                f"Locked: {mine}." if mine else "Locked. Your team didn't choose; the organisers will assign one.")
+
     state = window(event, now)
     done_note = 'Submitted.' if submission else 'Not submitted.'
-    if state == 'not_set':
+    if not has_part(event, 'submissions'):
+        pass
+    elif state == 'not_set':
         add('submission', 'Submission', 'upcoming', "The submission form isn't open yet.")
     elif state == 'not_open':
         add('submission', 'Submission', 'upcoming', f"Opens {show(form(event)['opens_at'], event)}.", opens_at(event))
@@ -645,6 +1057,16 @@ def stages(event: dict, reg: dict | None = None, submission: dict | None = None,
     reg = reg or {}
     shortlisted = int(event.get('active_round') or 1) > 1 or bool(event.get('shortlist_published'))
     results = bool(event.get('results_published'))
+    if not used('rounds'):   # nobody is shortlisted: the work is judged, then the results
+        if used('judging'):
+            day = _event_day(event)
+            begun = state == 'closed' or (state == 'not_set' and bool(day) and now >= day)
+            add('judging', 'Judging', 'done' if results else 'current' if begun else 'upcoming',
+                '' if results else "The judges are scoring." if begun else
+                "After the submission deadline." if has_part(event, 'submissions') else "On the event day.")
+        add('results', 'Results', 'done' if results else 'upcoming',
+            "Results are out." if results else "Announced here.")
+        return out
     if reg.get('is_eliminated'):
         add('shortlist', 'Evaluation & shortlist', 'done', "Your team wasn't shortlisted this time.")
     elif shortlisted:
@@ -673,8 +1095,10 @@ def page_version(event: dict, reg: dict | None, submission: dict | None,
     """Changes whenever what the student's page shows changes (for the
     60-second poll)."""
     import hashlib
+    from services_event_stages import stages as event_stages
     now = now or _now()
     parts = [
+        str(event_stages(event, now)), str(event.get('kind_name') or ''),   # a custom event's own (UPG-584)
         ','.join(u.get('id', '') for u in updates(event)),
         ','.join(p.get('id', '') for p in released_problems(event, now)),
         str(form(event).get('opens_at')), str(form(event).get('closes_at')), window(event, now),
@@ -682,5 +1106,7 @@ def page_version(event: dict, reg: dict | None, submission: dict | None,
         str((reg or {}).get('is_eliminated')), str((reg or {}).get('current_round')),
         str(event.get('active_round')), str(event.get('results_published')), group_link(event),
         str((submission or {}).get('updated_at')),
+        str(selection(event).get('opens_at')), str(selection(event).get('closes_at')),
+        str(selection(event).get('cap')), selection_window(event, now), choice_of(reg).get('pid', ''),
     ]
     return hashlib.sha256('|'.join(parts).encode()).hexdigest()[:16]

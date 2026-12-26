@@ -7,6 +7,7 @@
     <link href="/static/css/global.css" rel="stylesheet">
     {% include "layouts/_fontawesome.html" %}
     <script integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="/static/js/ios-video.js"></script>{# camera inline on iPhone and iPad (UPG-536) #}
     <style>
         /* Coordinator entry scanner (UPG-63): navy device screen, gold accents */
         body { background-color: var(--brand-navy); color: white; font-family: var(--font-body); }
@@ -47,13 +48,10 @@
     <div class="text-center px-3 py-5 scan-locked">
       <div class="scan-locked__icon" aria-hidden="true"><i class="fas fa-lock"></i></div>
       <h2 class="fw-bold mt-3">Scanner locked</h2>
+      {#- The event's days in India (UPG-378) -#}
       <p class="text-white-50">
-        Scanning opens on <strong class="text-white">{{ event_date }}</strong>.
-        {% if today < event_date %}
-          Come back on the event day.
-        {% else %}
-          This event has already passed.
-        {% endif %}
+        {% if checkin.key == 'before' %}Check-in opens on <strong class="text-white">{{ checkin.first }}</strong>. Come back on the event day.
+        {% else %}The event ended on <strong class="text-white">{{ checkin.last }}</strong>. To mark someone who came but wasn't scanned, ask the event's SPOC.{% endif %}
       </p>
       <a href="/coordinator/scanner" class="btn btn-outline-light mt-3"><i class="fas fa-arrow-left me-2"></i>Back</a>
     </div>
@@ -62,11 +60,11 @@
         {% if sessions %}
         <!-- Session mode (UPG-159): scan people into one agenda session -->
         <div class="mb-3">
-            <label for="scanMode" class="form-label small fw-bold">Scanning for</label>
+            <label for="scanMode" class="form-label small fw-bold text-white">Scanning for</label>
             <select id="scanMode" class="form-select" data-scan-mode>
                 <option value="">Event entry</option>
                 {% for s in sessions %}
-                <option value="{{ s.id }}">Session: {{ s.time }} {{ s.title }}{% if s.room %} ({{ s.room }}){% endif %}{% if s.capacity %} · {{ s.capacity }} seats{% endif %}</option>
+                <option value="{{ s.id }}">Session: {% if s.day_label %}{{ s.day_label }}, {% endif %}{{ s.time }} {{ s.title }}{% if s.room %} ({{ s.room }}){% endif %}{% if s.capacity %} · {{ s.capacity }} seats{% endif %}</option>
                 {% endfor %}
             </select>
         </div>
@@ -314,23 +312,32 @@
                 // Team members: untick anyone who isn't here, then save
                 const list = document.getElementById('members-list');
                 list.replaceChildren();
-                const members = (data.members || []).filter(m => m.usn);
+                // Everyone on the team, the lead first, with or without a USN (UPG-318)
+                const members = data.members || [];
                 members.forEach(m => {
                     const label = document.createElement('label');
                     label.className = 'member-row shadow-sm';
+                    label.dataset.memberKey = m.key;
                     const info = document.createElement('div');
                     const strong = document.createElement('strong');
                     strong.className = 'd-block';
-                    strong.textContent = m.name;
+                    strong.textContent = m.name || 'No name given';
+                    if (m.lead) {
+                        const tag = document.createElement('span');
+                        tag.className = 'badge text-bg-primary ms-2';
+                        tag.textContent = 'Lead';
+                        strong.append(tag);
+                    }
                     const small = document.createElement('small');
                     small.className = 'text-muted';
-                    small.textContent = m.usn;
+                    small.textContent = m.usn || 'No USN';
                     info.append(strong, small);
                     const box = document.createElement('input');
                     box.type = 'checkbox';
                     box.className = 'form-check-input';
-                    box.name = 'present_usn';
-                    box.value = m.usn;
+                    box.name = 'present_member';
+                    box.value = m.key;
+                    box.setAttribute('aria-label', (m.name || 'Member') + ' is here');
                     box.checked = m.attendance !== 'Absent';
                     label.append(info, box);
                     list.appendChild(label);
@@ -344,14 +351,14 @@
         }
 
         async function submitGranularAttendance() {
-            const checkboxes = document.querySelectorAll('input[name="present_usn"]:checked');
-            const present_usns = Array.from(checkboxes).map(cb => cb.value);
+            const checkboxes = document.querySelectorAll('input[name="present_member"]:checked');
+            const present = Array.from(checkboxes).map(cb => cb.value);   // each person's place (UPG-318)
             const reg_id = document.getElementById('submit_reg_id').value;
 
             const response = await fetch('/coordinator/mark_attendance_granular', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ reg_id: reg_id, present_usns: present_usns })
+                body: JSON.stringify({ reg_id: reg_id, present: present })
             });
             const data = await response.json();
             

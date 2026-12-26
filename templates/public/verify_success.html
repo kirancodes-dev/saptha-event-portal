@@ -5,6 +5,7 @@
 {% include "layouts/_bootstrap_css.html" %}
 {% include "layouts/_fontawesome.html" %}
 <link href="/static/css/global.css" rel="stylesheet">
+<link href="/static/css/refresh.css" rel="stylesheet">
 <style>
   /* Certificate verified, legacy registration-ID path (UPG-63): brand tokens */
   :root {
@@ -415,7 +416,7 @@
             {% endif %}
             <tr class="info-row">
               <td class="info-cell-label">Issue date</td>
-              <td class="info-cell-value">{{ event.date }}</td>
+              <td class="info-cell-value">{{ event.date|day }}</td>
             </tr>
             <tr class="info-row">
               <td class="info-cell-label">Certificate ID</td>

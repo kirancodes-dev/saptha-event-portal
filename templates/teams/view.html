@@ -1,4 +1,5 @@
 {% extends "base_classic.html" %}
+{% from "teams/_player_fields.html" import player_fields %}
 
 {% block title %}{{ reg.team_name or 'Team' }}{% endblock %}
 {% block page_title %}{{ reg.team_name or 'Team' }}{% endblock %}
@@ -6,7 +7,7 @@
 {% block content %}
 <div class="panel" style="max-width:760px;">
 
-        <p class="text-muted mb-1">{{ event.title or reg.event_title or 'Event' }}{% if event.date %} · {{ event.date }}{% endif %}</p>
+        <p class="text-muted mb-1">{{ event.title or reg.event_title or 'Event' }}{% if event.date %} · {{ event.date|day }}{% endif %}</p>
         <p>{{ reg.members | length }} of {{ team_max }} people (at least {{ team_min }}).</p>
         <p><a class="btn btn-primary" href="/ticket/{{ reg_id }}">Open the team ticket</a>
         {% if may_edit %}<a class="btn btn-outline-primary ms-1" href="/participant/registration/{{ reg_id }}/edit" data-edit-details>Edit details</a>{% endif %}</p>
@@ -98,6 +99,7 @@
               <label class="form-label small fw-semibold" for="am-phone">Phone <span class="text-subtle fw-normal">(optional)</span></label>
               <input class="form-control form-control-sm" type="tel" id="am-phone" name="phone" maxlength="20" autocomplete="off">
             </div>
+            {{ player_fields(player_questions, small=True, prefix='am') }}
             <div class="col-12">
               <button type="submit" class="btn btn-sm btn-primary">Add to the team</button>
               {% if confirm_on %}<span class="text-subtle small ms-1">They get an email to confirm and set a password.</span>{% endif %}

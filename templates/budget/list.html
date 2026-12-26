@@ -1,0 +1,31 @@
+{% extends "base_classic.html" %}
+{#- Budget against actual per event (UPG-504) -#}
+{% from "includes/ui.html" import empty_state %}
+{% block title %}Budgets{% endblock %}
+{% block page_sub %}Budget, money spent and money in for {{ 'every event' if admin else 'your events' }}. Open an event to add lines.{% endblock %}
+{% block content %}
+{% if admin and rows %}<p><a class="btn btn-sm btn-outline-secondary" href="/admin/budgets?format=csv"><i class="fas fa-download" aria-hidden="true"></i> Download CSV</a></p>{% endif %}
+{% if rows %}
+<div class="table-responsive">
+<table class="table align-middle table-cards">
+  <thead><tr><th scope="col">Event</th><th scope="col" class="text-end">Budget</th><th scope="col" class="text-end">Spent</th><th scope="col" class="text-end">Money in</th><th scope="col" class="text-end">Balance</th><th scope="col"></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td class="tc-main"><strong>{{ r.ev.title or 'Untitled' }}</strong><br><span class="small text-muted">{{ (r.ev.date or '')|day }}</span>
+        {% if r.s.over_budget %}<span class="badge bg-danger ms-1">Over budget</span>{% endif %}
+        {% if r.s.missing_bills %}<span class="badge bg-warning text-dark ms-1">{{ r.s.missing_bills }} without a bill</span>{% endif %}</td>
+      <td class="text-end">{{ r.s.budget|rupees }}</td>
+      <td class="text-end">{{ r.s.actual|rupees }}</td>
+      <td class="text-end">{{ r.s.money_in|rupees }}</td>
+      <td class="text-end {{ 'text-danger' if r.s.balance < 0 }}">{{ r.s.balance|rupees }}</td>
+      <td class="tc-one"><a class="btn btn-sm btn-outline-primary" href="/budgets/{{ r.ev.id }}">Open<span class="visually-hidden"> the budget of {{ r.ev.title or 'this event' }}</span></a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+{{ empty_state('fa-wallet', 'No events yet', 'Budgets appear here once an event exists.') }}
+{% endif %}
+{% endblock %}

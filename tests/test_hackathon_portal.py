@@ -27,6 +27,46 @@ from tests.test_integration_flow import _create_event, _login, _unique, _user
 PDF = b'%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n'
 UTC = datetime.timezone.utc
 
+# Modules that read the wall clock on the hackathon's paths: the registration
+# deadline check (routes_forms.registration_closed) and the student dashboard's
+# upcoming / past split (routes_participant._days_until).
+WALL_CLOCK_MODULES = ('routes_forms', 'routes_participant')
+
+
+def _story_datetime(clock):
+    """The `datetime` module with now() and today() read from the story's
+    clock, so the app's wall-clock checks agree with hk._now. The story is
+    set in November 2026; without this, its registration deadline and event
+    day pass in real time and the form says "Registration is closed"."""
+    import types
+
+    class _Meta(type):
+        def __instancecheck__(cls, obj):
+            return isinstance(obj, cls.__real__)
+
+    class _DateTime(datetime.datetime, metaclass=_Meta):
+        __real__ = datetime.datetime
+
+        @classmethod
+        def now(cls, tz=None):
+            return clock['now'].astimezone(tz) if tz else clock['now'].astimezone().replace(tzinfo=None)
+
+        @classmethod
+        def today(cls):
+            return cls.now()
+
+    class _Date(datetime.date, metaclass=_Meta):
+        __real__ = datetime.date
+
+        @classmethod
+        def today(cls):
+            return _DateTime.now().date()
+
+    shim = types.ModuleType('datetime')
+    shim.__dict__.update({k: v for k, v in vars(datetime).items() if not k.startswith('__')})
+    shim.datetime, shim.date = _DateTime, _Date
+    return shim
+
 
 @pytest.fixture
 def hack(real_app, monkeypatch, tmp_path):
@@ -34,6 +74,9 @@ def hack(real_app, monkeypatch, tmp_path):
     monkeypatch.setenv('PRIVATE_STORAGE_DIR', str(tmp_path / 'private'))
     clock = {'now': datetime.datetime(2026, 11, 20, 4, 30, tzinfo=UTC)}   # 10:00 IST
     monkeypatch.setattr(hk, '_now', lambda: clock['now'])
+    import importlib
+    for name in WALL_CLOCK_MODULES:
+        monkeypatch.setattr(importlib.import_module(name), 'datetime', _story_datetime(clock))
     sent = []
     monkeypatch.setattr(utils_email, '_send', lambda to, subject, html, *a, **k: sent.append(
         {'to': to, 'subject': subject, 'html': html}) or True)
@@ -124,10 +167,11 @@ def _ist(day, clock):
 
 # ═══ UPG-197: the login page ═══════════════════════════════════════════════
 
-def test_the_login_page_offers_only_five_roles(real_app):
+def test_the_login_page_offers_the_five_roles_and_volunteer(real_app):
     # UPG-197 hid the older staff roles behind "Other staff role"; the owner
-    # then asked for the five only (UPG-204, 2026-11-06), so the menu has no
-    # other option, group or button
+    # then asked for the five only (UPG-204, 2026-11-06). Volunteer came back
+    # (UPG-617) because volunteers couldn't sign in without it; there's still
+    # no other option, group or button
     flask_app, db = real_app
     page = flask_app.test_client().get('/login').get_data(as_text=True)
     found = re.search(r'<select name="role" id="roleSelect".*?</select>', page, re.S)
@@ -136,8 +180,9 @@ def test_the_login_page_offers_only_five_roles(real_app):
     assert '<optgroup' not in select
     options = re.findall(r'<option value="(\w*)"[^>]*>([^<]+)</option>', select)
     assert options == [('', 'Choose your role...'), ('SuperAdmin', 'Admin'), ('ClubSPOC', 'SPOC'),
-                       ('EventCoordinator', 'Event coordinator'), ('Judge', 'Judge'), ('Student', 'Student')]
-    for gone in ('otherRolesBtn', 'otherRoles', 'Other staff role', 'Volunteer', 'IQACCoordinator', 'DepartmentAdmin'):
+                       ('EventCoordinator', 'Event coordinator'), ('Judge', 'Judge'), ('Student', 'Student'),
+                       ('Volunteer', 'Volunteer')]
+    for gone in ('otherRolesBtn', 'otherRoles', 'Other staff role', 'IQACCoordinator', 'DepartmentAdmin'):
         assert gone not in page, gone
     js = open('static/js/pages/login.js', encoding='utf-8').read()
     assert 'otherRoles' not in js

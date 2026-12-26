@@ -7,7 +7,7 @@ code; anyone else joins with it, which adds them to the registration's
 `members`, so tickets, check-in and judging see them. Team size stays within
 the event's limits. The lead can remove a member and replace the code.
 """
-from flask import Blueprint, abort, flash, redirect, render_template, request, session
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session
 
 from models import db
 from utils import login_required, role_required, log_action
@@ -71,9 +71,8 @@ def _add_member(reg_id, member, team_max):
         return 'added'
 
     import json
-    import uuid
     from sqlalchemy.orm import Session
-    from db_adapter import to_uuid
+    from db_adapter import member_row_id, to_uuid
     from db_pg import get_engine
     from models_pg import Registration, TeamMember
     with Session(get_engine()) as s, s.begin():
@@ -86,7 +85,10 @@ def _add_member(reg_id, member, team_max):
             return 'already'
         if len(rows) >= team_max:
             return 'full'
-        s.add(TeamMember(id=uuid.uuid4(), registration_id=reg.id, name=member.get('name') or 'Unknown',
+        used, place = {r.id for r in rows}, len(rows)
+        while member_row_id(reg.id, place) in used:    # they join at the end of the list (UPG-623)
+            place += 1
+        s.add(TeamMember(id=member_row_id(reg.id, place), registration_id=reg.id, name=member.get('name') or 'Unknown',
                          email=member.get('email', ''), phone=member.get('phone', ''),
                          usn=member.get('usn', ''), extra_json=json.dumps(member)))
         count = len(rows) + 1
@@ -135,13 +137,28 @@ def join_team():
         flash(f"This team is full ({team_max} people).", "warning")
         return redirect('/teams/join')
 
+    # A sports team's player gives a jersey number too (UPG-406): asked on this page, once the code is right
+    questions, playing = services_team_members.player_questions(event), {}
+    if questions:
+        problem = ''
+        if request.form.get('player') == '1':
+            try:
+                playing = services_team_members.player_answers(event, request.form)
+            except services_team_members.AddError as exc:
+                problem = str(exc)
+        if request.form.get('player') != '1' or problem:
+            return render_template('teams/join.html', code=code, questions=questions, values=request.form,
+                                   problem=problem, team_name=reg.get('team_name') or 'the team',
+                                   event_title=event.get('title') or ''), 400 if problem else 200
+
     profile_doc = db.collection('users').document(me).get()
     profile = (profile_doc.to_dict() or {}) if profile_doc.exists else {}
     # Signed in to join, so already confirmed (UPG-207)
     import datetime
     member = {'role': 'Member', 'email': me, 'name': profile.get('name') or session.get('name', ''),
               'usn': (profile.get('usn') or '').upper(), 'phone': profile.get('phone', ''),
-              'confirmed_at': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'confirmed_by': 'invite'}
+              'confirmed_at': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'confirmed_by': 'invite',
+              **playing}
     if services_team_members.late_fields(event):           # joined in the SPOC's window (UPG-252)
         member.update(late=True, added_at=member['confirmed_at'], added_by=me)
     # The checks above are re-made atomically while adding (UPG-52)
@@ -160,11 +177,13 @@ def join_team():
     import services_hackathon   # none for a portal-only event (UPG-195)
     if notify_team_members() and services_hackathon.email_allowed(event, 'team'):
         try:
+            from services_registration_state import later_last_day, ticket_note
             from utils_email import send_registration_confirmed_email
             send_registration_confirmed_email(
                 me, member['name'] or 'Participant', event.get('title', ''),
                 event_date=event.get('date', ''), venue=event.get('venue', ''),
-                added_by=reg.get('lead_name') or 'Your team lead', team_name=reg.get('team_name', ''))
+                added_by=reg.get('lead_name') or 'Your team lead', team_name=reg.get('team_name', ''),
+                ticket=ticket_note(event), last_day=later_last_day(event))
         except Exception:
             pass
     flash(f"You joined {reg.get('team_name')}. Your ticket is on the team page.", "success")
@@ -196,6 +215,7 @@ def view_team(reg_id):
                            window_closes=services_team_members.window_closes(event or {}),
                            may_remove=not services_team_members.why_not_remove(reg, event or {}),
                            room_left=services_team_members.room_left(reg, team_max),
+                           player_questions=services_team_members.player_questions(event or {}),   # UPG-406
                            confirm_on=confirm.enabled(event or {}) and services_hackathon.email_allowed(
                                event or {}, 'member_confirm'))
 
@@ -317,6 +337,9 @@ def confirm_member(token):
                      str(getattr(category, 'value', category)), remember_me=False)
         flash(f"Confirmed and your password is set. Next time, log in with {email}.", 'success')
         return redirect(f'/teams/{reg_id}')
+    from routes_forms import player_details   # a sports team's player checks these too (UPG-423)
+    ev_doc = db.collection('events').document(str(reg.get('event_id') or '')).get() if reg.get('event_id') else None
+    player = player_details((ev_doc.to_dict() or {}) if ev_doc is not None and ev_doc.exists else {})
     return render_template('reset_password_token.html', email=email, name=member.get('name') or user.get('name'),
                            heading='Confirm your team place',
                            intro=f"{reg.get('lead_name') or 'Your team lead'} added you to team "
@@ -325,7 +348,10 @@ def confirm_member(token):
                            button='Confirm and set password',
                            details={'name': member.get('name') or user.get('name') or '',
                                     'usn': member.get('usn') or user.get('usn') or '',
-                                    'phone': member.get('phone') or user.get('phone') or ''})
+                                    'phone': member.get('phone') or user.get('phone') or '',
+                                    'dob': member.get('dob') or '', 'position': member.get('position') or '',
+                                    'ask_dob': player['dob'] or bool(member.get('dob')),
+                                    'positions': list(player['positions'])})
 
 
 @teams_bp.route('/<reg_id>/remove', methods=['POST'])
@@ -389,7 +415,9 @@ def regenerate_code(reg_id):
     if reg is None or not _is_lead(reg):
         flash("Only the team lead can change the invite code.", "danger")
         return redirect(f'/teams/{reg_id}' if reg else '/participant/dashboard')
-    db.collection('registrations').document(reg_id).update({'team_code': new_team_code(db)})
+    # The old code is kept: a file of marks made with it still matches the team (UPG-308)
+    old = [c for c in [*(reg.get('team_code_history') or []), reg.get('team_code')] if c][-10:]
+    db.collection('registrations').document(reg_id).update({'team_code': new_team_code(db), 'team_code_history': old})
     log_action(db, "TEAM_CODE_RESET", f"{_me()} replaced the invite code of {reg_id}")
     flash("New invite code made; the old one no longer works.", "success")
     return redirect(f'/teams/{reg_id}')
@@ -398,12 +426,41 @@ def regenerate_code(reg_id):
 @teams_bp.route('/<reg_id>/leave', methods=['POST'])
 @login_required
 def leave_team(reg_id):
-    reg, _ = _team(reg_id)
+    reg, event = _team(reg_id)
     me = _me()
     if reg is None or _is_lead(reg) or not any(_email(m) == me for m in reg.get('members') or []):
         flash("You can't leave this team." if reg else "Team not found.", "warning")
         return redirect('/participant/dashboard')
-    _save_members(reg_id, [m for m in reg.get('members') or [] if _email(m) != me])
+    # The same rule as the lead removing someone: after registration closes,
+    # only while the organiser's window is open (QA Q-35)
+    import services_team_members
+    from routes_forms import team_limits
+    blocked = services_team_members.why_not_remove(reg, event or {})
+    if blocked:
+        flash(blocked, "warning")
+        return redirect('/participant/dashboard')
+    kept = [m for m in reg.get('members') or [] if _email(m) != me]
+    _save_members(reg_id, kept)
     log_action(db, "TEAM_LEAVE", f"{me} left {reg_id}")
+    team_min, _ = team_limits(event or {})
+    _tell_lead_member_left(reg, event or {}, me, len(kept), team_min)
     flash("You left the team.", "info")
     return redirect('/participant/dashboard')
+
+
+def _tell_lead_member_left(reg, event, who, now, team_min):
+    """Email the lead that a member left, and whether the team is now too small."""
+    lead = (reg.get('lead_email') or '').strip()
+    if not lead:
+        return
+    title = event.get('title') or 'the event'
+    short = (f" Your team now has {now} and needs {team_min} to take part, so add someone on the team page."
+             if now < team_min else '')
+    try:
+        from utils_email import send_email_notification
+        send_email_notification(lead, f"{who} left your team for {title}",
+                                f"{who} left your team {reg.get('team_name') or ''} for {title}.{short}",
+                                event_name=title)
+    except Exception:
+        current_app.logger.warning("Could not tell the lead of %s that a member left", reg.get('event_id'),
+                                   exc_info=True)

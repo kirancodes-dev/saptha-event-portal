@@ -18,6 +18,8 @@ from flask import (Blueprint, abort, flash, jsonify,
 from itsdangerous import URLSafeSerializer
 
 from utils import login_required, log_action, safe_int
+import services_payment_state as payment_state
+from services_registration_state import own_team
 from utils_qr import generate_qr_base64, generate_qr_response
 from routes_checkin import _can_manage_event, COORD_ROLES
 
@@ -118,15 +120,14 @@ def _base_url() -> str:
 
 
 # ── Check-in: one implementation for every scanner and desk (UPG-02) ──
-ENTRY_PAYMENT_STATUSES = ('free', 'waived', 'exempt', 'paid', 'completed')
+ENTRY_PAYMENT_STATUSES = ('free', 'waived', 'exempt')
 
 
 def payment_allows_entry(reg: dict, event: Optional[dict]) -> bool:
     """Free, waived and paid registrations may enter, in any case and with a
     suffix such as 'Paid (Stripe)'. On an event with a fee, anything else
     (Pending, unpaid, Refunded, none) may not; on a free event nothing is owed."""
-    status = str(reg.get('payment_status') or '').strip().lower()
-    if status in ENTRY_PAYMENT_STATUSES or status.startswith('paid'):
+    if payment_state.is_paid(reg) or payment_state.status(reg) in ENTRY_PAYMENT_STATUSES:
         return True
     event = event or {}
     fee = safe_int(event.get('entry_fee')) or safe_int((event.get('fees') or {}).get('regular')) \
@@ -150,8 +151,47 @@ def _ist_today() -> str:
     return _dt.datetime.now(_dt.timezone(_dt.timedelta(hours=5, minutes=30))).date().isoformat()
 
 
+OFFLINE_SCAN_MAX_AGE_HOURS = 72
+
+
+def scan_time(value) -> Optional[datetime.datetime]:
+    """When a queued scan was made, as the device reported it (UPG-269): an
+    aware time, or None when it is missing, unreadable, in the future, or too
+    old to believe, in which case the time it reached the server is used."""
+    try:
+        at = datetime.datetime.fromisoformat(str(value or '').strip().replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    if at.tzinfo is None:
+        return None
+    now = datetime.datetime.now(datetime.timezone.utc)
+    if at > now + datetime.timedelta(minutes=2) or at < now - datetime.timedelta(hours=OFFLINE_SCAN_MAX_AGE_HOURS):
+        return None
+    return at
+
+
+LEAD_KEY = 'lead'   # a lead missing from `members` (older registrations), on the scanner's list
+
+
+def scan_people(reg: dict) -> list:
+    """Everyone on the team for the scanner's attendance list, the lead first
+    (UPG-318). Each has a `key`: its place in `members`, which the save uses,
+    so a person with no USN is listed and saved too. A registration whose
+    `members` lacks the lead gets the lead from `lead_name` with key 'lead'.
+    A registration with no members lists nobody (an individual)."""
+    import services_team_confirm as confirm
+    people = [{'key': str(i), 'name': m.get('name') or m.get('email') or '', 'usn': m.get('usn') or '',
+               'attendance': m.get('attendance') or '', 'lead': confirm.is_lead(reg, m)}
+              for i, m in enumerate(reg.get('members') or []) if isinstance(m, dict)]
+    if people and not any(p['lead'] for p in people):
+        people.insert(0, {'key': LEAD_KEY, 'name': reg.get('lead_name') or reg.get('lead_email') or '',
+                          'usn': reg.get('lead_usn') or '', 'attendance': '', 'lead': True})
+    return sorted(people, key=lambda p: not p['lead'])
+
+
 def check_in(reg_id: str, actor, expected_event_id: Optional[str] = None,
-             source: str = 'scan', token_extra: Optional[dict] = None) -> Tuple[Dict[str, Any], int]:
+             source: str = 'scan', token_extra: Optional[dict] = None,
+             scanned_at: Optional[datetime.datetime] = None) -> Tuple[Dict[str, Any], int]:
     """Mark one registration present. Returns (JSON body, HTTP status).
 
     The registration's event must exist and the actor needs check_in on it.
@@ -159,7 +199,11 @@ def check_in(reg_id: str, actor, expected_event_id: Optional[str] = None,
     must allow entry (payment_allows_entry). `expected_event_id` is the
     event the scanner is working; another event's ticket is refused.
     `token_extra` is what the scanned token carried: a ticket replaced by a
-    transfer is refused (UPG-161)."""
+    transfer is refused (UPG-161). `scanned_at` is when a scan kept offline
+    was made (scan_time): the check-in is recorded at that time and on that
+    day, not when the phone got its connection back (UPG-269). Whichever
+    check-in reaches the server first is the record; a later one, from this or
+    another device, changes nothing and is answered "already checked in"."""
     from services_permission import can
 
     def answer(status, message, http, **extra):
@@ -190,11 +234,10 @@ def check_in(reg_id: str, actor, expected_event_id: Optional[str] = None,
     details = {
         'reg_id':      reg_id,
         'name':        reg.get('lead_name', ''),
-        'team':        reg.get('team_name', ''),
+        'team':        own_team(reg.get('team_name')),
         'event_title': event.get('title', 'Event'),
         'room':        reg.get('assigned_room') or reg.get('allocated_room') or '',
-        'members':     [{'name': m.get('name', ''), 'usn': m.get('usn', ''), 'attendance': m.get('attendance', '')}
-                        for m in (reg.get('members') or [])],
+        'members':     scan_people(reg),   # everyone on the team, the lead first (UPG-318)
         'badge_url':   f"/ticket/{reg_id}/badge.pdf",   # print at the door (UPG-158)
     }
     details.update(lead_name=details['name'], team_name=details['team'])
@@ -215,7 +258,8 @@ def check_in(reg_id: str, actor, expected_event_id: Optional[str] = None,
 
     # Each day attended is recorded, so a multi-day event can certify people who
     # came on enough of its days (UPG-122). A second scan on the same day changes nothing.
-    today = _ist_today()
+    ist = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+    today = scanned_at.astimezone(ist).date().isoformat() if scanned_at else _ist_today()
     days = list(reg.get('attendance_days') or [])
     if str(reg.get('attendance') or '').strip().lower() == 'present':
         first = reg.get('checkin_time') or ''
@@ -231,7 +275,7 @@ def check_in(reg_id: str, actor, expected_event_id: Optional[str] = None,
     if not payment_allows_entry(reg, event):
         return answer('unpaid', 'Payment pending — entry not allowed.', 402, **details)
 
-    checkin_time = _now()
+    checkin_time = scanned_at.astimezone().strftime("%H:%M:%S") if scanned_at else _now()
     # Activity points and hours aren't written here: the ledger credits a
     # registration once from its attendance (services_ledger, UPG-11).
     db.collection('registrations').document(reg_id).update({
@@ -239,6 +283,8 @@ def check_in(reg_id: str, actor, expected_event_id: Optional[str] = None,
         'checkin_time':    checkin_time,
         'checked_in_by':   user_email,
         'attendance_days': sorted(set(days + [today])),
+        **({'checkin_scanned_at': scanned_at.isoformat(),
+            'checkin_synced_at': datetime.datetime.now(datetime.timezone.utc).isoformat()} if scanned_at else {}),
     })
     if reg.get('ticket_id'):
         try:
@@ -253,7 +299,8 @@ def check_in(reg_id: str, actor, expected_event_id: Optional[str] = None,
         award_xp(reg.get('lead_email'), 150)
     except Exception:
         pass
-    log_action(db, "CHECKIN", f"Reg {reg_id} checked in at {checkin_time} ({source})")
+    log_action(db, "CHECKIN", f"Reg {reg_id} checked in at {checkin_time} ({source}"
+                             + (f", scanned offline on {today}, sent later" if scanned_at else '') + ")")
     return answer('success', 'Entry granted.', 200, checkin_time=checkin_time, **details)
 
 
@@ -269,7 +316,8 @@ def api_checkin():
         return jsonify({'status': 'invalid', 'success': False,
                         'message': "Not a valid ticket. Scan the ticket's QR code; registration IDs aren't accepted."}), 400
     body, status = check_in(reg_id, session, expected_event_id=(data.get('event_id') or '').strip() or None,
-                            source=(data.get('source') or 'scan')[:20], token_extra=extra)
+                            source=(data.get('source') or 'scan')[:20], token_extra=extra,
+                            scanned_at=scan_time(data.get('scanned_at')))
     return jsonify(body), status
 
 
@@ -355,17 +403,16 @@ def view_ticket(reg_id):
         flash("Unauthorised — this is not your ticket.", "danger")
         return redirect('/participant/dashboard')
 
-    # QR is only available from 1 day before the event onwards (staff can always preview)
-    show_qr = True
+    # The QR shows from the day before the event to its last day (UPG-683); staff can always preview
+    from services_registration_state import ticket_note, ticket_open
+    show_qr = is_staff or ticket_open(event)
     event_date_str = str(event.get('date', ''))[:10]
-    if not is_staff and event_date_str:
-        from datetime import date
-        try:
-            event_d = date.fromisoformat(event_date_str)
-            today_d = date.fromisoformat(datetime.datetime.now().strftime('%Y-%m-%d'))
-            show_qr = (event_d - datetime.timedelta(days=1)) <= today_d <= event_d
-        except ValueError:
-            show_qr = True
+
+    # A cancelled registration has no entry QR, for the student or the staff (QA Q-29)
+    import services_entry
+    cancelled = services_entry.inactive(reg)
+    if cancelled:
+        show_qr = False
 
     qr_b64 = verify_url = None
     if show_qr:
@@ -391,13 +438,16 @@ def view_ticket(reg_id):
         'participant/ticket.html',
         ticket_guidelines=services_event_contact.guidelines(event),
         support_email=services_event_contact.support_email(event),
+        organiser=services_event_contact.organiser(event),
         reg=reg,
         reg_id=reg_id,
         event=event,
         qr_b64=qr_b64,
         verify_url=verify_url,
         show_qr=show_qr,
+        cancelled=cancelled,
         event_date=event_date_str,
+        ticket=ticket_note(event),
         placement_status=placement_status,
         round_status=round_status,
         wallet=wallet,
@@ -426,15 +476,9 @@ def _wallet_ticket(reg_id):
         abort(403)
     if str(reg.get('status') or '').lower() == 'cancelled':
         abort(404)
-    event_date = str(event.get('date', ''))[:10]
-    if not is_staff and event_date:
-        try:
-            event_d = datetime.date.fromisoformat(event_date)
-            today_d = datetime.date.fromisoformat(_ist_today())
-            if not (event_d - datetime.timedelta(days=1)) <= today_d <= event_d:
-                abort(403)   # the QR, and so the pass, opens the day before
-        except ValueError:
-            pass
+    from services_registration_state import ticket_open
+    if not is_staff and not ticket_open(event):
+        abort(403)   # the pass is there while the QR is (UPG-683)
     token = ticket_token_for(reg_id, reg)
     return reg, event, f"{_base_url()}/ticket/verify/{token}"
 
@@ -544,19 +588,15 @@ def qr_image(reg_id):
 
     if not (is_owner or is_staff):
         abort(403)
+    # A cancelled entry has no QR here either, for the student or the staff (UPG-723)
+    import services_entry
+    if services_entry.inactive(reg):
+        abort(403)
 
-    # Gate QR: only serve from 1 day before event onwards (staff can preview anytime)
-    if not is_staff and event_doc.exists:
-        event_date_str = str(event.get('date', ''))[:10]
-        if event_date_str:
-            try:
-                from datetime import date
-                event_d = date.fromisoformat(event_date_str)
-                today_d = date.today()
-                if not ((event_d - datetime.timedelta(days=1)) <= today_d <= event_d):
-                    abort(403)
-            except ValueError:
-                pass
+    # Served from the day before the event to its last day (UPG-683); staff can preview any time
+    from services_registration_state import ticket_open
+    if not is_staff and not ticket_open(event):
+        abort(403)
 
     # Generate cryptographically signed token for QR code
     token = ticket_token_for(reg_id, reg)
@@ -620,6 +660,17 @@ def verify_ticket(token):
                     status='invalid',
                     message=TRANSFERRED_MESSAGE,
                     reg={'lead_name': '', 'reg_id': reg_id},
+                    event={'title': event.get('title', 'Event') if event else 'Event'},
+                    can_checkin=False,
+                    token=token
+                ), 409
+            reg_status = str(reg.get('status') or '').strip().lower()
+            if reg_status in ('cancelled', 'refunded'):   # never a green screen for a dead ticket
+                return render_template(
+                    'coordinator/verify_result.html',
+                    status='invalid',
+                    message=f'This registration was {reg_status}; no entry.',
+                    reg={'lead_name': lead_name, 'reg_id': reg_id},
                     event={'title': event.get('title', 'Event') if event else 'Event'},
                     can_checkin=False,
                     token=token
@@ -775,6 +826,8 @@ def api_verify(token):
         if reg:
             if not token_is_current(reg, extra):   # UPG-161
                 return jsonify({'status': 'transferred', 'message': TRANSFERRED_MESSAGE}), 409
+            if str(reg.get('status') or '').strip().lower() in ('cancelled', 'refunded'):
+                return jsonify({'status': 'cancelled', 'message': 'This registration was cancelled; no entry.'}), 409
             if not payment_allows_entry(reg, event):
                 return jsonify({'status': 'unpaid', 'message': 'Payment pending — entry not allowed'}), 402
 

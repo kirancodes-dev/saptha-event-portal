@@ -30,8 +30,15 @@ def _showing(html):
 def _marked(html, tok):
     """The marked rows on the page. Chart data (<script>) and event pickers
     (<select>, e.g. "announce to which event") cover every event on purpose:
-    they aren't the list, so they don't count."""
+    they aren't the list, so they don't count. Nor does the coordinator's
+    WhatsApp message of the filtered list (UPG-265: the "Send on WhatsApp"
+    link and its "See the message" preview name every team found, cut at
+    1,800 characters, not just this page's). Nor does the ⋮ side menu, whose
+    "Your events" section names the SPOC's next events on every page (UPG-560)."""
     html = re.sub(r'<(script|select)\b.*?</\1>', '', html, flags=re.S | re.I)
+    html = re.sub(r'<aside class="side-menu".*?</aside>', '', html, flags=re.S | re.I)
+    html = re.sub(r'<div\b[^>]*\bdata-share-list\b.*?</div>|<details\b[^>]*\bdata-share-preview\b.*?</details>',
+                  '', html, flags=re.S | re.I)
     return set(re.findall(rf'{tok}-(\d{{3}})', html))
 
 

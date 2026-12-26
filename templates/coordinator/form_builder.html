@@ -152,7 +152,7 @@ h1,h2,h3,h4,h5{font-family: var(--font-heading);}
     <img src="/static/img/snpsu-logo-reversed.png" alt="SNPSU" class="brand-logo d-none d-md-block">
     <div>
     <h1><i class="fas fa-rectangle-list me-2" aria-hidden="true"></i>Form builder</h1>
-    <div class="event-sub">{{ event.title }} &nbsp;·&nbsp; {{ event.get('date','') }}</div>
+    <div class="event-sub">{{ event.title }} &nbsp;·&nbsp; {{ event.get('date','')|day }}</div>
     </div>
   </div>
   <div class="d-flex align-items-center gap-3">
@@ -174,6 +174,20 @@ h1,h2,h3,h4,h5{font-family: var(--font-heading);}
   <!-- ── LEFT: FIELD PALETTE ───────────────────────── -->
   <div class="panel">
     <div class="panel-header"><h6><i class="fas fa-plus me-2"></i>Add Field</h6></div>
+
+    {#- UPG-223: with the ids the ticket, the certificate and the check-in search read -#}
+    <div style="padding:12px 16px 8px;">
+      <div style="font-size:11px;color:#94a3b8;font-weight:600;
+                  text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">
+        Ready questions
+      </div>
+    </div>
+    <button class="field-btn" data-h-click="se:call" data-call="addReady" data-args='["usn"]' data-ready="usn">
+      <span class="icon"><i class="fas fa-id-card"></i></span> Their USN
+    </button>
+    <button class="field-btn" data-h-click="se:call" data-call="addReady" data-args='["phone"]' data-ready="phone">
+      <span class="icon"><i class="fas fa-mobile-screen"></i></span> Their phone number
+    </button>
 
     <div style="padding:12px 16px 8px;">
       <div style="font-size:11px;color:#94a3b8;font-weight:600;
@@ -301,6 +315,11 @@ h1,h2,h3,h4,h5{font-family: var(--font-heading);}
                 <option value="off">Don't ask</option><option value="optional">Optional</option><option value="required">Required</option>
               </select>
             </label>
+            <label class="small" title="The name printed on the jersey, not the full name (UPG-427)">Member jersey name
+              <select id="member-jersey-name" class="prop-input" data-member-field="jersey_name">
+                <option value="off">Don't ask</option><option value="optional">Optional</option><option value="required">Required</option>
+              </select>
+            </label>
           </div>
           <div style="font-size:11px;color:#94a3b8;margin-top:4px;">Required applies to the members the team must have ({{ team[0] - 1 }} besides the lead); extra members are optional.</div>
         </div>
@@ -415,7 +434,7 @@ function withIdentity(list) {
     top.push({ id:'email', type:'email', label:'Email Address', placeholder:'you@example.com', required:true, options:[], help_text:'' });
   return top.concat(kept);
 }
-let memberFields = Object.assign({usn: 'optional', phone: 'off'}, (existingForm && existingForm.member_fields) || {});
+let memberFields = Object.assign({usn: 'optional', phone: 'off', jersey_name: 'off'}, (existingForm && existingForm.member_fields) || {});
 
 // ── INIT ───────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
@@ -489,6 +508,19 @@ const DEFAULTS = {
   paragraph:     { label:'Add your info text here.', placeholder:'' },
   divider:       { label:'',               placeholder:'' },
 };
+
+// The person's own USN and phone, kept as theirs everywhere (UPG-223)
+const READY = {
+  usn:   { type:'text', label:'USN / Roll Number', placeholder:'e.g. 1SN21CS001', required:true },
+  phone: { type:'tel',  label:'Phone Number',      placeholder:'10-digit mobile', required:true },
+};
+function addReady(id) {
+  if (fields.some(f => f.id === id)) { selectField(id); toast(READY[id].label + ' is already on the form', 'info'); return; }
+  fields.push(Object.assign({ id: id, options: [], help_text: '', min: '', max: '' }, READY[id]));
+  renderCanvas();
+  selectField(id);
+  toast(READY[id].label + ' added', 'success');
+}
 
 function addField(type) {
   const def = DEFAULTS[type] || {};

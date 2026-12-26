@@ -1,12 +1,15 @@
 """
 routes_certificates.py — an event's certificates, for its organisers (UPG-123 onwards).
 
-/certificates/events/<event_id> is the event's certificate page: its
-signatories (1 to 3, with signature images), the template, and a live preview
-with the real signatories and sample data. Whoever may edit the event manages
-the signatories and the template (services_permission: edit_event); the
-signature images are served only to the event's staff, never at a public URL.
+/certificates/events/<event_id> is the event's certificate page in four steps
+(UPG-805): the design with its signatories (1 to 3, with signature images), the
+people, the check and the sending; what the last three need is in
+routes_certificate_issue. Whoever may edit the event manages the signatories and
+the template (services_permission: edit_event); the signature images are served
+only to the event's staff, never at a public URL.
 """
+import datetime
+
 from flask import Blueprint, Response, abort, flash, redirect, render_template, request, session
 
 from models import db
@@ -15,6 +18,7 @@ from utils import login_required
 certificates_bp = Blueprint('certificates', __name__, url_prefix='/certificates')
 
 SAMPLE = {'name': 'Sample Recipient', 'number': 'SE-SAMP-LE00-0000-0'}
+LOOKS = (900, 1800)               # pixels on the long side: in the list, and opened
 
 
 def _event_or_abort(event_id, *permissions):
@@ -54,35 +58,41 @@ def _own_events_with_signatories(event_id):
 @certificates_bp.route('/events/<event_id>')
 @login_required
 def manage(event_id):
+    """The event's certificates in four steps: design, people, check, send (UPG-805)."""
     import certificate_pdf
-    import services_signatories as sigs
+    import routes_certificate_issue as making
     import services_certificate_changes as changes
+    import services_certificate_design as own_design
     import services_certificate_runs as runs
+    import services_certificate_studio as studio
     import services_certificates as certs
+    import services_signatories as sigs
     event = _event_or_abort(event_id, 'edit_event', 'issue_certificates')
+    may_issue = _can(event, 'issue_certificates')
     signatories = sigs.listing(db, event_id, event)
-    issued = {(c['person_key'], c['cert_type']): c for c in certs.for_event(event_id)}
-    owed = certs.recipients(db, event_id, event)
-    people = [dict(r, pair=f"{r['person_key']}|{r['cert_type']}", cert=issued.get((r['person_key'], r['cert_type'])),
-                   type_title=certs.TYPES[r['cert_type']]['title'], blocked=not certs.can_issue_type(event, r['cert_type']))
-              for r in owed]
-    owed_keys = {(r['person_key'], r['cert_type']) for r in owed}
-    others = [dict(c, type_title=certs.TYPES.get(c['cert_type'], {}).get('title', c['cert_type']))
-              for key, c in issued.items() if key not in owed_keys]     # issued earlier, no longer owed
-    event_runs = [dict(runs.progress(r), id=r['id'], started_at=r.get('started_at', ''), reason=r.get('reason', ''))
-                  for r in runs.for_event(db, event_id)[:5]]
+    now, owed = certs.for_event(event_id), certs.recipients(db, event_id, event)
+    base, emails = certs.attendance_type(event), certs.emails_certificates(event_id)
+    corrections, missing = changes.for_event(db, event_id), sigs.missing_message(signatories)
     return render_template('certificates/manage.html', event=event, signatories=signatories,
-                           ready=sigs.ready(signatories), missing=sigs.missing_message(signatories),
+                           ready=sigs.ready(signatories), missing=missing, slots=studio.slots(event, db),
+                           made_before=studio.made_before(event, now),
+                           base_drawn=bool(studio.slot(event, base)), own_covers=own_design.covers(event, base),
                            styles=certificate_pdf.STYLES, style=event.get('cert_style') or 'classic',
                            copy_sources=_own_events_with_signatories(event_id),
                            can_edit=_can(event, 'edit_event'), max_signatories=sigs.MAX_SIGNATORIES,
-                           can_issue=_can(event, 'issue_certificates'), issue_problem=runs.ready_to_issue(event),
-                           auto_issue=event.get('cert_auto_issue') is not False, runs=event_runs,
-                           running=any(r['status'] in ('queued', 'running') for r in event_runs),
-                           people=people, others=others, issued_count=len(issued),
-                           corrections=changes.for_event(db, event_id),
-                           registered=certs.registered_people(db, event_id),
-                           award_problem=runs.ready_to_issue(event, certs.AWARD_TYPES), **_design_context(event))
+                           can_issue=may_issue, issue_problem=runs.ready_to_issue(event),
+                           auto_issue=event.get('cert_auto_issue') is not False,
+                           cert_who=certs.who_gets(event), cert_whos=certs.WHO, cert_deliveries=certs.DELIVERY,
+                           days_choices=certs.days_choices(event), event_days=certs.event_days(event),
+                           cert_days=next((c['key'] for c in certs.days_choices(event) if c['chosen']), ''),
+                           cert_delivery=certs.delivery(event) or ('email' if emails else 'portal'),
+                           has_form=_has_form(event), owed_count=len(owed), base_kind=base,
+                           base_title=base.capitalize(), base_owed=sum(1 for r in owed if r['cert_type'] == base),
+                           corrections=corrections, registered=certs.registered_people(db, event_id),
+                           certs_out_of_date=changes.out_of_date(db, event_id, event, owed) if may_issue else [],
+                           award_problem=runs.ready_to_issue(event, certs.AWARD_TYPES + (base,)),
+                           page=making.table(event, owed, now), row_states=making.STATES,
+                           **making.page(event, owed, now, emails, missing, len(corrections)), **_design_context(event))
 
 
 def _design_context(event):
@@ -92,7 +102,8 @@ def _design_context(event):
     kind = certs.attendance_type(event)
     return {'design': design.get(event), 'design_type': certs.TYPES[kind]['title'], 'design_fields': design.FIELDS,
             'design_labels': design.LABELS, 'design_corners': design.CORNERS, 'design_best': design.BEST,
-            'design_max_mb': design.MAX_BYTES // (1024 * 1024), 'sample_values': _sample_values(event)}
+            'design_max_mb': design.MAX_BYTES // (1024 * 1024), 'sample_values': _sample_values(event),
+            'font_choices': design.font_choices(design.get(event), event['id']), 'max_fonts': design.MAX_FONTS}
 
 
 def _sample_values(event):
@@ -104,7 +115,9 @@ def _sample_values(event):
     longest = max(people, key=lambda p: len(p['name'] or ''), default=None)
     pick = (lambda k: max((str(p.get(k) or '') for p in people), key=len, default='') or design.SAMPLES[k])
     return {'name': longest['name'] if longest else SAMPLE['name'], 'team': pick('team'), 'usn': pick('usn'),
-            'college': pick('institution') if any(p.get('institution') for p in people) else design.SAMPLES['college']}
+            'college': pick('institution') if any(p.get('institution') for p in people) else design.SAMPLES['college'],
+            'event': event.get('title') or design.SAMPLES['event'],
+            'date': design.date_text(event) or design.SAMPLES['date'], 'number': SAMPLE['number']}
 
 
 def _can(event, permission):
@@ -112,8 +125,14 @@ def _can(event, permission):
     return can(session, permission, event, db=db)
 
 
-def _back(event_id):
-    return redirect(f'/certificates/events/{event_id}')
+def _has_form(event):
+    import services_hackathon
+    return services_hackathon.has_form(event)
+
+
+def _back(event_id, step='design'):
+    """To the event's certificate page, at the step the person was on (UPG-805)."""
+    return redirect(f'/certificates/events/{event_id}#{step}')
 
 
 @certificates_bp.route('/events/<event_id>/signatories', methods=['POST'])
@@ -236,6 +255,14 @@ def preview(event_id):
               'designation': '', 'institution': '', 'hours': float(event.get('activity_hours') or 0) or None,
               'points': float(event.get('activity_points') or 0) or None}
     data = certs.wording(event, sample)
+    if (data.get('design') or {}).get('studio'):      # drawn in the certificate studio (UPG-804)
+        import services_certificate_studio as studio
+        values = _sample_values(event)
+        pdf = studio.render(number=SAMPLE['number'], name=values['name'], verify_url=certs.verify_url(SAMPLE['number']),
+                            data=dict(data, team=values['team'], usn=values['usn'], institution=values['college']),
+                            issued=datetime.datetime.now(datetime.timezone.utc))
+        return Response(certificate_pdf.to_png(pdf, scale=1.4), mimetype='image/png',
+                        headers={'Cache-Control': 'private, no-store'})
     if data.get('design'):           # the organiser's own design (UPG-206), with the longest real name
         import services_certificate_design as design
         values = _sample_values(event)
@@ -298,6 +325,52 @@ def remove_design(event_id):
     return redirect(f'/certificates/events/{event_id}#design')
 
 
+# ── The organiser's own fonts (UPG-330) ─────────────────────────────────────
+
+@certificates_bp.route('/events/<event_id>/design/fonts', methods=['POST'])
+@login_required
+def upload_font(event_id):
+    """The organiser's own font, to match their design's lettering (UPG-330)."""
+    import services_certificate_design as design
+    event = _event_or_abort(event_id, 'edit_event')
+    upload = request.files.get('font')
+    try:
+        entry = design.upload_font(db, event_id, event, upload.read() if upload else b'',
+                                   filename=getattr(upload, 'filename', '') or '', actor=session.get('user_id', ''))
+        flash(f"{entry['name']} is uploaded. Pick it in a box's Font list, then save the placement.", 'success')
+    except design.DesignError as exc:
+        flash(str(exc), 'danger')
+    return redirect(f'/certificates/events/{event_id}#design')
+
+
+@certificates_bp.route('/events/<event_id>/design/fonts/<font_id>/delete', methods=['POST'])
+@login_required
+def remove_font(event_id, font_id):
+    import services_certificate_design as design
+    event = _event_or_abort(event_id, 'edit_event')
+    entry = design.remove_font(db, event_id, event, font_id, actor=session.get('user_id', ''))
+    if entry:
+        flash(f"{entry['name']} is removed; boxes that used it print in Noto Sans. "
+              "Certificates already issued keep their font.", 'success')
+    return redirect(f'/certificates/events/{event_id}#design')
+
+
+@certificates_bp.route('/events/<event_id>/design/fonts/<font_id>.ttf')
+@login_required
+def font_file(event_id, font_id):
+    """An uploaded font, for the placement preview: the event's organisers only."""
+    import services_certificate_design as design
+    from utils_storage import StorageError
+    event = _event_or_abort(event_id, 'edit_event', 'issue_certificates')
+    try:
+        data = design.font_file(design.get(event) or {}, font_id)
+    except StorageError:
+        data = None
+    if not data:
+        abort(404)
+    return Response(data, mimetype='font/ttf', headers={'Cache-Control': 'private, no-store'})
+
+
 @certificates_bp.route('/events/<event_id>/design.jpg')
 @login_required
 def design_image(event_id):
@@ -320,16 +393,30 @@ def design_image(event_id):
 @certificates_bp.route('/events/<event_id>/issue', methods=['POST'])
 @login_required
 def issue(event_id):
-    """Issue everyone's certificates in the background, in chunks."""
+    """Issue the certificates in the background, in chunks: only the
+    participation (or completion) certificates, or every type the event owes (UPG-331).
+    The page sends what it had checked along (`seen`): when somebody joined the list
+    or a name changed since, the organiser looks once more first (UPG-805)."""
+    import services_certificate_check as check
     import services_certificate_runs as runs
     import services_certificates as certs
-    _event_or_abort(event_id, 'issue_certificates')
+    event = _event_or_abort(event_id, 'issue_certificates')
+    which = request.form.get('which', 'all')    # the page's list starts on participation
+    kinds = None if which == 'all' else [certs.attendance_type(event)]
     try:
-        run = runs.start(db, event_id, session.get('user_id', ''))
-        flash(f"Issuing {run['total']} certificates in the background. This page shows the progress.", 'success')
+        if runs.being_worked(event_id):
+            raise certs.CertificateError("This event's certificates are being made already. Wait until that is done.")
+        if request.form.get('seen') and request.form['seen'] != check.fingerprint(event, check.to_make(
+                certs.recipients(db, event_id, event), certs.for_event(event_id))):
+            flash("The list changed since you checked it: somebody was added, or a detail is different now. "
+                  "Look at the check once more, then make the certificates.", 'danger')
+            return _back(event_id, 'check')
+        run = runs.start(db, event_id, session.get('user_id', ''), kinds=kinds)
+        what = 'certificates' if kinds is None else f"{kinds[0]} certificates"
+        flash(f"Issuing {run['total']} {what} in the background. This page shows the progress.", 'success')
     except certs.CertificateError as exc:
         flash(str(exc), 'danger')
-    return _back(event_id)
+    return _back(event_id, 'send')
 
 
 @certificates_bp.route('/events/<event_id>/runs/<run_id>')
@@ -357,7 +444,7 @@ def retry_run(event_id, run_id):
         flash("Retrying the certificates that failed.", 'success')
     except certs.CertificateError as exc:
         flash(str(exc), 'danger')
-    return _back(event_id)
+    return _back(event_id, 'send')
 
 
 @certificates_bp.route('/events/<event_id>/issue_one', methods=['POST'])
@@ -373,22 +460,22 @@ def issue_one(event_id):
     problem = runs.ready_to_issue(event, [owed['cert_type']] if owed else None)
     if problem:
         flash(problem, 'danger')
-        return _back(event_id)
+        return _back(event_id, 'people')
     if owed is None:
         flash("That person isn't owed that certificate (check their attendance first).", 'danger')
-        return _back(event_id)
+        return _back(event_id, 'people')
     try:
         cert = certs.issue_one(event_id, event, owed, session.get('user_id', ''))
     except Exception as exc:
         flash(f"The certificate couldn't be made: {exc}", 'danger')
-        return _back(event_id)
+        return _back(event_id, 'people')
     if cert is None:
         flash(f"{owed['name']} already has this certificate.", 'info')
     else:
         log_action(db, "CERT_ISSUED_BY_HAND", f"{session.get('user_id')}: {cert['number']} "
                                               f"({owed['cert_type']}) to {owed['name']} for event {event_id}")
         flash(f"Certificate {cert['number']} issued to {owed['name']}.", 'success')
-    return _back(event_id)
+    return _back(event_id, 'people')
 
 
 @certificates_bp.route('/events/<event_id>/auto', methods=['POST'])
@@ -402,7 +489,33 @@ def auto_issue(event_id):
     log_action(db, "CERT_AUTO_ISSUE", f"{session.get('user_id')}: {'on' if on else 'off'} for event {event_id}")
     flash("Position certificates will be issued when results are published." if on else
           "Position certificates won't be issued automatically.", 'success')
-    return _back(event_id)
+    return _back(event_id, 'send')
+
+
+@certificates_bp.route('/events/<event_id>/participation', methods=['POST'])
+@login_required
+def participation(event_id):
+    """Who gets the participation certificate, on how many of a multi-day event's
+    days they must come (UPG-343), and the portal only or email too (UPG-310)."""
+    from utils import log_action
+    import services_certificates as certs
+    event = _event_or_abort(event_id, 'issue_certificates')
+    who = request.form.get('who', '')
+    how = request.form.get('delivery', '')
+    days = request.form.get('days', '') if certs.event_days(event) > 1 else ''
+    if who not in certs.WHO or how not in certs.DELIVERY or (days and days not in certs.DAYS_NEEDED):
+        flash("Choose who gets the certificate and how it reaches them.", 'danger')
+        return _back(event_id, 'people')
+    chosen = {'cert_who': who, 'cert_delivery': how}
+    if days:
+        chosen['cert_min_attendance_pct'] = certs.DAYS_NEEDED[days]
+    db.collection('events').document(event_id).update(chosen)
+    on_days = certs.days_text(dict(event, **chosen)) if who == 'present' else ''
+    log_action(db, "CERT_PARTICIPATION", f"{session.get('user_id')}: {' '.join((who, on_days)).strip()}, {how} "
+                                         f"for event {event_id}")
+    flash(f"Participation certificates: {' '.join((certs.WHO[who].lower(), on_days)).strip()}, "
+          f"{certs.DELIVERY[how].lower()}.", 'success')
+    return _back(event_id, 'send' if request.form.get('back') == 'send' else 'people')
 
 
 @certificates_bp.route('/events/<event_id>/check_files', methods=['POST'])
@@ -417,15 +530,26 @@ def check_files(event_id):
         flash(f"{len(bad)} of {len(results)} certificate files don't match their record: {', '.join(bad[:20])}", 'danger')
     else:
         flash(f"All {len(results)} certificate files match their records.", 'success')
-    return _back(event_id)
+    return _back(event_id, 'send')
 
 
 # ── Delivery (UPG-125) ──────────────────────────────────────────────────────
 
+def _is_theirs(cert) -> bool:
+    viewer = (session.get('user_id') or '').strip().lower()
+    return bool(viewer) and viewer == (cert.get('email') or '').lower()
+
+
+def _note(what, *certs):
+    """Count what the certificate's own person did with it; nobody else's visit (UPG-821)."""
+    import services_certificate_views as views
+    if not views.looked_ahead(request):
+        views.count(what, *(c['number'] for c in certs if _is_theirs(c)))
+
+
 def _may_download(cert) -> bool:
     """The certificate's own person, or the event's staff who manage certificates."""
-    viewer = (session.get('user_id') or '').strip().lower()
-    if viewer and viewer == (cert.get('email') or '').lower():
+    if _is_theirs(cert):
         return True
     doc = db.collection('events').document(cert['event_id']).get()
     event = dict(doc.to_dict() or {}, id=cert['event_id']) if doc.exists else {'id': cert['event_id']}
@@ -452,13 +576,21 @@ def _pdf_response(cert):
 @login_required
 def mine():
     """The signed-in person's certificates (students and faculty)."""
+    import services_certificate_badge as badge
     import services_certificates as certs
     import services_certificate_changes as changes
     rows = [dict(c, type_title=certs.TYPES.get(c['cert_type'], {}).get('title', 'Certificate'),
                  event_title=(c['data'] or {}).get('event_title') or 'Event', verify=certs.verify_url(c['number']),
                  pending=changes.pending_for(db, c['number']))
             for c in certs.for_person([session.get('user_id', '')])]
-    return render_template('certificates/mine.html', certificates=rows)
+    for c in rows:
+        phrase = (c['data'] or {}).get('phrase')
+        own_words = c['cert_type'] in certs.AWARD_TYPES and phrase != certs.TYPES[c['cert_type']]['phrase']
+        c['award_line'] = phrase if own_words else ''      # which award, when there are two (UPG-698)
+        # a revoked one has nothing to add (UPG-575)
+        c['linkedin_add'] = certs.linkedin_add_url(c, c['type_title'], c['event_title']) if c['status'] == 'valid' else ''
+    _note('opened', *(c for c in rows if c['status'] == 'valid' and c['pdf_key']))
+    return render_template('certificates/mine.html', certificates=rows, badges=badge.ready())
 
 
 def _own(number):
@@ -476,7 +608,10 @@ def _own(number):
 @certificates_bp.route('/c/<number>/pdf')
 @login_required
 def own_pdf(number):
-    return _pdf_response(_own(number))
+    cert = _own(number)
+    answer = _pdf_response(cert)
+    _note('downloaded', cert)
+    return answer
 
 
 @certificates_bp.route('/c/<number>/png')
@@ -485,9 +620,39 @@ def own_png(number):
     """The certificate as an image, to post on LinkedIn."""
     import certificate_pdf
     cert = _own(number)
-    return Response(certificate_pdf.to_png(_stored_pdf(cert), scale=2.0), mimetype='image/png', headers={
+    answer = Response(certificate_pdf.to_png(_stored_pdf(cert), scale=2.0), mimetype='image/png', headers={
         'Content-Disposition': f"attachment; filename=Certificate-{cert['number']}.png",
         'Cache-Control': 'private, no-store'})
+    # the page of one certificate shows it as a picture: that is looking, not downloading
+    _note('opened' if request.headers.get('Sec-Fetch-Dest') == 'image' else 'downloaded', cert)
+    return answer
+
+
+@certificates_bp.route('/c/<number>/look-<int:size>.webp')
+@login_required
+def own_look(number, size):
+    """The certificate as its owner sees it on "My certificates", small or large (UPG-807).
+    The browser asks each time if it may still show the one it has; only a new one is drawn."""
+    import certificate_pdf
+    if size not in LOOKS:
+        abort(404)
+    cert = _own(number)
+    answer = Response(mimetype='image/webp', headers={'Cache-Control': 'private, no-cache'})
+    answer.set_etag(f"{cert['pdf_sha256'][:32]}-{size}")
+    answer.make_conditional(request)
+    if answer.status_code != 304:
+        answer.set_data(certificate_pdf.to_webp(_stored_pdf(cert), size))
+    if size == max(LOOKS):            # the small one is part of the page, which was counted
+        _note('opened', cert)
+    return answer
+
+
+@certificates_bp.route('/c/<number>/shared', methods=['POST'])
+@login_required
+def own_shared(number):
+    """Its owner pressed Share or one of the LinkedIn buttons (static/js/global.js, UPG-821)."""
+    _note('shared', _own(number))
+    return '', 204
 
 
 @certificates_bp.route('/download/<token>')
@@ -507,7 +672,12 @@ def signed_download(token):
     if not cert['is_current'] or cert['status'] != 'valid':
         return render_template('certificates/link_problem.html', expired=False, replaced=True,
                                number=cert['number']), 410
-    return _pdf_response(cert)
+    answer = _pdf_response(cert)
+    import services_certificate_views as views
+    # The link was sent to its owner only. A mail server looks through links by itself: that isn't a visit.
+    if _is_theirs(cert) or not session.get('user_id') and views.by_a_person(request):
+        views.count('downloaded', cert['number'])
+    return answer
 
 
 # ── Corrections and revocation (UPG-127) ────────────────────────────────────
@@ -543,7 +713,7 @@ def decide_correction(event_id, request_id, decision):
             flash("Correction rejected; the certificate is unchanged.", 'success')
     except changes.ChangeError as exc:
         flash(str(exc), 'danger')
-    return _back(event_id)
+    return _back(event_id, 'send')
 
 
 @certificates_bp.route('/events/<event_id>/revoke', methods=['POST'])
@@ -560,7 +730,40 @@ def revoke(event_id):
         flash(f"Certificate {cert['number']} revoked.", 'success')
     except changes.ChangeError as exc:
         flash(str(exc), 'danger')
-    return _back(event_id)
+    return _back(event_id, 'people')
+
+
+@certificates_bp.route('/events/<event_id>/restore', methods=['POST'])
+@login_required
+def restore(event_id):
+    """Make a revoked certificate valid again (UPG-360)."""
+    import services_certificate_changes as changes
+    import services_certificates as certs
+    _event_or_abort(event_id, 'issue_certificates')
+    cert = certs.by_number(str(request.form.get('number', '')).strip().upper())
+    if not cert or cert['event_id'] != event_id:
+        abort(404)
+    try:
+        changes.restore(db, cert['number'], session.get('user_id', ''))
+        flash(f"Certificate {cert['number']} of {cert['name']} is valid again.", 'success')
+    except changes.ChangeError as exc:
+        flash(str(exc), 'danger')
+    return _back(event_id, 'people')
+
+
+@certificates_bp.route('/events/<event_id>/match_results', methods=['POST'])
+@login_required
+def match_results(event_id):
+    """Take back the certificates a corrected result left wrong and issue the right ones (UPG-750)."""
+    import services_certificate_changes as changes
+    import services_certificates as certs
+    _event_or_abort(event_id, 'issue_certificates')
+    try:
+        taken, issued = changes.match_results(db, event_id, session.get('user_id', ''))
+        flash(f"{taken} certificate{'' if taken == 1 else 's'} taken back, {issued} issued for the corrected results.", 'success')
+    except (changes.ChangeError, certs.CertificateError) as exc:
+        flash(str(exc), 'warning')
+    return _back(event_id, 'send')
 
 
 # ── Lists, exports and counts (UPG-128) ─────────────────────────────────────
@@ -569,21 +772,26 @@ SEARCH_FIELDS = ('name', 'number', 'type_title', 'cert_type')
 
 
 def _filtered(event_id):
-    import services_certificates as certs
-    from utils_pagination import matches
-    q = (request.args.get('q') or '').strip()
-    return [r for r in certs.list_rows(event_id) if matches(r, q, SEARCH_FIELDS)]
+    from routes_certificate_issue import filtered
+    return filtered(event_id, request.args)
 
 
 @certificates_bp.route('/events/<event_id>/list')
 @login_required
 def event_list(event_id):
-    """Every certificate the event issued: search and pages (25 a page)."""
+    """Every certificate the event issued: search, filters and pages (25 a page), and
+    what can be done with one, some or all of them (UPG-805)."""
+    import services_certificate_print as printing
+    import services_certificate_studio as studio
     import services_certificates as certs
+    from routes_certificate_issue import roles
     from utils_pagination import paginate_items
     event = _event_or_abort(event_id, 'edit_event', 'issue_certificates')
-    page = paginate_items(certs.list_rows(event_id), search_fields=SEARCH_FIELDS)
-    return render_template('certificates/list.html', event=event, page=page)
+    page = paginate_items(_filtered(event_id), search_fields=SEARCH_FIELDS)
+    kinds = {c['cert_type'] for c in certs.for_event(event_id)}
+    return render_template('certificates/list.html', event=event, page=page, states=certs.LIST_STATES,
+                           kinds=[(k, studio.kind_title(k)) for k in certs.TYPES if k in kinds],
+                           roles=roles(), orders=printing.ORDERS, can_issue=_can(event, 'issue_certificates'))
 
 
 @certificates_bp.route('/events/<event_id>/export.<kind>')
@@ -627,13 +835,17 @@ def award(event_id):
     """Award a merit or special-mention certificate to a registered person (UPG-142)."""
     import services_certificates as certs
     _event_or_abort(event_id, 'issue_certificates')
-    kind = request.form.get('kind', '')
+    kind, person = request.form.get('kind', ''), request.form.get('person', '')
+    note = ' '.join(request.form.get('note', '').split())
     try:
-        cert = certs.award(db, event_id, request.form.get('person', ''), kind, request.form.get('note', ''),
-                           session.get('user_id', ''))
+        # A second award for something else is a certificate of its own (UPG-739)
+        another = kind in certs.AWARD_TYPES and note and certs.current(event_id, person, kind)
+        cert = certs.award(db, event_id, person, kind, note, session.get('user_id', ''), title=note if another else '')
         title = certs.TYPES.get(kind, {}).get('title', 'Certificate')
         flash(f"{title} {cert['number']} issued to {cert['name']}." if cert else
-              "That person already has this certificate.", 'success' if cert else 'info')
+              "That person already has this certificate. For another award, type what it is for under Wording."
+              if kind in certs.AWARD_TYPES else "That person already has this certificate.",
+              'success' if cert else 'info')
     except certs.CertificateError as exc:
         flash(str(exc), 'danger')
-    return _back(event_id)
+    return _back(event_id, 'people')

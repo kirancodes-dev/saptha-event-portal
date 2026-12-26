@@ -12,9 +12,11 @@ import re
 from collections import Counter, defaultdict
 
 import services_entry
+from services_registration_state import own_team
 
 # One row per registration; a team's lead, then its other members
-COLUMNS = ['Ticket ID', 'Lead Name', 'Lead USN', 'Department', 'Year', 'Lead Email', 'Lead Phone', 'Team', 'Members',
+COLUMNS = ['Ticket ID', 'Lead Name', 'Lead USN', 'Department', 'Year', 'Lead Email', 'Lead Phone', 'Team',
+           'Team code', 'Members',   # the 6-character code teams join with; outside evaluators match on it (UPG-308)
            'Attendance', 'Check-in Time', 'Payment Status', 'Amount (Rs)', 'Score', 'Rank',
            'Certificate ID', 'Registered At', 'Participant Type', 'Designation', 'Institution',
            'Ticket Type']
@@ -162,6 +164,27 @@ def _labelled(fields, pattern, kinds=None):
             and pattern.search(str(f.get('label') or ''))]
 
 
+# "Parent's phone" and "Emergency contact number" are somebody else's
+NOT_THEIR_OWN = re.compile(r"\b(emergency|parent|guardian|father|mother|spouse|friend|faculty|mentor|coach|teacher|manager|"
+                           r"captain|leader|member|team\s*mate|alternat\w*|second\w*|other|another|referr\w*)\b", re.I)
+
+
+def own_questions(fields) -> dict:
+    """Ids of the questions a SPOC added by hand that ask the person's own USN
+    and phone (UPG-223): {'usn': [...], 'phone': [...]}."""
+    asked = [f for f in fields or [] if isinstance(f, dict) and not NOT_THEIR_OWN.search(str(f.get('label') or ''))
+             and not re.match(r'(member_\d+|lead)_', _fid(f) or '')]
+    return {'usn': _labelled(asked, USN_LABEL, (None, 'text', 'number')),
+            'phone': _labelled(asked, PHONE_LABEL, (None, 'text', 'tel', 'number'))}
+
+
+def own_details(fields, answers) -> dict:
+    """The USN and phone somebody typed into those questions (UPG-223):
+    {'usn', 'phone'}, '' where no question asks it."""
+    return {key: next((_text(answers.get(i)) for i in ids if _text(answers.get(i))), '')
+            for key, ids in own_questions(fields).items()}
+
+
 def _lead(reg, key, ids, profile):
     """The lead's USN or phone: the registration's, else the answer to a
     question asking it, else the account's."""
@@ -178,6 +201,46 @@ def _others(reg):
     lead = str(reg.get('lead_email') or '').strip().lower()
     return [m for m in (reg.get('members') or []) if isinstance(m, dict)
             and not (lead and str(m.get('email') or '').strip().lower() == lead)]
+
+
+# A sports team's player details (UPG-437): asked by the team section, not by a question the SPOC added
+SPORTS_PARTS = (('jersey', 'Jersey number'), ('jersey_name', 'Jersey name'), ('dob', 'Date of birth'),
+                ('position', 'Position'))
+SPORTS_ANSWERS = {'team_logo': 'Team logo', 'lead_jersey': 'Lead jersey number',
+                  'lead_jersey_name': 'Lead jersey name', 'lead_dob': 'Lead date of birth',
+                  'lead_position': 'Lead position'}
+
+
+def _age(dob, today=None):
+    """Whole years from an ISO date of birth (routes_forms.age_on), None for none."""
+    try:
+        born = datetime.date.fromisoformat(str(dob or '').strip()[:10])
+    except ValueError:
+        return None
+    today = today or datetime.date.today()
+    return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+
+
+def _sports_rows(row, answers=None):
+    """[(label, value)] of a player's jersey number, jersey name, date of birth
+    (with the age) and position; the lead's from their own row, else the form's
+    lead_* answers. Only what was given."""
+    out = []
+    for key, label in SPORTS_PARTS:
+        value = _text(row.get(key)) or (_text(answers.get(f'lead_{key}')) if answers is not None else '')
+        if not value:
+            continue
+        if key == 'dob' and _age(value) is not None:
+            value = f"{value} (age {_age(value)})"
+        out.append((label, value))
+    return out
+
+
+def _lead_row(reg):
+    lead = str(reg.get('lead_email') or '').strip().lower()
+    return next((m for m in reg.get('members') or [] if isinstance(m, dict) and (
+        str(m.get('role') or '').strip().lower() in ('lead', 'team leader')   # services_team_confirm.LEAD_ROLES
+        or (lead and str(m.get('email') or '').strip().lower() == lead))), {})
 
 
 def _unique_header(name, used):
@@ -197,7 +260,7 @@ def _event_columns(fields, regs, confirming, taken, shown=()):
     for each question on the form, then for answers to questions since
     taken off it."""
     slots = max((len(_others(r)) for _, r in regs), default=0)
-    parts = [(key, label) for key, label in MEMBER_PARTS
+    parts = [(key, label) for key, label in MEMBER_PARTS + SPORTS_PARTS
              if key == 'name' or any(str(m.get(key) or '').strip() for _, r in regs for m in _others(r))]
     used = set(taken)
     member_headers = []
@@ -216,7 +279,8 @@ def _event_columns(fields, regs, confirming, taken, shown=()):
         for fid in _answers(r):
             if fid not in seen and not fid.startswith('member_'):
                 seen.add(fid)
-                questions.append((fid, _unique_header(f"{fid} (no longer on the form)", used)))
+                label = SPORTS_ANSWERS.get(fid) or f"{fid} (no longer on the form)"   # UPG-437
+                questions.append((fid, _unique_header(label, used)))
     return slots, parts, member_headers, questions
 
 
@@ -246,10 +310,13 @@ class FormDetails:
         lead += [(label, _text(reg.get(key))) for key, label in (
             ('designation', 'Designation'), ('institution', 'Institution'),
             ('ticket_type_name', 'Ticket type'), ('team_code', 'Team code')) if _text(reg.get(key))]
+        given = _answers(reg)
+        lead += _sports_rows(_lead_row(reg), given)            # UPG-437: the lead's jersey, DOB, position
         members = [[(label, _text(m.get(key))) for key, label in MEMBER_PARTS if _text(m.get(key))]
-                   for m in _others(reg)]
-        answers, given = [], _answers(reg)
-        seen = set(IDENTITY_KEYS) | set(self.usn_ids) | set(self.phone_ids)
+                   + _sports_rows(m) for m in _others(reg)]
+        logo = _text(given.get('team_logo')) or _text(reg.get('team_logo'))
+        answers = []
+        seen = set(IDENTITY_KEYS) | set(self.usn_ids) | set(self.phone_ids) | set(SPORTS_ANSWERS)
         for f in self.fields:
             fid = _fid(f)
             if fid in seen or f.get('type') in LAYOUT_TYPES or fid.startswith('member_'):
@@ -260,7 +327,10 @@ class FormDetails:
             if fid not in seen and not fid.startswith('member_') and _text(value):
                 seen.add(fid)
                 answers.append((f"{fid} (no longer on the form)", _text(value)))
-        return {'lead': lead, 'members': members, 'answers': answers}
+        is_url = logo.startswith(('/', 'https://', 'http://'))
+        if logo and not is_url:                                 # not a picture: shown as typed
+            answers.append(('Team logo', logo))
+        return {'lead': lead, 'members': members, 'answers': answers, 'logo': logo if is_url else ''}
 
 
 def registration_table(db, event_id, sessions=True, only=None):
@@ -310,7 +380,7 @@ def registration_table(db, event_id, sessions=True, only=None):
         row = [
             r.get('reg_id') or rid, r.get('lead_name', ''), usn, department, year,
             r.get('lead_email', ''), _lead(r, 'phone', phone_ids, profile),
-            r.get('team_name', ''), '; '.join(
+            r.get('team_name', ''), r.get('team_code') or '', '; '.join(
                 str(m.get('name', '')) + (f" ({m['usn']})" if str(m.get('usn') or '').strip() else '')
                 + (_confirm_label(m) if confirming else '') for m in others),
         ] + cells + [
@@ -327,7 +397,48 @@ def registration_table(db, event_id, sessions=True, only=None):
     return columns, rows
 
 
-def to_csv(rows, columns=COLUMNS):
+# ── Choosing the columns of a download (UPG-325) ─────────────────────────
+# A download link marked data-pick-columns opens a list of the file's columns
+# (all ticked). The page asks for that list with ?list_columns=1, then
+# downloads with one ?col=<name> per column kept. No col means every column.
+
+class ColumnList(Exception):
+    """Raised by to_csv/to_xlsx for ?list_columns=1; app.py answers it as JSON."""
+
+    def __init__(self, columns, required=()):
+        super().__init__('column list')
+        self.columns = [str(c) for c in columns]
+        self.required = [c for c in (str(r) for r in required) if c in self.columns]
+
+
+def probing() -> bool:
+    """True while the page is only asking for the list of columns, so a route
+    can leave out its "downloaded" audit line."""
+    from flask import has_request_context, request
+    return has_request_context() and request.args.get('list_columns') == '1'
+
+
+def pick_columns(columns, rows, keep=()):
+    """The columns the person ticked, in the file's own order; ``keep`` always
+    stays. Outside a request, or with nothing ticked, everything stays."""
+    from flask import has_request_context, request
+    if not has_request_context():
+        return columns, rows
+    if probing():
+        raise ColumnList(columns, keep)
+    wanted = set(request.args.getlist('col'))
+    if not wanted:
+        return columns, rows
+    wanted |= {str(k) for k in keep}
+    index = [i for i, c in enumerate(columns) if str(c) in wanted]
+    if not index:
+        return columns, rows
+    return ([columns[i] for i in index],
+            [[row[i] if i < len(row) else '' for i in index] for row in rows])
+
+
+def to_csv(rows, columns=COLUMNS, keep=()):
+    columns, rows = pick_columns(list(columns), rows, keep)
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(columns)
@@ -345,11 +456,16 @@ def _cell(value):
     return value
 
 
-def to_xlsx(sheets):
-    """sheets: [(title, columns, rows)] → .xlsx bytes."""
+def to_xlsx(sheets, keep=()):
+    """sheets: [(title, columns, rows)] → .xlsx bytes. The column choice
+    (UPG-325) applies to the first sheet, the data; the others are notes."""
     import openpyxl
     from openpyxl.styles import Font, PatternFill
     from openpyxl.utils import get_column_letter
+    sheets = list(sheets)
+    if sheets:
+        title, columns, rows = sheets[0]
+        sheets[0] = (title, *pick_columns(list(columns), rows, keep))
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
     for title, columns, rows in sheets:
@@ -418,7 +534,7 @@ def event_report(db, event_id):
         'by_participant_type': {k: dict(v) for k, v in sorted(by_type.items())},   # UPG-12
         'feedback': {'responses': len(ratings),
                      'average_rating': round(sum(ratings) / len(ratings), 2) if ratings else None},
-        'winners': [{'rank': rank, 'name': r.get('lead_name', ''), 'team': r.get('team_name', ''),
+        'winners': [{'rank': rank, 'name': r.get('lead_name', ''), 'team': own_team(r.get('team_name')),
                      'score': r.get('final_score') or _average(r)} for rank, r in winners],
         'polls': _poll_results(event_id),                                          # UPG-160
         'generated_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M'),

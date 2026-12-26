@@ -5,10 +5,11 @@
 {% block title %}University events calendar{% endblock %}
 {% block page_sub %}Official schedule of campus workshops, competitions, cultural fests and conferences.{% endblock %}
 {% block page_actions %}
-  <a href="{{ calendar_feed_url() }}" class="btn btn-outline-primary" title="Subscribe to your registered events in Apple, Google or Outlook calendar">
-    <i class="fas fa-rss" aria-hidden="true"></i> Personal .ics feed
+  {% if session.get('user_id') %}{# a visitor's would be an empty calendar (UPG-718) #}
+  <a href="{{ calendar_feed_url() }}" class="btn btn-outline-primary" title="Your registered events in Apple, Google or Outlook calendar; new ones are added by themselves">
+    <i class="fas fa-calendar-plus" aria-hidden="true"></i> My events in my own calendar
   </a>
-  <a href="/calendar" class="btn btn-secondary"><i class="fas fa-redo" aria-hidden="true"></i> Reset filters</a>
+  {% endif %}
 {% endblock %}
 {% block extra_css %}
 {# FullCalendar 6 adds its own styles; the old CSS link pointed at a file that doesn't exist (UPG-60) #}
@@ -38,13 +39,14 @@
 {% block content %}
   <!-- Filter Bar -->
   <div class="panel mb-4">
+    {% set filters_on = [filters.get('dept'), filters.get('event_type'), filters.get('mode'), filters.get('fee'), filters.get('my_events')]|select|list|length %}
     <form method="GET" action="/calendar" id="calFilterForm">
-      <div class="row g-3 align-items-end">
+      <div class="row g-3 align-items-end filters-short">
         <!-- Department / Club Filter -->
         <div class="col-6 col-md-3">
           <label class="form-label" for="filter-dept">Department / club</label>
           <select name="dept" id="filter-dept" class="form-select">
-            <option value="">All Departments &amp; Clubs</option>
+            <option value="">All departments</option>
             {% for u in org_units %}
             <option value="{{ u.slug or u.id }}" {% if filters.get('dept') in (u.slug, u.id) %}selected{% endif %}>
               {{ u.name }} ({{ u.type }})
@@ -57,13 +59,7 @@
         <div class="col-6 col-md-2">
           <label class="form-label" for="filter-type">Event type</label>
           <select name="event_type" id="filter-type" class="form-select">
-            <option value="">All Types</option>
-            <option value="Technical" {% if filters.get('event_type') == 'Technical' %}selected{% endif %}>Technical</option>
-            <option value="Cultural" {% if filters.get('event_type') == 'Cultural' %}selected{% endif %}>Cultural</option>
-            <option value="Sports" {% if filters.get('event_type') == 'Sports' %}selected{% endif %}>Sports</option>
-            <option value="Management" {% if filters.get('event_type') == 'Management' %}selected{% endif %}>Management</option>
-            <option value="Workshop" {% if filters.get('event_type') == 'Workshop' %}selected{% endif %}>Workshop</option>
-            <option value="Hackathon" {% if filters.get('event_type') == 'Hackathon' %}selected{% endif %}>Hackathon</option>
+            {% from "includes/type_options.html" import type_options %}{{ type_options(kinds, filters.get('event_type')) }}
           </select>
         </div>
 
@@ -71,9 +67,9 @@
         <div class="col-6 col-md-2">
           <label class="form-label" for="filter-mode">Mode</label>
           <select name="mode" id="filter-mode" class="form-select">
-            <option value="">All Modes</option>
-            <option value="offline" {% if filters.get('mode') == 'offline' %}selected{% endif %}>Offline (Campus)</option>
-            <option value="online" {% if filters.get('mode') == 'online' %}selected{% endif %}>Online (Virtual)</option>
+            <option value="">All modes</option>
+            <option value="offline" {% if filters.get('mode') == 'offline' %}selected{% endif %}>In person</option>
+            <option value="online" {% if filters.get('mode') == 'online' %}selected{% endif %}>Online</option>
           </select>
         </div>
 
@@ -81,14 +77,15 @@
         <div class="col-6 col-md-2">
           <label class="form-label" for="filter-fee">Fee</label>
           <select name="fee" id="filter-fee" class="form-select">
-            <option value="">All Pricing</option>
-            <option value="free" {% if filters.get('fee') == 'free' %}selected{% endif %}>Free Events</option>
-            <option value="paid" {% if filters.get('fee') == 'paid' %}selected{% endif %}>Paid Events</option>
+            <option value="">Any fee</option>
+            <option value="free" {% if filters.get('fee') == 'free' %}selected{% endif %}>Free</option>
+            <option value="paid" {% if filters.get('fee') == 'paid' %}selected{% endif %}>Paid</option>
           </select>
         </div>
 
         <!-- My Events Toggle & Submit -->
         <div class="col-12 col-md-3 d-flex align-items-center justify-content-between gap-2">
+          {% if session.get('user_id') %}{# a visitor has none (UPG-656) #}
           <div class="form-check form-switch mb-0">
             <input class="form-check-input" type="checkbox" name="my_events" value="1" id="filter-my-events"
                    {% if filters.get('my_events') in ('1', 'true', 'yes') %}checked{% endif %}
@@ -97,9 +94,11 @@
               <i class="fas fa-user-check me-1" aria-hidden="true"></i>My events only
             </label>
           </div>
+          {% endif %}
           <button type="submit" class="btn btn-primary">
             <i class="fas fa-filter" aria-hidden="true"></i> Filter
           </button>
+          {% if filters_on %}<a href="/calendar" class="btn btn-secondary">Clear</a>{% endif %}
         </div>
       </div>
     </form>
@@ -114,15 +113,20 @@
     </div>
 
     <!-- Sidebar: Event List & Calendar Sync Links -->
-    <div class="col-lg-4">
+    <div class="col-lg-4 fold" id="calCards">
       <div class="d-flex align-items-center justify-content-between mb-3">
-        <h2 class="h6 m-0"><i class="fas fa-list me-2 text-gold" aria-hidden="true"></i>Filtered events</h2>
-        <span class="se-badge se-badge--neutral se-badge--plain">{{ events|length }} events</span>
+        <h2 class="h6 m-0"><i class="fas fa-list me-2 text-gold" aria-hidden="true"></i>{{ 'Events that match' if filters_on else 'All events' }}</h2>
+        <span class="se-badge se-badge--neutral se-badge--plain">{{ events|length }} event{{ '' if events|length == 1 else 's' }}</span>
       </div>
+      {% if events %}{# the calendar above lists the same events on a phone, so the cards wait for a tap (UPG-718) #}
+      <button type="button" class="btn btn-secondary w-100 fold-btn" data-h-click="public/calendar:2" aria-expanded="false" aria-controls="calCards">
+        Show or hide the list
+      </button>
+      {% endif %}
 
       {% if events %}
         {% for ev in events | sort(attribute='date') %}
-        <div class="ev-list-item">
+        <div class="ev-list-item fold__part">
           <div class="d-flex align-items-start gap-2">
             <div class="ev-cat-dot mt-1"
               style="background:{{ {'Technical':'var(--cat-technical)','Cultural':'var(--cat-cultural)','Sports':'var(--cat-sports)','Management':'var(--cat-management)'}.get(ev.get('category',''),'var(--brand-navy)') }};"></div>
@@ -131,14 +135,14 @@
                 {{ ev.get('title','Event') }}
               </a>
               <div class="ev-list-meta">
-                <i class="fas fa-calendar-alt me-1" aria-hidden="true"></i>{{ ev.get('date','TBD') }}
+                <i class="fas fa-calendar-alt me-1" aria-hidden="true"></i>{{ ev.get('date','TBD')|day }}
                 &nbsp;·&nbsp;
                 <i class="fas fa-map-marker-alt me-1"></i>{{ venue_label(ev) }}
               </div>
               <div class="d-flex align-items-center justify-content-between mt-2 flex-wrap gap-1">
                 <div>
                   <span class="se-badge se-badge--neutral se-badge--plain me-1">{{ ev.get('category','General') }}</span>
-                  <span class="ev-list-fee">{{ '₹' ~ ev.fee if ev.get('fee') and ev.fee|float > 0 else 'Free' }}</span>
+                  <span class="ev-list-fee">{{ ev.fee|rupees if ev.get('fee') and ev.fee|float > 0 else 'Free' }}</span>
                 </div>
                 <div class="d-flex gap-1">
                   {% if ev.get('google_calendar_url') %}
@@ -146,8 +150,8 @@
                     <i class="fab fa-google"></i>
                   </a>
                   {% endif %}
-                  <a href="{{ ev.get('ics_url', '/events/' ~ ev.id ~ '/calendar.ics') }}" class="btn btn-sm btn-outline-secondary" title="Download .ics file">
-                    <i class="fas fa-download"></i> .ics
+                  <a href="{{ ev.get('ics_url', '/events/' ~ ev.id ~ '/calendar.ics') }}" class="btn btn-sm btn-outline-secondary" title="Put this event in Apple, Google or Outlook calendar">
+                    <i class="fas fa-calendar-plus" aria-hidden="true"></i> Add
                   </a>
                 </div>
               </div>

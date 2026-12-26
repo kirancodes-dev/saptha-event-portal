@@ -1,0 +1,51 @@
+{% extends "base_classic.html" %}
+{#- A performer's entry details for a cultural competition (UPG-602): what they perform, its length, the track, accompanists and props. -#}
+{% block title %}Your performance — {{ event.title }}{% endblock %}
+{% block page_title %}Your performance{% endblock %}
+{% block page_sub %}{{ event.title }}{% if reg.team_name and reg.team_name != 'Individual' %} · {{ reg.team_name }}{% endif %}{% endblock %}
+{% block page_actions %}
+<a href="/participant/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> My dashboard</a>
+<a href="/cultural/lineup/{{ event.id }}" class="btn btn-outline-primary"><i class="fas fa-list-ol" aria-hidden="true"></i> Line-up</a>
+{% endblock %}
+{% block content %}
+<div class="card mb-3"><div class="card-body">
+  {% if act %}
+  <p class="mb-0"><i class="fas fa-list-ol" aria-hidden="true"></i> You are act <strong>{{ position }}</strong> in the running order{% if act.slot %}, on at about <strong>{{ act.slot }}</strong>{% endif %}.
+    {%- if act.status == 'on_stage' %} <strong>You're on stage now.</strong>
+    {%- elif act.status == 'done' %} You have performed: {{ sc.duration_text(act.seconds) }} on stage.
+    {%- elif act.status == 'no_show' %} The organisers marked you as not there when your turn came. If that's wrong, tell them now.
+    {%- else %} Be backstage two acts before yours.{% endif %}</p>
+  {% else %}
+  <p class="mb-0 text-muted">The running order isn't out yet. You'll see your place here once the organisers make it.</p>
+  {% endif %}
+  {% if place or certified %}
+  <p class="mb-0 mt-2" data-outcome>{% if place %}<i class="fas fa-trophy" aria-hidden="true"></i> Your result: <strong>{{ {1: '1st place', 2: '2nd place', 3: '3rd place'}.get(place) or 'place ' ~ place }}</strong>.{% endif %}
+    {% if certified %}<a href="/certificates/mine">See your certificate</a>{% endif %}</p>
+  {% endif %}
+</div></div>
+<div class="card"><div class="card-body">
+  <form method="POST" class="row g-3" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% set locked = act and act.status in ('on_stage', 'done') %}
+    <div class="col-md-6"><label class="form-label" for="title">What you will perform <span class="text-danger">*</span></label>
+      <input class="form-control" id="title" name="title" maxlength="150" required value="{{ p.title or '' }}" placeholder="Song, piece, play or theme" {% if locked %}disabled{% endif %}></div>
+    <div class="col-md-6"><label class="form-label" for="artist">Artist, composer or writer</label>
+      <input class="form-control" id="artist" name="artist" maxlength="150" value="{{ p.artist or '' }}" {% if locked %}disabled{% endif %}></div>
+    <div class="col-md-4"><label class="form-label" for="language">Language</label>
+      <input class="form-control" id="language" name="language" maxlength="60" value="{{ p.language or '' }}" {% if locked %}disabled{% endif %}></div>
+    <div class="col-md-4"><label class="form-label" for="minutes">Length (minutes)</label>
+      <input class="form-control" type="number" step="0.5" min="0" id="minutes" name="minutes" value="{{ p.minutes or '' }}" aria-describedby="minutes-help" {% if locked %}disabled{% endif %}>
+      <div class="form-text" id="minutes-help">{% if limit %}The limit is {{ sc.duration_text(limit) }} minutes; going over can cost marks.{% else %}How long it runs on stage.{% endif %}</div></div>
+    <div class="col-md-4"><label class="form-label" for="track_link">Link to your track</label>
+      <input class="form-control" type="url" id="track_link" name="track_link" maxlength="500" value="{{ p.track_link or '' }}" placeholder="https://drive.google.com/…" aria-describedby="track-help" {% if locked %}disabled{% endif %}>
+      <div class="form-text" id="track-help">For the sound desk: a Drive or other link anyone with it can open.</div></div>
+    <div class="col-md-6"><label class="form-label" for="accompanists">Accompanists</label>
+      <input class="form-control" id="accompanists" name="accompanists" maxlength="300" value="{{ p.accompanists or '' }}" placeholder="e.g. tabla: Ravi, keyboard: Ana" {% if locked %}disabled{% endif %}></div>
+    <div class="col-md-6"><label class="form-label" for="props">Props, mics and stage needs</label>
+      <input class="form-control" id="props" name="props" maxlength="300" value="{{ p.props or '' }}" placeholder="e.g. 2 handheld mics, a chair" {% if locked %}disabled{% endif %}></div>
+    <div class="col-12"><label class="form-label" for="notes">Anything else for the organisers</label>
+      <textarea class="form-control" id="notes" name="notes" rows="2" maxlength="500" {% if locked %}disabled{% endif %}>{{ p.notes or '' }}</textarea></div>
+    {% if not locked %}<div class="col-12"><button class="btn btn-primary">Save performance details</button></div>{% endif %}
+  </form>
+</div></div>
+{% endblock %}

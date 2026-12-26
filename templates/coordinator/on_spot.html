@@ -1,63 +1,72 @@
 {% extends "base_classic.html" %}
-{#- On the app layout and portal design system (UPG-63). -#}
+{#- The walk-in desk: choose the event, and its own registration form opens (UPG-221). -#}
 {% set app_active = 'scanner' %}
 {% block title %}Walk-in helpdesk | SapthaEvent{% endblock %}
 {% block page_title %}Walk-in helpdesk{% endblock %}
-{% block page_sub %}Register a walk-in, record the payment and email the ticket.{% endblock %}
-{% block page_actions %}<a href="/coordinator/scanner" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Exit helpdesk</a>{% endblock %}
+{% block page_sub %}{% if helper %}Someone came without a ticket? The event's coordinator registers them and checks them in.{% else %}Register someone who came without signing up. They are checked in straight away and get their ticket by email.{% endif %}{% endblock %}
+{% block page_actions %}<a href="/coordinator/scanner" class="btn btn-secondary"><i class="fas fa-qrcode" aria-hidden="true"></i> Open the scanner</a>{% endblock %}
 {% block extra_css %}
 <style>
-/* Walk-in helpdesk (UPG-63) */
-.pos-card { max-width: 720px; border-top: 3px solid var(--brand-gold); }
-.pos-step { font-family: var(--font-heading); font-weight: 700; color: var(--text-strong); width: 100%; display: flex; align-items: center; gap: 10px; font-size: 1rem; margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
-.pos-step__num { width: 26px; height: 26px; border-radius: 50%; background: var(--brand-navy); color: #fff; font-size: var(--fs-sm); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.payment-radio { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.payment-label { display: block; border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 16px; text-align: center; cursor: pointer; font-weight: 600; color: var(--text-muted); background: var(--surface-card); }
-.payment-label i { color: var(--text-subtle); }
-.payment-radio:checked + .payment-label { border-color: var(--brand-navy); box-shadow: inset 0 0 0 1px var(--brand-navy); background: var(--brand-navy-50); color: var(--brand-ink); }
-.payment-radio:checked + .payment-label i { color: var(--brand-gold-700); }
-.payment-radio:focus-visible + .payment-label { box-shadow: var(--focus-ring); }
+/* Walk-in helpdesk (UPG-63, UPG-221) */
+.desk-list { max-width: 760px; display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.desk-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-card); }
+.desk-row.is-chosen { border-color: var(--brand-gold); box-shadow: inset 3px 0 0 var(--brand-gold); }
+.desk-row__text { flex: 1 1 260px; min-width: 0; }
+.desk-row__title { font-weight: 700; color: var(--text-strong); overflow-wrap: anywhere; }
+.desk-row__note { font-size: var(--fs-sm); color: var(--text-muted); }
+.desk-row .btn { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+details.desk-later { display: block; }
+.desk-later > summary { cursor: pointer; font-weight: 600; color: var(--text-strong); padding: 10px 0; min-height: 44px; }
+@media (max-width: 575.98px) { .desk-row .btn { width: 100%; justify-content: center; } }
 </style>
 {% endblock %}
 {% block content %}
-<div class="panel pos-card mx-auto">
-  <form action="/coordinator/process_walkin" method="POST">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-    <h2 class="pos-step"><span class="pos-step__num">1</span> Select event</h2>
-    <div class="mb-4">
-      <label class="form-label visually-hidden" for="pos-event">Event</label>
-      <select id="pos-event" name="event_id" class="form-select form-select-lg" required>
-        <option value="" disabled selected>Choose an event</option>
-        {% for event in events %}
-          <option value="{{ event.id }}">{{ event.title }}</option>
-        {% endfor %}
-      </select>
+{% macro row(event) %}
+  <li class="desk-row{{ ' is-chosen' if event.id == chosen }}" data-desk-event="{{ event.id }}">
+    <div class="desk-row__text">
+      <div class="desk-row__title">{{ event.title }}</div>
+      <div class="desk-row__note">{% if event.date %}{{ 'Today' if event.now else event.date|nice_date }}{% endif %}{% if event.full %}{% if event.date %} · {% endif %}No free seat{% endif %}</div>
     </div>
-
-    <h2 class="pos-step"><span class="pos-step__num">2</span> Student details</h2>
-    <div class="row g-3 mb-4">
-      <div class="col-md-6"><label class="form-label" for="pos-name">Full name</label><input id="pos-name" type="text" name="name" class="form-control" autocomplete="off" required></div>
-      <div class="col-md-6"><label class="form-label" for="pos-usn">College USN / ID</label><input id="pos-usn" type="text" name="usn" class="form-control" placeholder="e.g. 1XY23CS001" autocomplete="off" required></div>
-      <div class="col-md-6"><label class="form-label" for="pos-email">Email address (for the ticket)</label><input id="pos-email" type="email" name="email" class="form-control" autocomplete="off" required></div>
-      <div class="col-md-6"><label class="form-label" for="pos-phone">Phone number</label><input id="pos-phone" type="tel" name="phone" class="form-control" placeholder="10-digit number" autocomplete="off" required></div>
+    <a href="/forms/register/{{ event.id }}?add=desk" class="btn {{ 'btn-gold' if event.now and not event.full else 'btn-secondary' }}">
+      <i class="fas fa-user-plus" aria-hidden="true"></i> {{ 'Register the next person' if event.id == chosen else 'Register someone' }}<span class="visually-hidden"> at {{ event.title }}</span></a>
+  </li>
+{% endmacro %}
+{% if events %}
+{% set now = events|selectattr('now')|list %}{% set later = events|rejectattr('now')|list %}
+{% if now %}
+<ul class="desk-list mx-auto">{% for event in now %}{{ row(event) }}{% endfor %}</ul>
+{% else %}
+<p class="desk-list mx-auto text-muted" data-desk-none-today>None of your events is on today.</p>
+{% endif %}
+{% if later %}
+<details class="desk-list desk-later mx-auto mt-3" data-desk-later{% if not now or later|selectattr('id', 'equalto', chosen)|list %} open{% endif %}>
+  <summary>Events on other days ({{ later|length }})</summary>
+  <p class="desk-row__note mt-1 mb-2">People registered here are checked in only on the event's own day.</p>
+  <ul class="desk-list">{% for event in later %}{{ row(event) }}{% endfor %}</ul>
+</details>
+{% endif %}
+{% elif helper %}
+{#- A volunteer: who registers walk-ins at each of their events (UPG-784) -#}
+<ul class="desk-list mx-auto" data-desk-ask>
+{% for event in ask %}
+  <li class="desk-row">
+    <div class="desk-row__text">
+      <div class="desk-row__title">{{ event.title }}</div>
+      <div class="desk-row__note">{{ 'Today' if event.now else event.date|nice_date }}</div>
+      <div class="mt-1">{% if event.people %}Take them to <strong>{{ event.people|join(', ') }}</strong>.{% else %}Take them to the organiser.{% endif %}</div>
     </div>
-
-    <fieldset class="mb-4">
-      <legend class="pos-step"><span class="pos-step__num">3</span> Payment collected</legend>
-      <div class="row g-3">
-        <div class="col-6">
-          <input type="radio" name="payment_mode" id="pay_cash" value="Cash" class="payment-radio" required>
-          <label for="pay_cash" class="payment-label"><i class="fas fa-money-bill-wave fa-2x mb-2 d-block" aria-hidden="true"></i> Cash received</label>
-        </div>
-        <div class="col-6">
-          <input type="radio" name="payment_mode" id="pay_upi" value="UPI" class="payment-radio" required>
-          <label for="pay_upi" class="payment-label"><i class="fas fa-qrcode fa-2x mb-2 d-block" aria-hidden="true"></i> UPI verified</label>
-        </div>
-      </div>
-    </fieldset>
-
-    <button type="submit" class="btn btn-gold btn-lg w-100">Confirm &amp; generate ticket <i class="fas fa-check-circle ms-1" aria-hidden="true"></i></button>
-  </form>
+  </li>
+{% else %}
+  <li class="desk-row"><div class="desk-row__text">
+    <div class="desk-row__title">You have no event yet</div>
+    <div class="desk-row__note">Once an organiser adds you to one, the person to ask is named here.</div>
+  </div></li>
+{% endfor %}
+</ul>
+{% else %}
+<div class="panel mx-auto" style="max-width:760px">
+  <p class="mb-1"><strong>No event is taking walk-ins.</strong></p>
+  <p class="text-muted mb-0">An event you're assigned to appears here once it's published.</p>
 </div>
+{% endif %}
 {% endblock %}

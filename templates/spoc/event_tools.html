@@ -1,0 +1,51 @@
+{% extends "base_classic.html" %}
+{#- Add or remove an event's tools at any time (UPG-583): the same ticks as the
+    create form. Unticking hides a tool; what was saved in it stays. -#}
+{% from "spoc/_tool_ticks.html" import tool_ticks %}
+{% set app_active = 'dashboard' %}
+{% block title %}Tools: {{ event.title }}{% endblock %}
+{% block page_title %}Add or remove tools{% endblock %}
+{% block page_sub %}{{ event.title }}{% endblock %}
+{% block page_actions %}<a href="/spoc/dashboard#event-{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Console</a>{% endblock %}
+{% block content %}
+<div style="max-width:980px;">
+  {% if errors %}
+  <div class="alert alert-danger" role="alert">{% for e in errors %}<div>{{ e }}</div>{% endfor %}</div>
+  {% endif %}
+
+  {% if links %}
+  <section class="card mb-4" aria-labelledby="tools-open-h">
+    <div class="card-header"><h2 class="h6 mb-0" id="tools-open-h"><i class="fas fa-screwdriver-wrench me-1" aria-hidden="true"></i> Set up the tools this event has</h2></div>
+    <div class="card-body d-flex flex-wrap gap-2" data-tool-links>
+      {% for link in links %}
+      <a class="btn btn-outline-primary btn-sm" href="{{ link.href }}"><i class="fas {{ link.icon }} me-1" aria-hidden="true"></i>{{ link.label }}</a>
+      {% endfor %}
+      {% if asks_more %}
+      <a class="btn btn-outline-primary btn-sm" href="/spoc/event/{{ event.id }}/setup"><i class="fas fa-sliders me-1" aria-hidden="true"></i>Prizes, rounds and what judges score</a>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  <form method="POST" action="/spoc/event/{{ event.id }}/tools" class="card" id="tools-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="card-header"><h2 class="h6 mb-0"><i class="fas fa-list-check me-1" aria-hidden="true"></i> Tools this event uses</h2></div>
+    <div class="card-body">
+      <p class="text-muted small mb-2">Tick what this event needs. Each tick adds its page to your console and, once you set it up, to the students' pages. Unticking hides the tool from both. Nothing saved in it is deleted, and it all comes back when you tick it again.</p>
+      <fieldset>
+        <legend class="visually-hidden">Tools</legend>
+        {{ tool_ticks(tools, on) }}
+      </fieldset>
+      <div class="mt-3" id="company-row">
+        <label class="form-label" for="placement_company">Company, for a placement drive</label>
+        <input class="form-control" style="max-width:420px" id="placement_company" name="placement_company" maxlength="200" value="{{ company }}" autocomplete="organization">
+        <div class="form-text">Needed only when "Placement drive" is ticked. The role, package and who may apply are on the drive's own page.</div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 mt-4">
+        <button type="submit" class="btn btn-primary">Save the tools</button>
+        <a href="/spoc/dashboard#event-{{ event.id }}" class="btn btn-secondary">Cancel</a>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}

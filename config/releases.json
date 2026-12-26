@@ -1,0 +1,621 @@
+{
+  "_about": "Every version of the portal, newest first (UPG-373). The top entry is the version of this code; shown at /whats-new and in the footer. A new entry starts after each deploy; until then every finished item goes into the top entry. 'revision' is the Cloud Run revision it went live as, or 'Amazon' and the date since 1.28 ('' until deployed).",
+  "releases": [
+    {
+      "version": "1.31",
+      "date": "2026-12-25",
+      "commit": "a23de67",
+      "revision": "Amazon, 2026-12-26",
+      "title": "A certificate studio of our own",
+      "notes": [
+        "Design certificates on the whole screen: change words, colours, pictures and shapes, on a computer or a phone, with undo and earlier versions",
+        "1,192 ready templates in ten categories, from sports, culture and technology to festivals and awards, 50 of them professional; those for your event come first",
+        "Find a template by topic, colour, style or page, keep favourites, or press \"More like this\"",
+        "Bring your own design: PowerPoint, PDF, SVG or a picture opens in the editor, and its words can be changed; the QR code gets a clear place by itself",
+        "Take a photo of a signature on white paper and the paper goes away by itself, or draw the signature on the screen",
+        "111 free fonts, a grid to switch on and off, and stickers, medals and shapes in categories, with your club's own logos beside them",
+        "The QR code has a proper place of its own on every template, large enough to scan; a check says what is wrong with a design before it is used",
+        "Certificates in four steps: Design, People, Check, Send. Add guests and helpers from Excel or a pasted list, and see every certificate before it goes out",
+        "Print them all from one file, or download a ZIP with a list",
+        "One design for every certificate, or a design of its own for winners, volunteers or judges; use it again at your next event",
+        "Send certificates now or at a day and time you choose; people who haven't opened theirs can get a reminder",
+        "See who opened, downloaded and shared their certificate, and how often one was checked by its QR code",
+        "Every certificate also comes as a digital badge that job sites and badge wallets can read and check",
+        "My certificates shows each certificate as it is printed; designs and certificates from before keep working"
+      ],
+      "items": ["UPG-800", "UPG-801", "UPG-802", "UPG-803", "UPG-804", "UPG-805", "UPG-806", "UPG-807", "UPG-808", "UPG-814", "UPG-815", "UPG-816", "UPG-817", "UPG-818", "UPG-819", "UPG-821", "UPG-822", "UPG-823", "UPG-824"]
+    },
+    {
+      "version": "1.30",
+      "date": "2026-12-24",
+      "commit": "86d2ec7",
+      "revision": "Amazon, 2026-12-24",
+      "title": "Told at once when emails stop",
+      "notes": [
+        "When emails can't be sent, the Super Admin's first page says since when, why and what to do; the notice goes away by itself after the next email",
+        "Forgot password no longer promises an email that can't be sent; it says whom to ask instead",
+        "Scoring buttons keep their colour while you press them and after, on a phone too",
+        "For whoever runs the portal: one command gives the Super Admin a new password when it is lost",
+        "The move from Google is finished and the old address there is closed; share saptha-events.pages.dev"
+      ],
+      "items": ["UPG-776", "UPG-794", "UPG-796", "UPG-797"]
+    },
+    {
+      "version": "1.29",
+      "date": "2026-12-24",
+      "commit": "070cf05",
+      "revision": "Amazon, 2026-12-24",
+      "title": "Every page at one short address",
+      "notes": [
+        "The whole portal is at saptha-events.pages.dev: sign-in, forms, scoring, tickets and results stay at that address",
+        "Pages open faster after the first one, because a phone keeps the pictures and scripts until they change",
+        "Results, line-ups and scoreboards change by themselves without the page loading again, and leave alone what you are typing",
+        "Links in emails and on QR codes lead to the short address; the server's own address keeps working too",
+        "For whoever runs the portal: one command shows every page at the public website's address, or stops that"
+      ],
+      "items": ["UPG-795"]
+    },
+    {
+      "version": "1.28",
+      "date": "2026-12-23",
+      "commit": "1dd79dd",
+      "revision": "Amazon, 2026-12-23",
+      "title": "A fresh look, plainer words, and a portal that can move to Amazon",
+      "notes": [
+        "A fresh look in the university's navy and gold, with a colour for each kind of event and text that is easy to read",
+        "Your ticket says on which day its QR code opens, and its buttons are easier to press on a phone",
+        "When you are signed in, the sign-up form already has your name, email, phone and USN",
+        "Sign-in remembers your role on your own device",
+        "My events starts with your next event, and each one has its ticket; My certificates names the event first, with Download and Share",
+        "On a phone, judges, coordinators and volunteers see their next event on the first screen",
+        "On a phone, help starts folded and the buttons at the top stay in one row",
+        "Judges can save a team and go straight to the next one without marks",
+        "Coordinators see their soonest event first, and organisers find each person's rarely used buttons behind Manage on a phone",
+        "Room bookings show the event's name and its time in words, the next one first",
+        "Volunteers can see who registers people without a ticket, and a page meant for another role says whose it is",
+        "Your profile starts with your own details; press the camera to change your photo",
+        "Checking a certificate says in plain words what was found, and lets you try another number",
+        "Many people can open or issue certificates at the same moment without stopping the portal",
+        "For whoever runs the portal: a guide and two commands put it on one small Amazon server, with its database, scheduled jobs and nightly backups",
+        "For whoever runs the portal: a guide and one file run it on the college's own server, with every scheduled job done by its own worker",
+        "For whoever runs the portal: two commands move everything from Google Cloud to Amazon, with a practice first that closes nothing",
+        "The public website, saptha-events.pages.dev, shows the portal's own home page with today's events"
+      ],
+      "items": ["BLK-22", "UPG-764", "UPG-765", "UPG-766", "UPG-767", "UPG-769", "UPG-771", "UPG-772", "UPG-773", "UPG-774", "UPG-775", "UPG-777", "UPG-779", "UPG-780", "UPG-781", "UPG-782", "UPG-783", "UPG-784", "UPG-786", "UPG-787", "UPG-788", "UPG-789", "UPG-790", "UPG-791", "UPG-792"]
+    },
+    {
+      "version": "1.27",
+      "date": "2026-12-23",
+      "commit": "84be0e9",
+      "revision": "saptha-v127",
+      "title": "Sports, cultural and technical events checked from start to finish, and easier on a phone",
+      "notes": [
+        "A scorer's first page has a button to the matches",
+        "Volleyball, badminton and table tennis: the +1 buttons stay in place while you score",
+        "Football, basketball, cricket and more: the scoring buttons stay in place after the first tap",
+        "An event of more than one day stays on its team's scanner page until it ends",
+        "An event stays on the events page, in the scanner and with its judges at every stage of its kind, such as Fixtures live, Finals or On stage",
+        "Sports teams have their own page with their next match, results and place in the table, opened from the ticket",
+        "Teams are told when the fixtures are out, a match gets a time or moves, a result is in, or they reach the playoffs",
+        "On a phone the cricket scorer's buttons stay in the same place, ball after ball, and a chase can finish after an innings ended early",
+        "The big screen shows the live score in every sport and each group's own table",
+        "If you correct a live score by hand, the live scorer carries on from your correction",
+        "If a group result is corrected, the knockout is drawn again by itself, or you are told why it can't change; a draw you made by hand is kept",
+        "When both teams of a match have withdrawn, it is called off and the league can finish",
+        "A shootout's score has to be one the chosen winner won",
+        "A league cricket match stopped by rain can be saved as no result: each side gets the points of a tie and the run rate stays",
+        "A chess player can be withdrawn and come back, nobody meets the same opponent twice, and an earlier round's result can be corrected",
+        "Correcting a heat draws the final again while it has no marks",
+        "Two officials entering athletics marks or chess results at the same time both keep what they typed",
+        "Chess and athletics winners show on the results page and get their certificates, points and badges",
+        "When a result is corrected after certificates are out, the page names the ones that no longer match and one button puts them right",
+        "A certificate can be revoked and restored from the certificates page",
+        "A show's running order lists the performers you type, never its audience, and moves with the event when its day changes",
+        "The stage page says which acts judges can't mark yet because they haven't checked in",
+        "An act that wins two awards gets a certificate for each",
+        "Choosing Solo, Duo or Group sets the team size for you",
+        "A fest sends people to register for the events in it, and keeps the finished ones with a link to their results",
+        "The printed score sheet and the judge's page ask for the same criteria",
+        "A judge who knows a team can say so, and another judge marks it",
+        "A judge's home page counts only the teams they mark",
+        "Dictated marks fill in the right boxes, within each criterion's maximum",
+        "Every board, summary and report shows the same scores and places, and says how a total was made, penalties included",
+        "Publishing results before anyone is marked asks you to confirm",
+        "Published results stay public after the certificates are marked done",
+        "Points and badges follow the published results, are given once, and reach people checked in later too",
+        "A student's profile shows places, never judges' marks",
+        "Each event's card, console and row show only the buttons that kind of event uses and that person can press",
+        "Editing an event changes only what you edited, never its prizes, description or pictures by accident",
+        "Schedule items can have a day, and rooms and people are checked for clashes day by day",
+        "On an event longer than a day, you choose how many days someone must attend for a participation certificate",
+        "Your entry QR stays on your ticket on every day of an event, and tickets, emails and the dashboard name the day it opens",
+        "Calendar files and the new-account email cover every day of a longer event",
+        "The ticket names the event's own organiser and how to reach them, and opens a chess player's pairings or an athlete's results",
+        "Faculty programmes ask for department, designation and institution, not a USN",
+        "You can leave out your phone number when you create an event",
+        "Long pages are much shorter on a phone: what you need first is on top and the rest opens with a tap",
+        "The API's leaderboards show the same places as the public board and no private details, and it refuses the marks the judge's page refuses",
+        "On a phone the buttons in every list are on the screen, such as the running order, registrations and certificates",
+        "The admin's lists have one search box each, and it searches the whole list",
+        "The admin's activity list and the page about a person name events by their title"
+      ],
+      "items": ["UPG-671", "UPG-672", "UPG-673", "UPG-674", "BLK-21", "UPG-166", "UPG-285", "UPG-343", "UPG-344", "UPG-345", "UPG-360", "UPG-676", "UPG-677", "UPG-678", "UPG-679", "UPG-680", "UPG-681", "UPG-682", "UPG-683", "UPG-684", "UPG-685", "UPG-686", "UPG-687", "UPG-688", "UPG-689", "UPG-690", "UPG-691", "UPG-692", "UPG-693", "UPG-694", "UPG-695", "UPG-696", "UPG-697", "UPG-698", "UPG-699", "UPG-700", "UPG-701", "UPG-702", "UPG-703", "UPG-704", "UPG-705", "UPG-706", "UPG-707", "UPG-708", "UPG-709", "UPG-710", "UPG-711", "UPG-712", "UPG-713", "UPG-714", "UPG-715", "UPG-716", "UPG-717", "UPG-718", "UPG-719", "UPG-720", "UPG-721", "UPG-723", "UPG-724", "UPG-725", "UPG-726", "UPG-727", "UPG-728", "UPG-729", "UPG-730", "UPG-731", "UPG-732", "UPG-733", "UPG-734", "UPG-735", "UPG-736", "UPG-737", "UPG-738", "UPG-739", "UPG-740", "UPG-741", "UPG-742", "UPG-743", "UPG-744", "UPG-745", "UPG-746", "UPG-747", "UPG-748", "UPG-749", "UPG-750", "UPG-751", "UPG-753", "UPG-754", "UPG-755", "UPG-756", "UPG-757", "UPG-758", "UPG-759", "UPG-760", "UPG-761", "UPG-762", "UPG-763"]
+    },
+    {
+      "version": "1.26",
+      "date": "2026-12-22",
+      "commit": "b2bc3d2",
+      "revision": "saptha-b2bc",
+      "title": "Every kind of event, and a simpler console for organisers",
+      "notes": [
+        "Teams level after the league? Playoffs → Play the league again: every pair plays once more, home and away swapped (3 teams: M-04, M-05, M-06). The results already in stay, and the table counts both rounds. Then make the playoffs as usual: Top 2 is the final, 1st v 2nd.",
+        "Every kind of event works its own way. The organiser picks the kind, and only the tools that kind needs are ticked: problem statements and submissions for a hackathon, fixtures for a tournament, a running order for a cultural competition. Tick or untick any tool, or choose Custom and build your own; the console, the student pages and the emails all follow the ticks.",
+        "Every sport is scored by its own rules: sets for volleyball, badminton and table tennis, overs and wickets for cricket with a ball-by-ball scorer, goals and points for football, basketball and hockey, heats and medals for athletics, Swiss pairings for chess. Kabaddi keeps its raid-by-raid scorer.",
+        "Groups, then a knockout with a third-place match; the matches get times and courts in one step; and the public page shows live scores, the tables and the podium.",
+        "Cultural competitions: a running order with slots, a public line-up of who is on stage and who is next, stage timing with penalties, judges' printed sheets and special awards.",
+        "Tech events: timed online tests, a challenge board with a public scoreboard, stage scoring for quizzes and robotics, and scores brought in from an outside coding platform.",
+        "The organiser's console is one clean screen: what's coming up first, a step line that shows where each event is, plain names for every tool, and How this page works on every page. It works on phones and tablets too.",
+        "A certificate designer in the portal: ten ready designs, your logo with its background removed, Kannada and Hindi text, layers and snapping, the last ten saves, and certificates for everyone in one go.",
+        "Fees by UPI without a payment gateway: a QR code for the exact fee, and the organiser matches the payment number.",
+        "For organisers: approval in steps, an event budget, coupons, on-duty letters, a room calendar, volunteers and their shifts, a photo gallery, rooms for outstation teams, and club pages.",
+        "For students: a verified activity transcript, the portal's menu in Kannada and Hindi, and lists that filter as you type.",
+        "Safer accounts: a code by email for new accounts and for admin sign-in through the API, and payment numbers, health notes and dates of birth encrypted in the database.",
+        "Team members always show in the order they were entered, so attendance at the gate is saved for the right person. The hackathon page's countdown goes by the server's clock, whatever the phone's clock says.",
+        "One tick per tool: problem statements, submissions, online test, challenge board, stage scoring, judging, rounds, fixtures, running order, placement and scores from outside. The form asks only what is ticked, and Event tools on the console changes them later without losing anything.",
+        "A custom event is yours to shape: type what kind of event it is (\"Treasure hunt\"), list its stages with their dates, tick the tools it needs. Students see your name and your stages everywhere.",
+        "The console's next steps fit the event: a tournament's organiser is sent to the matches, a hackathon's to the submissions, a talk's to the scanner. Students see one progress line per event: where it is now and what comes next.",
+        "On a phone the home page no longer slides sideways when several matches are live.",
+        "Start from last time: save any event as a template, use the college-approved ones, or copy an event. The new one is a draft with the set-up only, never the people, dates or results",
+        "An event keeps every tool from the day it is published to the day it ends, and only a finished event can be opened again.",
+        "The timetable check counts real clashes of rooms and students and suggests a free time.",
+        "Five roles only: super admin, SPOC, event coordinator, judge and student. A new admin page says who can do what; accounts on an older role keep working.",
+        "Pages open faster, and a page that takes a moment shows its outline while it loads instead of a blank wait.",
+        "A student who helps at an event keeps their tickets, teams and certificates, and finds that event's staff pages in the same menu.",
+        "Someone who runs their own event can also judge, coordinate or volunteer at another: its pages appear in their menu under \"Events you help run\"",
+        "A judge who also takes part never sees or marks their own entry; it goes to another judge, and the SPOC is told",
+        "A hackathon project's marks can be given only by that event's judges and organisers, from 0 to 10",
+        "The exam monitor shows only your own event's warnings",
+        "A list of judges now puts everyone on the event, and says which rows were left out and why",
+        "Wide tables no longer make a phone page slide sideways, and the AI results page opens for every event",
+        "A draft, waiting or rejected event can't be found by its address on any page, only by its own staff",
+        "The assistant, the form writer, judge matching and the copilot work with the new Gemini key",
+        "A judge's expertise can be set only by the SPOC of an event they judge",
+        "Editing a hackathon project no longer sends it back to the first stage",
+        "The assistant answers even when an event has a judge without a name",
+        "A payment by UPI shows as paid on the ticket, in the lists and in every count",
+        "The certificate's Print button, the console tour's Back button and two pieces of wording put right",
+        "A match page says when it starts, and \"LIVE\" only while it's being played; the points table fits a phone",
+        "The create steps no longer ask what teams submit twice; it's chosen on the Submissions page",
+        "New styles and scripts are used from the first page after an update",
+        "Pages open at the top; the cursor waits in a box only when you can see it",
+        "The first tour of the console always stays on the screen",
+        "The super admin's event table shows each venue under its event",
+        "Dates and fees are written the same way on every page, email and message: 22 Dec 2026, ₹300",
+        "An event with a booked room shows its right time everywhere, and people are told only of real changes",
+        "The live leaderboard fits a phone, and says Final when the event is over",
+        "Long choices in drop-down lists no longer run under the arrow",
+        "Moving an event to another day, time or room moves its room booking too, and says who has the room if it's taken",
+        "Every type of answer in the submission form fits its list",
+        "Public pages and a student's own data no longer give away private details of an event",
+        "A page you may not open says why, in the portal's own look",
+        "Find events by any kind (quiz, debate, marathon, a whole group such as Sports) on the events page and the calendar",
+        "A fest's programme shows its days in words",
+        "Team members have their team's events in their calendar too",
+        "The API gives visitors an event's public facts only, and never a draft",
+        "Check-in times, volunteer shifts and \"today\" follow India's clock on the live site",
+        "A test of the match page no longer depends on the order the tests run in",
+        "Starting the portal on your own computer no longer logs a false database error",
+        "See how the judges' marks compare before you publish, counted from their real marks",
+        "An athletics meet gives each medal winner a certificate that names their medals",
+        "A performer's page shows their place and certificate after the show",
+        "Check-in refuses a cancelled or unpaid entry whichever way it is done, and records each day of a longer event",
+        "Walk-ins register on the event's own form, with its questions, fee and seat count, and are checked in at once",
+        "Only one phone scores a match at a time, and another can take over",
+        "Scores tapped without internet are kept and sent later, even if the page reloads",
+        "The match clock stops at the end of the half and says Time up",
+        "A whole campus can register from the college Wi-Fi without being stopped",
+        "Google Calendar links have the event's real time",
+        "Teams that haven't paid keep their seat but aren't in fixtures, contests or judging yet",
+        "People who enter alone are shown by their own name everywhere",
+        "The hackathon project board opens again",
+        "Judges see only what they need: names and their own marks",
+        "Judges' events with somebody still waiting come first",
+        "Add a certificate to your LinkedIn profile in one tap",
+        "Players who join a sports team later give their jersey number too",
+        "Two teams with the same name are pointed out before the fixtures are made",
+        "Editing an event keeps the marks set for each judging criterion",
+        "A person moved up from the waitlist pays the fee of their own group",
+        "A USN or phone question you add yourself fills the participant's USN and phone"
+      ],
+      "items": ["UPG-481", "UPG-167", "UPG-170", "UPG-173", "UPG-179", "UPG-181", "UPG-182", "UPG-501", "UPG-502", "UPG-503", "UPG-504", "UPG-505", "UPG-506", "UPG-507", "UPG-508", "UPG-509", "UPG-510", "UPG-511", "UPG-512", "UPG-513", "UPG-514", "UPG-515", "UPG-516", "UPG-517", "UPG-518", "UPG-519", "UPG-520", "UPG-521", "UPG-522", "UPG-523", "UPG-527", "UPG-528", "UPG-529", "UPG-530", "UPG-531", "UPG-532", "UPG-533", "UPG-534", "UPG-535", "UPG-536", "UPG-537", "UPG-541", "UPG-543", "UPG-544", "UPG-545", "UPG-546", "UPG-547", "UPG-548", "UPG-549", "UPG-550", "UPG-551", "UPG-552", "UPG-553", "UPG-554", "UPG-555", "UPG-556", "UPG-558", "UPG-559", "UPG-560", "UPG-561", "UPG-562", "UPG-563", "UPG-564", "UPG-565", "UPG-566", "UPG-582", "UPG-587", "UPG-588", "UPG-589", "UPG-590", "UPG-591", "UPG-592", "UPG-593", "UPG-594", "UPG-595", "UPG-596", "UPG-597", "UPG-598", "UPG-599", "UPG-600", "UPG-601", "UPG-602", "UPG-603", "UPG-607", "UPG-608", "UPG-609", "UPG-610", "UPG-611", "UPG-612", "UPG-613", "UPG-614", "UPG-615", "UPG-616", "UPG-604", "UPG-605", "UPG-606", "UPG-617", "UPG-376", "UPG-621", "UPG-622", "UPG-623", "UPG-624", "UPG-583", "UPG-584", "UPG-585", "UPG-625", "UPG-586", "UPG-301", "UPG-626", "UPG-627", "UPG-629", "UPG-618", "UPG-619", "UPG-630", "UPG-632", "UPG-633", "UPG-634", "UPG-635", "UPG-636", "UPG-637", "UPG-638", "UPG-329", "UPG-639", "UPG-640", "UPG-641", "UPG-642", "UPG-643", "UPG-620", "UPG-628", "UPG-631", "UPG-644", "UPG-645", "UPG-646", "UPG-647", "UPG-648", "UPG-649", "UPG-650", "UPG-651", "UPG-652", "BLK-20", "UPG-653", "UPG-654", "UPG-655", "UPG-656", "UPG-278", "UPG-657", "UPG-658", "UPG-659", "UPG-215", "UPG-379", "UPG-375", "UPG-276", "UPG-200", "UPG-311", "UPG-188", "UPG-290", "UPG-283", "UPG-454", "UPG-474", "UPG-475", "UPG-524", "UPG-221", "UPG-303", "UPG-247", "UPG-390", "UPG-458", "UPG-340", "UPG-430", "UPG-428", "UPG-223", "UPG-401", "UPG-406", "UPG-575", "UPG-210", "UPG-314", "UPG-202", "UPG-203", "UPG-277", "UPG-295", "UPG-361", "UPG-332", "UPG-293", "UPG-446", "UPG-289", "UPG-327", "UPG-296", "UPG-445", "UPG-333", "UPG-154", "UPG-284", "UPG-411", "UPG-580", "UPG-346", "UPG-347", "UPG-348", "UPG-349", "UPG-660", "UPG-661", "UPG-662", "UPG-663", "UPG-664", "UPG-665", "UPG-666", "UPG-668", "UPG-669", "UPG-670", "UPG-567", "UPG-581"]
+    },
+    {
+      "version": "1.25",
+      "date": "2026-11-26",
+      "commit": "d1043a8",
+      "revision": "saptha-d104",
+      "title": "Top 3 playoffs: an Eliminator for 2nd and 3rd",
+      "notes": [
+        "Three teams? Make the playoffs → Top 3: 1st in the table goes straight to the final, 2nd and 3rd play an Eliminator, and its winner plays 1st in the final. The Eliminator's loser is third. Teams level on points are ordered by score difference. The league results stay as they are."
+      ],
+      "items": ["UPG-480"]
+    },
+    {
+      "version": "1.24",
+      "date": "2026-11-25",
+      "commit": "e28cab8",
+      "revision": "saptha-e28c",
+      "title": "IPL-style playoffs",
+      "notes": [
+        "Playoffs IPL style: on the tournament page, Playoffs → Playoff format → IPL style. Qualifier 1 is 1st Pool A v 1st Pool B and the Eliminator 2nd Pool A v 2nd Pool B; Qualifier 1's winner goes to the final, its loser plays the Eliminator's winner in Qualifier 2, whose winner plays the final. 4 matches. Choosing it changes no match or result."
+      ],
+      "items": ["UPG-479"]
+    },
+    {
+      "version": "1.23",
+      "date": "2026-11-24",
+      "commit": "4bd523b",
+      "revision": "saptha-4bd5",
+      "title": "A triangular series for 3 teams",
+      "notes": [
+        "Only 3 teams? Choose Triangular series when making the fixtures: each team plays the other two, then 1st and 2nd play the final. The team that misses the final is third and gets the third-place certificate."
+      ],
+      "items": ["UPG-473"]
+    },
+    {
+      "version": "1.22",
+      "date": "2026-11-24",
+      "commit": "9e537ac",
+      "revision": "saptha-9e53",
+      "title": "Type the final score, and faster scoring",
+      "notes": [
+        "The home page's Watch live box no longer disappears because of one event with unusual details: that event is skipped and the others still show.",
+        "Missed raids? On the scorer's page, Type the final score: each team's points, press Enter. The match ends with that score and the winner, and the big screen and public pages show it.",
+        "Faster scoring: the 30-second raid clock has an off switch; + Bonus is a button, not a tick box; and every way a raid ends (touch points, bonus, empty raid, tackle, raider out, raid time over, technical point) sits right under its team's players. The list under both teams is gone.",
+        "Each team's time-outs are small boxes right beside its name: two for each half, ticked when taken, and how many are left. Tap a free box to take one.",
+        "Full screen scoring: one button on the scorer's page keeps both scores, the clock and Pause, Resume, Half time and Undo in a small bar at the top while you tap the raids right below it. Everything else is hidden until Exit full screen.",
+        "The road to the final shows \"1st Pool A\", \"2nd Pool B\" until every league match is over; then the teams go in.",
+        "The match score sheet (PDF) has the college logo, each team's logo, the score in a clear box, and each team's players in its own table. A team with a logo no longer stops the sheet from opening."
+      ],
+      "items": ["UPG-462", "UPG-463", "UPG-464", "UPG-465", "UPG-466", "UPG-467", "UPG-468", "UPG-469", "UPG-470", "UPG-471", "UPG-472"]
+    },
+    {
+      "version": "1.21",
+      "date": "2026-11-23",
+      "commit": "08078bd",
+      "revision": "saptha-0807",
+      "title": "Watch live from the home page, and jersey numbers",
+      "notes": [
+        "The home page starts with a Watch live box: pick Men or Women and tap Watch live scoring. A match being played shows Live now with a red dot.",
+        "The live scoreboard page fits a phone: the header no longer runs off the screen, and the scores and cards are sized for it.",
+        "An uploaded fixture sheet decides each match's pool: a match between two Pool B teams says Pool B, in the order the sheet lists them.",
+        "Two players of a team may wear the same jersey number.",
+        "Jersey numbers: one page from the tournament page lists every team's players; change any number and save once. Matches not yet over show the new numbers."
+      ],
+      "items": ["UPG-457", "UPG-459", "UPG-460", "UPG-461"]
+    },
+    {
+      "version": "1.20",
+      "date": "2026-11-23",
+      "commit": "1874508",
+      "revision": "saptha-1874",
+      "title": "Match day: the toss, the raid clock and who is watching",
+      "notes": [
+        "A player's jersey number can have up to three digits (0 to 999), on the registration form and the Edit page.",
+        "Scoring a raid is three plain steps: a box over the players says which step you're on and what to tap. The raider is marked RAIDER and the defenders TOUCHED, each button says what it scores, and the page says Saved after each raid.",
+        "The public match page shows how many have watched: every visit adds a view and each phone or computer counts once as a device. The numbers only go up.",
+        "On the big screen a live match fills the whole width; both pool tables sit side by side under it, with every team name in full.",
+        "While a match is live, the big screen shows how many are watching at the top right, like a streaming app (\"1.2K watching\"), where the QR code is between matches.",
+        "A 30-second raid clock for the scorer: press Space (or the button) when the raider goes and again when the raider is back. Each raid shows how long it took (\"back in 12 s\"), and Raid time over puts the raider out and gives the defence a point.",
+        "The toss before the start: the scorer taps who won and what they chose, which sets who raids first. Phones and the big screen play it once: a coin, the winner's logo with \"won the toss\", then their choice.",
+        "The scorer sets how long each half and the break are before the start. The boards show the time left, Time up and the break's countdown.",
+        "\"Watching\" on the public page and the big screen counts each phone or computer once and never goes down.",
+        "Each team on the match page has a Team details drop-down: every player's jersey number and name, position and age (never their contact details).",
+        "A team without a logo shows its initials, and team names wrap between words.",
+        "The SPOC's registration details show each player's jersey number and name, date of birth with the age, and position, and the team logo as a picture.",
+        "After the fixture sheet, the SPOC sets every match's date, time and venue in one table; the public fixtures show them as \"Sat 28 Nov · 4:30 PM\".",
+        "On a laptop or a screen in the hall, the match page opens at the score instead of jumping down to the player search.",
+        "Cards for the scorer: green is a warning; yellow takes the player off for 2 minutes of play, then he comes back; red is off for the match. The boards show who is off and the time left.",
+        "When two or more defenders catch the raider, the scorer taps them all: the first gets the point, and the others count as tackle assists on their profile. The feed says \"caught by #1 Bharat with #3 Chetan\".",
+        "An injury break or an official time-out stops the clock without using a team's time-out, and the public page and the big screen say why the clock is stopped.",
+        "A technical point can say why (late substitution, coach on the court, delaying, conduct, a raid rule).",
+        "A Lobby call: a player who goes into the lobby before a struggle is out, and the other team gets a point.",
+        "The scorer can tick \"tried the bonus, not given\"; the feed says so.",
+        "After the second half, the public match page, the scorer's page, the big screen and the fixtures say who won: \"Garuda Sena won by 4 points (24–20)\". The big screen keeps the finished match up for 10 minutes."
+      ],
+      "items": ["UPG-431", "UPG-432", "UPG-433", "UPG-434", "UPG-435", "UPG-413", "UPG-436", "UPG-437", "UPG-438", "UPG-439", "UPG-440", "UPG-441", "UPG-442", "UPG-443", "UPG-444", "UPG-447", "UPG-448", "UPG-449", "UPG-450", "UPG-451", "UPG-452", "UPG-453", "UPG-456"]
+    },
+    {
+      "version": "1.19",
+      "date": "2026-11-22",
+      "commit": "d642387",
+      "revision": "saptha-d642",
+      "title": "The kabaddi league by the PKL's rules",
+      "notes": [
+        "Kabaddi leagues can use PKL Season 12 points: 2 for a win, 0 for a loss, and no ties. A level match goes to a tie-breaker of 5 raids each, then a golden raid, scored on the scorer's phone or typed on the tournament page.",
+        "PKL mode: the scorer taps how each raid ended and the portal works out the points, all outs, revivals, do-or-die raids, super tackles, time-outs and whose raid it is. The organiser can turn it off and score point by point.",
+        "The big screen shows the college logo and a QR code; the audience scan it to follow the live scores on their phones. Shared links show the college logo.",
+        "Scores show the moment the scorer taps, and the scoreboard and big screen update every one to two seconds.",
+        "A sports team uploads its logo and gives every player's jersey number when it registers. The logo shows beside the team's name on the scoreboard, the big screen and the fixtures; the jersey number beside each player's name.",
+        "The fixtures page opens with Choose a pool: All, Pool A or Pool B, with each pool's teams and their logos. A pool shows only its own table, matches and players' points.",
+        "The scoring page shows How to score this match. Only the event's SPOC and its coordinators can score.",
+        "Line-ups: before the start the scorer taps each team's seven starters by jersey number and name. The other players are the substitutes.",
+        "The scorer taps players, no lists: the raider, then the defenders he touched or the one who tackled him, then how the raid ended. Substitutions are by tapping too. The portal keeps who is on the mat and who is out, by name.",
+        "The match page leads with the score, then each team's players on the mat and out by jersey number, who is raiding now, and raid by raid with the scorer's name.",
+        "Full time names the player of the match; the scorer can change it.",
+        "Every match has a score sheet (PDF) to download, with the line-ups, each half's points, the result and lines for the officials' signatures.",
+        "Sports players can give their date of birth, and kabaddi players their position (Raider, Defender or All-rounder).",
+        "Find a player: search by name, and see their profile with team, jersey number, position, age, every match's points and their achievements. The date of birth, email and phone are never shown.",
+        "The points table explains P, W, T, L, SD and Pts, and why kabaddi uses the score difference instead of a run rate.",
+        "A team's registration form can ask each player's jersey name, separate from the full name: the organiser chooses Don't ask, Optional or Required."
+      ],
+      "items": ["UPG-396", "UPG-397", "UPG-402", "UPG-403", "UPG-405", "UPG-407", "UPG-408", "UPG-404", "UPG-417", "UPG-419", "UPG-420", "UPG-421", "UPG-422", "UPG-423", "UPG-424", "UPG-425", "UPG-427"]
+    },
+    {
+      "version": "1.18",
+      "date": "2026-11-21",
+      "commit": "6a46234",
+      "revision": "saptha-6a46",
+      "title": "Kabaddi match day",
+      "notes": [
+        "In a sports event the team is confirmed as soon as the lead registers: the players get no email to confirm. The organiser can still turn member confirmation on.",
+        "The SPOC sets which teams play each match from an Excel or CSV fixture sheet, along with dates, times and venues.",
+        "A big screen for a monitor or projector follows the match being scored, with the pool tables, the road to the final and the top players; no login, it refreshes by itself.",
+        "A map of the road to the final (semi-finals, final, champion) on the tournament, fixtures and big-screen pages.",
+        "A match can be postponed and put back on; every player's points are listed team by team on the fixtures page."
+      ],
+      "items": ["UPG-389", "UPG-391", "UPG-392", "UPG-393", "UPG-394", "UPG-395"]
+    },
+    {
+      "version": "1.17",
+      "date": "2026-11-21",
+      "commit": "b228195",
+      "revision": "saptha-b228",
+      "title": "A kabaddi premier league with pools and a button for every score; marking teams present after the event; pages that fit a phone",
+      "notes": [
+        "After the event the SPOC can mark present a team that wasn't on the entry list or was out after a round, once they confirm it came; the portal records that the list was overridden.",
+        "On a phone the admin's events and users lists are cards that fit the screen, the dashboard's numbers take three short rows, the SPOC's console opens with a heading, and coordinators' event cards without a picture start with a thin band.",
+        "Every box on the tournament page says what it is for, for screen readers too.",
+        "A kabaddi or football league can have two pools with a table each, every pair can play twice (home and away), an inter-pool round counts in each team's own pool, and the semi-finals are 1st A v 2nd B and 1st B v 2nd A.",
+        "Matches are numbered M-01 onwards; the SPOC sets every match's date, time and venue from one spreadsheet file, and teams can have logos in the tables, fixtures and live scoreboard.",
+        "Coordinators open a sports event's matches and live scoring from their dashboard.",
+        "Live kabaddi scoring has a button for every score, two a row on a phone with both teams side by side: Raid +1 to +7, Bonus, Tackle, Super tackle, All out, Technical point, Out of bounds and Do-or-die failed."
+      ],
+      "items": ["UPG-369", "UPG-370", "UPG-371", "UPG-372", "UPG-374", "UPG-380", "UPG-381", "UPG-382", "UPG-383", "UPG-384", "UPG-385", "UPG-386", "UPG-387", "UPG-388"]
+    },
+    {
+      "version": "1.16",
+      "date": "2026-11-21",
+      "commit": "ec62dc8",
+      "revision": "saptha-ec62",
+      "title": "Sports tournaments run like a professional league",
+      "notes": [
+        "Kabaddi tournaments: kabaddi points (5 for a win, 3 for a tie, 1 for a close loss), a league then playoffs, semi-finals, a final and a third-place match.",
+        "Live scoring on a phone: raid, bonus, tackle, all out and more, by player; anyone can watch the live scoreboard, which updates by itself.",
+        "Top raiders and top defenders, with Super 10s and High 5s, on the fixtures page.",
+        "Publishing a tournament's results gives the places, tells the teams and owes position certificates.",
+        "Every tournament mistake is fixed on the page, without help: clear a wrong result, reopen a match ended too early, remove any wrong point, walkovers, withdraw or bring back a team, rename, replace or add a late team, change a match's teams, change the points rule, undo the playoffs, and publish corrected results.",
+        "Two courts finishing at the same moment both keep their result.",
+        "The SPOC gives one person the participation certificate by hand (for example a winner judged without a check-in).",
+        "A page listing every version of the portal and what changed (this page).",
+        "The coordinator's event cards say \"Opens soon\" for an event yet to start, not \"Closed\"; the card no longer has a Delete button.",
+        "On a phone, messages such as \"Welcome back\" show at the bottom, above the menu, instead of over the page's title.",
+        "On a phone every header button, the bottom menu, the sign-in page's controls and the category chips are big enough to tap.",
+        "Dates read \"26 Nov 2026\" on the event page, the admin's pages and the coordinator's cards.",
+        "Each ticket shows View ticket and a More button; Cancel sits apart under More, so it isn't tapped by mistake.",
+        "Prizes typed as a number show in rupees, such as ₹3,000.",
+        "On a phone the SPOC's round quick-actions button no longer covers the bottom menu.",
+        "The admin dashboard's recent activity says what happened in words, at the time in India, without sign-ins. Students are greeted by name, with a short campus banner. The home page shows the next 6 events and \"See all events\". Page names in the top bar are no longer cut; the SPOC's event header and the coordinator's figures say what is true.",
+        "A team named \"Team Phoenix\" reads \"Team Phoenix\" in its result email and on its ticket, not \"Team Team Phoenix\".",
+        "Check-in is open on every day of the event, by the time in India (it was only the first day). After the event the SPOC marks a team that came but wasn't scanned as present, from the scanner's list, and can then issue its certificates."
+      ],
+      "items": ["UPG-297", "UPG-341", "UPG-342", "UPG-350", "UPG-351", "UPG-352", "UPG-353", "UPG-354", "UPG-355", "UPG-356", "UPG-357", "UPG-358", "UPG-359", "UPG-362", "UPG-363", "UPG-364", "UPG-365", "UPG-366", "UPG-367", "UPG-368", "UPG-373", "UPG-377", "UPG-378"]
+    },
+    {
+      "version": "1.15",
+      "date": "2026-11-20",
+      "commit": "51ea502",
+      "revision": "saptha-51ea",
+      "title": "Hackathon certificates for everyone who came",
+      "notes": [
+        "At a two-day hackathon, one check-in is enough for the participation certificate.",
+        "The student's Certificate button shows the organiser's own design, as issued."
+      ],
+      "items": ["UPG-338", "UPG-339"]
+    },
+    {
+      "version": "1.14",
+      "date": "2026-11-20",
+      "commit": "f36219a",
+      "revision": "saptha-f362",
+      "title": "Marks changed on the Round panel",
+      "notes": [
+        "The SPOC changes each judge's mark on the Round panel too (read-only once results are out)."
+      ],
+      "items": ["UPG-337"]
+    },
+    {
+      "version": "1.13",
+      "date": "2026-11-20",
+      "commit": "e113785",
+      "revision": "saptha-e113",
+      "title": "Places, not scores",
+      "notes": [
+        "Teams see only their place once results are out, never scores or judges' marks.",
+        "The SPOC changes any judge's mark in the ranking until results are published.",
+        "A running two-day event stays in the student's active tickets until its last day.",
+        "The phone menu's Results tab is now Certificates."
+      ],
+      "items": ["UPG-334", "UPG-335", "UPG-336"]
+    },
+    {
+      "version": "1.12",
+      "date": "2026-11-20",
+      "commit": "745c447",
+      "revision": "saptha-c745",
+      "title": "Certificate fonts",
+      "notes": [
+        "Each box of the organiser's own certificate design has its own font: one of eight included, or the organiser's own font file.",
+        "\"Issue certificates\" can issue only participation certificates."
+      ],
+      "items": ["UPG-330", "UPG-331"]
+    },
+    {
+      "version": "1.11",
+      "date": "2026-11-19",
+      "commit": "e108d68",
+      "revision": "saptha-00042-lat",
+      "title": "A newer AI model for scoring",
+      "notes": [
+        "AI scoring uses a newer Gemini model and tries again when the service is busy."
+      ],
+      "items": ["UPG-328"]
+    },
+    {
+      "version": "1.10",
+      "date": "2026-11-19",
+      "commit": "cf7305a",
+      "revision": "saptha-00039-jid",
+      "title": "Choose your columns",
+      "notes": [
+        "Every Excel and CSV download lets you choose the columns.",
+        "The SPOC deletes an update; the evaluators' marks upload is always on the page.",
+        "Claude can score submissions when its key is set up."
+      ],
+      "items": ["UPG-323", "UPG-324", "UPG-325", "UPG-326"]
+    },
+    {
+      "version": "1.9",
+      "date": "2026-11-19",
+      "commit": "ca8bdc5",
+      "revision": "saptha-00037-lok",
+      "title": "Problem statement selection",
+      "notes": [
+        "Teams choose a problem statement in a time the SPOC sets (a limit per problem, lock, reopen, extend, or the SPOC assigns one); the submission is for that problem."
+      ],
+      "items": ["UPG-321"]
+    },
+    {
+      "version": "1.8",
+      "date": "2026-11-19",
+      "commit": "fb34d9c",
+      "revision": "saptha-00035-liv",
+      "title": "Rooms, feedback, evaluators and a steadier site",
+      "notes": [
+        "Rooms: a draft only the SPOC sees, a final check, then Allocate final; teams of 3 and 4 kept apart or mixed.",
+        "Website feedback from every participant, in rounds.",
+        "Outside evaluators' marks send the top teams through; a finale every judge scores.",
+        "The certificate's QR code sits in the design's own scan-to-verify box.",
+        "The scanner lists everyone on a team and saves each person ticked.",
+        "The SPOC deletes one person or the whole waitlist, and finds people on it with a search.",
+        "Registrations list filters, sorting, a filtered download and a WhatsApp message.",
+        "The lead and the SPOC add an email for a member who has none.",
+        "Easier first pages, a leaderboard switch, and judges or AI for the submission round.",
+        "The site no longer runs out of database connections when busy."
+      ],
+      "items": ["UPG-262", "UPG-263", "UPG-264", "UPG-265", "UPG-266", "UPG-267", "UPG-268", "UPG-269", "UPG-270", "UPG-271", "UPG-272", "UPG-273", "UPG-274", "UPG-275", "UPG-294", "UPG-298", "UPG-299", "UPG-300", "UPG-302", "UPG-304", "UPG-306", "UPG-308", "UPG-309", "UPG-310", "UPG-312", "UPG-313", "UPG-315", "UPG-316", "UPG-317", "UPG-318", "UPG-319", "UPG-320"]
+    },
+    {
+      "version": "1.7",
+      "date": "2026-11-14",
+      "commit": "49647da",
+      "revision": "saptha-00021-qjh",
+      "title": "Team changes and a clearer SPOC panel",
+      "notes": [
+        "After the deadline the SPOC lets teams add and remove members for a set time.",
+        "The SPOC's event panel shows what to do now first, every tool kept but grouped.",
+        "The SPOC adds a team by hand; a deleted team can come back.",
+        "Every team member can sign in."
+      ],
+      "items": ["UPG-244", "UPG-245", "UPG-246", "UPG-249", "UPG-250", "UPG-251", "UPG-252", "UPG-253", "UPG-254", "UPG-255", "UPG-256", "UPG-257", "UPG-259", "UPG-209", "UPG-260", "UPG-261"]
+    },
+    {
+      "version": "1.6",
+      "date": "2026-11-12",
+      "commit": "ddcc1a8",
+      "revision": "saptha-00019-w46",
+      "title": "The waitlist",
+      "notes": [
+        "The waitlist on the SPOC's page, with Accept and an email for the accepted.",
+        "Each event's ticket guidelines and support email.",
+        "Documents for teams; the lead adds members."
+      ],
+      "items": ["UPG-218", "UPG-230", "UPG-231", "UPG-232", "UPG-233", "UPG-234", "UPG-235", "UPG-236", "UPG-238", "UPG-239", "UPG-240", "UPG-241", "UPG-242", "UPG-243"]
+    },
+    {
+      "version": "1.5",
+      "date": "2026-11-10",
+      "commit": "2555456",
+      "revision": "saptha-00016-k2b",
+      "title": "A clear registrations table",
+      "notes": [
+        "The registrations list is a clear table with Edit, Cancel and Delete."
+      ],
+      "items": ["UPG-226", "UPG-229"]
+    },
+    {
+      "version": "1.4",
+      "date": "2026-11-10",
+      "commit": "b10f553",
+      "revision": "saptha-00015-h7z",
+      "title": "Correcting details",
+      "notes": [
+        "The lead and the SPOC correct registration details; members see their team."
+      ],
+      "items": ["UPG-225", "UPG-227"]
+    },
+    {
+      "version": "1.3",
+      "date": "2026-11-10",
+      "commit": "ecf1bc0",
+      "revision": "saptha-00016-den",
+      "title": "The form people register with",
+      "notes": [
+        "The form made while creating the event is the one people register with.",
+        "The export shows every detail; a backup email account."
+      ],
+      "items": ["UPG-219", "UPG-220", "UPG-222", "UPG-224"]
+    },
+    {
+      "version": "1.2",
+      "date": "2026-11-09",
+      "commit": "a5da346",
+      "revision": "saptha-00008-bup",
+      "title": "Certificate design and member logins",
+      "notes": [
+        "The organiser's own certificate design.",
+        "Team members confirm and sign in; the SPOC cancels a team; the SPOC's own form; the entry list."
+      ],
+      "items": ["UPG-206", "UPG-207", "UPG-211", "UPG-212", "UPG-214", "UPG-216"]
+    },
+    {
+      "version": "1.1",
+      "date": "2026-11-06",
+      "commit": "406f952",
+      "revision": "saptha-00007-j48",
+      "title": "The hackathon portal",
+      "notes": [
+        "The hackathon portal: teams, problem statements, submissions, AI scoring, rounds, judging and results.",
+        "Multi-round competitions; the registration form as a full official page.",
+        "NAAC / AQAR reports from event data; an impact page.",
+        "WhatsApp messages; open events for students from other colleges; share cards.",
+        "Merit and special-mention certificates."
+      ],
+      "items": ["UPG-142", "UPG-143", "UPG-144", "UPG-145", "UPG-146", "UPG-147", "UPG-148", "UPG-149", "UPG-150"]
+    },
+    {
+      "version": "1.0",
+      "date": "2026-10-20",
+      "commit": "dfce764",
+      "revision": "saptha-00005-jlg",
+      "title": "First live version",
+      "notes": [
+        "Events of every kind: created, reviewed and published.",
+        "Registration forms, tickets with QR codes, check-in by coordinators.",
+        "Judging, results and certificates that can be checked online.",
+        "Student, SPOC, coordinator, judge and admin pages."
+      ],
+      "items": []
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+You are a senior certificate designer. Make 50 original certificate templates for a university event portal. Each template is one SVG file that people will open and change in an editor, so every word must stay real text and every shape must stay a real shape. Follow the rules exactly: a program reads these files.
+
+WHAT TO DELIVER
+- One ZIP file named certificate-templates.zip with 50 files: <short-name>.svg (small letters and hyphens, for example navy-gold-waves.svg). No other files.
+- If you can't make a ZIP, give the SVG files one after another, each in its own code block with its file name above it. Work in groups of 5 and go on until all 50 are done.
+- 35 landscape and 15 portrait.
+- Never deliver PNG, JPG, HTML, React or a script that draws the files. Only finished SVG.
+
+STYLES (make about 4 of each, all clearly different from one another in layout, not only in colour)
+1. Navy and gold waves, white and gold waves
+2. Medals and rosettes with long ribbons
+3. Gold foil borders and thick decorated corners
+4. Trophy and winner certificates (cups, stars, laurels)
+5. Luxury black and gold, emerald and gold, burgundy and gold
+6. Clean modern with large shapes and one strong colour
+7. Technology: circuits, code, AI, robots, cyber security, space
+8. Sports: cricket, football, kabaddi, athletics, chess, badminton
+9. Culture: music, dance, theatre, painting, photography, literature
+10. Indian: rangoli, mandala, temple arch, paisley, lotus, peacock, Kannada culture
+11. Flowers, leaves and soft watercolour-like shapes
+12. Academic and classic: guilloche, engraved borders, scroll, seal
+13. Service: blood donation, NSS, tree planting, volunteering
+
+PAGE
+- Landscape: viewBox="0 0 842 595" width="842" height="595". Portrait: viewBox="0 0 595 842" width="595" height="842". One unit is one point on A4 paper.
+- The first shape is a rect over the whole page with the background colour or gradient.
+- Keep all words and important things at least 30 units from the edges. Waves and corners may touch the edges.
+- Begin each file with <title>Name of the design</title> and <desc>category: X; words: five to eight search words; shape: landscape or portrait</desc>. X is one of: Classic, Modern, Elegant, Bold, Tech, Sports, Culture, Science, Academic, Service, Awards, Indian.
+
+WORDS THAT THE PORTAL FILLS IN (write them exactly like this, with both braces)
+{{title_first}} = "Certificate"
+{{title_rest}} = "of Participation", "of Achievement" and so on
+{{name}} = the person's name
+{{phrase}} = "for participating in", "for winning 1st place in" and so on
+{{event}} = the event's name
+{{date}} = the date, {{department}} = the department, {{number}} = the certificate number
+- Square brackets make a part disappear when its detail is missing: [organised by the {{department}}][ on {{date}}]
+- Every design must have {{title_first}}, {{title_rest}}, {{name}}, {{phrase}} {{event}}, the line with department and date, and {{number}}.
+- Don't write any other name, event, college, date, signature or "Lorem ipsum". Fixed words such as "This is proudly presented to" are welcome, and should vary.
+
+TEXT RULES
+- One <text> element for each line, with x, y, font-family, font-size, fill, text-anchor (start, middle or end). No textPath, no foreignObject, no text turned into outlines.
+- Add data-room="…" to every line with {{…}}: the width in units the words may grow to. Nothing else may stand inside that width at that height.
+- The name line: landscape font-size 38 to 48 with data-room at least 560; portrait font-size 34 to 42 with data-room at least 480. Keep 14 units free above and below it. Names can have 50 letters.
+- The event line: font-size 13 to 17, data-room at least 480. Event names can have 90 letters.
+- No text smaller than 7.5. Strong contrast between words and what is behind them.
+- Use only these fonts, at most 3 in one design, and use many different ones across the set:
+  Elegant: Playfair Display, Cinzel, Cinzel Decorative, Cormorant Garamond, Cormorant SC, EB Garamond, Lora, Merriweather, Libre Baskerville, Bodoni Moda, Marcellus, Forum, Abril Fatface, DM Serif Display, Yeseva One, Prata, Philosopher, Italiana, Tenor Sans, Poiret One, Rozha One
+  Simple: Noto Sans, Poppins, Montserrat, Lato, Open Sans, Roboto, Raleway, Nunito, Work Sans, Jost, Josefin Sans, Quicksand, Outfit, DM Sans, Comfortaa
+  Bold: Oswald, Bebas Neue, Anton, Archivo Black, Teko, Righteous, Bungee, Alfa Slab One, Russo One, Staatliches, Limelight, Barlow Condensed
+  Script, for names: Great Vibes, Dancing Script, Pinyon Script, Alex Brush, Allura, Parisienne, Tangerine, Italianno, Sacramento, Pacifico, Satisfy, Kaushan Script, Lobster, Caveat, Courgette
+  Technical: JetBrains Mono, Orbitron, Space Grotesk, Audiowide, Exo 2, Rajdhani, Chakra Petch, Oxanium
+  Historic: UnifrakturCook, Pirata One, MedievalSharp, Uncial Antiqua, IM Fell English
+  Kannada: Baloo Tamma 2, Tiro Kannada, Noto Serif Kannada. Hindi: Baloo 2, Tiro Devanagari Hindi, Yatra One
+
+THREE PLACES EVERY DESIGN MUST KEEP FREE (the portal puts the real thing there)
+1. QR code: <rect id="qr-place" width="66" height="66" fill="#ffffff"/> in a lower corner, beside the signatures, at least 34 units from the edges. Plain light paper behind and 10 units around it, never a pattern, wave or line. Fill = the exact paper colour, always very light. Below it two small centred lines: "Scan to verify" and {{number}}, font-size 7.5 to 8.
+2. Signatures: <rect id="signatures-place" height="88" fill="none" data-ink="#1f2430"/> at the same height as the QR code, in the rest of the width (at least 440 wide on landscape, 340 on portrait). Always on light paper, because signatures are dark ink. Draw no signature lines or names yourself.
+3. Logo: <rect id="logo-place" width="160" height="40" fill="none"/> at the top, centred or in a corner. On a dark background add data-ground="dark".
+- On a dark design, put one light panel (a plain rect) under the QR code and the signatures.
+
+DRAWING RULES
+- Allowed: rect, circle, ellipse, line, polyline, polygon, path, g, defs, use, linearGradient, radialGradient, opacity, transform.
+- Not allowed: image, filter, mask, clipPath, pattern, animation, script, style sheets, CSS variables, links to anything outside the file.
+- Metal looks: use gradients with 3 to 5 stops (for example #a9782c, #f6dd92, #b98a35), not filters.
+- Rich but light: 15 to 250 shapes, each file under 150 KB. Put the parts of one ornament in a <g id="…"> with a clear name, such as <g id="medal">.
+- Draw real, detailed ornaments with smooth curves (medals with ribbons, laurels with single leaves, corners with scrolls), not just rectangles and circles.
+- Everything must be your own drawing. Don't copy a design from Canva or any other site, and don't use logos, badges or characters of real companies, teams, universities or governments.
+
+ONE CORRECT EXAMPLE
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 842 595" width="842" height="595">
+  <title>Navy and Gold Waves</title>
+  <desc>category: Awards; words: navy gold wave formal winner; shape: landscape</desc>
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a9782c"/><stop offset="0.5" stop-color="#f6dd92"/><stop offset="1" stop-color="#b98a35"/></linearGradient>
+    <linearGradient id="navy" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16325f"/><stop offset="1" stop-color="#0a1a38"/></linearGradient>
+  </defs>
+  <rect x="0" y="0" width="842" height="595" fill="#ffffff"/>
+  <path d="M0 0H842V62C700 128 560 20 400 58C250 94 120 120 0 66Z" fill="url(#gold)"/>
+  <path d="M0 0H842V48C700 114 560 8 400 46C250 82 120 106 0 52Z" fill="url(#navy)"/>
+  <path d="M0 595V568C160 540 260 592 420 576C590 560 720 548 842 572V595Z" fill="url(#navy)"/>
+  <g id="medal">
+    <path d="M688 118L670 190L694 176L708 198L718 126Z" fill="#16325f"/>
+    <path d="M740 118L758 190L734 176L720 198L710 126Z" fill="#0a1a38"/>
+    <circle cx="714" cy="112" r="38" fill="url(#gold)"/>
+    <circle cx="714" cy="112" r="29" fill="none" stroke="#ffffff" stroke-width="1.6"/>
+    <path d="M714 92L720 106L735 107L723 117L727 131L714 123L701 131L705 117L693 107L708 106Z" fill="#0a1a38"/>
+  </g>
+  <rect id="logo-place" x="341" y="88" width="160" height="34" fill="none"/>
+  <text x="421" y="168" text-anchor="middle" font-family="Cinzel" font-size="44" font-weight="700" fill="#0f2447" letter-spacing="3" data-room="480">{{title_first}}</text>
+  <text x="421" y="196" text-anchor="middle" font-family="Montserrat" font-size="15" fill="#8a6420" letter-spacing="4" data-room="480">{{title_rest}}</text>
+  <text x="421" y="238" text-anchor="middle" font-family="Lora" font-size="13" fill="#3b4252">This is proudly presented to</text>
+  <text x="421" y="296" text-anchor="middle" font-family="Great Vibes" font-size="46" fill="#0f2447" data-room="620">{{name}}</text>
+  <rect x="261" y="312" width="320" height="1.4" fill="url(#gold)"/>
+  <text x="421" y="342" text-anchor="middle" font-family="Lora" font-size="14" fill="#3b4252" data-room="620">{{phrase}} {{event}}</text>
+  <text x="421" y="376" text-anchor="middle" font-family="Lora" font-size="12" fill="#3b4252" data-room="620">[organised by the {{department}}][ on {{date}}]</text>
+  <rect id="qr-place" x="70" y="440" width="66" height="66" fill="#ffffff"/>
+  <text x="103" y="518" text-anchor="middle" font-family="Montserrat" font-size="7.5" fill="#3b4252" data-room="110">Scan to verify</text>
+  <text x="103" y="529" text-anchor="middle" font-family="Montserrat" font-size="7.5" fill="#3b4252" data-room="110">{{number}}</text>
+  <rect id="signatures-place" x="180" y="440" width="592" height="88" fill="none" data-ink="#0f2447"/>
+</svg>
+
+CHECK EVERY FILE BEFORE YOU DELIVER IT
+- It opens as valid XML, with straight quotes, and & written as &amp;.
+- qr-place, signatures-place and logo-place are there once each and nothing stands on them.
+- A name with 50 letters and an event name with 90 letters still fit in their rooms.
+- No two designs have the same layout.
+- At the end give a short list: file name, design name, category, shape.

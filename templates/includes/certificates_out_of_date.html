@@ -1,0 +1,15 @@
+{#- Certificates the corrected results no longer give, and one button that puts them right (UPG-750). -#}
+{% if certs_out_of_date %}
+<div class="callout callout--warning mb-3" role="status" data-certs-out-of-date>
+  <p class="mb-1"><strong>{{ certs_out_of_date|length }} certificate{{ ' no longer matches' if certs_out_of_date|length == 1 else 's no longer match' }} the results.</strong></p>
+  <ul class="mb-2">
+    {% for c in certs_out_of_date %}<li>{{ c.name }}: {{ c.was }} on the certificate, {{ c.now or 'no place' }} in the results <span class="small text-muted">({{ c.number }})</span></li>
+    {% endfor %}
+  </ul>
+  <form method="POST" action="/certificates/events/{{ event.id }}/match_results" class="mb-0">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-sm btn-primary">Take {{ 'it' if certs_out_of_date|length == 1 else 'them' }} back and issue the right ones</button>
+    <span class="small text-muted ms-1">Nobody else's certificate changes.</span>
+  </form>
+</div>
+{% endif %}

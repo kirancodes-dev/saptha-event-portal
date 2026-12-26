@@ -69,10 +69,11 @@ def production_problems(env=None) -> list:
         problems.append('DATABASE_URL must be set to a PostgreSQL URL (or CLOUD_SQL_INSTANCE)')
     elif db_url.startswith('sqlite') and get('ALLOW_SQLITE_IN_PRODUCTION').lower() != 'true':
         problems.append('DATABASE_URL points at SQLite; use PostgreSQL')
-    if not (get('BREVO_API_KEY') or get('RESEND_API_KEY') or (get('MAIL_USER') and get('MAIL_PASS'))):
+    practice = get('PRACTICE_COPY').lower() == 'true'      # it sends no email (UPG-771)
+    if not practice and not (get('BREVO_API_KEY') or get('RESEND_API_KEY') or (get('MAIL_USER') and get('MAIL_PASS'))):
         problems.append('no mail provider: set BREVO_API_KEY (or RESEND_API_KEY, or MAIL_USER and MAIL_PASS); '
                         'set-password links and tickets go out by email')
-    if not (get('MAIL_FROM') or get('MAIL_USER')):
+    if not practice and not (get('MAIL_FROM') or get('MAIL_USER')):
         problems.append('MAIL_FROM must be set to a sender verified with the mail provider')
     if not get('CELERY_BROKER_URL').startswith('redis') and _weak(get('CRON_SECRET'), 24):
         problems.append(f'CRON_SECRET must be set (24+ characters) so the scheduler can run reminders '
@@ -195,7 +196,7 @@ class Config:
     # BLK-13): at most LIMIT per IP and per account in any WINDOW seconds.
     # Counters live in Redis when REDIS_URL is set, otherwise in the database,
     # so every instance and worker shares them.
-    LOGIN_THROTTLE_IP_LIMIT      = int(os.environ.get('LOGIN_THROTTLE_IP_LIMIT', 5))
+    LOGIN_THROTTLE_IP_LIMIT      = int(os.environ.get('LOGIN_THROTTLE_IP_LIMIT', 50))  # a campus shares one NAT IP; the per-account limit guards each account
     LOGIN_THROTTLE_ACCOUNT_LIMIT = int(os.environ.get('LOGIN_THROTTLE_ACCOUNT_LIMIT', 5))
     LOGIN_THROTTLE_WINDOW        = int(os.environ.get('LOGIN_THROTTLE_WINDOW', 60))
     # Failed logins per account in any hour (UPG-37): stops a slow guesser who
@@ -238,16 +239,24 @@ class Config:
     # 6. GEMINI AI
     # =========================================================
     GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
+    # Claude scores hackathon submissions instead of Gemini when set (UPG-326)
+    ANTHROPIC_API_KEY = os.environ.get('ANTHROPIC_API_KEY', '')
 
     # Referral rewards on the student dashboard: off until a payout process
     # exists (UPG-105). The referral routes stay; only the section is hidden.
     REFERRALS_ENABLED = os.environ.get('REFERRALS_ENABLED', '').strip().lower() in ('1', 'true', 'yes')
 
     # Demo pages with no real data or backend behind them (UPG-65, D-8): the
-    # SaaS marketing pages (/platform, /pricing, /features: invented customers,
-    # prices and uptime) and the live streams and reels pages (simulated viewers,
-    # likes and chat). They answer 404 unless this is switched on.
+    # price list (/pricing: invented prices and fees) and the live streams and
+    # reels pages (simulated viewers, likes and chat). They answer 404 unless
+    # this is switched on. /platform and /features are behind the same switch
+    # and now show the About page, which invents nothing (UPG-275).
     DEMO_PAGES_ENABLED = os.environ.get('DEMO_PAGES_ENABLED', '').strip().lower() in ('1', 'true', 'yes')
+
+    # A demo or test copy of the portal, as against an institution's own
+    # deployment (UPG-275): every page then says its people, events and figures
+    # are sample data. It changes nothing else.
+    DEMO_ENVIRONMENT = os.environ.get('DEMO_ENVIRONMENT', '').strip().lower() in ('1', 'true', 'yes')
 
     # The teammate matchmaker suggests made-up people until it uses real
     # profiles, so /participant/matchmaker/ answers 404 unless this is on (UPG-14)

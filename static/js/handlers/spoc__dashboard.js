@@ -41,9 +41,6 @@ Object.assign(window.SE_H = window.SE_H || {}, {
   "spoc/dashboard:13": function (event) { with (document) { with (this.form || {}) { with (this) {
     document.getElementById('ann-form').action='/spoc/announce/'+this.value
   } } } },
-  "spoc/dashboard:14": function (event) { with (document) { with (this.form || {}) { with (this) {
-    showMasterList()
-  } } } },
   "spoc/dashboard:15": function (event) { with (document) { with (this.form || {}) { with (this) {
     switchTab('overview', this)
   } } } },
@@ -86,14 +83,11 @@ Object.assign(window.SE_H = window.SE_H || {}, {
   "spoc/dashboard:28": function (event) { with (document) { with (this.form || {}) { with (this) {
     openModal('judgeModal-' + this.dataset.hA6 + '')
   } } } },
-  "spoc/dashboard:29": function (event) { with (document) { with (this.form || {}) { with (this) {
-    openModal('certModal-' + this.dataset.hA7 + '')
-  } } } },
   "spoc/dashboard:30": function (event) { with (document) { with (this.form || {}) { with (this) {
     return confirm('Send participation certificates to all checked-in attendees of \'' + this.dataset.hA8 + '\'?')
   } } } },
   "spoc/dashboard:31": function (event) { with (document) { with (this.form || {}) { with (this) {
-    return confirm('Clone \'' + this.dataset.hA9 + '\'? You can edit the date and details after.')
+    return confirm('Make a copy of \'' + this.dataset.hA9 + '\'? It starts as a draft with no dates, people or results.')
   } } } },
   "spoc/dashboard:32": function (event) { with (document) { with (this.form || {}) { with (this) {
     return confirm(this.dataset.msg)
@@ -121,9 +115,6 @@ Object.assign(window.SE_H = window.SE_H || {}, {
   } } } },
   "spoc/dashboard:40": function (event) { with (document) { with (this.form || {}) { with (this) {
     addRoomRow('' + this.dataset.hA18 + '')
-  } } } },
-  "spoc/dashboard:41": function (event) { with (document) { with (this.form || {}) { with (this) {
-    closeModal('certModal-' + this.dataset.hA19 + '')
   } } } },
   "spoc/dashboard:42": function (event) { with (document) { with (this.form || {}) { with (this) {
     closeModal('endEventModal')

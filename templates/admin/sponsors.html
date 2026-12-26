@@ -79,7 +79,7 @@
             </h5>
             {% if sponsors %}
             <div class="table-responsive">
-                <table class="table align-middle">
+                <table class="table align-middle table-cards">
                     <thead>
                         <tr style="background:var(--brand-navy);color:#fff;">
                             <th>Logo</th>
@@ -93,7 +93,7 @@
                     <tbody>
                         {% for s in sponsors %}
                         <tr>
-                            <td>
+                            <td class="tc-lead">
                                 {% if s.logo_url %}
                                     <img loading="lazy" src="{{ s.logo_url }}" alt="{{ s.name }} logo" class="logo-thumb"
                                          data-h-error="admin/sponsors:1">
@@ -103,7 +103,7 @@
                                     </div>
                                 {% endif %}
                             </td>
-                            <td>
+                            <td class="tc-main">
                                 <div class="fw-bold">{{ s.name }}</div>
                                 {% if s.description %}
                                 <div class="small text-muted">{{ s.description }}</div>
@@ -125,7 +125,7 @@
                                     <span class="state-badge state-off">Hidden</span>
                                 {% endif %}
                             </td>
-                            <td class="text-end">
+                            <td class="text-end tc-act">
                                 <form action="/admin/sponsors/{{ s.id }}/toggle" method="POST" class="d-inline">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <button class="btn btn-sm btn-outline-secondary">

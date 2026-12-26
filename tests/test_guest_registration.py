@@ -187,16 +187,18 @@ def test_a_tampered_or_borrowed_cancel_token_changes_nothing(free):
 # ── Criterion 5 ─────────────────────────────────────────────────────────────
 
 def test_the_legacy_public_route_registers_an_existing_account_the_same_way(free):
+    # UPG-515 (owner's decision, 2026-12-17): the legacy route is retired. It
+    # sends the person to the event's form, registers nobody and changes no account.
     d = free
     student = f"{_unique('legacyguest')}@test.edu"
     _user(d['db'], student, 'Student')
     before = _account(d['db'], student)
     visitor = d['app'].test_client()
     resp = visitor.post(f"/participant/public_register/{d['event_id']}", data=_form(student))
-    assert resp.headers['Location'] == '/registration/confirmed'
+    assert resp.headers['Location'] == f"/forms/register/{d['event_id']}"
     with visitor.session_transaction() as sess:
-        assert 'user_id' not in sess and sess['reg_confirmed']['is_new_user'] is False
-    _, reg = _reg_for(d['db'], d['event_id'], student)
-    assert reg['registered_without_login'] is True
+        assert 'user_id' not in sess and 'reg_confirmed' not in sess
+    assert not [r for r in d['db'].collection('registrations').where('event_id', '==', d['event_id']).stream()
+                if (r.to_dict() or {}).get('lead_email') == student]
     assert _account(d['db'], student) == before
-    assert len(_cancel_links(d['mail'], student)) == 1
+    assert _cancel_links(d['mail'], student) == []

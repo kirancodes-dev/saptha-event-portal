@@ -83,9 +83,11 @@ def window_closes(event: dict) -> str:
 
 
 def closed_for_changes(event: dict) -> bool:
-    """Registration is closed and no window is open: teams stay as they are."""
-    from routes_forms import registration_closed
-    return registration_closed(event or {}) and not window_open(event)
+    """Registration is closed and no window is open: teams stay as they are.
+    A deadline later than the event's day still counts here: someone who joins
+    their team just after midnight isn't turned away (UPG-143)."""
+    from routes_forms import deadline_ahead, registration_closed
+    return registration_closed(event or {}) and not window_open(event) and not deadline_ahead(event or {})
 
 
 def why_no_window(event: dict) -> str:
@@ -286,6 +288,43 @@ def why_not(reg: dict, event: dict) -> str:
     return ''
 
 
+def player_questions(event: dict) -> list:
+    """What a sports team's new player gives besides who they are, as the
+    registration form asks each member (UPG-406): the jersey number (required),
+    the jersey name as the SPOC chose, the date of birth and the position.
+    Nothing for other events."""
+    from routes_forms import member_settings, player_details, sports_team_details, team_fields, team_limits
+    if team_limits(event or {})[1] <= 1:
+        return []
+    settings = member_settings({'member_fields': (event or {}).get('form_member_fields')})
+    asked = {'jersey': sports_team_details(event)['jersey'], 'jersey_name': settings['jersey_name'] != 'off',
+             'dob': player_details(event)['dob'], 'position': bool(player_details(event)['positions'])}
+    need = {'jersey'} | ({'jersey_name'} if settings['jersey_name'] == 'required' else set())
+    out = []
+    for f in team_fields(event, (), (event or {}).get('form_member_fields')):
+        key = f['id'][len('member_1_'):] if f['id'].startswith('member_1_') else ''
+        if asked.get(key):
+            out.append(dict(f, id=key, label=f['label'].replace('Member 2 ', '', 1), required=key in need,
+                            placeholder='' if f['type'] == 'select' else f.get('placeholder') or ''))
+    return out
+
+
+def player_answers(event: dict, form) -> dict:
+    """The new player's answers to those questions, checked by the form's own
+    rules, or AddError. Two players may share a number (the owner, UPG-460)."""
+    from routes_forms import _field_errors, jersey_number
+    questions = player_questions(event)
+    if not questions:
+        return {}
+    typed = {q['id']: ' '.join(str(form.get(q['id']) or '').split())[:q.get('maxlength') or 40] for q in questions}
+    problems = _field_errors({'fields': questions}, typed)
+    if problems:
+        raise AddError(str(problems[0][1]))
+    if typed.get('jersey'):
+        typed['jersey'] = jersey_number(typed['jersey'])
+    return {k: v for k, v in typed.items() if v}
+
+
 def add(db, reg_id: str, reg: dict, event: dict, form, by: str) -> tuple:
     """Add the member the lead typed in. (member, how_told), or AddError."""
     from routes_forms import team_limits
@@ -311,7 +350,7 @@ def add(db, reg_id: str, reg: dict, event: dict, form, by: str) -> tuple:
     _, team_max = team_limits(event)
     member = {'role': 'Member', 'name': name, 'email': email, 'usn': usn, 'phone': phone,
               'added_by': by, 'added_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
-              **late_fields(event)}
+              **player_answers(event, form), **late_fields(event)}
     added = _add_member(reg_id, member, team_max)      # the size is re-checked atomically (UPG-52)
     if added == 'full':
         raise AddError(f"Your team is full: {team_max} people is the most this event allows.")
@@ -321,7 +360,8 @@ def add(db, reg_id: str, reg: dict, event: dict, form, by: str) -> tuple:
 
 
 def own_details(member: dict, form) -> dict:
-    """The name, USN and phone a member typed on their confirm page (UPG-251):
+    """The name, USN and phone a member typed on their confirm page (UPG-251),
+    and a sports team player's date of birth and position (UPG-423):
     the values that differ from what's saved, or AddError. Blank keeps what
     the lead typed; without the page's details block, nothing changes."""
     if form.get('details') != '1':
@@ -332,6 +372,16 @@ def own_details(member: dict, form) -> dict:
     if phone and not _PHONE.match(phone):
         raise AddError("Enter a valid phone number, or leave it empty.")
     typed = {'name': name, 'usn': usn, 'phone': phone}
+    if 'dob' in form or 'position' in form:   # a sports team's player (UPG-423)
+        from routes_forms import PLAYER_POSITIONS, birth_date_problem
+        dob = str(form.get('dob') or '').strip()
+        position = str(form.get('position') or '').strip()
+        problem = birth_date_problem(dob)
+        if problem:
+            raise AddError(problem)
+        if position and position not in PLAYER_POSITIONS:
+            raise AddError("Choose your position from the list, or leave it empty.")
+        typed.update(dob=dob, position=position)
     return {k: v for k, v in typed.items() if v and v != str(member.get(k) or '')}
 
 
@@ -383,11 +433,13 @@ def _tell(db, reg_id: str, event: dict, member: dict) -> str:
     from services_recipients import notify_team_members
     if notify_team_members() and hk.email_allowed(event, 'team'):
         try:
+            from services_registration_state import later_last_day, ticket_note
             from utils_email import send_registration_confirmed_email
             send_registration_confirmed_email(
                 member['email'], member['name'], title, event_date=event.get('date', ''),
                 venue=event.get('venue', ''), added_by=reg.get('lead_name') or 'Your team lead',
-                team_name=reg.get('team_name', ''))
+                team_name=reg.get('team_name', ''), ticket=ticket_note(event),
+                last_day=later_last_day(event))
             return 'email'
         except Exception:
             return 'failed'

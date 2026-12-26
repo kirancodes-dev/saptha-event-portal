@@ -1,0 +1,43 @@
+# Settings of ONE copy of the portal on the college's server (UPG-767).
+# Copy this file out of the repository, fill it in there, and never commit the
+# copy (docs/DEPLOY_COLLEGE.md, step 2). The test copy and the real one each
+# have their own file, with different secrets, database and storage.
+# Write a value that has a $ in it in 'single quotes'.
+
+# ── This copy ─────────────────────────────────────────────
+# The full path of this file itself
+PORTAL_SETTINGS=/etc/saptha/stage.env
+# The version being run: the first characters of the commit it was built from
+PORTAL_VERSION=
+# The port on the server itself; the two copies need different ones
+PORTAL_PORT=8081
+# The https address people open
+BASE_URL=
+
+# ── Secrets: make each one with   openssl rand -hex 32 ────
+# (letters and numbers only: two of them become part of an address)
+POSTGRES_PASSWORD=
+REDIS_PASSWORD=
+SECRET_KEY=
+JWT_SECRET_KEY=
+MASTER_SECRET_KEY=
+
+# ── Email: Brevo, or Gmail with an app password ───────────
+MAIL_FROM=
+BREVO_API_KEY=
+# MAIL_USER=
+# MAIL_PASS=
+# The test copy: a mail-testing inbox instead, so that no real person gets a test email
+# MAIL_SERVER=
+# MAIL_PORT=587
+
+# ── Pictures and files ────────────────────────────────────
+# Amazon S3, or a service that works the same way. Never the server's own disk.
+AWS_STORAGE_BUCKET_NAME=
+AWS_DEFAULT_REGION=
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+# Only for a service that isn't Amazon:
+# S3_ENDPOINT_URL=
+
+# Online payments, WhatsApp and AI are optional: their names are in .env.example.

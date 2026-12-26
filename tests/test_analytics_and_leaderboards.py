@@ -218,7 +218,8 @@ def test_dashboards_count_registrations_not_the_cached_counter(s):
     spoc_page = s['spoc'].get('/spoc/dashboard').get_data(as_text=True)
     data = json.loads(re.search(r'id="spoc-chart-data" type="application/json">(.*?)</script>', spoc_page, re.S).group(1))
     row = next(r for r in data['breakdown'] if r['id'] == s['mine'])
-    assert row['registered'] == 5 and '645' not in spoc_page.split('id="spoc-chart-data"')[1][:400]
+    # The figures themselves, not the text: a random event id can contain "645" (UPG-314)
+    assert row['registered'] == 5 and 645 not in [v for r in data['breakdown'] for v in r.values()]
 
 
 def test_every_board_shows_the_same_scores_and_places(s):

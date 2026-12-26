@@ -14,6 +14,7 @@ import services_certificate_runs as runs
 import services_certificates as certs
 from tests.test_certificate_types import _signature
 from tests.test_integration_flow import _create_event, _login, _unique, _user
+from utils import generate_reg_id
 from utils_storage import get_private, put_private
 
 
@@ -41,9 +42,9 @@ def site(real_app, monkeypatch):
         return event_id
 
     def reg(event_id, name, attendance='Present', **fields):
-        reg_id = _unique('REG')
+        reg_id = generate_reg_id()               # the portal's own ids: two short ones once matched among 1,200
         db.collection('registrations').document(reg_id).set(dict({
-            'event_id': event_id, 'lead_name': name, 'lead_email': f"{_unique('p')}@test.edu",
+            'event_id': event_id, 'lead_name': name, 'lead_email': f'{reg_id.lower()}@test.edu',
             'status': 'Confirmed', 'attendance': attendance}, **fields))
         return reg_id
     return {'app': flask_app, 'db': db, 'people': people, 'owner': owner,

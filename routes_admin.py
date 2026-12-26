@@ -1,13 +1,11 @@
 import collections
-import csv
 import datetime
-import io
 import json
 import logging
 import re
 import uuid
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, session, jsonify
+from flask import Blueprint, Response, current_app, flash, redirect, render_template, request, session, jsonify
 # Newest-first ordering: the SQL layer and Firestore both use this string
 # (google.cloud.firestore.Query.DESCENDING == 'DESCENDING').
 DESCENDING = 'DESCENDING'
@@ -28,7 +26,10 @@ class DynamicDBProxy:
 
 db = DynamicDBProxy()
 from utils import login_required, role_required, log_action
+import services_payment_state as payment_state
+import services_registration_state as registration_state
 from services_accounts import create_unverified_account, send_set_password_link
+from services_roles import ASSIGNABLE_ROLES, current_name
 
 admin_bp    = Blueprint('admin', __name__, url_prefix='/admin')
 logger      = logging.getLogger(__name__)
@@ -53,6 +54,11 @@ def dashboard():
         unique_staff_emails = set()
         cat_counts      = {}
 
+        events_ref = list(events_ref)
+        import services_batch   # one read for all the events' registrations (UPG-619)
+        import services_event_tools as event_tools
+        from services_leaderboard import no_places
+        regs_of = services_batch.by_field(db, 'registrations', 'event_id', [e.id for e in events_ref])
         for e in events_ref:
             d       = e.to_dict()
             d['id'] = e.id
@@ -62,8 +68,7 @@ def dashboard():
                     unique_staff_emails.add(s['email'])
             cat = d.get('category', 'Other')
             cat_counts[cat] = cat_counts.get(cat, 0) + 1
-            regs = [r.to_dict() or {} for r in
-                    db.collection('registrations').where('event_id', '==', e.id).stream()]
+            regs = [r for _, r in regs_of[e.id]]
             # Counted from the registrations, not the cached counter, which can
             # be stale; revenue is what was actually paid (UPG-81)
             d['registration_count'] = len(regs)
@@ -73,6 +78,11 @@ def dashboard():
                 1 for r in regs
                 if not r.get('is_eliminated', False) and r.get('scores')
             )
+            d['unplaced'] = no_places(d, regs)   # publishing asks first (UPG-710)
+            # Only the tools this event uses, as on the coordinator's card (UPG-747)
+            d['offers'] = event_tools.offered(d)
+            d['competes'] = event_tools.competing(d['offers'])
+            d['people'] = event_tools.takes_people(d, len(regs))
             events.append(d)
 
         # User stats — role breakdown
@@ -97,8 +107,11 @@ def dashboard():
         try:
             logs = (db.collection('audit_log')
                       .order_by('timestamp', direction=DESCENDING)
-                      .limit(20).stream())
-            audit_log = [l.to_dict() for l in logs]
+                      .limit(80).stream())
+            # Without signing in and out, 15 newest (UPG-297 (a))
+            from services_activity import dashboard_feed
+            audit_log = dashboard_feed([l.to_dict() for l in logs],
+                                       titles={d.id: str((d.to_dict() or {}).get('title') or '') for d in events_ref})
         except Exception:
             pass
 
@@ -117,9 +130,11 @@ def dashboard():
         'failed_jobs': sum(1 for j in jobs if j['status'] == 'failed'),
         'inactive': sum(1 for d in db.collection('users').stream() if (d.to_dict() or {}).get('is_active') is False),
     }
+    import services_email_trouble
     return render_template(
         'admin/dashboard.html',
         attention=attention,
+        email_trouble=services_email_trouble.notice(db),     # emails have stopped going out (UPG-794)
         events=events,
         page=paginate_events(events),   # the table shows 25 a page; stats and charts use every event (UPG-19)
         status_filter=(request.args.get('status') or '').strip().lower(),
@@ -157,6 +172,14 @@ def analytics():
 # =========================================================
 # 2b. CSV EXPORT — analytics / registrations
 # =========================================================
+def _write_picked(writer, header, rows):
+    """Write the columns the person ticked (UPG-325), every column otherwise."""
+    import services_export
+    header, rows = services_export.pick_columns(header, rows)
+    writer.writerow(header)
+    writer.writerows(rows)
+
+
 @admin_bp.route('/analytics/export/<kind>')
 @login_required
 def analytics_export(kind):
@@ -186,24 +209,21 @@ def analytics_export(kind):
         filename = 'registrations.csv'
 
     elif kind == 'events':
-        writer.writerow(['event_id', 'title', 'category', 'date', 'venue',
-                         'status', 'entry_fee', 'registration_count'])
-        for eid, e in events_map.items():
-            writer.writerow([
-                eid, e.get('title', ''), e.get('category', ''),
-                e.get('date', ''), e.get('venue', ''), e.get('status', ''),
-                e.get('entry_fee', 0), e.get('registration_count', 0),
-            ])
+        _write_picked(writer, ['event_id', 'title', 'category', 'date', 'venue',
+                               'status', 'entry_fee', 'registration_count'],
+                      [[eid, e.get('title', ''), e.get('category', ''),
+                        e.get('date', ''), e.get('venue', ''), e.get('status', ''),
+                        e.get('entry_fee', 0), e.get('registration_count', 0)]
+                       for eid, e in events_map.items()])
         filename = 'events.csv'
 
     elif kind == 'payments':  # one row per Razorpay order, for the finance office (UPG-30)
         from services_payments import all_orders
-        writer.writerow(['order_id', 'payment_id', 'event_id', 'event_title', 'email', 'amount_inr', 'status',
-                         'reg_id', 'paid_at', 'refund_id', 'refunded_at', 'note'])
-        for o in all_orders():
-            writer.writerow([o['id'], o['payment_id'], o['event_id'], events_map.get(o['event_id'], {}).get('title', ''),
-                             o['email'], o['amount_paise'] / 100, o['status'], o['reg_id'], o['paid_at'] or '',
-                             o['refund_id'], o['refunded_at'] or '', o['failure_reason']])
+        _write_picked(writer, ['order_id', 'payment_id', 'event_id', 'event_title', 'email', 'amount_inr', 'status',
+                               'reg_id', 'paid_at', 'refund_id', 'refunded_at', 'note'],
+                      [[o['id'], o['payment_id'], o['event_id'], events_map.get(o['event_id'], {}).get('title', ''),
+                        o['email'], o['amount_paise'] / 100, o['status'], o['reg_id'], o['paid_at'] or '',
+                        o['refund_id'], o['refunded_at'] or '', o['failure_reason']] for o in all_orders()])
         filename = 'payments.csv'
 
     elif kind in ('activity', 'activity_points', 'department_activity'):
@@ -222,17 +242,14 @@ def analytics_export(kind):
             eid = d.get('event_id', '')
             by_event[eid]['count']   += 1
             by_event[eid]['revenue'] += amt
-        writer.writerow(['event_id', 'title', 'paid_registrations', 'revenue_inr'])
-        for eid, row in sorted(by_event.items(), key=lambda x: x[1]['revenue'], reverse=True):
-            writer.writerow([
-                eid,
-                events_map.get(eid, {}).get('title', eid),
-                row['count'],
-                row['revenue'],
-            ])
+        _write_picked(writer, ['event_id', 'title', 'paid_registrations', 'revenue_inr'],
+                      [[eid, events_map.get(eid, {}).get('title', eid), row['count'], row['revenue']]
+                       for eid, row in sorted(by_event.items(), key=lambda x: x[1]['revenue'], reverse=True)])
         filename = 'revenue.csv'
 
-    log_action(session.get('user_id'), 'analytics_export', kind)
+    import services_export
+    if not services_export.probing():
+        log_action(db, 'ANALYTICS_EXPORT', f"{kind} CSV exported by {session.get('user_id')}")
     return Response(
         buf.getvalue(),
         mimetype='text/csv',
@@ -309,6 +326,8 @@ def delete_user(email):
         return redirect('/admin/users')
     try:
         db.collection('users').document(email).delete()
+        import auth_jwt
+        auth_jwt.revoke_subject(email)   # its API tokens stop too (QA Q-13, UPG-509)
         log_action(db, "USER_DELETED",
                    f"User {email} deleted by {session.get('user_id')}")
         flash(f"User {email} deleted.", "warning")
@@ -382,125 +401,140 @@ def users():
 @login_required
 @role_required(SUPER_ROLES)
 def import_student_roster():
+    """Import a roster in one request, for scripts: the same checks as the
+    two-step import on the Users page (UPG-271), with nothing to confirm.
+    Rows with something wrong are left out and counted in the message."""
+    import services_roster
     file = request.files.get('file') or request.files.get('csv_file')
-    csv_text = ''
-    if file and file.filename:
-        raw = file.read()
-        try:
-            csv_text = raw.decode('utf-8-sig')
-        except UnicodeDecodeError:
-            csv_text = raw.decode('latin-1')
-    else:
-        csv_text = request.form.get('csv_data', '')
-
-    if not csv_text.strip():
-        flash("Please select a valid CSV file to upload.", "warning")
+    try:
+        csv_text = services_roster.decode(file.read()) if file and file.filename else request.form.get('csv_data', '')
+        if not csv_text.strip():
+            flash("Please select a valid CSV file to upload.", "warning")
+            return redirect('/admin/users')
+        checked = services_roster.check(db, csv_text)
+    except services_roster.RosterError as exc:
+        flash(str(exc), "danger")
         return redirect('/admin/users')
-
-    reader = csv.DictReader(io.StringIO(csv_text))
-    if not reader.fieldnames:
-        flash("CSV file is empty or missing a header row.", "danger")
-        return redirect('/admin/users')
-
-    created_count = 0
-    updated_count = 0
-
-    for row in reader:
-        norm = {
-            k.strip().lower().replace(' ', '_'): (v or '').strip()
-            for k, v in row.items() if k
-        }
-        email = (
-            norm.get('email')
-            or norm.get('email_id')
-            or norm.get('student_email')
-            or norm.get('mail')
-            or ''
-        ).lower()
-        if not email or '@' not in email:
-            continue
-
-        name = (
-            norm.get('name')
-            or norm.get('student_name')
-            or norm.get('full_name')
-            or ''
-        )
-        usn = (
-            norm.get('usn')
-            or norm.get('roll_no')
-            or norm.get('roll_number')
-            or norm.get('rollno')
-            or norm.get('reg_no')
-            or norm.get('registration_no')
-            or ''
-        )
-        department = (
-            norm.get('department')
-            or norm.get('dept')
-            or norm.get('branch')
-            or ''
-        )
-        year = (
-            norm.get('year')
-            or norm.get('class_year')
-            or norm.get('batch')
-            or ''
-        )
-        section = (
-            norm.get('section')
-            or norm.get('sec')
-            or ''
-        )
-        # Academic record for placement drives (UPG-57): only the roster sets these
-        academics = {}
-        cgpa_raw = norm.get('cgpa') or norm.get('gpa') or ''
-        backlogs_raw = norm.get('backlogs') or norm.get('active_backlogs') or ''
-        try:
-            if cgpa_raw:
-                academics['cgpa'] = round(float(cgpa_raw), 2)
-            if backlogs_raw:
-                academics['backlogs'] = int(float(backlogs_raw))
-        except ValueError:
-            pass
-
-        doc_ref = db.collection('users').document(email)
-        user_doc = doc_ref.get()
-
-        if user_doc.exists:
-            update_data = {}
-            if name:
-                update_data['name'] = name
-            if usn:
-                update_data['usn'] = usn
-            if department:
-                update_data['department'] = department
-            if year:
-                update_data['year'] = year
-            if section:
-                update_data['section'] = section
-            update_data.update(academics)
-            if update_data:
-                doc_ref.set(update_data, merge=True)
-            updated_count += 1
-        else:
-            create_unverified_account(
-                db,
-                email=email,
-                name=name or email.split('@')[0],
-                role='Student',
-                usn=usn,
-                department=department,
-                year=year,
-                section=section,
-                **academics,
-            )
-            created_count += 1
-
-    log_action(db, "STUDENT_ROSTER_IMPORTED",
-               f"Roster imported: {created_count} created, {updated_count} updated by {session.get('user_id')}")
-    flash(f"✅ Student roster imported: {created_count} created, {updated_count} updated.", "success")
+    done = services_roster.apply(db, checked, session.get('user_id', ''))
+    staff = sum(1 for r in checked['rows'] if any('staff account' in p for p in r['problems']))
+    flash(f"Student roster imported: {done['created']} created, {done['updated'] + done['same']} updated."
+          + (f" {done['skipped']} rows had something wrong and were not used." if done['skipped'] else '')
+          + (f" {staff} of them matched a staff account and {'were' if staff != 1 else 'was'} left alone." if staff else ''),
+          "warning" if done['skipped'] else "success")
     return redirect('/admin/users')
+
+
+# ── The roster, in two steps: check the file, then confirm (UPG-271) ────────
+
+@admin_bp.route('/users/import/check', methods=['POST'])
+@login_required
+@role_required(SUPER_ROLES)
+def roster_check():
+    import services_roster
+    file = request.files.get('file')
+    if not file or not file.filename:
+        flash("Choose a CSV file first.", "warning")
+        return redirect('/admin/users#roster')
+    try:
+        text = services_roster.decode(file.read())
+        services_roster.check(db, text)          # a file that can't be read at all is refused here
+    except services_roster.RosterError as exc:
+        flash(str(exc), "danger")
+        return redirect('/admin/users#roster')
+    import_id = services_roster.hold(db, text, file.filename, session.get('user_id', ''))
+    return redirect(f'/admin/users/import/{import_id}')
+
+
+@admin_bp.route('/users/import/sample.csv')
+@login_required
+@role_required(SUPER_ROLES)
+def roster_sample():
+    import services_roster
+    return Response(services_roster.SAMPLE, mimetype='text/csv',
+                    headers={'Content-Disposition': 'attachment; filename="roster-sample.csv"'})
+
+
+def _held_roster(import_id):
+    """The waiting file and what it would do now, or a redirect when it's gone."""
+    import services_roster
+    waiting = services_roster.held(db, import_id, session.get('user_id', ''))
+    if not waiting:
+        flash("That upload is no longer waiting (it is kept for an hour, and only for the person who uploaded it). "
+              "Upload the file again.", "warning")
+        return None, None, redirect('/admin/users#roster')
+    try:
+        return waiting, services_roster.check(db, waiting['text']), None
+    except services_roster.RosterError as exc:
+        services_roster.discard(db, import_id)
+        flash(str(exc), "danger")
+        return None, None, redirect('/admin/users#roster')
+
+
+@admin_bp.route('/users/import/<import_id>')
+@login_required
+@role_required(SUPER_ROLES)
+def roster_preview(import_id):
+    import services_roster
+    from utils_pagination import paginate_items
+    waiting, checked, gone = _held_roster(import_id)
+    if gone:
+        return gone
+    only = request.args.get('show', '')
+    rows = [r for r in checked['rows'] if not only or r['action'] == only]
+    return render_template('admin/roster_import.html', import_id=import_id, waiting=waiting, checked=checked,
+                           page=paginate_items(rows), show=only, keep_minutes=services_roster.KEEP_MINUTES,
+                           current_page='users')
+
+
+@admin_bp.route('/users/import/<import_id>/problems.csv')
+@login_required
+@role_required(SUPER_ROLES)
+def roster_problems(import_id):
+    import services_roster
+    waiting, checked, gone = _held_roster(import_id)
+    if gone:
+        return gone
+    return Response('\ufeff' + services_roster.problems_csv(checked), mimetype='text/csv', headers={
+        'Content-Disposition': 'attachment; filename="roster-rows-to-fix.csv"', 'Cache-Control': 'no-store'})
+
+
+@admin_bp.route('/users/import/<import_id>/confirm', methods=['POST'])
+@login_required
+@role_required(SUPER_ROLES)
+def roster_confirm(import_id):
+    import services_roster
+    waiting, checked, gone = _held_roster(import_id)
+    if gone:
+        return gone
+    if request.form.get('existing') not in ('update', 'leave'):
+        flash("Choose what to do with students who already have an account.", "warning")
+        return redirect(f'/admin/users/import/{import_id}')
+    if not checked['usable']:
+        flash("No row in this file can be used. Fix the rows listed and upload it again.", "warning")
+        return redirect(f'/admin/users/import/{import_id}')
+    done = services_roster.apply(db, checked, session.get('user_id', ''),
+                                 update_existing=request.form.get('existing') == 'update')
+    services_roster.discard(db, import_id)
+    parts = [f"{done['created']} new student{'' if done['created'] == 1 else 's'} added",
+             f"{done['updated']} updated"]
+    if done['left']:
+        parts.append(f"{done['left']} existing left as they were")
+    if done['skipped']:
+        parts.append(f"{done['skipped']} row{'' if done['skipped'] == 1 else 's'} not used")
+    flash("Roster imported: " + ', '.join(parts) + '.', "success")
+    return redirect('/admin/users')
+
+
+@admin_bp.route('/users/import/<import_id>/cancel', methods=['POST'])
+@login_required
+@role_required(SUPER_ROLES)
+def roster_cancel(import_id):
+    import services_roster
+    if services_roster.held(db, import_id, session.get('user_id', '')):
+        services_roster.discard(db, import_id)
+        log_action(db, "STUDENT_ROSTER_CANCELLED", f"{session.get('user_id')} cancelled a roster upload; nothing was changed")
+    flash("Upload cancelled. Nothing was changed.", "info")
+    return redirect('/admin/users#roster')
 
 
 @admin_bp.route('/users/<path:email>/academics', methods=['GET', 'POST'])
@@ -580,7 +614,7 @@ def _super_only():
 
 def _is_paid(reg):
     return (float(reg.get('amount_paid') or 0) > 0
-            or str(reg.get('payment_status') or '').lower().startswith(('paid', 'refunded')))
+            or payment_state.is_paid(reg) or payment_state.status(reg).startswith('refunded'))
 
 
 @admin_bp.route('/payments')
@@ -965,14 +999,20 @@ def report():
         cat_counts = {}
         unique_staff = set()
 
+        # Count the registrations themselves; the registration_count counter can be stale (Q-18, UPG-513)
+        reg_counts = {}
+        for r in db.collection('registrations').stream():
+            eid = str((r.to_dict() or {}).get('event_id') or '')
+            reg_counts[eid] = reg_counts.get(eid, 0) + 1
+            total_regs += 1
         for e in db.collection('events').order_by('date').stream():
             d = e.to_dict()
             d['id'] = e.id
-            rc  = int(d.get('registration_count', 0) or 0)
+            rc  = reg_counts.get(str(e.id), 0)
+            d['registration_count'] = rc
             fee = int((d.get('fees') or {}).get('regular', 0) or d.get('entry_fee', 0) or 0)
             d['_fee'] = fee
             d['_revenue'] = fee * rc
-            total_regs    += rc
             total_revenue += fee * rc
             cat = d.get('category', 'Other')
             cat_counts[cat] = cat_counts.get(cat, 0) + 1
@@ -1063,8 +1103,7 @@ def manage_org_units():
             d['id'] = e.id
             all_events.append(d)
 
-        return render_template(
-            'admin/org_units.html',
+        return render_template('admin/org_units.html', roles=ASSIGNABLE_ROLES,
             units=units,
             role_assignments=role_assignments,
             pending_events=pending_events,
@@ -1116,6 +1155,16 @@ def create_org_unit():
     return redirect('/admin/org_units')
 
 
+@admin_bp.route('/roles')
+@login_required
+@role_required(SUPER_ROLES)
+def who_can_do_what():
+    """The five roles and what each may do; accounts still on an older role (UPG-618)."""
+    import services_roles
+    roles, older = services_roles.guide(db)
+    return render_template('admin/roles.html', roles=roles, older=older, current_page='users')
+
+
 @admin_bp.route('/roles/assign', methods=['POST'])
 @login_required
 @role_required(SUPER_ROLES)
@@ -1129,6 +1178,10 @@ def assign_role():
         if not user_id or not role:
             flash("User email and role are required.", "warning")
             return redirect('/admin/org_units')
+        role = current_name(role)   # an older name of one of the five
+        if role not in dict(ASSIGNABLE_ROLES):   # QA Q-39: any text was taken as a role
+            flash(f"'{role}' isn't a role here. Pick one from the list.", "warning")
+            return redirect('/admin/org_units')
 
         if scope_type == 'university' and not scope_id:
             scope_id = 'default'
@@ -1138,19 +1191,26 @@ def assign_role():
         clean_scope = scope_id.replace('@', '_').replace('.', '_')
         ra_id = f"ra_{clean_user}_{scope_type}_{clean_scope}"
 
+        # The account's role before this assignment, so revoking it gives that
+        # role back (QA Q-39); a repeat assignment keeps the first one's record
+        udoc = db.collection('users').document(user_id)
+        usnap = udoc.get()
+        earlier = db.collection('role_assignments').document(ra_id).get()
+        previous = ((earlier.to_dict() or {}).get('previous_role') if earlier.exists else None) or \
+            ((usnap.to_dict() or {}).get('role') if usnap.exists else '')
         db.collection('role_assignments').document(ra_id).set({
             'id': ra_id,
             'user_id': user_id,
             'role': role,
             'scope_type': scope_type,
             'scope_id': scope_id,
+            'previous_role': previous or '',
             'created_at': now_iso,
         })
 
         # Update user record role if exists
         try:
-            udoc = db.collection('users').document(user_id)
-            if udoc.get().exists:
+            if usnap.exists:
                 udoc.update({'role': role})
         except Exception:
             pass
@@ -1162,14 +1222,42 @@ def assign_role():
     return redirect('/admin/org_units')
 
 
+def _restore_role(ra):
+    """After a revoke, give the account back the role it had before the
+    assignment, when nothing else has changed it since and no other
+    assignment of theirs stands (QA Q-39). Returns the role given back."""
+    user_id, role, previous = ra.get('user_id') or '', ra.get('role') or '', ra.get('previous_role') or ''
+    if not user_id or not previous or previous == role:
+        return ''
+    try:
+        if any(True for _ in db.collection('role_assignments').where('user_id', '==', user_id).stream()):
+            return ''
+        udoc = db.collection('users').document(user_id)
+        usnap = udoc.get()
+        if not usnap.exists or (usnap.to_dict() or {}).get('role') != role:
+            return ''
+        udoc.update({'role': previous})
+        import services_staff
+        services_staff.refresh(db, user_id)   # a student again: their events' staff lists count (UPG-630)
+        return previous
+    except Exception:
+        current_app.logger.warning("Could not restore the role of %s", user_id, exc_info=True)
+        return ''
+
+
 @admin_bp.route('/roles/revoke/<assignment_id>', methods=['POST'])
 @login_required
 @role_required(SUPER_ROLES)
 def revoke_role(assignment_id):
     try:
-        db.collection('role_assignments').document(assignment_id).delete()
-        log_action(db, "ROLE_REVOKED", f"Role assignment {assignment_id} revoked by {session.get('user_id')}")
-        flash("✅ Role assignment revoked.", "success")
+        ref = db.collection('role_assignments').document(assignment_id)
+        snap = ref.get()
+        ra = (snap.to_dict() or {}) if snap.exists else {}
+        ref.delete()
+        restored = _restore_role(ra)
+        log_action(db, "ROLE_REVOKED", f"Role assignment {assignment_id} revoked by {session.get('user_id')}"
+                   + (f"; account role back to {restored}" if restored else ''))
+        flash("✅ Role assignment revoked." + (f" Their role is {restored} again." if restored else ''), "success")
     except Exception as exc:
         flash(f"Error revoking role: {exc}", "danger")
     return redirect('/admin/org_units')
@@ -1218,6 +1306,35 @@ def trigger_role_migration():
     return redirect('/admin/org_units' if confirm else '/admin/org_units?migration_preview=1')
 
 
+def _bookings_in_words(bookings):
+    """The bookings still to come, soonest first, and those over or cancelled, latest first. Each gets its
+    event's title and its time in words: "27 Dec 2026, 9:30 AM to 5:00 PM" (UPG-783)."""
+    from services_venue import KOLKATA_TZ, parse_to_utc
+    titles = {e.id: (e.to_dict() or {}).get('title') for e in db.collection('events').stream()} if bookings else {}
+    now = datetime.datetime.now(KOLKATA_TZ)
+    coming, over = [], []
+    for b in bookings:
+        try:
+            start = parse_to_utc(b.get('start_time') or b.get('startTime')).astimezone(KOLKATA_TZ)
+            end = parse_to_utc(b.get('end_time') or b.get('endTime')).astimezone(KOLKATA_TZ)
+        except Exception:   # an unreadable time is shown as it was typed, with the ones to come
+            coming.append((now, dict(b, title=titles.get(b.get('event_id')), when=b.get('start_ist') or '')))
+            continue
+
+        def clock(t):
+            return t.strftime('%I:%M %p').lstrip('0')
+
+        def day(t):
+            return f"{t.day} {t.strftime('%b %Y')}"
+        when = (f'{day(start)}, {clock(start)} to {clock(end)}' if start.date() == end.date()
+                else f'{day(start)}, {clock(start)} to {day(end)}, {clock(end)}')
+        live = end >= now and str(b.get('status') or '').lower() != 'cancelled'
+        (coming if live else over).append((start, dict(b, title=titles.get(b.get('event_id')), when=when)))
+    coming.sort(key=lambda x: x[0])
+    over.sort(key=lambda x: x[0], reverse=True)
+    return [b for _, b in coming], [b for _, b in over]
+
+
 # =========================================================
 # 19. VENUES & ROOM MANAGEMENT (Campus -> Building -> Room)
 # =========================================================
@@ -1239,6 +1356,7 @@ def list_venues():
             b['room_name'] = room_map.get(b.get('room_id') or b.get('roomId'), b.get('room_id') or b.get('roomId'))
             b['start_ist'] = format_kolkata(b.get('start_time') or b.get('startTime'))
             b['end_ist'] = format_kolkata(b.get('end_time') or b.get('endTime'))
+        coming, over = _bookings_in_words(bookings)
 
         # Return JSON if requested
         if request.args.get('format') == 'json' or request.headers.get('Accept') == 'application/json':
@@ -1255,6 +1373,8 @@ def list_venues():
             buildings=buildings,
             rooms=rooms,
             bookings=bookings,
+            coming=coming,
+            over=over,
         )
     except Exception as exc:
         current_app.logger.error("Error loading venues: %s", exc)
@@ -1325,6 +1445,8 @@ def create_building():
 
         bldg_slug = re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
         bldg_id = f"bldg_{bldg_slug}" if bldg_slug else f"bldg_{uuid.uuid4().hex[:8]}"
+        if db.collection('buildings').document(bldg_id).get().exists:   # same name elsewhere: keep both (Q-19)
+            bldg_id = f"{bldg_id}-{uuid.uuid4().hex[:6]}"
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         db.collection('buildings').document(bldg_id).set({
@@ -1342,6 +1464,15 @@ def create_building():
     return redirect('/admin/venues')
 
 
+def _room_capacity(raw):
+    """Seats in a room: a whole number from 1 to 100000, else None (QA Q-42)."""
+    try:
+        value = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return None
+    return value if 1 <= value <= 100000 else None
+
+
 @admin_bp.route('/venues/room/create', methods=['POST'])
 @login_required
 @role_required(SUPER_ROLES)
@@ -1350,7 +1481,10 @@ def create_room():
         building_id = request.form.get('building_id', '').strip()
         name = request.form.get('name', '').strip()
         room_number = request.form.get('room_number', '').strip()
-        capacity = int(request.form.get('capacity', 50) or 50)
+        capacity = _room_capacity(request.form.get('capacity', 50) or 50)
+        if capacity is None:
+            flash("Capacity is the number of seats: a whole number from 1 to 100000.", "warning")
+            return redirect('/admin/venues')
         room_type = request.form.get('type', 'classroom').strip().lower()
         facilities_raw = request.form.get('facilities', '').strip()
 
@@ -1361,6 +1495,12 @@ def create_room():
         facilities = [f.strip() for f in facilities_raw.split(',') if f.strip()]
         room_slug = re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
         room_id = f"room_{room_slug}" if room_slug else f"room_{uuid.uuid4().hex[:8]}"
+        clash = db.collection('rooms').document(room_id).get()
+        if clash.exists:
+            if (clash.to_dict() or {}).get('building_id') == building_id:
+                flash(f"'{name}' is already a room in this building. Edit it, or pick another name.", "warning")
+                return redirect('/admin/venues')
+            room_id = f"{room_id}-{uuid.uuid4().hex[:6]}"   # same name in another building: keep both (Q-19)
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         db.collection('rooms').document(room_id).set({
@@ -1399,10 +1539,11 @@ def edit_room(room_id):
                 updates[f] = val
 
         if request.form.get('capacity'):
-            try:
-                updates['capacity'] = int(request.form.get('capacity'))
-            except (ValueError, TypeError):
-                pass
+            capacity = _room_capacity(request.form.get('capacity'))
+            if capacity is None:
+                flash("Capacity is the number of seats: a whole number from 1 to 100000.", "warning")
+                return redirect('/admin/venues')
+            updates['capacity'] = capacity
 
         if 'facilities' in request.form:
             facilities = [f.strip() for f in request.form.get('facilities', '').split(',') if f.strip()]
@@ -1422,6 +1563,17 @@ def edit_room(room_id):
 @login_required
 @role_required(SUPER_ROLES)
 def delete_room(room_id):
+    # Deleting a room removes its bookings with it (QA Q-30), so a room that
+    # still has bookings is kept until they are moved or cancelled
+    try:
+        live = [b for b in db.collection('venue_bookings').where('room_id', '==', room_id).stream()
+                if str((b.to_dict() or {}).get('status') or '').lower() not in ('cancelled', 'released')]
+    except Exception:
+        live = []
+    if live:
+        flash(f"This room has {len(live)} booking{'s' if len(live) != 1 else ''}. Move or cancel "
+              f"{'them' if len(live) != 1 else 'it'} on the room calendar first, then delete the room.", "warning")
+        return redirect('/admin/venues')
     try:
         db.collection('rooms').document(room_id).delete()
         log_action(db, "ROOM_DELETED", f"Room {room_id} deleted by {session.get('user_id')}")
@@ -1438,9 +1590,6 @@ def delete_room(room_id):
 # system itself. Access was never the gap (role_required and can() let a
 # Super Admin through everywhere); these pages make it usable.
 # =========================================================
-ASSIGNABLE_ROLES = [('Student', 'Student / participant'), ('EventCoordinator', 'Event coordinator'),
-                    ('ClubSPOC', 'Club SPOC'), ('Judge', 'Judge'), ('IQACCoordinator', 'IQAC coordinator'),
-                    ('DepartmentAdmin', 'Department admin'), ('SuperAdmin', 'Super Admin')]
 SPOC_CATEGORIES = ('Technical', 'Cultural', 'Sports', 'Management', 'All')
 EVENT_STATUSES = ('draft', 'pending_approval', 'published', 'registration_open', 'registration_closed',
                   'in_progress', 'evaluation', 'active', 'completed', 'certified', 'cancelled', 'archived')
@@ -1474,6 +1623,7 @@ def _events_index():
 def all_events():
     from utils_pagination import paginate_items
     from services_event_types import GROUPS, TYPES
+    from services_spoc_panel import own_stage_labels
     from services_workflow import WorkflowEngine
     status = (request.args.get('status') or '').strip().lower()
     kind = (request.args.get('kind') or '').strip()
@@ -1490,8 +1640,9 @@ def all_events():
         ev['next_states'] = WorkflowEngine.get_allowed_transitions(event_data=ev)
     spocs = sorted((d.id for d in db.collection('users').stream()
                     if _role_name(d.to_dict() or {}) in ('ClubSPOC', 'SPOC')), key=str.lower)
+    own = own_stage_labels()
     return render_template('admin/events.html', page=page, events=page.items, pending=pending, counts=counts,
-                           statuses=EVENT_STATUSES, status=status, kind=kind, groups=GROUPS, types=TYPES,
+                           statuses=EVENT_STATUSES + tuple(s for s in own if counts[s]), own_stages=own, status=status, kind=kind, groups=GROUPS, types=TYPES,
                            spocs=spocs, current_page='events')
 
 
@@ -1631,6 +1782,9 @@ def user_detail(email):
             updates['category'] = category
         old_role = _role_name(user)
         ref.update(updates)
+        if role == 'Student' and old_role != role:   # and any event that lists them on its staff (UPG-630)
+            import services_staff
+            services_staff.refresh(db, email)
         log_action(db, "ADMIN_USER_UPDATED", f"{me} updated {email}" +
                    (f" (role {old_role} → {role})" if role and role != old_role else ''))
         flash("Account saved." + (" Role changes apply at their next login." if role and role != old_role else ''),
@@ -1642,6 +1796,11 @@ def user_detail(email):
         rd = dict(r.to_dict() or {}, id=r.id)
         regs.append(rd)
     regs.sort(key=lambda r: str(r.get('registered_at') or ''), reverse=True)
+    import services_batch
+    events = services_batch.documents(db, 'events', [r.get('event_id') for r in regs])
+    for r in regs:      # the event's name as it is now, never its code (UPG-762)
+        r['event_title'] = ((events.get(str(r.get('event_id') or '')) or {}).get('title') or r.get('event_title')
+                            or 'An event that is no longer here')
     owned = sorted([dict(d.to_dict() or {}, id=d.id) for d in
                     db.collection('events').where('spoc_id', '==', email).stream()],
                    key=lambda e: str(e.get('date') or ''), reverse=True)
@@ -1672,7 +1831,7 @@ def all_registrations():
         r['event_title'] = titles.get(r.get('event_id'), r.get('event_title') or '—')
         r['lead_email'] = r.get('lead_email') or r.get('leadEmail') or ''
         r['lead_name'] = r.get('lead_name') or r.get('leadName') or ''
-        r['team_name'] = r.get('team_name') or r.get('teamName') or ''
+        r['team_name'] = registration_state.own_team(r.get('team_name') or r.get('teamName'))
         if status_filter and str(r.get('status') or '').lower() != status_filter:
             continue
         if attendance_filter and str(r.get('attendance') or 'pending').lower() != attendance_filter:
@@ -1700,8 +1859,11 @@ def set_attendance(reg_id):
     if not snap.exists:
         flash("Registration not found.", "warning")
         return _back('/admin/registrations')
+    import services_entry
+    if value == 'Present' and services_entry.inactive(snap.to_dict() or {}):   # QA Q-29
+        flash("This registration is cancelled, so it can't be marked present.", "warning")
+        return _back('/admin/registrations')
     if value == 'Present':   # the SPOC's entry list (UPG-214)
-        import services_entry
         reg = snap.to_dict() or {}
         ev = db.collection('events').document(str(reg.get('event_id') or '')).get()
         if ev.exists and not services_entry.may_enter(ev.to_dict() or {}, reg):
@@ -1717,6 +1879,24 @@ def set_attendance(reg_id):
     return _back('/admin/registrations')
 
 
+def _tell_cancelled(reg, reason):
+    """Email the team lead that the office cancelled their registration."""
+    to = str(reg.get('lead_email') or '').strip()
+    if not to:
+        return
+    ev = db.collection('events').document(str(reg.get('event_id') or '')).get()
+    title = ((ev.to_dict() or {}).get('title') if ev.exists else '') or 'the event'
+    try:
+        from utils_email import send_email_notification
+        send_email_notification(to, f"Your registration for {title} was cancelled",
+                                f"Hello {reg.get('lead_name') or ''},\n\nThe university office cancelled your "
+                                f"registration for {title}.\nReason: {reason}\n\nIf you paid, the refund is "
+                                f"handled separately. Reply to the event's organiser if this looks wrong.",
+                                event_name=title)
+    except Exception:
+        current_app.logger.warning("Could not email the cancel notice for %s", reg.get('event_id'), exc_info=True)
+
+
 @admin_bp.route('/registrations/<reg_id>/cancel', methods=['POST'])
 @login_required
 @role_required(SUPER_ROLES)
@@ -1726,14 +1906,22 @@ def cancel_registration(reg_id):
         flash("Give a reason for cancelling.", "warning")
         return _back('/admin/registrations')
     ref = db.collection('registrations').document(reg_id)
-    if not ref.get().exists:
+    snap = ref.get()
+    if not snap.exists:
         flash("Registration not found.", "warning")
         return _back('/admin/registrations')
+    reg = snap.to_dict() or {}
+    # The same cancel as the student's own: frees the seat once and promotes
+    # the waitlist (QA Q-29: the admin's cancel did neither and told nobody)
+    from routes_participant import cancel_registration_record
+    if not cancel_registration_record(reg_id, reg, session.get('user_id'), reason):
+        flash("This registration was already cancelled.", "info")
+        return _back('/admin/registrations')
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    ref.update({'status': 'cancelled', 'cancel_reason': reason, 'cancelled_at': now,
-                'cancelled_by': session.get('user_id')})
-    log_action(db, "REGISTRATION_CANCELLED", f"{reg_id} cancelled by {session.get('user_id')}: {reason}")
-    flash("Registration cancelled. If it was paid, refund it from Payments.", "success")
+    ref.update({'status': 'cancelled', 'cancelled_at': now, 'cancelled_by': session.get('user_id')})
+    _tell_cancelled(reg, reason)
+    flash("Registration cancelled and the team lead told by email. If it was paid, refund it from Payments.",
+          "success")
     return _back('/admin/registrations')
 
 
@@ -1747,6 +1935,8 @@ def _configured(*names):
 def _integrations():
     """Which outside services are configured: yes/no only, never a value."""
     import os
+    import services_certificate_badge as badge
+    no_badges = badge.problem()
     storage = (os.environ.get('STORAGE_TYPE') or '').strip().lower() or 'local (development only)'
     return [
         ('Email (Brevo)', _configured('BREVO_API_KEY'), 'Account emails, tickets, certificates'),
@@ -1759,6 +1949,7 @@ def _integrations():
         ('WhatsApp (Twilio)', _configured('TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN'), 'Ticket messages'),
         ('Error monitoring (Sentry)', _configured('SENTRY_DSN'), 'Crash reports'),
         ('Scheduled jobs', _configured('CRON_SECRET'), 'Reminders, closing events, retries'),
+        ('Digital badges', not no_badges, no_badges or 'Certificates as Open Badges, signed by the college'),
         ('Support email', _configured('SUPPORT_EMAIL'), 'Shown to users who need help'),
     ]
 
@@ -1776,6 +1967,31 @@ def _outbox_rows():
     except Exception as exc:
         logger.warning("Outbox read failed: %s", exc)
         return None
+
+
+@admin_bp.route('/institution', methods=['GET', 'POST'])
+@login_required
+@role_required(SUPER_ROLES)
+def institution_setup():
+    """Set this deployment up for its institution (UPG-268): its details, its
+    first administrators and what's still missing. Super Admin only."""
+    import services_institution as institution
+    values, problems = institution.profile(db), {}
+    if request.method == 'POST':
+        values, problems = institution.validate(request.form)
+        if not problems:
+            changed = institution.save(db, values, session.get('user_id', ''))
+            if changed:
+                log_action(db, "INSTITUTION_DETAILS_SAVED",
+                           f"{session.get('user_id')} changed the institution's {', '.join(changed)}")
+                flash("Saved. The footer, the help address and new certificates use these details now.", "success")
+            else:
+                flash("Nothing changed.", "info")
+            return redirect('/admin/institution')
+        flash("Nothing was saved. Fix the fields marked below.", "danger")
+    return render_template('admin/institution.html', values=values, problems=problems,
+                           checklist=institution.checklist(db, __import__('utils_links').request_address()),
+                           admins=institution.administrators(db), current_page='institution'), (400 if problems else 200)
 
 
 @admin_bp.route('/system', methods=['GET', 'POST'])
@@ -1805,6 +2021,7 @@ def system_status():
                 sum(1 for _ in db.collection(coll).stream())
         except Exception:
             totals[coll] = sum(1 for _ in db.collection(coll).stream())
-    return render_template('admin/system.html', db_ok=db_ok, integrations=_integrations(), jobs=jobs,
+    import services_email_trouble
+    return render_template('admin/system.html', db_ok=db_ok, email_trouble=services_email_trouble.notice(db), integrations=_integrations(), jobs=jobs,
                            failed=[j for j in jobs or [] if j['status'] in ('failed', 'pending')],
                            job_counts=job_counts, totals=totals, current_page='system')

@@ -1,0 +1,76 @@
+{% extends "base_classic.html" %}
+{#- The live scorer for goals and points sports (UPG-613): one tap per goal or point (+2, +3 where the sport scores so), Undo, End match. Works on a phone, no script. -#}
+{% set page_help_key = 'live-match' %}
+{% block title %}Score {{ m.label or m.id }} — {{ event.title }}{% endblock %}
+{% block page_title %}{{ rules.name }} · {{ m.label or ('Round ' ~ m.round) }}{% endblock %}
+{% block page_sub %}{{ event.title }} · Match {{ m.id|upper }}{% if m.venue %} · {{ m.venue }}{% endif %}{% endblock %}
+{% block page_actions %}
+<a href="/tournament/{{ event.id }}#{{ m.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> All matches</a>
+{% endblock %}
+
+{#- The help goes below the board, so the buttons stay where they are after the first tap (UPG-673) -#}
+{% block page_help %}{% endblock %}
+
+{% block content %}
+<div class="scorer">
+  {% if m.status == 'played' %}
+  <div class="alert alert-success" role="status">
+    <strong>Match over.</strong>
+    {% if m.winner %}{{ names.get(m.winner, m.winner) }} win {{ m.home_score }}-{{ m.away_score }}{% if m.home_score == m.away_score %} (went through on the tie-break){% endif %}.{% else %}Drawn {{ m.home_score }}-{{ m.away_score }}.{% endif %}
+    To change it, use "Correct the result" on the matches page.
+  </div>
+  {% elif m.status == 'live' %}
+  <p class="text-center mb-2" aria-live="polite"><span class="match-live">Live</span> · {{ taps }} tap{{ '' if taps == 1 else 's' }} so far</p>
+  {% else %}
+  <p class="text-center mb-2">Not started · tap when a side scores</p>
+  {% endif %}
+
+  <div class="scorer__board mb-3">
+    {% for side in ('home', 'away') %}
+    <div class="scorer__side">
+      <div class="scorer__name">{{ names.get(m[side], m[side]) }}</div>
+      <div class="scorer__points" aria-label="{{ names.get(m[side], m[side]) }}: {{ m[side ~ '_score'] or 0 }} {{ rules.unit }}">{{ m[side ~ '_score'] or 0 }}</div>
+      <div class="scorer__sets">{{ rules.unit|capitalize }}</div>
+      {% if m.status != 'played' %}
+      {% for n in steps %}
+      <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/live/add" class="mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="side" value="{{ side }}">
+        <input type="hidden" name="n" value="{{ n }}">
+        <button type="submit" class="btn {% if loop.first %}btn-primary scorer__add{% else %}btn-outline-primary w-100 py-2 fw-bold{% endif %}">+{{ n }} <span class="visually-hidden">{{ rules.unit }} to {{ names.get(m[side], m[side]) }}</span></button>
+      </form>
+      {% endfor %}
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if m.status == 'live' %}
+  <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/live/undo" class="mb-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-outline-secondary w-100"><i class="fas fa-rotate-left" aria-hidden="true"></i> Undo the last tap</button>
+  </form>
+  <div class="card">
+    <div class="card-body">
+      <h2 class="h6">End the match at {{ m.home_score or 0 }}-{{ m.away_score or 0 }}</h2>
+      <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/live/finish">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if knockout %}
+        <label class="form-label small mb-1" for="tie-winner">If it's level, who went through (penalties, golden goal or raid, tie-break)</label>
+        <select id="tie-winner" name="winner" class="form-select form-select-sm mb-2">
+          <option value="">Not level: the higher score wins</option>
+          <option value="{{ m.home }}">{{ names.get(m.home, m.home) }}</option>
+          <option value="{{ m.away }}">{{ names.get(m.away, m.away) }}</option>
+        </select>
+        {% elif not rules.get('draws', True) %}
+        <p class="small text-muted mb-2">{{ rules.name }} can't end level: play extra time before ending it.</p>
+        {% endif %}
+        <button type="submit" class="btn btn-success w-100">End match and save the result</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+  <p class="small text-muted mt-3">Each tap saves at once and shows on the public fixtures page{% if knockout %}; when the match ends the winner moves on in the bracket{% else %}; the table updates when the match ends{% endif %}.</p>
+  {% if m.status != 'played' %}<div data-help-below>{% include 'includes/page_help.html' %}</div>{% endif %}
+</div>
+{% endblock %}

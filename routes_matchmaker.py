@@ -3,6 +3,7 @@ import logging
 import random
 import json
 from flask import Blueprint, render_template, jsonify, request, current_app, session, abort
+import services_gemini
 from utils import login_required
 
 matchmaker_bp = Blueprint('matchmaker', __name__, url_prefix='/participant/matchmaker')
@@ -202,10 +203,7 @@ Instructions:
   ]
 }}
 """
-        response = client.models.generate_content(
-            model='gemini-2.5-flash',
-            contents=prompt
-        )
+        response = services_gemini.ask(client, prompt)
         raw = response.text.strip()
         if raw.startswith('```'):
             raw = raw.split('\n', 1)[1] if '\n' in raw else raw[3:]

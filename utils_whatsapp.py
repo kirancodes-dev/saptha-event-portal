@@ -32,6 +32,9 @@ GRACEFUL DEGRADATION:
 import os
 import logging
 
+from services_payment_state import rupees
+from services_registration_state import day_text
+
 
 def _public_base_url() -> str:
     # BASE_URL, never a request host or a hard-coded deploy URL (BLK-16)
@@ -166,7 +169,7 @@ def send_ticket_whatsapp(phone: str, name: str, event_title: str,
                          event_date: str = '', venue: str = '') -> bool:
     """Sent when a participant registers for a free or paid event."""
     base = base_url or _public_base_url()
-    date_line = f"📅 *Date:* {event_date}\n" if event_date else ""
+    date_line = f"📅 *Date:* {day_text(event_date)}\n" if event_date else ""
     venue_line = f"📍 *Venue:* {venue}\n" if venue else ""
     body = (
         f"🎟️ *Registration Confirmed!*\n\n"
@@ -185,7 +188,7 @@ def send_event_reminder_whatsapp(phone: str, name: str, event_title: str,
                                  event_date: str = '', venue: str = '', reg_id: str = '') -> bool:
     """The day-before reminder (tasks/scheduled_tasks.send_24h_reminders)."""
     base = _public_base_url()
-    date_line = f"📅 *Date:* {event_date}\n" if event_date else ""
+    date_line = f"📅 *Date:* {day_text(event_date)}\n" if event_date else ""
     venue_line = f"📍 *Venue:* {venue}\n" if venue else ""
     body = (
         f"⏰ *Tomorrow: {event_title}*\n\n"
@@ -207,7 +210,7 @@ def send_payment_receipt_whatsapp(phone: str, name: str, event_title: str,
     body = (
         f"✅ *Payment Received!*\n\n"
         f"Hi {name},\n"
-        f"Your payment of *₹{amount}* for *{event_title}* is confirmed.\n\n"
+        f"Your payment of *{rupees(amount)}* for *{event_title}* is confirmed.\n\n"
         f"🧾 *Payment ID:* `{payment_id}`\n\n"
         f"Keep this for your records. Your ticket will arrive by email."
     )
@@ -233,17 +236,18 @@ def send_staff_appointment_whatsapp(phone: str, name: str, role: str,
 
 def send_room_assignment_whatsapp(phone: str, lead_name: str,
                                    event_title: str, room: str,
-                                   judge_name: str, report_time: str = '') -> bool:
+                                   judge_name: str = '', report_time: str = '') -> bool:
     """
     Sent to team lead when room/judge assignment is done by SPOC.
     """
     time_line = f"\n⏰ Report by: {report_time}" if report_time else ''
+    judge_line = f"\n👨‍⚖️ *Judge:* {judge_name}" if judge_name else ''   # not every event has judges (UPG-740)
     body = (
         f"📍 *Room Assignment — {event_title}*\n\n"
         f"Hi {lead_name},\n"
         f"Your team has been assigned:\n\n"
-        f"🏠 *Room:* {room}\n"
-        f"👨‍⚖️ *Judge:* {judge_name}"
+        f"🏠 *Room:* {room}"
+        f"{judge_line}"
         f"{time_line}\n\n"
         f"Please report on time. Good luck! 🍀"
     )
@@ -267,7 +271,7 @@ def send_elimination_whatsapp(phone: str, lead_name: str,
 
 
 def send_result_whatsapp(phone: str, lead_name: str, event_title: str,
-                          rank: int, score: float) -> bool:
+                          rank: int, score: "float | str | None") -> bool:
     """
     Sent to top-3 winners when SPOC publishes final results.
     """
@@ -278,7 +282,7 @@ def send_result_whatsapp(phone: str, lead_name: str, event_title: str,
         f"{emoji} *Congratulations, {lead_name}!*\n\n"
         f"Results are out for *{event_title}*.\n\n"
         f"🏆 *Your Rank:* {rank}\n"
-        f"📊 *Score:*     {score}\n\n"
+        + (f"📊 *Score:*     {score}\n" if score is not None else '') + "\n"
         f"Your certificate has been emailed to you.\n"
         f"👉 View at: {base}/participant/dashboard"
     )

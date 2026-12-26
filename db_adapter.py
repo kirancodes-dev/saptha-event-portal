@@ -142,6 +142,13 @@ FIELD_MAP = {
     'endTime': 'end_time',
 }
 
+# Column name -> Firestore field name, the first FIELD_MAP key for each column.
+# _record_to_dict ran a loop over FIELD_MAP for every column of every record,
+# which made long lists slow (UPG-523).
+_FIRESTORE_NAME = {}
+for _f, _c in FIELD_MAP.items():
+    _FIRESTORE_NAME.setdefault(_c, _f)
+
 
 # Document value aliases -> SQL enum members (lower-cased keys)
 ROLE_ALIASES = {
@@ -335,6 +342,27 @@ def to_uuid(doc_id):
         return uuid.UUID(str(doc_id))
     except (ValueError, TypeError, AttributeError):
         return uuid.uuid5(uuid.NAMESPACE_DNS, str(doc_id))
+
+
+def member_row_id(reg_id, place):
+    """The ID of a registration's member row, made from their place in the list."""
+    return uuid.uuid5(uuid.NAMESPACE_DNS, f"{to_uuid(reg_id)}_member_{place}")
+
+
+def members_in_order(rows, reg_id, name=None):
+    """Member rows in the order they were saved (UPG-623). PostgreSQL returns
+    them as they lie on disk, and attendance is marked by place in the list.
+    `name` is the ID the caller used: rows saved before this were numbered from
+    it. Rows with any other ID (imports) come last, as they are."""
+    rows = list(rows)
+    if len(rows) < 2:
+        return rows
+    span = range(len(rows) + 4)        # a place can be left out, a row can be gone
+    places = {member_row_id(reg_id, i): i for i in span}
+    if name and str(name) != str(reg_id):
+        for i in span:
+            places.setdefault(uuid.uuid5(uuid.NAMESPACE_DNS, f"{name}_member_{i}"), i)
+    return sorted(rows, key=lambda m: places.get(m.id, len(places)))
 
 
 import decimal
@@ -742,12 +770,23 @@ def _sort_snapshots(snapshots, orders):
 
 # ── Mock Classes Mimicking Firestore ─────────────────────────────────────────
 
+def _protect(collection_name, data):
+    """Sensitive form answers encrypted before they are stored (UPG-534)."""
+    import services_crypto
+    return services_crypto.protect_answers(collection_name, data)
+
+
+def _reveal(collection_name, data):
+    import services_crypto
+    return services_crypto.reveal_answers(collection_name, data)
+
+
 class SQLDocumentSnapshot:
     """Mock DocumentSnapshot mimicking Firestore."""
     def __init__(self, doc_id, data, exists=True, collection_name=None):
         self.id = doc_id
         self.exists = exists
-        self._data = data or {}
+        self._data = _reveal(collection_name, data or {})
         self._collection_name = collection_name
 
     @property
@@ -799,7 +838,7 @@ class SQLDocumentReference:
             return SQLDocumentSnapshot(self.id, data, exists=True, collection_name=self.collection_name)
 
     def set(self, data, merge=True):
-        data = dict(data or {})
+        data = _protect(self.collection_name, dict(data or {}))   # UPG-534
 
         if self._is_native():
             current = _get_native_doc(self.collection_name, self.id) or {}
@@ -910,13 +949,9 @@ class SQLDocumentReference:
             if isinstance(val, (datetime, date)):
                 val = val.isoformat()
 
-            # Map flat Python attribute key back to firestore format
-            firestore_field = prop.key
-            for f_key, pg_val in FIELD_MAP.items():
-                if pg_val == prop.key:
-                    firestore_field = f_key
-                    break
-            d[firestore_field] = val
+            # Map flat Python attribute key back to firestore format: the first
+            # FIELD_MAP key naming this column, looked up once (UPG-523)
+            d[_FIRESTORE_NAME.get(prop.key, prop.key)] = val
 
         # Handle specific nested properties
         if self.collection_name == 'users':
@@ -1011,7 +1046,7 @@ class SQLDocumentReference:
             # keys like role or per-member attendance survive; older rows fall
             # back to the columns.
             m_list = []
-            for m in record.members:
+            for m in members_in_order(record.members, record.id, self.id):
                 stored = _load_shadow(m)
                 m_list.append(stored or {
                     'name': m.name,
@@ -1099,7 +1134,12 @@ class SQLDocumentReference:
         the column was changed some other way, the column value wins.
         """
         columns = record.__mapper__.columns
-        for key, val in _load_shadow(record).items():
+        shadow = _load_shadow(record)
+        # A copy or a template's event has no date until its SPOC chooses one. The
+        # column can't be empty and holds the day it was made; a draft reads back
+        # as saved, with none (UPG-586). A published event always has a date.
+        undated = self.collection_name == 'events' and shadow.get('status') == 'draft'
+        for key, val in shadow.items():
             attr = FIELD_MAP.get(key, key)
             col = columns.get(attr)
             if col is None:
@@ -1111,6 +1151,9 @@ class SQLDocumentReference:
                 # The column could only hold its default for an empty value, so
                 # the document's empty value is the real one (UPG-44)
                 d[key] = val
+                continue
+            if undated and attr == 'date' and val in (None, ''):
+                d[key] = ''
                 continue
             if val in (None, '') and current not in (None, ''):
                 # An empty document value never hides a real column value
@@ -1515,7 +1558,7 @@ class SQLDocumentReference:
                 for idx, m in enumerate(data['members']):
                     if isinstance(m, dict):
                         member = TeamMember(
-                            id=uuid.uuid5(uuid.NAMESPACE_DNS, f"{self.id}_member_{idx}"),
+                            id=member_row_id(reg_id, idx),
                             registration_id=reg_id,
                             name=safe_str(m.get('name', 'Unknown')),
                             email=safe_str(m.get('email', '')),
@@ -1816,6 +1859,12 @@ class SQLQuery:
             if self._limit is not None and pushed:
                 query = query.limit(self._limit)
 
+            if model is Registration:
+                # Members and scores in two queries for the whole list, not two per
+                # registration: a list of 300 teams made 601 queries (UPG-523)
+                from sqlalchemy.orm import selectinload
+                query = query.options(selectinload(Registration.members), selectinload(Registration.scores))
+
             snapshots = []
             for record in query.all():
                 doc_id = str(record.id) if hasattr(record, 'id') else ''
@@ -1979,6 +2028,38 @@ class SQLFirestoreAdapter:
 
     def collection(self, name) -> SQLCollectionReference:
         return SQLCollectionReference(name)
+
+    def registrations_with_people(self, event_id, emails):
+        """The event's registrations whose lead or a team member has one of these
+        emails (case and spaces ignored), as snapshots (UPG-523).
+
+        Two indexed lookups, instead of reading every registration of the event
+        and then each one's members: that took ~0.8 s per new registration at
+        1,000 registrations and grew with every one."""
+        from sqlalchemy import func, select
+        wanted = sorted({str(e or '').strip().lower() for e in emails if str(e or '').strip()})
+        if not wanted:
+            return []
+        ev = to_uuid(event_id)
+        with get_session() as session:
+            ids = set(session.execute(
+                select(Registration.id).where(Registration.event_id == ev,
+                                              func.lower(func.trim(Registration.lead_email)).in_(wanted))
+            ).scalars())
+            ids |= set(session.execute(
+                select(TeamMember.registration_id)
+                .join(Registration, Registration.id == TeamMember.registration_id)
+                .where(Registration.event_id == ev, func.lower(func.trim(TeamMember.email)).in_(wanted))
+            ).scalars())
+            out = []
+            if ids:
+                from sqlalchemy.orm import selectinload
+                for record in (session.query(Registration).filter(Registration.id.in_(ids))
+                               .options(selectinload(Registration.members), selectinload(Registration.scores)).all()):
+                    doc_id = str(record.id)
+                    data = SQLDocumentReference('registrations', doc_id)._record_to_dict(record, session)
+                    out.append(SQLDocumentSnapshot(doc_id, data, exists=True, collection_name='registrations'))
+            return out
 
     def document(self, path) -> SQLDocumentReference:
         parts = path.split('/')

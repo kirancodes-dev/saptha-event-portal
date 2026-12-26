@@ -28,24 +28,30 @@
 <div class="reg-bar">
     <div class="reg-bar__inner">
         <div class="d-none d-md-block">
-            <div class="reg-bar__label">Registration fee</div>
+            <div class="reg-bar__label">{{ _t('ev_reg_fee') }}</div>
             <div class="reg-bar__fee">
                 {% if event.fees and event.fees.regular and event.fees.regular|int > 0 %}
-                ₹{{ event.fees.regular }}
+                {{ event.fees.regular|rupees }}
                 {% else %}
-                <span class="free">Free</span>
+                <span class="free">{{ _t('fee_free') }}</span>
                 {% endif %}
             </div>
         </div>
         {% if is_registered %}
         <button type="button" class="btn btn-lg btn-outline-success" disabled>
-            <i class="fas fa-check-circle" aria-hidden="true"></i> Already registered
+            <i class="fas fa-check-circle" aria-hidden="true"></i> {{ _t('ev_already') }}
         </button>
         {% else %}
-        {# The event's own registration form, which checks the event is open (UPG-34) #}
-        <a class="btn btn-lg btn-gold" href="/forms/register/{{ event.id }}">
-            Register now <i class="fas fa-arrow-right" aria-hidden="true"></i>
-        </a>
+        {# The event's own registration form applies the same state (UPG-34, UPG-266); the block follows
+           the state while the page stays open (UPG-267) #}
+        <div class="text-end" data-live-reg data-live-event="{{ event.id }}" data-reg-state="{{ reg_state.key }}">
+            <a class="btn btn-lg btn-gold" {% if reg_state.action %}href="{{ reg_state.action_url }}"{% else %}hidden{% endif %} data-live-action data-live-register="{{ _t('register_btn') }}" data-reg-action="{{ reg_state.action }}">
+                <span data-live-action-label>{{ _t('register_btn') if reg_state.action == 'register' else reg_state.action_label }}</span> <i class="fas fa-arrow-right" aria-hidden="true"></i>
+            </a>
+            <span class="btn btn-lg btn-outline-secondary disabled" aria-disabled="true" data-live-locked {% if reg_state.action %}hidden{% endif %}><i class="fas fa-lock" aria-hidden="true"></i> <span data-live-label>{{ reg_state.label }}</span></span>
+            <div class="small mt-1" data-reg-explanation data-live-explanation aria-live="polite">{{ reg_state.explanation }}</div>
+            <div class="small text-muted" data-live-status="stale-only" role="status" hidden></div>
+        </div>
         {% endif %}
     </div>
 </div>
@@ -58,10 +64,12 @@
 (function(){
     var t = new Date("{{ event.date }}T{{ event.time or '09:00' }}");
     if(isNaN(t)){document.getElementById('cd-band').style.display='none';return;}
+    var started = {{ started_words|tojson }};   // UPG-713
     function tick(){
         var diff = t - new Date();
         if(diff <= 0){
-            document.getElementById('cd-inner').innerHTML = '<span class="cd-live"><i class="fas fa-circle" aria-hidden="true"></i> Event is live or completed</span>';
+            document.getElementById('cd-inner').innerHTML = '<span class="cd-live"><i class="fas fa-circle" aria-hidden="true"></i> </span>';
+            document.querySelector('#cd-inner .cd-live').append(started);
             return;
         }
         var d=Math.floor(diff/86400000), h=Math.floor(diff%86400000/3600000),
@@ -84,4 +92,4 @@ function copyLink(){
 }
 </script>
 {% endblock %}
-{% block handler_scripts %}{{ super() }}<script src="/static/js/handlers/public__event_details.js"></script>{% endblock %}
+{% block handler_scripts %}{{ super() }}<script src="/static/js/live-refresh.js"></script><script src="/static/js/handlers/public__event_details.js"></script>{% endblock %}

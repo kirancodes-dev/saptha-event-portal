@@ -13,6 +13,8 @@ Verifies:
 
 All tests go through the Flask test client.
 """
+import datetime
+
 from services_permission import migrate_roles_and_units, can
 
 
@@ -40,7 +42,7 @@ def _setup_test_hierarchy_and_events(mock_db):
         "org_unit_id": "cse",
         "category": "Technical",
         "status": "active",
-        "date": "2026-12-20",
+        "date": (datetime.date.today() + datetime.timedelta(days=20)).isoformat(),  # never over (UPG-588)
         "spoc_id": "cse_admin@test.edu",
         "spoc_email": "cse_admin@test.edu",
         "created_by_email": "cse_admin@test.edu",
@@ -56,7 +58,7 @@ def _setup_test_hierarchy_and_events(mock_db):
         "org_unit_id": "ece",
         "category": "Technical",
         "status": "active",
-        "date": "2026-12-25",
+        "date": (datetime.date.today() + datetime.timedelta(days=25)).isoformat(),
         "spoc_id": "ece_admin@test.edu",
         "spoc_email": "ece_admin@test.edu",
         "created_by_email": "ece_admin@test.edu",

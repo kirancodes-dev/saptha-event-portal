@@ -1,0 +1,45 @@
+/* loading.css — the one placeholder for anything still on its way (UPG-619).
+   .skeleton…     grey shapes a page or panel shows until its content arrives
+   .page-loading  the same shapes over the page's content while the next page
+                  is fetched (static/js/page-loading.js)
+   Linked by layouts/document.html, so every page has it. The greys are see-through,
+   so they suit light, dark and full-screen pages alike. */
+.skeleton, .skeleton-v8 {
+    background: linear-gradient(90deg, rgba(127, 137, 160, .24) 25%, rgba(127, 137, 160, .12) 50%, rgba(127, 137, 160, .24) 75%);
+    background-size: 200% 100%;
+    animation: sp-shimmer 1.6s ease-in-out infinite;
+    border-radius: var(--radius-xs, 6px);
+}
+@keyframes sp-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.skeleton-text { height: 14px; margin-bottom: 8px; width: 80%; }
+.skeleton-title { height: 22px; margin-bottom: 12px; width: 60%; }
+.skeleton-card { height: 120px; border-radius: var(--radius, 14px); }
+.skeleton-btn { height: 40px; width: 120px; border-radius: var(--radius-sm, 10px); }
+.skeleton-avatar { width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0; }
+
+/* A list or panel being filled: a dot and two lines, once per row */
+.skeleton-rows { display: grid; gap: 14px; padding: 12px; text-align: left; }
+.skeleton-row { display: flex; align-items: center; gap: 12px; }
+.skeleton-row > div:last-child { flex: 1; min-width: 0; }
+.skeleton-row .skeleton-avatar { width: 34px; height: 34px; }
+.skeleton-row .skeleton-text { height: 12px; }
+.skeleton-row .skeleton-text:last-child { width: 45%; margin-bottom: 0; }
+
+/* The next page's shape */
+.page-loading { position: fixed; z-index: 900; overflow: hidden; padding: var(--sp-6, 24px) var(--sp-5, 20px); }
+.page-loading__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin: 24px 0; }
+.page-loading__cards .skeleton-card { height: 96px; }
+.page-loading__title { width: min(320px, 70%); height: 28px; }
+.page-loading__sub { width: min(480px, 90%); }
+.page-loading__slow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; }
+.page-loading__slow[hidden] { display: none; }
+.page-loading__slow button {
+    min-height: 44px; padding: 8px 16px; font: inherit; font-weight: 600; cursor: pointer;
+    color: inherit; background: transparent; border: 1px solid currentColor; border-radius: var(--radius-sm, 10px);
+}
+.page-loading__words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+    .skeleton, .skeleton-v8 { animation: none; background: rgba(127, 137, 160, .24); }
+}
+@media print { .page-loading { display: none; } }

@@ -1,0 +1,173 @@
+{% extends "base_classic.html" %}
+{#- The staff's challenge board (UPG-608): settings, challenges with their
+    flags or answers (only a hash is kept), solves and the live scoreboard. -#}
+{% block title %}Challenge board — {{ event.title }}{% endblock %}
+{% block page_title %}Challenge board{% endblock %}
+{% block page_sub %}{{ event.title }} · {{ items | length }} challenge{{ '' if items | length == 1 else 's' }} · {{ teams }} team{{ '' if teams == 1 else 's' }}
+  · {% if window == 'open' %}<span class="se-badge se-badge--success">Open</span>{% elif window == 'not_yet' %}<span class="se-badge se-badge--warning">Not open yet</span>{% else %}<span class="se-badge se-badge--plain">Closed</span>{% endif %}{% endblock %}
+{% block page_actions %}
+  {% if settings.scoreboard_public %}<a href="/tech/{{ event.id }}/scoreboard" class="btn btn-secondary" target="_blank" rel="noopener"><i class="fas fa-tv" aria-hidden="true"></i> Public scoreboard</a>{% endif %}
+  <a href="/spoc/round_panel/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-trophy" aria-hidden="true"></i> Rounds</a>
+  <a href="/event/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Event</a>
+{% endblock %}
+{% block extra_css %}
+<style>
+.cb-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px 22px;margin-bottom:18px;}
+.cb-card h2{font-size:14px;font-weight:700;color:var(--brand-ink,#1a2557);text-transform:uppercase;letter-spacing:.4px;margin:0 0 14px;display:flex;align-items:center;gap:8px;}
+.cb-nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+.cb-table{width:100%;font-size:13px;border-collapse:collapse;}
+.cb-table th{background:#f8fafc;text-align:left;padding:8px 10px;font-size:12px;color:#475569;}
+.cb-table td{padding:8px 10px;border-top:1px solid #f1f5f9;vertical-align:top;}
+.cb-note{font-size:12px;color:#64748b;}
+.cb-desc{white-space:pre-wrap;font-size:13px;color:#334155;margin:4px 0 0;}
+.cb-blood{color:#b91c1c;font-weight:600;}
+details.cb-edit summary{cursor:pointer;font-size:13px;color:var(--brand,#2563eb);}
+</style>
+{% endblock %}
+{% block content %}
+<nav class="cb-nav" aria-label="Sections">
+  <a class="btn btn-sm btn-outline-secondary" href="#settings">Settings</a>
+  <a class="btn btn-sm btn-outline-secondary" href="#challenges">Challenges</a>
+  <a class="btn btn-sm btn-outline-secondary" href="#add">Add a challenge</a>
+  <a class="btn btn-sm btn-outline-secondary" href="#solves">Solves</a>
+  <a class="btn btn-sm btn-outline-secondary" href="#scoreboard">Scoreboard &amp; next round</a>
+</nav>
+
+<section class="cb-card" id="settings" aria-labelledby="setHead">
+  <h2 id="setHead"><i class="fas fa-sliders" aria-hidden="true"></i> Settings</h2>
+  <form method="POST" action="/tech/{{ event.id }}/challenges/settings">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3">
+      <div class="col-md-4"><label class="form-label fw-semibold" for="cbOpens">Opens</label>
+        <input class="form-control" type="datetime-local" id="cbOpens" name="opens_at" value="{{ local(settings.opens_at) }}"></div>
+      <div class="col-md-4"><label class="form-label fw-semibold" for="cbCloses">Closes</label>
+        <input class="form-control" type="datetime-local" id="cbCloses" name="closes_at" value="{{ local(settings.closes_at) }}"></div>
+      <div class="col-md-4"><label class="form-label fw-semibold" for="cbFreeze">Freeze the public scoreboard at (optional)</label>
+        <input class="form-control" type="datetime-local" id="cbFreeze" name="freeze_at" value="{{ local(settings.freeze_at) }}"></div>
+      <div class="col-md-4"><label class="form-label fw-semibold" for="cbTries">Tries per team per minute</label>
+        <input class="form-control" type="number" min="1" max="1000" id="cbTries" name="max_tries_per_minute" value="{{ settings.max_tries_per_minute }}"></div>
+      <div class="col-md-8 d-flex flex-column justify-content-end gap-1">
+        <div class="form-check"><input class="form-check-input" type="checkbox" id="cbPublic" name="scoreboard_public" value="yes" {% if settings.scoreboard_public %}checked{% endif %}>
+          <label class="form-check-label" for="cbPublic">Public scoreboard (team names, points and solves; no login)</label></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" id="cbCase" name="case_sensitive" value="yes" {% if settings.case_sensitive %}checked{% endif %}>
+          <label class="form-check-label" for="cbCase">Flags and answers are case-sensitive (applies to flags entered from now on)</label></div>
+      </div>
+    </div>
+    <button class="btn btn-primary mt-3" type="submit">Save settings</button>
+  </form>
+  <p class="cb-note mt-2 mb-0">Times are in the event's time zone. Leave Opens or Closes blank for no limit. After the freeze time the public scoreboard stops changing; this page stays live.
+    {% if frozen %}<br><strong>The public scoreboard is frozen now.</strong>{% endif %}</p>
+</section>
+
+<section class="cb-card" id="challenges" aria-labelledby="chHead">
+  <h2 id="chHead"><i class="fas fa-flag-checkered" aria-hidden="true"></i> Challenges</h2>
+  {% if items %}
+  <div class="table-responsive"><table class="cb-table table-cards">
+    <thead><tr><th>Challenge</th><th>Category</th><th>Points</th><th>Solves</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>
+    {% for c in items %}
+      {% set cs = sb.per_challenge.get(c.id, []) %}
+      <tr>
+        <td class="tc-main"><strong>{{ c.title }}</strong>{% if c.description %}<p class="cb-desc">{{ c.description | truncate(240) }}</p>{% endif %}
+          {% if c.hint %}<p class="cb-note mb-0">Hint: {{ c.hint }}</p>{% endif %}
+          <details class="cb-edit mt-2"><summary>Edit</summary>
+            <form method="POST" action="/tech/{{ event.id }}/challenges/{{ c.id }}/update" class="mt-2">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <div class="row g-2">
+                <div class="col-md-6"><label class="form-label" for="t-{{ c.id }}">Title</label><input class="form-control form-control-sm" id="t-{{ c.id }}" name="title" value="{{ c.title }}" maxlength="200" required></div>
+                <div class="col-md-3"><label class="form-label" for="k-{{ c.id }}">Category</label><input class="form-control form-control-sm" id="k-{{ c.id }}" name="category" value="{{ c.category }}" maxlength="60" list="cbCategories"></div>
+                <div class="col-md-3"><label class="form-label" for="p-{{ c.id }}">Points</label><input class="form-control form-control-sm" type="number" min="1" id="p-{{ c.id }}" name="points" value="{{ c.points }}" required></div>
+                <div class="col-12"><label class="form-label" for="d-{{ c.id }}">Description</label><textarea class="form-control form-control-sm" id="d-{{ c.id }}" name="description" rows="3" maxlength="10000">{{ c.description }}</textarea></div>
+                <div class="col-md-6"><label class="form-label" for="h-{{ c.id }}">Hint (optional)</label><input class="form-control form-control-sm" id="h-{{ c.id }}" name="hint" value="{{ c.hint or '' }}" maxlength="2000"></div>
+                <div class="col-md-6"><label class="form-label" for="f-{{ c.id }}">New flag or answer</label><input class="form-control form-control-sm" id="f-{{ c.id }}" name="flag" maxlength="500" autocomplete="off" placeholder="Leave blank to keep the current one"></div>
+              </div>
+              <button class="btn btn-sm btn-primary mt-2" type="submit">Save</button>
+            </form>
+          </details>
+        </td>
+        <td>{{ c.category }}</td>
+        <td>{{ c.points }}</td>
+        <td>{{ cs | length }}</td>
+        <td>{% if c.released %}<span class="se-badge se-badge--success">Released</span>{% else %}<span class="se-badge se-badge--warning">Hidden</span>{% endif %}
+          <br><span class="cb-note">{{ 'Case-sensitive' if c.case_sensitive else 'Any case' }}</span></td>
+        <td class="text-nowrap tc-act">
+          <form method="POST" action="/tech/{{ event.id }}/challenges/{{ c.id }}/release" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="released" value="{{ 'no' if c.released else 'yes' }}">
+            <button class="btn btn-sm {{ 'btn-outline-secondary' if c.released else 'btn-success' }}" type="submit">{{ 'Hide' if c.released else 'Release' }}</button>
+          </form>
+          <form method="POST" action="/tech/{{ event.id }}/challenges/{{ c.id }}/delete" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-danger" type="submit" data-confirm="Delete this challenge? Its solves stop counting.">Delete</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="text-muted">No challenges yet. Add one below; teams see only the ones you release.</p>{% endif %}
+</section>
+
+<section class="cb-card" id="add" aria-labelledby="addHead">
+  <h2 id="addHead"><i class="fas fa-plus" aria-hidden="true"></i> Add a challenge</h2>
+  <form method="POST" action="/tech/{{ event.id }}/challenges/add">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-2">
+      <div class="col-md-6"><label class="form-label fw-semibold" for="cbTitle">Title</label><input class="form-control" id="cbTitle" name="title" maxlength="200" required></div>
+      <div class="col-md-3"><label class="form-label fw-semibold" for="cbCat">Category</label>
+        <input class="form-control" id="cbCat" name="category" maxlength="60" list="cbCategories" placeholder="e.g. Web"></div>
+      <div class="col-md-3"><label class="form-label fw-semibold" for="cbPoints">Points</label><input class="form-control" type="number" min="1" id="cbPoints" name="points" value="100" required></div>
+      <div class="col-12"><label class="form-label fw-semibold" for="cbDesc">Description</label><textarea class="form-control" id="cbDesc" name="description" rows="4" maxlength="10000" placeholder="What to find or compute; links to files or the target"></textarea></div>
+      <div class="col-md-6"><label class="form-label fw-semibold" for="cbFlag">Flag or answer</label><input class="form-control" id="cbFlag" name="flag" maxlength="500" autocomplete="off" required placeholder="e.g. flag{...} or 42">
+        <span class="cb-note">Only a hash is kept: you can't read it back later, only replace it.</span></div>
+      <div class="col-md-6"><label class="form-label fw-semibold" for="cbHint">Hint (optional, shown to teams)</label><input class="form-control" id="cbHint" name="hint" maxlength="2000"></div>
+      <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="cbRelease" name="released" value="yes">
+        <label class="form-check-label" for="cbRelease">Release it now</label></div></div>
+    </div>
+    <datalist id="cbCategories">{% for c in categories %}<option value="{{ c }}"></option>{% endfor %}</datalist>
+    <button class="btn btn-primary mt-3" type="submit">Add challenge</button>
+  </form>
+</section>
+
+<section class="cb-card" id="solves" aria-labelledby="solHead">
+  <h2 id="solHead"><i class="fas fa-check-double" aria-hidden="true"></i> Solves</h2>
+  {% set any_solve = namespace(v=false) %}
+  {% for c in items %}{% set cs = sb.per_challenge.get(c.id, []) %}{% if cs %}{% set any_solve.v = true %}
+    <h3 class="h6 mt-3">{{ c.title }} <span class="cb-note">({{ cs | length }})</span></h3>
+    <ol class="small mb-2">
+      {% for s in cs %}<li>{{ s.team }} · {{ show(s.at) }}{% if s.first_blood %} <span class="cb-blood"><i class="fas fa-droplet" aria-hidden="true"></i> First blood</span>{% endif %}</li>{% endfor %}
+    </ol>
+  {% endif %}{% endfor %}
+  {% if not any_solve.v %}<p class="text-muted mb-0">No solves yet.</p>{% endif %}
+</section>
+
+<section class="cb-card" id="scoreboard" aria-labelledby="sbHead">
+  <h2 id="sbHead"><i class="fas fa-ranking-star" aria-hidden="true"></i> Scoreboard (live)</h2>
+  {% if sb.rows %}
+  <div class="table-responsive"><table class="cb-table">
+    <thead><tr><th>#</th><th>Team</th><th>Lead</th><th>Points</th><th>Solves</th><th>First bloods</th><th>Last solve</th></tr></thead>
+    <tbody>
+    {% for r in sb.rows %}
+      <tr><td>{{ r.rank or '—' }}</td><td><strong>{{ r.team }}</strong></td><td class="cb-note">{{ r.lead_email }}</td>
+        <td>{{ r.score }}</td><td>{{ r.solves }}</td><td>{{ r.first_bloods or '' }}</td><td class="cb-note">{{ show(r.last_solve) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="text-muted">No teams registered yet.</p>{% endif %}
+  <div class="d-flex flex-wrap gap-3 align-items-end mt-3">
+    <a class="btn btn-outline-secondary" href="/tech/{{ event.id }}/challenges/scoreboard.csv"><i class="fas fa-file-csv" aria-hidden="true"></i> Download CSV</a>
+    <form method="POST" action="/tech/{{ event.id }}/challenges/push">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-primary" type="submit"><i class="fas fa-file-import" aria-hidden="true"></i> Use these points as the round's scores</button>
+    </form>
+    <form method="POST" action="/tech/{{ event.id }}/challenges/shortlist" class="d-flex gap-2 align-items-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div><label class="form-label fw-semibold" for="cbTop">Send the top</label>
+        <input class="form-control" type="number" min="1" id="cbTop" name="top_n" value="10" required></div>
+      <button class="btn btn-warning" type="submit" data-confirm="Send these teams through? Everyone else in this round is eliminated.">teams through</button>
+    </form>
+  </div>
+  <p class="cb-note mt-2 mb-0">Teams with no points have no place and don't go through. Ties on points go to the team that reached them first; ties with the last place go through too.</p>
+</section>
+{% endblock %}
+{% block extra_js %}<script src="/static/js/pages/tech__challenges.js"></script>{% endblock %}

@@ -4,8 +4,7 @@
 {% set status_icon = 'fa-circle-xmark' %}
 {% block title %}Verification Failed{% endblock %}
 {% block status %}
-  <h1>Verification Failed</h1>
-  <p>This certificate could not be verified.</p>
+  <h1>{{ 'No certificate for this person' if reason == 'Absent' else "We can't find this certificate" }}</h1>
   <p class="small">
     {% if reason == 'Absent' %}
       This registration exists but the participant was marked <strong>Absent</strong>
@@ -20,7 +19,7 @@
     Not a valid SapthaEvent certificate
   </div>
   <div class="status-actions">
-    <a href="/verify" class="btn btn-primary"><i class="fas fa-shield-halved" aria-hidden="true"></i> Check another ID</a>
+    <a href="/verify" class="btn btn-primary"><i class="fas fa-shield-halved" aria-hidden="true"></i> Check another number</a>
     <a href="/" class="btn btn-secondary"><i class="fas fa-home" aria-hidden="true"></i> Back to the portal</a>
   </div>
 {% endblock %}

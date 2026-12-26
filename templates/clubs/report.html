@@ -1,0 +1,14 @@
+{% extends "base_classic.html" %}
+{#- A club's yearly activity report for IQAC (UPG-182) -#}
+{% block title %}{{ club.name or 'Club' }} activity report{% endblock %}
+{% block page_sub %}Academic year {{ report.year }}: {{ report.event_count }} events, {{ report.registrations }} registrations, {{ report.attended }} attended, {{ report.members }} members.{% endblock %}
+{% block page_actions %}<a href="?year={{ report.year }}&format=json" class="btn btn-outline-primary">Download (JSON)</a>{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th>Date</th><th>Event</th><th class="text-end">Registrations</th><th class="text-end">Attended</th></tr></thead>
+    <tbody>{% for e in report.events %}<tr><td>{{ e.date|day }}</td><td>{{ e.title }}</td><td class="text-end">{{ e.registrations }}</td><td class="text-end">{{ e.attended }}</td></tr>
+    {% else %}<tr><td colspan="4" class="text-muted">No events this year.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

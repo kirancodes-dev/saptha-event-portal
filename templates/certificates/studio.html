@@ -1,0 +1,134 @@
+{#- The certificate design editor (UPG-801): one screen of its own, without the portal's bars.
+    The parts are in static/js/certstudio/, the look in static/css/certstudio.css; what the
+    server gives it is described in certstudio/README.md. -#}
+{% extends "base_classic.html" %}
+{% block title %}{{ studio.design.name if studio.design else 'New certificate design' }}{% endblock %}
+{% block extra_css %}<link href="/static/css/certstudio.css" rel="stylesheet">
+<link href="/static/css/certstudio-layers.css" rel="stylesheet">
+<link href="/static/css/signature-pad.css" rel="stylesheet">{% endblock %}
+
+{% macro tab(key, icon, label) %}
+<button type="button" role="tab" id="cs-tab-{{ key }}" class="cs-tab" data-tab="{{ key }}" aria-selected="false" aria-controls="cs-panel-{{ key }}" tabindex="-1">
+    <i class="fas {{ icon }}" aria-hidden="true"></i><span>{{ label }}</span></button>
+{% endmacro %}
+{% macro panel(key, label) %}
+<section class="cs-panel" id="cs-panel-{{ key }}" data-tab-panel="{{ key }}" role="tabpanel" aria-labelledby="cs-tab-{{ key }}" hidden>
+    <header class="cs-panel__head"><h2>{{ label }}</h2>
+        <button type="button" class="cs-x" data-act="close-panel" aria-label="Close {{ label | lower }}"><i class="fas fa-xmark" aria-hidden="true"></i></button></header>
+    <div class="cs-panel__body" data-fill="{{ key }}"></div>
+</section>
+{% endmacro %}
+
+{% block body %}
+<div class="cs" data-studio>
+    <h1 class="visually-hidden">Certificate design editor</h1>
+
+    <header class="cs-top" data-top>
+        <a class="cs-top__back" href="{{ studio.urls.back }}" data-back aria-label="{{ 'Back to the certificates of this event' if event else 'Back to my designs' }}"><i class="fas fa-arrow-left" aria-hidden="true"></i></a>
+        <div class="cs-top__title">
+            <input type="text" class="cs-top__name" data-name aria-label="Name of this design" maxlength="80" value="{{ studio.design.name if studio.design else '' }}" autocomplete="off" spellcheck="false">
+            <span class="cs-top__sub"><span class="cs-saved" data-saved-at role="status"></span>{% if event %}<span class="cs-top__event">{{ event.title }}</span>{% endif %}</span>
+        </div>
+        <div class="cs-top__set">
+            <button type="button" class="cs-top__btn" data-act="undo" aria-label="Undo" title="Undo" disabled><i class="fas fa-rotate-left" aria-hidden="true"></i></button>
+            <button type="button" class="cs-top__btn" data-act="redo" aria-label="Redo" title="Redo" disabled><i class="fas fa-rotate-right" aria-hidden="true"></i></button>
+        </div>
+        <span class="cs-top__gap"></span>
+        <button type="button" class="cs-top__btn cs-wide" data-act="page-menu" data-key="page-menu" title="Page size"><span data-page-glyph></span><span data-page-name>A4 landscape</span></button>
+        <button type="button" class="cs-top__btn cs-wide" data-act="preview" title="See it with real names"><i class="fas fa-eye" aria-hidden="true"></i><span>Preview</span></button>
+        <button type="button" class="cs-top__btn cs-wide" data-act="check" data-key="check" title="Look for problems"><i class="fas fa-list-check" aria-hidden="true"></i><span>Check</span><span class="cs-count" data-check-count hidden></span></button>
+        <button type="button" class="cs-top__btn cs-wide" data-act="download-menu" data-key="download-menu" title="Download a copy"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></button>
+        <button type="button" class="cs-top__btn cs-thin" data-act="preview" aria-label="Preview"><i class="fas fa-eye" aria-hidden="true"></i></button>
+        <button type="button" class="cs-top__btn cs-thin" data-act="top-menu" data-key="top-menu" aria-label="More"><i class="fas fa-ellipsis-vertical" aria-hidden="true"></i></button>
+        {% if event %}
+        <button type="button" class="cs-main" data-act="use" data-key="use"><i class="fas fa-certificate" aria-hidden="true"></i><span>Use<span class="cs-main__more"> this design</span></span></button>
+        {% else %}
+        <button type="button" class="cs-main" data-act="save"><i class="fas fa-check" aria-hidden="true"></i><span>Save</span></button>
+        {% endif %}
+    </header>
+
+    <div class="cs-restore" data-restore role="region" aria-label="Unsaved changes" hidden>
+        <p data-restore-text></p>
+        <button type="button" class="cs-btn cs-btn--main" data-act="restore-yes">Bring them back</button>
+        <button type="button" class="cs-btn" data-act="restore-no">Leave them</button>
+    </div>
+
+    <div class="cs-body">
+        <nav class="cs-rail" data-rail role="tablist" aria-label="Add and change" aria-orientation="vertical">
+            {{ tab('templates', 'fa-table-cells-large', 'Templates') }}
+            {{ tab('elements', 'fa-shapes', 'Elements') }}
+            {{ tab('text', 'fa-font', 'Text') }}
+            {{ tab('details', 'fa-id-card', 'Details') }}
+            {{ tab('brand', 'fa-palette', 'Colours') }}
+            {{ tab('uploads', 'fa-image', 'Pictures') }}
+            {{ tab('background', 'fa-fill-drip', 'Background') }}
+            {{ tab('layers', 'fa-layer-group', 'Layers') }}
+            {{ tab('versions', 'fa-clock-rotate-left', 'Versions') }}
+        </nav>
+        <aside class="cs-drawer" data-panel aria-label="Panel" hidden>
+            {{ panel('templates', 'Templates') }}
+            {{ panel('elements', 'Elements') }}
+            {{ panel('text', 'Text') }}
+            {{ panel('details', 'Details') }}
+            {{ panel('brand', 'Colours and fonts') }}
+            {{ panel('uploads', 'Pictures') }}
+            {{ panel('background', 'Background') }}
+            {{ panel('layers', 'Layers') }}
+            {{ panel('versions', 'Earlier versions') }}
+        </aside>
+
+        <main class="cs-middle" id="main-content">
+            <div class="cs-stage" data-stage tabindex="0" role="application" aria-label="The page. Tab goes through the items, the arrow keys move the chosen one.">
+                <div class="cs-sheet" data-sheet><svg class="cs-paper" data-paper xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The certificate"></svg></div>
+                <svg class="cs-over" data-over xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+                <canvas class="cs-ruler cs-ruler--x" data-ruler="x" aria-hidden="true"></canvas>
+                <canvas class="cs-ruler cs-ruler--y" data-ruler="y" aria-hidden="true"></canvas>
+                <div class="cs-drop" data-drop hidden><i class="fas fa-image" aria-hidden="true"></i><span>Drop the picture on the page</span></div>
+                <div class="cs-quick" data-quick role="toolbar" aria-label="Chosen item" hidden>
+                    <button type="button" data-act="edit" aria-label="Edit" title="Edit"><i class="fas fa-pen" aria-hidden="true"></i></button>
+                    <button type="button" data-act="duplicate" aria-label="Duplicate" title="Duplicate"><i class="fas fa-clone" aria-hidden="true"></i></button>
+                    <button type="button" data-act="lock" aria-label="Lock" title="Lock"><i class="fas fa-lock-open" aria-hidden="true"></i></button>
+                    <button type="button" data-act="delete" aria-label="Delete" title="Delete"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                    <button type="button" data-act="more" data-key="more" aria-label="More" title="More"><i class="fas fa-ellipsis" aria-hidden="true"></i></button>
+                </div>
+                <div class="cs-bar" data-toolbar role="toolbar" aria-label="How the chosen item looks" hidden></div>
+                <div class="cs-toast" data-toast data-stage-free role="status" hidden></div>
+                <div class="cs-start" data-start data-stage-free hidden></div>
+                <div class="cs-wait" data-wait role="status"><span class="cs-spin" aria-hidden="true"></span><p>Opening the editor</p></div>
+            </div>
+            <footer class="cs-foot">
+                <p class="cs-tip" data-hints></p>
+                <div class="cs-foot__set">
+                    <button type="button" class="cs-foot__btn" data-act="snap" aria-pressed="true" title="Items line up with each other as you move them"><i class="fas fa-magnet" aria-hidden="true"></i><span>Guides</span></button>
+                    <span class="cs-foot__pair"><button type="button" class="cs-foot__btn" data-act="grid" aria-pressed="false" title="Show or hide the grid (G)"><i class="fas fa-border-all" aria-hidden="true"></i><span>Grid</span></button><button type="button" class="cs-foot__btn cs-foot__btn--more" data-act="grid-menu" data-key="grid-menu" aria-label="Size and kind of the grid" title="Size and kind of the grid"><i class="fas fa-chevron-up" aria-hidden="true"></i></button></span>
+                    <button type="button" class="cs-foot__btn" data-act="rulers" aria-pressed="false" title="Show rulers"><i class="fas fa-ruler-combined" aria-hidden="true"></i><span>Rulers</span></button>
+                    <button type="button" class="cs-foot__btn" data-act="guides" aria-pressed="false" title="Show the edge that many printers leave white"><i class="fas fa-print" aria-hidden="true"></i><span>Print edge</span></button>
+                    <button type="button" class="cs-foot__btn" data-act="long-name" aria-pressed="false" title="See the page with a very long name"><i class="fas fa-user-pen" aria-hidden="true"></i><span>Long name</span></button>
+                    <span class="cs-foot__line" aria-hidden="true"></span>
+                    <button type="button" class="cs-foot__btn cs-foot__btn--sign" data-act="zoom-out" aria-label="Further away" title="Further away"><i class="fas fa-minus" aria-hidden="true"></i></button>
+                    <input type="range" class="cs-range" data-zoom min="0" max="100" step="0.5" value="50" aria-label="Zoom">
+                    <button type="button" class="cs-foot__btn cs-foot__btn--sign" data-act="zoom-in" aria-label="Closer" title="Closer"><i class="fas fa-plus" aria-hidden="true"></i></button>
+                    <button type="button" class="cs-foot__btn cs-foot__btn--zoom" data-act="zoom-menu" data-key="zoom-menu" title="Zoom"><span data-zoom-name>100%</span></button>
+                    <button type="button" class="cs-foot__btn cs-foot__btn--sign" data-act="help" aria-label="Keys that save time" title="Keys that save time (?)"><i class="fas fa-question" aria-hidden="true"></i></button>
+                </div>
+            </footer>
+        </main>
+        <aside class="cs-side" data-side aria-label="Check" hidden></aside>
+    </div>
+
+    <div data-pops></div>
+    <div class="visually-hidden" data-live role="status" aria-live="polite"></div>
+    <input type="file" data-file accept="image/png,image/jpeg,image/webp,image/svg+xml" multiple hidden aria-label="Choose a picture" tabindex="-1">
+    <input type="file" data-font-file accept=".ttf,font/ttf" hidden aria-label="Choose a font" tabindex="-1">
+</div>
+<script type="application/json" id="studio-data">{{ studio | tojson }}</script>
+{% block extra_js %}
+{% for part in ('draw', 'studio.base', 'studio.state', 'studio.geometry', 'studio.page', 'studio.marks', 'studio.pointer', 'studio.controls',
+                'studio.items', 'studio.actions', 'studio.grid', 'studio.keys', 'studio.save', 'studio.colour', 'studio.looks', 'studio.toolbar', 'studio.text',
+                'studio.canvas', 'studio.gallery', 'studio.frame', 'studio.panels', 'studio.sets', 'studio.elements', 'studio.pictures', 'signature', 'studio.signs', 'studio.crop',
+                'studio.cleaning', 'studio.brand', 'studio.ground', 'studio.layers', 'studio.check', 'studio.finish', 'studio.import', 'studio.start') %}
+<script src="/static/js/certstudio/{{ part }}.js"></script>
+{% endfor %}
+{% endblock %}
+{% endblock %}
+{% block handler_scripts %}{% endblock %}

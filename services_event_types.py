@@ -14,10 +14,13 @@ public listings:
 """
 from __future__ import annotations
 
+import ast
 import datetime
 import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
+
+from services_workflow import EVENT_DAY_STATUSES, acts_as
 
 # ── Groups and types ────────────────────────────────────────────────────────
 
@@ -35,15 +38,67 @@ GROUPS: List[Tuple[str, str, str]] = [
 CATEGORIES = ('Technical', 'Cultural', 'Sports', 'Management', 'Academic', 'NSS', 'NCC', 'Social')
 MODES = ('offline', 'online', 'hybrid')
 PARTICIPATION = ('Individual', 'Team', 'Both')
-SUBMISSION_TYPES = ('none', 'github', 'drive', 'file')
 
 SPORTS = ('Cricket', 'Football', 'Basketball', 'Volleyball', 'Kabaddi', 'Kho-Kho', 'Throwball',
-          'Hockey', 'Handball', 'Badminton', 'Table tennis', 'Tennis', 'Chess', 'Carrom', 'Other')
-SPORT_FORMATS = ('Knockout', 'League', 'League then knockout')
+          'Hockey', 'Handball', 'Badminton', 'Table tennis', 'Tennis', 'Chess', 'Carrom',
+          # UPG-594: more college sports, each with its own scoring rules (services_sport_rules)
+          'Beach volleyball', 'Futsal', 'Ball badminton', 'Squash', 'Pickleball', 'Netball', 'Tug of war',
+          'Other')
+SPORT_FORMATS = ('Knockout', 'League', 'League then knockout', 'Groups then knockout')
 GENDERS = ('Open', 'Men', 'Women', 'Mixed')
 CULTURAL_DISCIPLINES = ('Dance', 'Music', 'Drama / theatre', 'Fashion show', 'Art & painting',
-                        'Photography', 'Literary', 'Comedy / stand-up', 'Film', 'Other')
+                        'Photography', 'Literary', 'Comedy / stand-up', 'Film',
+                        'Battle of bands', 'Mime / mad ads', 'Rangoli / mehendi', 'Other')
+
+# UPG-595: a starting set of judging criteria for each judged kind of event,
+# [name, maximum score, what judges look for]. The wizard's "Suggest criteria"
+# button uses the type's own set (and, for a cultural competition, the
+# discipline's), falling back to its group's.
+def _r(*rows):
+    return [list(r) for r in rows]
+
+
+CULTURAL_RUBRICS = {
+    'Dance': _r(('Choreography', 10, 'Variety and difficulty of the moves'),
+                ('Synchronisation', 10, 'Timing with the music and with each other'),
+                ('Expression', 10, 'Emotion and storytelling'),
+                ('Costume & presentation', 10, 'Look, props and use of the stage')),
+    'Music': _r(('Vocals / technique', 10, 'Pitch, tone and control'),
+                ('Rhythm & timing', 10, 'Keeping time with the accompaniment'),
+                ('Arrangement', 10, 'Choice of song and how it was arranged'),
+                ('Stage presence', 10, 'Confidence and connection with the audience')),
+    'Drama / theatre': _r(('Script & concept', 10, 'Story, originality and message'),
+                          ('Acting', 10, 'Delivery, expression and character'),
+                          ('Direction & coordination', 10, 'Blocking, transitions and teamwork'),
+                          ('Sets, sound & costume', 10, 'Production values')),
+    'Fashion show': _r(('Theme & concept', 10, 'How well the collection follows its theme'),
+                       ('Walk & poise', 10, 'Confidence and coordination on the ramp'),
+                       ('Styling & costume', 10, 'Design, fit and finish'),
+                       ('Choreography', 10, 'Formations and use of music')),
+    'Art & painting': _r(('Creativity', 10, 'Originality of the idea'), ('Technique', 10, 'Use of the medium'),
+                         ('Relevance to theme', 10, 'How well it fits the topic'),
+                         ('Composition', 10, 'Balance, colour and finish')),
+    'Photography': _r(('Composition', 10, 'Framing, balance and point of view'),
+                      ('Technical quality', 10, 'Focus, exposure and editing'),
+                      ('Relevance to theme', 10, 'How well it fits the topic'), ('Impact', 10, 'The story it tells')),
+    'Literary': _r(('Content', 10, 'Ideas and depth'), ('Language', 10, 'Vocabulary, grammar and style'),
+                   ('Structure', 10, 'Flow and organisation'), ('Originality', 10, 'A fresh take')),
+    'Comedy / stand-up': _r(('Material', 10, 'Originality and writing'), ('Delivery & timing', 10, ''),
+                            ('Audience response', 10, ''), ('Stage presence', 10, '')),
+    'Film': _r(('Story', 10, 'Script and narrative'), ('Cinematography', 10, 'Shots, light and framing'),
+               ('Editing & sound', 10, ''), ('Overall impact', 10, '')),
+    'Battle of bands': _r(('Musicianship', 10, 'Skill on each instrument and vocals'),
+                          ('Tightness', 10, 'Playing together, transitions'),
+                          ('Originality', 10, 'Own compositions or fresh arrangements'),
+                          ('Stage presence', 10, 'Energy and crowd connection')),
+    'Mime / mad ads': _r(('Concept', 10, 'Idea and message'), ('Expression', 10, 'Body language and clarity'),
+                         ('Coordination', 10, 'Team timing'), ('Creativity', 10, '')),
+    'Rangoli / mehendi': _r(('Design', 10, 'Pattern and detail'), ('Neatness', 10, 'Clean lines and finish'),
+                            ('Colour / shading', 10, ''), ('Relevance to theme', 10, '')),
+}
 PERFORMANCE_SIZES = ('Solo', 'Duo', 'Group')
+# People in one act: [fewest, most] (UPG-684). The wizard sets the team size from it.
+ACT_SIZES = {'Solo': [1, 1], 'Duo': [2, 2], 'Group': [2, 12]}
 
 
 def _f(name, label, kind='text', options=(), required=False, help='', placeholder=''):
@@ -80,6 +135,11 @@ TYPES: Dict[str, Dict[str, Any]] = {
     'fdp':            dict(name='Faculty development programme', group='learning', icon='fa-user-graduate',
                            category='Academic', blurb='Faculty-only training over one or more days.',
                            preset='workshop', audience=['faculty', 'external'],
+                           # Lecturers have no USN. The registration page asks them for designation
+                           # and institution itself (UPG-12), so only the department is added (UPG-711)
+                           leaves_out=['usn', 'laptop_os', 'github_or_portfolio'],
+                           asks=[{'id': 'department', 'type': 'text', 'label': 'Department',
+                                  'placeholder': 'e.g. Computer Science', 'required': True, 'options': [], 'help_text': ''}],
                            details=[_f('resource_persons', 'Resource persons', 'textarea',
                                        placeholder='One per line'),
                                     _f('sponsored_by', 'Sponsored by', placeholder='e.g. AICTE ATAL (optional)')]),
@@ -90,7 +150,7 @@ TYPES: Dict[str, Dict[str, Any]] = {
     # Competitions
     'hackathon':      dict(name='Hackathon', group='competition', icon='fa-code', category='Technical',
                            blurb='Team build sprint with submissions and judging.', preset='hackathon',
-                           competitive=True, participation='Team', team=(2, 4), submission='github',
+                           competitive=True, participation='Team', team=(2, 4),
                            details=[_f('duration_hours', 'Duration (hours)', 'number', placeholder='e.g. 24'),
                                     _f('themes', 'Problem themes or tracks', 'textarea', placeholder='One per line')]),
     'coding_contest': dict(name='Coding contest', group='competition', icon='fa-terminal', category='Technical',
@@ -109,7 +169,7 @@ TYPES: Dict[str, Dict[str, Any]] = {
                                     _f('topic', 'Topic', placeholder='e.g. General, Tech, Business')]),
     'paper_presentation': dict(name='Paper presentation', group='competition', icon='fa-file-lines',
                            category='Technical', blurb='Abstract submission, then presentations to judges.',
-                           competitive=True, participation='Team', team=(1, 3), submission='drive',
+                           competitive=True, participation='Team', team=(1, 3),
                            details=[_f('abstract_deadline', 'Abstract deadline', 'date'),
                                     _f('domains', 'Domains', placeholder='e.g. AI, IoT, Renewable energy')]),
     'project_expo':   dict(name='Project expo', group='competition', icon='fa-diagram-project', category='Technical',
@@ -125,10 +185,38 @@ TYPES: Dict[str, Dict[str, Any]] = {
                                     _f('language', 'Language', placeholder='e.g. English, Kannada')]),
     'case_competition': dict(name='Case / business plan', group='competition', icon='fa-chart-line',
                            category='Management', blurb='Case study, business plan or marketing challenge.',
-                           competitive=True, participation='Team', team=(2, 4), submission='drive',
+                           competitive=True, participation='Team', team=(2, 4),
                            details=[_f('kind', 'Kind', 'select',
                                        ('Case study', 'Business plan', 'Marketing', 'Finance', 'HR', 'Other'),
                                        required=True)]),
+    # UPG-596: more technical competitions
+    'robotics':       dict(name='Robotics competition', group='competition', icon='fa-robot', category='Technical',
+                           blurb='Robo race, robo war, line follower, drones and more.', competitive=True,
+                           participation='Team', team=(2, 5),
+                           details=[_f('robo_event', 'Event', 'select',
+                                       ('Robo race', 'Robo war', 'Line follower', 'Robo soccer', 'Maze solver',
+                                        'Drone race', 'Other'), required=True),
+                                    _f('bot_limits', 'Bot size and weight limits',
+                                       placeholder='e.g. 30 x 30 cm, up to 5 kg'),
+                                    _f('power', 'Power rules', placeholder='e.g. Battery only, max 24 V')]),
+    'ctf':            dict(name='Capture the flag (CTF)', group='competition', icon='fa-shield-halved',
+                           category='Technical', blurb='Cybersecurity challenges: web, crypto, forensics, pwn.',
+                           competitive=True, participation='Team', team=(1, 4),
+                           details=[_f('ctf_style', 'Style', 'select', ('Jeopardy', 'Attack-defence', 'Mixed')),
+                                    _f('duration_hours', 'Duration (hours)', 'number', placeholder='e.g. 8'),
+                                    _f('platform', 'Platform', placeholder='e.g. CTFd (link shared later)')]),
+    'ideathon':       dict(name='Ideathon / pitch', group='competition', icon='fa-lightbulb', category='Technical',
+                           blurb='Teams pitch ideas or startups to a jury.', competitive=True,
+                           participation='Team', team=(1, 4),
+                           details=[_f('themes', 'Themes or problem statements', 'textarea',
+                                       placeholder='One per line'),
+                                    _f('pitch_minutes', 'Pitch time (minutes)', 'number', placeholder='e.g. 5')]),
+    'design_challenge': dict(name='Design challenge', group='competition', icon='fa-pen-ruler',
+                           category='Technical', blurb='UI/UX, poster, logo or CAD design contest.',
+                           competitive=True, participation='Individual',
+                           details=[_f('design_kind', 'Kind', 'select',
+                                       ('UI/UX', 'Poster', 'Logo', 'CAD / 3D', 'Video', 'Other'), required=True),
+                                    _f('tools', 'Tools allowed', placeholder='e.g. Figma, Canva, any')]),
 
     # Cultural
     'cultural_competition': dict(name='Cultural competition', group='cultural', icon='fa-masks-theater',
@@ -141,7 +229,19 @@ TYPES: Dict[str, Dict[str, Any]] = {
                                     _f('language', 'Language / theme', placeholder='Optional')]),
     'cultural_show':  dict(name='Cultural show / concert', group='cultural', icon='fa-music', category='Cultural',
                            blurb='A performance for an audience (pro-show, concert, play).', preset='cultural',
-                           details=[_f('performers', 'Performers / line-up', 'textarea')]),
+                           # the people who register come to watch (UPG-692, UPG-738)
+                           leaves_out=['performance_title', 'art_subgenre', 'audio_track_link', 'tech_requirements'],
+                           details=[_f('performers', 'Performers / line-up', 'textarea',
+                                       placeholder='e.g. Raga Trio',
+                                       help='One act per line, in the order they go on stage.')]),
+
+    'fun_event':      dict(name='Fun event / treasure hunt', group='cultural', icon='fa-map-location-dot',
+                           category='Cultural', blurb='Treasure hunt, games, minute-to-win-it and other fun events.',
+                           competitive=True, participation='Team', team=(2, 5),
+                           details=[_f('game', 'Game', 'select',
+                                       ('Treasure hunt', 'Minute to win it', 'Gaming zone', 'Antakshari',
+                                        'Other'), required=True),
+                                    _f('rounds', 'Rounds', 'number', placeholder='e.g. 3')]),
 
     # Sports
     'sports_tournament': dict(name='Sports tournament', group='sports', icon='fa-futbol', category='Sports',
@@ -164,6 +264,14 @@ TYPES: Dict[str, Dict[str, Any]] = {
                            details=[_f('game', 'Game', required=True, placeholder='e.g. Valorant, BGMI, FIFA'),
                                     _f('platform', 'Platform', 'select', ('PC', 'Mobile', 'Console')),
                                     _f('format', 'Format', 'select', SPORT_FORMATS)]),
+
+    'run_ride':       dict(name='Marathon / walkathon / cyclothon', group='sports', icon='fa-person-walking',
+                           category='Sports', blurb='A timed or fun run, walk or ride with bib numbers.',
+                           competitive=True, participation='Individual',
+                           details=[_f('run_kind', 'Kind', 'select',
+                                       ('Marathon / run', 'Walkathon', 'Cyclothon', 'Relay'), required=True),
+                                    _f('distances', 'Distances', placeholder='e.g. 3 km fun run, 10 km'),
+                                    _f('gender', 'Gender category', 'select', GENDERS, required=True)]),
 
     # Community, clubs & exhibitions
     'nss_ncc':        dict(name='NSS / NCC activity', group='community', icon='fa-hand-holding-heart', category='NSS',
@@ -205,8 +313,33 @@ TYPES: Dict[str, Dict[str, Any]] = {
                            blurb='Set everything yourself.'),
 }
 
+# UPG-595: judging criteria the wizard suggests for each judged kind of event
+TYPE_RUBRICS = {
+    'hackathon': _r(('Innovation', 10, 'How new the idea is'), ('Technical execution', 10, 'Does it work, how well built'),
+                    ('Impact & usefulness', 10, 'Who it helps and how much'), ('Design & UX', 10, ''),
+                    ('Presentation', 10, 'Demo and pitch')),
+    'quiz': _r(('Prelims score', 50, 'Written or online round'), ('Finals score', 50, 'Stage rounds')),
+    'paper_presentation': _r(('Originality', 10, ''), ('Technical depth', 10, 'Method, results and rigour'),
+                             ('Presentation', 10, 'Slides and delivery'), ('Q&A', 10, 'Answers to the judges')),
+    'project_expo': _r(('Working model', 10, 'Does the project run'), ('Innovation', 10, ''),
+                       ('Practical use', 10, 'Real-world value'), ('Explanation', 10, 'How well the team explains it')),
+    'debate': _r(('Content & arguments', 10, ''), ('Rebuttal', 10, 'Answers the other side'),
+                 ('Delivery', 10, 'Clarity, confidence and pace'), ('Language', 10, '')),
+    'case_competition': _r(('Problem understanding', 10, ''), ('Feasibility', 10, 'Numbers and plan hold up'),
+                           ('Creativity', 10, ''), ('Presentation', 10, '')),
+    'robotics': _r(('Performance', 20, 'Time, points or rounds won'), ('Design & build', 10, ''),
+                   ('Control', 10, 'Handling and reliability'), ('Innovation', 10, '')),
+    'ideathon': _r(('Problem & insight', 10, ''), ('Solution', 10, 'How well it solves the problem'),
+                   ('Feasibility & business model', 10, ''), ('Pitch', 10, 'Clarity in the time given')),
+    'design_challenge': _r(('Creativity', 10, ''), ('Usability / clarity', 10, ''),
+                           ('Visual quality', 10, 'Typography, colour, layout'), ('Fit to brief', 10, '')),
+    'cultural_competition': _r(('Performance', 10, ''), ('Creativity', 10, ''), ('Stage presence', 10, ''),
+                               ('Overall impression', 10, '')),
+}
+
 for _key, _spec in TYPES.items():
     _spec.setdefault('key', _key)
+    _spec.setdefault('rubric', TYPE_RUBRICS.get(_key, []))
     _spec.setdefault('competitive', False)
     _spec.setdefault('participation', 'Individual')
     _spec.setdefault('team', (1, 1) if _spec['participation'] == 'Individual' else (1, 4))
@@ -214,11 +347,70 @@ for _key, _spec in TYPES.items():
     _spec.setdefault('audience', ['student'])
     _spec.setdefault('preset', None)
     _spec.setdefault('details', [])
-    _spec.setdefault('submission', 'none')
     _spec.setdefault('placement', False)
     _spec.setdefault('fest', False)
+TYPES['cultural_competition']['rubrics_by_discipline'] = CULTURAL_RUBRICS
+
+
+def _sport_rosters():
+    """UPG-597: each sport's usual team-list size, so the wizard can set the
+    team size when the SPOC picks a sport (volleyball: 6 to 14)."""
+    import services_sport_rules
+    out = {}
+    for sport in SPORTS:
+        key = services_sport_rules.sport_key(sport)
+        if key != 'other':
+            out[sport] = list(services_sport_rules.PROFILES[key]['roster'])
+    return out
+
+
+TYPES['sports_tournament']['sport_rosters'] = _sport_rosters()
+TYPES['cultural_competition']['act_sizes'] = ACT_SIZES
 
 # Events made before UPG-73 used these keys
+# UPG-531: the tools an event uses are the SPOC's to pick. Each type is only a
+# preset: the wizard ticks its tools and the SPOC adds or removes any of them.
+# An event saved without a `features` list (made before this) keeps showing
+# the tools its type implies, as before.
+FEATURES = (
+    ('hackathon', 'Project submissions and judging', 'Teams send their work and judges score it'),
+    ('rounds', 'Rounds and scores', 'Prelims, finals and a leaderboard'),
+    ('sports', 'Fixtures and match scores', 'Brackets, leagues and live scores'),
+    ('cultural', 'Stage running order', 'Who performs when, with a score sheet'),
+    ('placement', 'Placement drive', 'Companies, their rounds and offers'),
+)
+FEATURE_KEYS = tuple(k for k, _, _ in FEATURES)
+
+
+def ticked(event: dict, key: str) -> Optional[bool]:
+    """Whether the SPOC ticked this tool: one of services_event_tools.TOOLS, or
+    one of the five older ticks above. None when nothing saved answers it (an
+    event made before UPG-531, or a tool that had no tick of its own before
+    UPG-583): the caller then goes by the event's kind. Every page and email
+    that depends on a tool asks here first (UPG-582)."""
+    from services_event_tools import OLD_TICKS, chosen, from_old
+    tools = chosen(event)
+    if tools is not None:
+        return any(t in tools for t in OLD_TICKS.get(key, (key,)))
+    features = (event or {}).get('features')
+    if not isinstance(features, list):
+        return None
+    if key in OLD_TICKS:
+        return key in features
+    if any(key in covered for covered in OLD_TICKS.values()):
+        return key in from_old(features)
+    return None
+
+
+def default_features(spec: Dict[str, Any]) -> List[str]:
+    """The tools a type's preset ticks in the wizard."""
+    from services_spoc_panel import kinds
+    shown = kinds({'event_type': spec['key'], 'category': spec.get('category')})
+    return [k for k in FEATURE_KEYS if shown.get(k)]
+
+
+KIND_NAME_LENGTH = 40   # a custom event's own name for its kind (UPG-584)
+
 LEGACY_TYPES = {'competition': 'custom', 'sports': 'sports_tournament', 'cultural': 'cultural_competition'}
 
 
@@ -234,8 +426,42 @@ def grouped() -> List[Dict[str, Any]]:
             for g, label, icon in GROUPS]
 
 
+def kinds_in_use(events) -> List[Dict[str, Any]]:
+    """The type picker cut to the kinds these events are of: what a filter offers (UPG-654)."""
+    used = {get_type(str((ev or {}).get('event_type') or ''))['key'] for ev in events}
+    groups = [dict(g, types=[t for t in g['types'] if t['key'] in used]) for g in grouped()]
+    return [g for g in groups if g['types']]
+
+
+def matches_kind(event: dict, wanted: str) -> bool:
+    """Is the event what a filter asks for: a kind, a group of kinds ("sports")
+    or a category, in any older spelling (UPG-654)."""
+    wanted = str(wanted or '').strip().lower()
+    if wanted in ('', 'all'):
+        return True
+    stored, category = (str((event or {}).get(k) or '').strip().lower() for k in ('event_type', 'category'))
+    spec = get_type(stored)
+    return wanted in (spec['key'], spec['group'], category) or wanted in (stored or category)
+
+
+def is_custom(event: Optional[dict]) -> bool:
+    """An event of the custom kind, which its SPOC names and shapes (UPG-584)."""
+    return get_type(str((event or {}).get('event_type') or '')) is TYPES['custom']
+
+
+def own_name(event: Optional[dict]) -> str:
+    """What the SPOC calls a custom event's kind ("Treasure hunt"), or ''."""
+    return str((event or {}).get('kind_name') or '').strip() if is_custom(event) else ''
+
+
 def type_label(event: dict) -> str:
-    return get_type((event or {}).get('event_type')).get('name', 'Event')
+    """The kind of event in words: a custom event's own name for it, if it has one."""
+    return own_name(event) or get_type((event or {}).get('event_type')).get('name', 'Event')
+
+
+def shown_kind(event: Optional[dict]) -> str:
+    """The kind as visitors read it: nothing for a custom event with no name of its own."""
+    return own_name(event) if is_custom(event) else type_label(event or {})
 
 
 # ── Form → event fields ─────────────────────────────────────────────────────
@@ -309,7 +535,7 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
     if category not in CATEGORIES:
         errors.append('Choose one of the listed categories.')
     visibility = _clean(form.get('visibility'), 20) or 'Public'
-    if visibility not in ('Public', 'Private', 'Department'):
+    if visibility not in ('Public', 'Private', 'Department', 'Members'):   # Members: club members only (UPG-182)
         visibility = 'Public'
 
     # When
@@ -426,7 +652,19 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
             details[field['name']] = value
     if key == 'sports_tournament' and details.get('sport') == 'Other' and not details.get('sport_other'):
         errors.append('Name the sport.')
-    if spec['placement'] and not _clean(form.get('placement_company')):
+    # The ticks decide (UPG-582), one for each tool (UPG-583). A form with the
+    # five older ticks still works; one with neither goes by the kind.
+    import services_event_tools
+    tools = services_event_tools.clean(getlist('tools')) if form.get('tools_set') else None
+    if tools is not None and spec['fest']:   # a fest's events have the tools, not the fest
+        tools = []
+    features = [k for k in FEATURE_KEYS if k in getlist('features')] if form.get('features_set') else None
+    if tools is not None:
+        features = services_event_tools.old_ticks(tools)
+    if features is not None and spec['fest']:   # the form hides the ticks for a fest
+        features = [k for k in features if k != 'placement']
+    placement = bool(spec['placement']) if features is None else 'placement' in features
+    if placement and not _clean(form.get('placement_company')):
         errors.append('Name the company for the placement drive.')
 
     # Competition setup
@@ -437,15 +675,21 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
     competitive = (spec['competitive'] or form.get('competitive') == 'yes'
                    or bool((form.get('judging_criteria_json') or '').strip('[] '))
                    or any(form.get(f'prize_{n}') for n in (1, 2, 3)))
+    if tools is not None:
+        competitive = services_event_tools.competing(tools)
+
+    def asked(tool):   # with a tick for each tool, only the ticked tools' questions count
+        return tools is None or tool in tools
+
     if competitive:
         try:
-            judging = json.loads(form.get('judging_criteria_json') or '[]')
+            judging = json.loads((form.get('judging_criteria_json') if asked('judging') else '') or '[]')
         except (TypeError, ValueError):
             judging = []
         judging = [{'name': _clean(c.get('name'), 80), 'description': _clean(c.get('description'), 300),
                     'max_score': max(1, min(_int(c.get('max_score'), 10) or 10, 1000))}
                    for c in judging if isinstance(c, dict) and _clean(c.get('name'))][:20]
-        rounds = _int(form.get('total_rounds'), 1)
+        rounds = _int(form.get('total_rounds'), 1) if asked('rounds') else 1
         if rounds is None or not 1 <= rounds <= 10:
             errors.append('Rounds must be between 1 and 10.')
             rounds = 1
@@ -453,9 +697,6 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
             value = _clean(form.get(f"prize_{place[0]}"), 120)
             if value:
                 prizes[place] = value
-    submission = _clean(form.get('submission_type'), 10) or spec['submission']
-    if submission not in SUBMISSION_TYPES:
-        submission = 'none'
 
     # Extras
     sponsors = []
@@ -505,6 +746,15 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
             errors.append(f"The event must take place during the fest ({p_start.isoformat()} to "
                           f"{p_end.isoformat()}).")
 
+    # What a custom event is called, and its own stages (UPG-584)
+    own: Dict[str, Any] = {}
+    if key == 'custom':
+        if form.get('kind_name') is not None:
+            own['kind_name'] = ' '.join(_clean(form.get('kind_name'), 200).split())[:KIND_NAME_LENGTH]
+        if form.get('stages_json') is not None:
+            import services_event_stages
+            own['plan'] = services_event_stages.parse(form.get('stages_json'), errors)
+
     def iso(day, clock):
         return f"{day.isoformat()}T{clock or '00:00'}:00" if day else None
 
@@ -546,14 +796,12 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
         'total_rounds': rounds,
         'prizes': prizes,
         'prize_pool': _clean(form.get('prize_pool'), 120),
-        # What registrants are asked is the registration form's (step 6 or the builder, UPG-219)
-        'form_schema': {'submission_type': submission},
         'sponsors': sponsors,
         'coordinators': coordinators,
         'contact': {'phone': contact_phone, 'group_link': group_link},
         'activity_points': points,
         'activity_hours': hours,
-        'is_placement': bool(spec['placement']),
+        'is_placement': placement,
         'is_fest': bool(spec['fest']),
     }
     if spec['fest']:
@@ -564,6 +812,11 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
     data['competitive'] = competitive
     if deadline and deadline < today and not spec['fest']:
         warnings.append('Registration has already closed (the last date to register has passed).')
+    if features is not None:   # the wizard sent its tool checkboxes (UPG-531)
+        data['features'] = features
+    if tools is not None:      # one tick for each tool (UPG-583)
+        data.update(services_event_tools.updates(tools))
+    data.update(own)   # a custom event's own name and stages (UPG-584)
     return data, errors, warnings
 
 
@@ -587,18 +840,57 @@ def id_variants(event_id) -> List[str]:
 
 # ── Listings ────────────────────────────────────────────────────────────────
 
-LISTED_STATUSES = ('active', 'published', 'registration_open', 'registration_closed', 'in_progress')
+def act_size_problem(event: Dict[str, Any]) -> str:
+    """What to fix when a cultural competition's "Solo or group" and its team
+    size don't agree (UPG-684), or ''. The form asks a solo singer for a team name
+    as long as teams can register."""
+    ev = event or {}
+    if ev.get('event_type') != 'cultural_competition':
+        return ''
+    size = (ev.get('details') or {}).get('performance_size')
+    limits = ev.get('limits') or {}
+    low, high = (limits.get('team_min') or 1, limits.get('team_max') or 1) if ev.get('is_team_event') else (1, 1)
+    if size == 'Solo' and ev.get('is_team_event'):
+        return (f"This is a solo contest, but teams of up to {high} can register and everyone is asked for a "
+                "team name. Choose Individuals with Edit, step 4.")
+    if size == 'Duo' and (low, high) != (2, 2):
+        return (f"This contest is for duos, but {'teams of ' + str(low) + '–' + str(high) if high > 1 else 'only one person'}"
+                " can register. Choose Teams of 2 to 2 with Edit, step 4.")
+    if size == 'Group' and high < 2:
+        return "This contest is for groups, but people can only register alone. Choose Teams with Edit, step 4."
+    return ''
 
 
-def is_listed(event: dict, *, viewer_dept: str = '', is_admin: bool = False) -> bool:
+LISTED_STATUSES = EVENT_DAY_STATUSES      # a kind's own stages too (BLK-21)
+
+
+def in_programme(event: dict) -> bool:
+    """Whether a fest's programme shows this event: everything listed, and what
+    is already over, so its results can still be found (UPG-686)."""
+    ev = dict(event or {})
+    if acts_as(ev.get('status')) in ('evaluation', 'completed', 'certified'):
+        ev['status'] = 'published'
+    return is_listed(ev, is_admin=True)
+
+
+def is_listed(event: dict, *, viewer_dept: str = '', is_admin: bool = False, viewer_clubs=None) -> bool:
     """Whether an event appears in public listings: published, not private,
-    and department-only events only for that department (or admins)."""
+    department-only events only for that department, and club members-only
+    events only for the club's members (or admins)."""
     status = str(event.get('status') or 'active').strip().lower()
     if status not in LISTED_STATUSES:
         return False
     visibility = str(event.get('visibility') or 'Public').strip().lower()
     if visibility == 'private':
         return False
+    # Club members only (UPG-182): the club's members and its coordinator
+    if visibility in ('members', 'members_only', 'club_members'):
+        if is_admin:
+            return True
+        if viewer_clubs is None:
+            import services_clubs
+            viewer_clubs = services_clubs.viewer_clubs()
+        return str(event.get('org_unit_id') or '') in {str(c) for c in viewer_clubs}
     if visibility in ('department', 'department_only') or event.get('department_only') is True:
         if is_admin:
             return True
@@ -610,18 +902,39 @@ def is_listed(event: dict, *, viewer_dept: str = '', is_admin: bool = False) -> 
 
 # ── Event → wizard values (editing, UPG-73) ─────────────────────────────────
 
+def prize_places(raw) -> Dict[str, str]:
+    """An event's prizes by place. An older event's own words are its first
+    prize, as its public page shows them; a group that a save had turned into
+    text ("{'1st': '5000'}") is read back (UPG-682)."""
+    if isinstance(raw, str):
+        text = raw.strip()
+        try:
+            raw = ast.literal_eval(text) if text.startswith('{') else None
+        except (ValueError, SyntaxError):
+            raw = None
+        if not isinstance(raw, dict):
+            raw = {'1st': text} if text else {}
+    return dict(raw) if isinstance(raw, dict) else {}
+
+
 def form_values(event: dict) -> Dict[str, Any]:
     """The wizard's field values for a saved event, so the same wizard edits it."""
+    from services_event_tools import form_tools
+    from services_spoc_panel import kinds
     ev = event or {}
     spec = get_type(ev.get('event_type'))
     limits = ev.get('limits') or {}
     fees = ev.get('fees') or {}
-    prizes = ev.get('prizes') or {}
+    prizes = prize_places(ev.get('prizes'))
     organizer = ev.get('organizer') or {}
     contact = ev.get('contact') or {}
     placement = ev.get('placement') or {}
     values: Dict[str, Any] = {
         'event_type': spec['key'],
+        # The saved ticks (UPG-531); an older event ticks the tools it shows now (UPG-582)
+        'features': [k for k in FEATURE_KEYS if kinds(ev).get(k)],
+        'tools': form_tools(ev),   # one tick for each tool (UPG-583)
+        'kind_name': ev.get('kind_name') or '', 'stages_json': json.dumps(ev.get('plan') or []),   # UPG-584
         'title': ev.get('title', ''), 'category': ev.get('category', spec['category']),
         'visibility': ev.get('visibility', 'Public'), 'description': ev.get('description', ''),
         'rules': ev.get('rules', ''), 'banner_url': ev.get('banner_url', ''),
@@ -640,7 +953,6 @@ def form_values(event: dict) -> Dict[str, Any]:
         'max_teams': str(limits.get('max_teams') or ''),
         'reg_fee': str(int(fees['regular']) if float(fees.get('regular') or 0).is_integer() else fees.get('regular', 0)),
         'total_rounds': str(ev.get('total_rounds') or 1),
-        'submission_type': (ev.get('form_schema') or {}).get('submission_type', spec['submission']),
         'judging_criteria_json': json.dumps(ev.get('judging_criteria') or []),
         'prize_1': prizes.get('1st', ''), 'prize_2': prizes.get('2nd', ''), 'prize_3': prizes.get('3rd', ''),
         'prize_pool': ev.get('prize_pool', ''),
@@ -691,8 +1003,23 @@ def apply_preset(event_data: Dict[str, Any], spec: Dict[str, Any]) -> List[Dict[
         if preset.get(key):
             event_data[key] = preset[key]
     if preset.get('form_config') and not spec.get('fest'):
-        return BASE_FORM_FIELDS + [dict(f, id=f.get('id') or f.get('field_name')) for f in preset['form_config']]
+        if spec.get('leaves_out'):
+            event_data['form_chosen'] = True   # exactly this list: a USN isn't put back (UPG-711)
+        return ([f for f in BASE_FORM_FIELDS if _fits(spec, f)] + [dict(f) for f in spec.get('asks') or []]
+                + [dict(f, id=f.get('id') or f.get('field_name')) for f in preset['form_config'] if _fits(spec, f)])
     return []
+
+
+# Questions about a team or squad: never asked at an individual event, such as
+# athletics on the team-sports preset (UPG-514)
+TEAM_ONLY_FIELDS = {'team_name', 'captain_contact', 'squad_size', 'player_roster_names'}
+
+
+def _fits(spec: Dict[str, Any], field: Dict[str, Any]) -> bool:
+    fid = str(field.get('id') or field.get('field_name') or '')
+    if fid in (spec.get('leaves_out') or ()):   # not for this kind's people (UPG-711)
+        return False
+    return not (spec.get('participation') == 'Individual' and fid in TEAM_ONLY_FIELDS)
 
 
 # Asked anyway: name and email always, phone and USN as step 6's own rows, the team name by the team section
@@ -707,9 +1034,9 @@ def suggested_questions(spec: Dict[str, Any]) -> List[Dict[str, Any]]:
     from services_templates import TemplateService
     preset = TemplateService.get_template(spec['preset']) or {}
     out = []
-    for f in preset.get('form_config') or []:
+    for f in (spec.get('asks') or []) + (preset.get('form_config') or []):
         fid = str(f.get('id') or f.get('field_name') or '')
-        if not fid or fid in _NOT_SUGGESTED or not f.get('label'):
+        if not fid or fid in _NOT_SUGGESTED or not f.get('label') or not _fits(spec, f):
             continue
         ftype = f.get('type') or 'text'
         if ftype == 'checkbox' and f.get('options'):

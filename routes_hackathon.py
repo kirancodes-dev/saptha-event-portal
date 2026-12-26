@@ -9,6 +9,8 @@ from models import db
 from utils import login_required, role_required
 import services_hackathon
 import services_hackathon_eval
+import services_own_entry
+import services_registration_state
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +38,9 @@ def submit_project(event_id):
     event_data = event_doc.to_dict()
     event_data['id'] = event_doc.id
 
+    if not services_hackathon.has_part(event_data, 'submissions'):
+        return _no_submissions(event_data)
+
     # A hackathon with the SPOC's own form submits on its page (UPG-191)
     if services_hackathon.has_form(event_data):
         return redirect(url_for('hackathon.portal', event_id=event_id))
@@ -46,17 +51,23 @@ def submit_project(event_id):
         from services_event_types import id_variants
         for eid in id_variants(event_id):
             for r in db.collection('registrations').where('event_id', '==', eid).stream():
-                if str((r.to_dict() or {}).get('student_email') or '').lower() == str(user_email or '').lower():
-                    reg_id, reg_data = r.id, r.to_dict() or {}
+                entry = r.to_dict() or {}
+                if (services_registration_state.taking_part(entry)
+                        and str(entry.get('student_email') or '').lower() == str(user_email or '').lower()):
+                    reg_id, reg_data = r.id, entry
                     break
             if reg_id:
                 break
     if not reg_id:
+        due = services_own_entry.payment_due(db, event_id, user_email)   # UPG-661
+        if due:
+            flash(due[0], 'warning')
+            return redirect(due[1])
         flash("You must be registered for this hackathon to submit a project.", "warning")
         return redirect(url_for('event_details', event_id=event_id))
 
     reg_data = reg_data or {}
-    team_name = reg_data.get('team_name') or reg_data.get('lead_name') or 'Team'
+    team_name = services_registration_state.entrant(reg_data, 'Team')
 
     # Check for existing submission
     existing = list(db.collection('project_submissions').where('registration_id', '==', str(reg_id)).limit(1).stream())
@@ -89,8 +100,6 @@ def submit_project(event_id):
             'demo_url': demo_url,
             'video_url': video_url,
             'slide_deck_url': slide_deck_url,
-            'milestone_stage': 'Ideation',
-            'submitted_at': session.get('_id', str(uuid.uuid4()))
         }
 
         if existing:
@@ -99,6 +108,7 @@ def submit_project(event_id):
             flash("✨ Your hackathon project submission has been updated!", "success")
         else:
             sub_id = f"sub_{uuid.uuid4().hex[:12]}"
+            submission_data.update(milestone_stage='Ideation', submitted_at=services_hackathon._iso(services_hackathon._now()))
             db.collection('project_submissions').document(sub_id).set(submission_data)
             flash("🚀 Project successfully submitted to the hackathon pipeline!", "success")
 
@@ -113,7 +123,8 @@ def submit_project(event_id):
 
 @hackathon_bp.route('/hackathon/pipeline/<event_id>')
 def kanban_pipeline(event_id):
-    """Public / SPOC Hackathon Kanban Pipeline View."""
+    """Every project by its stage. The event's staff see all of them; anybody else
+    their own team's, and all of them once the results are out (UPG-664)."""
     event_ref = db.collection('events').document(event_id)
     event_doc = event_ref.get()
     if not event_doc.exists:
@@ -123,9 +134,15 @@ def kanban_pipeline(event_id):
     event_data = event_doc.to_dict()
     event_data['id'] = event_doc.id
 
-    all_subs = [s.to_dict() for s in db.collection('project_submissions').stream()]
-    target_event_ids = {str(event_id), str(to_uuid(event_id))}
-    event_subs = [s for s in all_subs if str(s.get('event_id')) in target_event_ids]
+    from services_event_visibility import hidden_from
+    if hidden_from(db, event_id, session, event_data):
+        abort(404)
+
+    import services_leaderboard
+    all_subs = services_hackathon.submissions(db, event_id)
+    staff = services_leaderboard.is_staff(event_data, session, db=db)
+    everyone = staff or bool(event_data.get('results_published'))
+    event_subs = all_subs if everyone else [s for s in all_subs if _own_project(s)]
 
     # Group submissions by milestone stages
     pipeline = {
@@ -138,7 +155,43 @@ def kanban_pipeline(event_id):
     return render_template('hackathon/kanban_pipeline.html',
                            event=event_data,
                            pipeline=pipeline,
-                           total_submissions=len(event_subs))
+                           staff=staff, everyone=everyone,
+                           total_submissions=len(all_subs))
+
+
+def _event_of(submission):
+    """The event a submission belongs to. It decides who may mark it (UPG-634)."""
+    event_id = str((submission or {}).get('event_id') or '')
+    doc = db.collection('events').document(event_id).get() if event_id else None
+    return dict((doc.to_dict() or {}) if doc is not None and doc.exists else {}, id=event_id)
+
+
+def _may_mark(event) -> bool:
+    from services_permission import can
+    return bool(session.get('user_id')) and can(session, 'score', event, db=db)
+
+
+def _entry_of(submission) -> dict:
+    """The registration a project was sent for, or {}."""
+    reg_id = str((submission or {}).get('registration_id') or '')
+    reg = db.collection('registrations').document(reg_id).get() if reg_id else None
+    return (reg.to_dict() or {}) if reg is not None and reg.exists else {}
+
+
+def _own_project(submission) -> bool:
+    """Whether the signed-in person is in the team that sent it (UPG-633)."""
+    import services_own_entry
+    email = session.get('user_id')
+    return bool(email) and services_own_entry.is_in(_entry_of(submission), email, services_own_entry.usn_of(db, email))
+
+
+def _not_theirs(submission) -> str:
+    """Why the signed-in person can't mark this project: they are in the team
+    (UPG-633) or said they know it (UPG-166). '' when they can."""
+    import services_judge_conflicts
+    import services_own_entry
+    email = session.get('user_id')
+    return services_judge_conflicts.why_not(_entry_of(submission), email, services_own_entry.usn_of(db, email))
 
 
 @hackathon_bp.route('/hackathon/project/<submission_id>')
@@ -153,11 +206,15 @@ def project_detail(submission_id):
     sub_data['id'] = sub_doc.id
 
     # Fetch event title
-    event_doc = db.collection('events').document(str(sub_data.get('event_id'))).get()
-    event_title = event_doc.to_dict().get('title', 'Hackathon') if event_doc.exists else 'Hackathon'
+    event = _event_of(sub_data)
+    from services_event_visibility import hidden_from
+    if event and hidden_from(db, event.get('id'), session, event):   # UPG-638
+        abort(404)
+    event_title = event.get('title') or 'Hackathon'
 
     return render_template('hackathon/project_detail.html',
                            project=sub_data,
+                           may_mark=_may_mark(event) and not _not_theirs(sub_data),
                            event_title=event_title)
 
 
@@ -176,6 +233,9 @@ def update_milestone_stage(submission_id):
     sub_doc = sub_ref.get()
     if not sub_doc.exists:
         return jsonify({'status': 'error', 'message': 'Submission not found.'}), 404
+    from services_permission import can
+    if not can(session, 'edit_event', _event_of(sub_doc.to_dict()), db=db):   # this event's SPOC (UPG-634)
+        return jsonify({'status': 'error', 'message': "This project isn't in one of your events."}), 403
 
     sub_ref.set({'milestone_stage': new_stage}, merge=True)
     return jsonify({'status': 'ok', 'stage': new_stage})
@@ -184,20 +244,34 @@ def update_milestone_stage(submission_id):
 @hackathon_bp.route('/api/hackathon/score/<submission_id>', methods=['POST'])
 @login_required
 def score_project_rubric(submission_id):
-    """Judge Multi-Criterion Rubric Scoring endpoint (Impact, Tech Stack, UX, Pitch)."""
-    user_role = session.get('role', '')
-    if user_role not in ['Judge', 'ClubSPOC', 'Admin', 'SuperAdmin']:
-        return jsonify({'status': 'error', 'message': 'Permission denied.'}), 403
+    """Judge Multi-Criterion Rubric Scoring endpoint (Impact, Tech Stack, UX, Pitch).
+    Only this event's judges and organisers, each mark from 0 to 10 (UPG-634)."""
+    sub_ref = db.collection('project_submissions').document(submission_id)
+    sub_doc = sub_ref.get()
+    if not sub_doc.exists:
+        return jsonify({'status': 'error', 'message': 'Submission not found.'}), 404
+    submission = sub_doc.to_dict() or {}
+    if not _may_mark(_event_of(submission)):
+        return jsonify({'status': 'error', 'message': 'You are not a judge of this event.'}), 403
+    why = _not_theirs(submission)
+    if why:
+        return jsonify({'status': 'error', 'message': why}), 403
 
-    data = request.get_json() or {}
-    impact = float(data.get('impact', 0.0))
-    tech = float(data.get('tech', 0.0))
-    ux = float(data.get('ux', 0.0))
-    pitch = float(data.get('pitch', 0.0))
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    marks = []
+    for name in ('impact', 'tech', 'ux', 'pitch'):
+        try:
+            mark = float(data.get(name, 0.0))
+        except (TypeError, ValueError):
+            mark = -1.0
+        if not 0 <= mark <= 10:   # also refuses "nan"
+            return jsonify({'status': 'error', 'message': 'Each mark is a number from 0 to 10.'}), 400
+        marks.append(mark)
+    impact, tech, ux, pitch = marks
 
     total = round((impact + tech + ux + pitch) / 4.0, 2)
 
-    sub_ref = db.collection('project_submissions').document(submission_id)
     sub_ref.set({
         'score_impact': impact,
         'score_tech': tech,
@@ -226,6 +300,15 @@ def _event(event_id):
     return event
 
 
+def _no_submissions(event):
+    """Where a student goes when the SPOC unticked submissions (UPG-582): the
+    problem statements, when the event has those (UPG-583)."""
+    flash("This event doesn't take project submissions.", "info")
+    if services_hackathon.has_part(event, 'problems'):
+        return redirect(url_for('hackathon.portal', event_id=event['id']))
+    return redirect(url_for('participant.dashboard'))
+
+
 def _me():
     return str(session.get('user_id') or session.get('user_email') or '').strip().lower()
 
@@ -247,9 +330,15 @@ def _portal_context(event, reg_id, reg):
     now = h._now()
     released = h.released_problems(event, now)
     upcoming = h.next_release(event, now)
+    from services_event_stages import stages as event_stages
+    from services_event_steps import student_line
+    from services_event_types import shown_kind   # a paper presentation, ideathon... uses this page too (UPG-610)
+    certificates = services_hackathon_eval.certificates_for(event['id'], reg)
     return {
+        'kind_name': shown_kind(event) or 'Team page', 'event_plan': event_stages(event, now),   # UPG-584
         'event': event, 'reg_id': reg_id, 'reg': reg, 'submission': submission, 'sub_id': sub_id,
-        'stages': h.stages(event, reg, submission, now), 'problems': released,
+        'stages': student_line(event, reg, submission, now, own=False, certificate=bool(certificates)),   # UPG-585
+        'problems': released,
         'next_release': h.show(h._iso(upcoming), event) if upcoming else '',
         'form': h.form(event), 'window': h.window(event, now),
         'opens': h.show(h.form(event).get('opens_at'), event), 'closes': h.show(h.form(event).get('closes_at'), event),
@@ -260,8 +349,23 @@ def _portal_context(event, reg_id, reg):
         'pdf_limit': h.DEFAULT_PDF_MB,
         'results': (services_hackathon_eval.results_for(db, event['id'], event, reg)
                     if event.get('results_published') else None),
-        'certificates': services_hackathon_eval.certificates_for(event['id'], reg),
+        'certificates': certificates,
+        'selection': _selection_context(event, reg, now),
+        'has_problems': h.has_part(event, 'problems'), 'has_submissions': h.has_part(event, 'submissions'),
     }
+
+
+def _selection_context(event, reg, now):
+    """What the page shows about choosing a problem statement (UPG-321)."""
+    h = services_hackathon
+    state = h.selection_window(event, now)
+    if state == 'not_set':
+        return None
+    s, cap = h.selection(event), h.selection_cap(event)
+    counts = h.taken(event['id'], event) if cap and state == 'open' else {}
+    return {'state': state, 'opens': h.show(s.get('opens_at'), event), 'closes': h.show(s.get('closes_at'), event),
+            'closes_iso': s.get('closes_at') or '', 'cap': cap, 'choice': h.choice_of(reg),
+            'full': {pid for pid, n in counts.items() if n >= cap}, 'counts': counts}
 
 
 @hackathon_bp.route('/hackathon/<event_id>')
@@ -273,9 +377,15 @@ def portal(event_id):
     if not reg_id:
         if _staff(event):
             return redirect(url_for('hackathon.manage', event_id=event_id))
-        flash("This page is for teams registered for this hackathon. Team leads log in with the email they registered with.",
+        due = services_own_entry.payment_due(db, event_id, _me())   # UPG-661
+        if due:
+            flash(due[0], 'warning')
+            return redirect(due[1])
+        flash("This page is for teams registered for this event. Team leads log in with the email they registered with.",
               "warning")
         return redirect(url_for('event_details', event_id=event_id))
+    if services_hackathon.submissions_off(event):
+        return _no_submissions(event)
     errors = session.pop('hackathon_errors', {}) if request.args.get('errors') else {}
     return render_template('hackathon/portal.html', errors=errors, **_portal_context(event, reg_id, reg))
 
@@ -293,6 +403,19 @@ def portal_state(event_id):
                     'now': services_hackathon._iso(services_hackathon._now())})
 
 
+@hackathon_bp.route('/hackathon/<event_id>/choose', methods=['POST'])
+@login_required
+def portal_choose(event_id):
+    """The team lead chooses or changes the team's problem statement (UPG-321)."""
+    event = _event(event_id)
+    reg_id, reg = _my_team(event_id)
+    if not reg_id:
+        abort(403)
+    ok, message = services_hackathon.choose(db, event_id, event, reg_id, reg, request.form.get('pid', ''), _me())
+    flash(message, 'success' if ok else 'danger')
+    return redirect(url_for('hackathon.portal', event_id=event_id) + '#choose')
+
+
 @hackathon_bp.route('/hackathon/<event_id>/submit', methods=['POST'])
 @login_required
 def portal_submit(event_id):
@@ -301,6 +424,8 @@ def portal_submit(event_id):
     reg_id, reg = _my_team(event_id)
     if not reg_id:
         abort(403)
+    if not services_hackathon.has_part(event, 'submissions'):
+        return _no_submissions(event)
     ok, message, errors = services_hackathon.submit(db, event_id, event, reg_id, reg, request.form,
                                                     request.files, _me())
     flash(message, 'success' if ok else 'danger')
@@ -331,7 +456,8 @@ def problem_pdf(event_id, pid):
         abort(404)
     if not _staff(event):
         reg_id, _reg = _my_team(event_id)
-        if not reg_id or not services_hackathon.is_released(problem):
+        if (not reg_id or not services_hackathon.is_released(problem)
+                or not services_hackathon.has_part(event, 'problems')):
             abort(403)
     return _pdf(problem['pdf_key'], problem.get('pdf_name'))
 
@@ -375,12 +501,14 @@ def manage(event_id):
     """Problem statements, the submission form, the deadline, updates and
     the email setting, on one page (UPG-190, UPG-191, UPG-195)."""
     event = _managed(event_id)
+    import services_hackathon_marks as marks
     h, ev = services_hackathon, services_hackathon_eval
     subs = h.submissions(db, event_id)
     form = h.form(event)
     sort = 'ai' if request.args.get('sort') == 'ai' else 'rank'
     undo_ok, undo_why = ev.can_undo(db, event_id, event)
     from services_rounds import round_info
+    ranking = ev.ranking(db, event_id, event, sort)
     return render_template(
         'hackathon/manage.html', event=event, problems=h.problems(event),
         is_released=h.is_released, show=lambda v: h.show(v, event), local=lambda v: h.local_input(v, event),
@@ -390,10 +518,41 @@ def manage(event_id):
         problem_titles={p['id']: p['title'] for p in h.problems(event)},
         email_mode=h.email_mode(event), is_hackathon=h.is_hackathon(event), group_link=h.group_link(event),
         max_pdf=h.MAX_PDF_MB, default_pdf=h.DEFAULT_PDF_MB,
-        ai_on=ev.ai_enabled(), ai_off=ev.OFF, ai=ev.progress(db, event_id, event, subs),
-        criteria=ev.criteria(event), max_criteria=ev.MAX_CRITERIA, ranking=ev.ranking(db, event_id, event, sort),
+        ai_on=ev.ai_enabled(), ai_off=ev.OFF, ai_engine=ev.engine(), ai_step=ev.batch_size(), ai=ev.progress(db, event_id, event, subs),
+        criteria=ev.criteria(event), max_criteria=ev.MAX_CRITERIA, max_description=ev.DESCRIPTION_CHARS, ranking=ranking, team_names={str(r['reg_id']): r['team'] for r in ranking},
         sort=sort, shortlist=ev.shortlist(event), undo_ok=undo_ok, undo_why=undo_why,
-        round=round_info(event)['current'], unsent_results=_unsent_results(event_id, event))
+        round=round_info(event)['current'], unsent_results=_unsent_results(event_id, event),
+        eval_mode=ev.mode(event), eval_modes=ev.MODES, judging=_judging_summary(event_id, event),
+        marks_wait=marks.upload_wait(event),
+        selection=h.selection(event), sel_window=h.selection_window(event),
+        sel_board=h.selection_board(db, event_id, event) if h.selection_on(event) else None,
+        has_problems=h.has_part(event, 'problems'), has_submissions=h.has_part(event, 'submissions'),
+        sel_extensions=list(reversed(h.selection(event).get('extensions') or [])))
+
+
+def _judging_summary(event_id, event):
+    """For a submission round scored by judges: the judges' criteria and how
+    far the judges are (UPG-298); None otherwise."""
+    ev = services_hackathon_eval
+    if ev.mode(event) != ev.JUDGES and not ev.shortlist(event):   # the finale is always judged (UPG-309)
+        return None
+    from routes_judge import normalize_criteria
+    from services_rounds import round_teams
+    import services_permission
+    submitted = {str(s.get('registration_id')) for s in services_hackathon.submissions(db, event_id)}
+    teams = [t for t in round_teams(db, event_id, event) if str(t['id']) in submitted]
+    scored = sum(1 for t in teams if any(isinstance(v, dict) for v in (t['reg'].get('scores') or {}).values()))
+    judges = {str(j).strip().lower() for j in event.get('judges') or [] if str(j).strip()}
+    judges |= {str(s.get('email') or '').strip().lower() for s in event.get('staff') or []
+               if isinstance(s, dict) and s.get('role') == 'Judge' and s.get('email')}
+    criteria = normalize_criteria(event.get('judging_criteria'))
+    unscored = sorted((services_hackathon_eval._team_name(t['reg']) for t in teams
+                       if not any(isinstance(v, dict) for v in (t['reg'].get('scores') or {}).values())), key=str.lower)
+    return {'criteria': criteria, 'criteria_total': sum(int(c['max_score']) for c in criteria),
+            'has_criteria': bool(event.get('judging_criteria')), 'unscored': unscored,
+            'teams': len(teams), 'scored': scored, 'judges': len(judges),
+            'open_hall': bool(event.get('open_hall_mode')), 'finale_open': ev.finale_open(event),
+            'can_edit': services_permission.can(session, 'edit_event', event, db=db)}
 
 
 def _unsent_results(event_id, event):
@@ -481,6 +640,71 @@ def extend(event_id):
     return _back(event_id, 'deadline')
 
 
+# ── Choosing a problem statement (UPG-321) ──────────────────────────────────
+
+@hackathon_bp.route('/spoc/hackathon/<event_id>/selection', methods=['POST'])
+@login_required
+def selection_save(event_id):
+    event = _managed(event_id)
+    ok, message = services_hackathon.save_selection(db, event_id, event, request.form, by=_me())
+    if ok:
+        _audit('HACKATHON_SELECTION_SAVED', f"{_me()} set the problem statement choice of {event_id}")
+    flash(message, 'success' if ok else 'danger')
+    return _back(event_id, 'selection')
+
+
+@hackathon_bp.route('/spoc/hackathon/<event_id>/selection/extend', methods=['POST'])
+@login_required
+def selection_extend(event_id):
+    event = _managed(event_id)
+    minutes = request.form.get('minutes', '')
+    if minutes == 'custom':
+        try:
+            minutes = int(request.form.get('custom_hours') or 0) * 60 + int(request.form.get('custom_minutes') or 0)
+        except ValueError:
+            minutes = 0
+    ok, message = services_hackathon.extend_selection(db, event_id, event, minutes,
+                                                      request.form.get('reason', ''), by=_me())
+    if ok:
+        _audit('HACKATHON_SELECTION_EXTENDED', f"{_me()} extended the problem statement choice of {event_id}: {message}")
+    flash(message, 'success' if ok else 'danger')
+    return _back(event_id, 'selection')
+
+
+@hackathon_bp.route('/spoc/hackathon/<event_id>/selection/lock', methods=['POST'])
+@login_required
+def selection_lock(event_id):
+    event = _managed(event_id)
+    ok, message = services_hackathon.lock_selection(db, event_id, event, by=_me())
+    if ok:
+        _audit('HACKATHON_SELECTION_LOCKED', f"{_me()} locked the problem statement choice of {event_id}")
+    flash(message, 'success' if ok else 'warning')
+    return _back(event_id, 'selection')
+
+
+@hackathon_bp.route('/spoc/hackathon/<event_id>/selection/reopen', methods=['POST'])
+@login_required
+def selection_reopen(event_id):
+    event = _managed(event_id)
+    ok, message = services_hackathon.reopen_selection(db, event_id, event, by=_me())
+    if ok:
+        _audit('HACKATHON_SELECTION_REOPENED', f"{_me()} reopened the problem statement choice of {event_id}")
+    flash(message, 'success' if ok else 'warning')
+    return _back(event_id, 'selection')
+
+
+@hackathon_bp.route('/spoc/hackathon/<event_id>/selection/assign', methods=['POST'])
+@login_required
+def selection_assign(event_id):
+    event = _managed(event_id)
+    reg_id, pid = request.form.get('reg_id', ''), request.form.get('pid', '')
+    ok, message = services_hackathon.assign(db, event_id, event, reg_id, pid, _me())
+    if ok:
+        _audit('HACKATHON_PROBLEM_ASSIGNED', f"{_me()} set team {reg_id} of {event_id} to problem {pid}: {message}")
+    flash(message, 'success' if ok else 'danger')
+    return _back(event_id, 'selection')
+
+
 @hackathon_bp.route('/spoc/hackathon/<event_id>/update', methods=['POST'])
 @login_required
 def post_update(event_id):
@@ -491,7 +715,22 @@ def post_update(event_id):
         return _back(event_id, 'updates')
     services_hackathon.post_update(db, event_id, event, title, request.form.get('message', '').strip(),
                                    kind='announcement', by=_me())
-    flash("Update posted. Registered teams see it on their hackathon page.", 'success')
+    flash(f"Update posted. Registered teams see it on their {services_hackathon.page_name(event)}.", 'success')
+    return _back(event_id, 'updates')
+
+
+@hackathon_bp.route('/spoc/hackathon/<event_id>/update/delete', methods=['POST'])
+@login_required
+def delete_update(event_id):
+    """Take one update off the teams' feed (UPG-323)."""
+    event = _managed(event_id)
+    gone = services_hackathon.remove_update(db, event_id, event, request.form.get('key', '').strip())
+    if gone is None:
+        flash("That update is already gone.", 'warning')
+        return _back(event_id, 'updates')
+    _audit('HACKATHON_UPDATE_DELETED', f"{_me()} deleted update '{gone.get('title', '')}' "
+                                       f"({gone.get('at', '')}) of {event_id}")
+    flash("Update deleted. Teams no longer see it.", 'success')
     return _back(event_id, 'updates')
 
 
@@ -509,6 +748,37 @@ def email_setting(event_id):
     return _back(event_id, 'emails')
 
 
+# ── Who scores the submission round: AI or judges (UPG-298) ─────────────────
+
+@hackathon_bp.route('/spoc/hackathon/<event_id>/evaluation_mode', methods=['POST'])
+@login_required
+def evaluation_mode(event_id):
+    event = _managed(event_id)
+    ev = services_hackathon_eval
+    before = ev.mode(event)
+    ok, message = ev.set_mode(db, event_id, event, request.form.get('mode', ''), by=_me())
+    if ok and ev.mode(event) != before:
+        _audit('HACKATHON_EVALUATION_MODE', f"{_me()} set the submission round of {event_id} to {ev.mode(event)}")
+    flash(message, 'success' if ok else 'danger')
+    return _back(event_id, 'evaluation')
+
+
+@hackathon_bp.route('/spoc/hackathon/<event_id>/finale_judges', methods=['POST'])
+@login_required
+def finale_judges(event_id):
+    """Every judge sees every finalist, or only the checked-in teams assigned to them (UPG-309)."""
+    event = _managed(event_id)
+    ev = services_hackathon_eval
+    on = request.form.get('open') == '1'
+    if on != ev.finale_open(event):
+        ev.set_finale_open(db, event_id, event, on, by=_me())
+        _audit('HACKATHON_FINALE_JUDGES', f"{_me()} set the finale of {event_id} to "
+                                          f"{'every judge, every finalist' if on else 'assigned, checked-in teams'}")
+    flash("Every judge now sees every finalist and scores any of them." if on else
+          "Judges now see only the checked-in finalists assigned to them.", 'success')
+    return _back(event_id, 'ranking')
+
+
 # ── After the deadline: AI scoring (UPG-192) ────────────────────────────────
 
 def _wants_json():
@@ -519,8 +789,11 @@ def _wants_json():
 @login_required
 def ai_criteria(event_id):
     event = _managed(event_id)
-    labels = [request.form.get(f'criterion_{i}', '') for i in range(services_hackathon_eval.MAX_CRITERIA + 2)]
-    ok, message = services_hackathon_eval.set_criteria(db, event_id, event, labels)
+    rows = range(services_hackathon_eval.MAX_CRITERIA + 2)
+    labels = [request.form.get(f'criterion_{i}', '') for i in rows]
+    descriptions = [request.form.get(f'description_{i}', '') for i in rows]   # UPG-299
+    marks = [request.form.get(f'marks_{i}', '') for i in rows]
+    ok, message = services_hackathon_eval.set_criteria(db, event_id, event, labels, descriptions, marks)
     flash(message, 'success' if ok else 'danger')
     return _back(event_id, 'evaluation')
 
@@ -574,6 +847,22 @@ def review(event_id, reg_id):
     return _back(event_id, 'ranking')
 
 
+@hackathon_bp.route('/spoc/hackathon/<event_id>/judge_mark/<reg_id>', methods=['POST'])
+@login_required
+def judge_mark(event_id, reg_id):
+    """The SPOC changes one judge's mark for a team, until the results are out (UPG-336)."""
+    event = _managed(event_id)
+    judge = request.form.get('judge', '')
+    ok, message = services_hackathon_eval.set_judge_mark(db, event_id, event, reg_id, judge,
+                                                         request.form.get('score', ''), _me())
+    if ok:
+        _audit('HACKATHON_JUDGE_MARK_EDITED', f"{event_id}: {reg_id} judge {judge} by {_me()}: {message}")
+    flash(message, 'success' if ok else 'danger')
+    if request.form.get('back') == 'round':   # from the round panel (UPG-337)
+        return redirect(f'/spoc/round_panel/{event_id}')
+    return _back(event_id, 'ranking')
+
+
 @hackathon_bp.route('/spoc/hackathon/<event_id>/shortlist/preview', methods=['POST'])
 @login_required
 def shortlist_preview(event_id):
@@ -615,6 +904,73 @@ def shortlist_undo(event_id):
         _audit('HACKATHON_SHORTLIST_UNDONE', f"{_me()} undid the shortlist of {event_id}")
     flash(message, 'success' if ok else 'danger')
     return _back(event_id, 'ranking')
+
+
+# ── Round marked outside the portal (UPG-308) ───────────────────────────────
+
+XLSX_MIMETYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+
+@hackathon_bp.route('/spoc/hackathon/<event_id>/evaluators.<kind>')
+@login_required
+def evaluators_file(event_id, kind):
+    """The submissions for the outside evaluators: team code, an empty score, the answers."""
+    import re
+    import services_export
+    import services_hackathon_marks as marks
+    event = _managed(event_id)
+    if kind not in ('xlsx', 'csv'):
+        abort(404)
+    columns, rows = marks.evaluator_table(db, event_id, event)
+    name = (re.sub(r'[^A-Za-z0-9_-]+', '_', str(event.get('title') or 'Hackathon')).strip('_') or 'Hackathon')
+    if not services_export.probing():
+        _audit('HACKATHON_EVALUATORS_FILE', f"{_me()} downloaded the evaluators' file of {event_id} ({len(rows)} teams)")
+    keep = marks.EVALUATOR_KEEP   # the marks come back on these (UPG-325)
+    if kind == 'xlsx':
+        return Response(services_export.to_xlsx([('Submissions', columns, rows)], keep=keep), mimetype=XLSX_MIMETYPE,
+                        headers={'Content-Disposition': f'attachment; filename={name}_for_evaluators.xlsx'})
+    return Response(services_export.to_csv(rows, columns, keep=keep), mimetype='text/csv',
+                    headers={'Content-Disposition': f'attachment; filename={name}_for_evaluators.csv'})
+
+
+@hackathon_bp.route('/spoc/hackathon/<event_id>/marks/preview', methods=['POST'])
+@login_required
+def marks_preview(event_id):
+    """Read the evaluators' file (or the one kept) and show what Submit would do."""
+    import services_hackathon_marks as marks
+    event = _managed(event_id)
+    upload = request.files.get('file')
+    try:
+        if upload and upload.filename:
+            data = upload.read(marks.MAX_BYTES + 1)
+            marks.keep(db, event_id, event, marks.read(data, upload.filename), upload.filename, _me())
+        elif not marks.kept(event):
+            raise marks.MarksError("Choose the evaluators' file to upload.")
+        elif marks._refusal(event):
+            raise marks.MarksError(marks._refusal(event))
+    except marks.MarksError as exc:
+        flash(str(exc), 'danger')
+        return _back(event_id, 'evaluation')
+    upload = marks.kept(event)
+    n = request.form.get('n') or marks.DEFAULT_N
+    from services_rounds import round_info
+    return render_template('hackathon/marks.html', event=event, upload=upload,
+                           p=marks.check(db, event_id, event, upload['lines'], n),
+                           round=round_info(event)['current'])
+
+
+@hackathon_bp.route('/spoc/hackathon/<event_id>/marks/submit', methods=['POST'])
+@login_required
+def marks_submit(event_id):
+    """Save the marks and send the top N to the next round, in one step."""
+    import services_hackathon_marks as marks
+    event = _managed(event_id)
+    ok, message = marks.submit(db, event_id, event, request.form.get('upload_id'), request.form.get('n'),
+                               request.form.get('expected_round'), _me())
+    if ok:
+        _audit('HACKATHON_MARKS_SUBMITTED', f"{_me()} submitted the evaluators' marks of {event_id}: {message}")
+    flash(message, 'success' if ok else 'danger')
+    return _back(event_id, 'ranking' if ok else 'evaluation')
 
 
 # ── Results (UPG-194) ───────────────────────────────────────────────────────

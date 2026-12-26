@@ -21,6 +21,14 @@ try:
     from sqlalchemy.dialects.postgresql import UUID
 except Exception:
     sqlalchemy = None
+else:
+    from sqlalchemy.ext.compiler import compiles
+
+    @compiles(UUID, 'sqlite')
+    def _uuid_on_sqlite(element, compiler, **kw):
+        """Text on SQLite (tests, local use). A column typed UUID is numeric there,
+        so an ID such as 12345678e123… was stored as infinity (UPG-622)."""
+        return 'CHAR(32)'
 try:
     from sqlalchemy.orm import DeclarativeBase, relationship
 except Exception:

@@ -1,0 +1,20 @@
+{% extends "base_classic.html" %}
+{#- A student's on-duty letters (UPG-506) -#}
+{% from "includes/ui.html" import empty_state %}
+{% block title %}On-duty letters{% endblock %}
+{% block page_sub %}A letter for each event you're registered for. Print it or show it to your class teacher.{% endblock %}
+{% block content %}
+{% if letters %}
+<ul class="list-unstyled d-grid gap-2">
+{% for l in letters %}
+  <li class="panel d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span><strong>{{ l.event.title }}</strong><br><span class="small text-muted">{{ (l.event.date or 'Date to be announced')|day }}{% if l.event.time %} · {{ l.event.time }}{% endif %}</span>
+      {% if l.attended %}<span class="badge bg-success ms-1">Attended</span>{% else %}<span class="badge bg-secondary ms-1">Registered</span>{% endif %}</span>
+    <a class="btn btn-sm btn-outline-primary" href="/participant/od/{{ l.reg_id }}"><i class="fas fa-file-signature" aria-hidden="true"></i> Open letter</a>
+  </li>
+{% endfor %}
+</ul>
+{% else %}
+{{ empty_state('fa-file-signature', 'No letters yet', 'Register for an event and its OD letter appears here.') }}
+{% endif %}
+{% endblock %}

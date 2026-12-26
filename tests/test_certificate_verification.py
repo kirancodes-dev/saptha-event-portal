@@ -8,6 +8,7 @@ the lead's name on seeded rows; the old hash's documentation says how it's made)
 """
 import datetime
 import hashlib
+import os
 import uuid
 
 import pytest
@@ -179,11 +180,12 @@ def test_upg135_the_legacy_check_shows_the_leads_name_on_a_seeded_row(site):
 
 
 def test_upg135_the_old_hash_is_documented_as_it_is_made():
-    from services_certificate import CertificateService, _get_cert_secret
-    doc = CertificateService.generate_verification_hash.__doc__
+    from services_certificate_older import api_hash
+    doc = ' '.join(api_hash.__doc__.split())
     assert 'not an HMAC' in doc and 'first 24 hex characters of a SHA-256' in doc
-    expected = hashlib.sha256(f"c1:e1:ann@x.edu:{_get_cert_secret()}".encode()).hexdigest()[:24]
-    assert CertificateService.generate_verification_hash('c1', 'e1', ' Ann@x.edu ') == expected
+    secret = os.environ.get('CERT_SECRET_KEY') or os.environ.get('SECRET_KEY')
+    expected = hashlib.sha256(f"c1:e1:ann@x.edu:{secret}".encode()).hexdigest()[:24]
+    assert api_hash('c1', 'e1', ' Ann@x.edu ') == expected
     assert 'random' in certs.new_number.__doc__
 
 
@@ -207,3 +209,23 @@ def test_the_verification_limits_work_without_flask_limiter_too(monkeypatch):
     fallback = namespace['limiter']
     view = fallback.shared_limit('5 per minute', scope='certificate-verify')(lambda: 'page')
     assert type(fallback).__name__ == 'DummyLimiter' and view() == 'page'
+
+
+# ── UPG-806: the older certificates are drawn by the portal's own page ──────
+
+def test_an_older_certificate_downloads_with_its_own_id_name_and_place(site):
+    import certificate_pdf
+    d = site
+    old_id = uuid.uuid4().hex + uuid.uuid4().hex
+    d['db'].collection('verified_certificates').document(old_id).set({
+        'hash': old_id, 'student_name': 'ಆಶಾ Old', 'event_title': 'An Older Event', 'cert_type': 'winner', 'rank': 2,
+        'issued_at': '2025-02-02T10:00:00', 'status': 'Verified'})
+    resp = d['visitor'].get(f'/verify/{old_id}/download')
+    text = ' '.join(certificate_pdf.text_of(resp.data).split())
+    assert resp.status_code == 200 and resp.mimetype == 'application/pdf'
+    assert 'Certificate of Merit' in text and 'securing the second place in An Older Event' in text
+    assert old_id in text and '2 February 2025' in text and 'Old' in text
+    got = d['issued']('Reg Holder')
+    text = ' '.join(certificate_pdf.text_of(d['visitor'].get(f"/verify/{got['reg_id']}/download").data).split())
+    assert 'Reg Holder' in text and got['title'] in text and 'Certificate of Participation' in text
+    assert d['visitor'].get('/verify/no-such-certificate/download').status_code == 404

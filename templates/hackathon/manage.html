@@ -14,6 +14,7 @@
 .hk-table{width:100%;font-size:13px;border-collapse:collapse;}
 .hk-table th{background:#f8fafc;text-align:left;padding:8px 10px;font-size:12px;color:#475569;}
 .hk-table td{padding:8px 10px;border-top:1px solid #f1f5f9;vertical-align:top;}
+.hk-marks{width:110px;} .hk-marks input{display:inline-block;width:90px;}
 .hk-row{display:grid;grid-template-columns:2fr 1.4fr 1.6fr auto auto;gap:8px;align-items:center;margin-bottom:8px;}
 @media (max-width: 720px){.hk-row{grid-template-columns:1fr;}}
 .hk-note{font-size:12px;color:#64748b;}
@@ -22,45 +23,54 @@
 {% block content %}
 <nav class="hk-nav" aria-label="Sections">
   <a class="btn btn-sm btn-outline-secondary" href="#emails">Emails</a>
+  {% if has_problems %}
   <a class="btn btn-sm btn-outline-secondary" href="#problems">Problem statements</a>
+  <a class="btn btn-sm btn-outline-secondary" href="#selection">Problem selection</a>
+  {% endif %}
+  {% if has_submissions %}
   <a class="btn btn-sm btn-outline-secondary" href="#form">Submission form</a>
   <a class="btn btn-sm btn-outline-secondary" href="#deadline">Deadline</a>
+  {% endif %}
   <a class="btn btn-sm btn-outline-secondary" href="#updates">Updates</a>
+  {% if has_submissions %}
   <a class="btn btn-sm btn-outline-secondary" href="#submissions">Submissions</a>
-  <a class="btn btn-sm btn-outline-secondary" href="#evaluation">AI evaluation</a>
+  <a class="btn btn-sm btn-outline-secondary" href="#evaluation">Who scores</a>
+  {% if eval_mode == 'file' and not shortlist %}<a class="btn btn-sm btn-outline-primary" href="#marks-upload" data-marks-nav>Upload marks</a>{% endif %}
   <a class="btn btn-sm btn-outline-secondary" href="#ranking">Ranking &amp; shortlist</a>
+  {% endif %}
 </nav>
 
 <section class="hk-card" id="emails" aria-labelledby="emailsHead">
   <h2 id="emailsHead"><i class="fas fa-envelope" aria-hidden="true"></i> Participant emails</h2>
   <form method="POST" action="/spoc/hackathon/{{ event.id }}/emails" class="d-flex flex-wrap gap-3 align-items-end">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div>
+    <div class="mw-100">
       <label class="form-label fw-semibold" for="emailMode">What participants get by email</label>
-      <select class="form-select" id="emailMode" name="mode">
+      <select class="form-select text-truncate" id="emailMode" name="mode">
         <option value="portal" {% if email_mode == 'portal' %}selected{% endif %}>Portal only: registration, password and the final result</option>
         <option value="all" {% if email_mode == 'all' %}selected{% endif %}>Every notice by email</option>
       </select>
     </div>
     <button class="btn btn-primary" type="submit">Save</button>
   </form>
-  <p class="hk-note mt-2 mb-0">Portal only keeps you inside the free email quota: tickets, reminders, round results, broadcasts and certificates appear on the team's hackathon page instead. Staff emails are unchanged.
-    {% if not group_link %}<br><strong>No WhatsApp group link is set.</strong> Add it in the event's details (Contact) so the registration email and the hackathon page show it.{% endif %}</p>
+  <p class="hk-note mt-2 mb-0">Portal only keeps you inside the free email quota: tickets, reminders, round results, broadcasts and certificates appear on the team's {{ team_page_name(event) }} instead. Staff emails are unchanged.
+    {% if not group_link %}<br><strong>No WhatsApp group link is set.</strong> Add it in the event's details (Contact) so the registration email and the {{ team_page_name(event) }} show it.{% endif %}</p>
 </section>
 
+{% if has_problems %}
 <section class="hk-card" id="problems" aria-labelledby="problemsHead">
   <h2 id="problemsHead"><i class="fas fa-lightbulb" aria-hidden="true"></i> Problem statements</h2>
   {% if problems %}
-  <div class="table-responsive"><table class="hk-table">
+  <div class="table-responsive"><table class="hk-table table-cards">
     <thead><tr><th>Title</th><th>Track</th><th>Release</th><th>PDF</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
     <tbody>
     {% for p in problems %}
       <tr>
-        <td><strong>{{ p.title }}</strong></td>
+        <td class="tc-main"><strong>{{ p.title }}</strong></td>
         <td>{{ p.track or '—' }}</td>
-        <td>{% if is_released(p) %}<span class="se-badge se-badge--success">Released</span>{% else %}<span class="se-badge se-badge--warning">Scheduled</span>{% endif %}<br><span class="hk-note">{{ show(p.release_at) }}</span></td>
+        <td>{% if is_released(p) %}<span class="se-badge se-badge--success">Released</span>{% else %}<span class="se-badge se-badge--warning">{{ 'Scheduled' if p.release_at else 'Not released' }}</span>{% endif %}<br><span class="hk-note">{{ show(p.release_at) }}</span></td>
         <td>{% if p.pdf_key %}<a href="/hackathon/{{ event.id }}/problem/{{ p.id }}/pdf" target="_blank" rel="noopener">{{ p.pdf_name }}</a>{% else %}—{% endif %}</td>
-        <td class="text-nowrap">{% if not is_released(p) %}
+        <td class="text-nowrap tc-act">{% if not is_released(p) %}
           <form method="POST" action="/spoc/hackathon/{{ event.id }}/problems/{{ p.id }}/release" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-success" type="submit">Release now</button></form>
           <form method="POST" action="/spoc/hackathon/{{ event.id }}/problems/{{ p.id }}/delete" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger" type="submit">Remove</button></form>
         {% endif %}</td>
@@ -86,6 +96,85 @@
   </form>
 </section>
 
+<section class="hk-card" id="selection" aria-labelledby="selectionHead">
+  {#- UPG-321: when team leads choose a problem statement, a cap, lock, reopen, extend, assign -#}
+  <h2 id="selectionHead"><i class="fas fa-hand-pointer" aria-hidden="true"></i> Problem selection</h2>
+  {% if sel_board %}
+  <p data-sel-window="{{ sel_window }}">Choosing is <strong>{{ {'not_open': 'not open yet', 'open': 'open', 'closed': 'closed (time over)', 'locked': 'locked by you'}[sel_window] }}</strong>: {{ show(selection.opens_at) }} to {{ show(selection.closes_at) }}{% if sel_board.cap %} · at most {{ sel_board.cap }} team{{ '' if sel_board.cap == 1 else 's' }} per problem statement{% else %} · no limit per problem statement{% endif %}.</p>
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    {% if sel_window == 'locked' %}
+    <form method="POST" action="/spoc/hackathon/{{ event.id }}/selection/reopen"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-primary" type="submit">Reopen</button></form>
+    {% else %}
+    <form method="POST" action="/spoc/hackathon/{{ event.id }}/selection/lock"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-danger" type="submit"><i class="fas fa-lock" aria-hidden="true"></i> Lock now</button></form>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <form method="POST" action="/spoc/hackathon/{{ event.id }}/selection" class="row g-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-md-4"><label class="form-label fw-semibold" for="selOpens">Teams choose from ({{ event.timezone or 'Asia/Kolkata' }})</label><input class="form-control" type="datetime-local" id="selOpens" name="sel_opens_at" value="{{ local(selection.opens_at) }}" required></div>
+    <div class="col-md-4"><label class="form-label fw-semibold" for="selCloses">Until (then locked)</label><input class="form-control" type="datetime-local" id="selCloses" name="sel_closes_at" value="{{ local(selection.closes_at) }}" required></div>
+    <div class="col-md-2"><label class="form-label fw-semibold" for="selCap">Most teams per problem</label><input class="form-control" type="number" min="0" max="10000" id="selCap" name="cap" value="{{ selection.cap or 0 }}"></div>
+    <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Save</button></div>
+  </form>
+  <p class="hk-note mt-2">Each team's lead chooses one released problem statement on the team's {{ team_page_name(event) }} in this time, and can change it until it closes. Then it is locked, and the team's submission is for that problem statement. 0 = no limit; with a limit, a full problem statement can't be chosen (first come, first served). Without a time here, teams pick on the submission form as before.</p>
+
+  {% if sel_board %}
+  <form method="POST" action="/spoc/hackathon/{{ event.id }}/selection/extend" class="row g-2 align-items-end mt-1">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-md-3"><label class="form-label fw-semibold" for="selExtBy">Extend by</label>
+      <select class="form-select" id="selExtBy" name="minutes">
+        {% for m in choices %}<option value="{{ m }}">{{ duration(m) }}</option>{% endfor %}
+        <option value="custom">Other…</option>
+      </select></div>
+    <div class="col-md-2"><label class="form-label" for="selExtH">Other: hours</label><input class="form-control" type="number" min="0" max="168" id="selExtH" name="custom_hours" value="0"></div>
+    <div class="col-md-2"><label class="form-label" for="selExtM">minutes</label><input class="form-control" type="number" min="0" max="59" id="selExtM" name="custom_minutes" value="0"></div>
+    <div class="col-md-3"><label class="form-label" for="selExtReason">Reason (shown to teams)</label><input class="form-control" id="selExtReason" name="reason" maxlength="300"></div>
+    <div class="col-md-2"><button class="btn btn-warning w-100" type="submit">Extend</button></div>
+  </form>
+  <p class="hk-note mt-2">Adds the time to the current close, even after it has passed, and lifts a lock. Every team sees the new time.</p>
+  {% if sel_extensions %}
+  <table class="hk-table mb-3"><thead><tr><th>When</th><th>By</th><th>New close</th><th>Reason</th></tr></thead><tbody>
+    {% for x in sel_extensions %}<tr><td>{{ show(x.at) }}</td><td>{{ duration(x.minutes) }}</td><td>{{ show(x.to) }}</td><td>{{ x.reason or '—' }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% endif %}
+
+  <div class="table-responsive"><table class="hk-table table-cards" id="selBoard">
+    <thead><tr><th>Problem statement</th><th>Teams</th><th>Who</th></tr></thead>
+    <tbody>
+    {% for p in sel_board.problems %}
+      <tr data-problem="{{ p.id }}"><td class="tc-main"><strong>{{ p.title }}</strong></td>
+        <td>{{ p.teams | length }}{% if sel_board.cap %} of {{ sel_board.cap }}{% endif %}</td>
+        <td>{% for t in p.teams %}{{ t.team }}{% if t.choice.set_by_spoc %} <span class="hk-note">(assigned)</span>{% endif %}{% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</td></tr>
+    {% else %}<tr><td colspan="3" class="text-muted">No problem statement is released yet; teams can choose only released ones.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+
+  <h3 class="h6 mt-3">Not chosen ({{ sel_board.not_chosen | length }})</h3>
+  {% if sel_board.not_chosen %}<p class="hk-note mb-1" id="selNotChosen">{% for t in sel_board.not_chosen %}{{ t.team }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% else %}<p class="hk-note">Every team has one.</p>{% endif %}
+
+  {% if sel_board.problems %}
+  <form method="POST" action="/spoc/hackathon/{{ event.id }}/selection/assign" class="row g-2 align-items-end mt-1">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-md-5"><label class="form-label fw-semibold" for="selTeam">Team</label>
+      <select class="form-select" id="selTeam" name="reg_id" required>
+        <option value="">Choose a team…</option>
+        {% for t in sel_board.not_chosen %}<option value="{{ t.id }}">{{ t.team }} (not chosen)</option>{% endfor %}
+        {% for p in sel_board.problems %}{% for t in p.teams %}<option value="{{ t.id }}">{{ t.team }} (has {{ p.title }})</option>{% endfor %}{% endfor %}
+      </select></div>
+    <div class="col-md-5"><label class="form-label fw-semibold" for="selPid">Problem statement</label>
+      <select class="form-select" id="selPid" name="pid" required>
+        {% for p in sel_board.problems %}<option value="{{ p.id }}">{{ p.title }}</option>{% endfor %}
+      </select></div>
+    <div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">Assign</button></div>
+  </form>
+  <p class="hk-note mt-2">You can assign or change a team's problem statement at any time, past the limit too. The team is told on its page, and a submission it already made follows the change.</p>
+  {% endif %}
+  {% endif %}
+</section>
+
+{% endif %}
+{% if has_submissions %}
 <section class="hk-card" id="form" aria-labelledby="formHead">
   <h2 id="formHead"><i class="fas fa-list-check" aria-hidden="true"></i> Submission form</h2>
   <form method="POST" action="/spoc/hackathon/{{ event.id }}/form" id="hkFormBuilder">
@@ -96,12 +185,13 @@
     </div>
     <div id="hkFields">
       {% set rows = fields if fields else [{'id': '', 'label': 'Project title', 'kind': 'text', 'required': true}, {'id': '', 'label': 'Problem statement', 'kind': 'problem', 'required': true}, {'id': '', 'label': 'GitHub repository', 'kind': 'link', 'required': true}, {'id': '', 'label': 'Presentation (PDF)', 'kind': 'pdf', 'required': true, 'max_mb': default_pdf}, {'id': '', 'label': 'Deployed app link', 'kind': 'link', 'required': false}] %}
+      {% if not has_problems %}{% set rows = rows | rejectattr('kind', 'equalto', 'problem') | list %}{% endif %}
       {% for f in rows %}{% set n = loop.index0 %}
       <div class="hk-row" data-field-row>
         <input type="hidden" name="field_{{ n }}_id" value="{{ f.id }}">
         <input class="form-control" name="field_{{ n }}_label" value="{{ f.label }}" placeholder="Question" aria-label="Field {{ loop.index }} question" maxlength="120">
         <select class="form-select" name="field_{{ n }}_kind" aria-label="Field {{ loop.index }} type">
-          {% for k, label in kinds.items() %}<option value="{{ k }}" {% if f.kind == k %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          {% for k, label in kinds.items() if has_problems or k != 'problem' %}<option value="{{ k }}" {% if f.kind == k %}selected{% endif %}>{{ label }}</option>{% endfor %}
         </select>
         <input class="form-control" name="field_{{ n }}_help" value="{{ f.help or '' }}" placeholder="Help text (optional)" aria-label="Field {{ loop.index }} help" maxlength="300">
         <label class="small text-nowrap"><input type="checkbox" name="field_{{ n }}_required" {% if f.required %}checked{% endif %}> Required</label>
@@ -140,6 +230,7 @@
   {% else %}<p class="text-muted mb-0">Save the submission form with its open and close times first.</p>{% endif %}
 </section>
 
+{% endif %}
 <section class="hk-card" id="updates" aria-labelledby="updatesHead">
   <h2 id="updatesHead"><i class="fas fa-bullhorn" aria-hidden="true"></i> Updates for teams</h2>
   <form method="POST" action="/spoc/hackathon/{{ event.id }}/update" class="mb-3">
@@ -147,26 +238,27 @@
     <input class="form-control mb-2" name="title" maxlength="200" placeholder="Title" aria-label="Update title" required>
     <textarea class="form-control mb-2" name="message" rows="3" maxlength="2000" placeholder="Message (optional)" aria-label="Update message"></textarea>
     <button class="btn btn-primary" type="submit">Post update</button>
-    <span class="hk-note ms-2">Shown on every registered team's hackathon page; no email is sent.</span>
+    <span class="hk-note ms-2">Shown on every registered team's {{ team_page_name(event) }}; no email is sent.</span>
   </form>
   {% for u in updates[:30] %}
-  <div class="border-start border-3 ps-2 mb-2"><span class="hk-note">{{ show(u.at) }}</span><br><strong>{{ u.title }}</strong>{% if u.message %}<div class="small" style="white-space:pre-line">{{ u.message }}</div>{% endif %}</div>
+  <div class="border-start border-3 ps-2 mb-2" data-update><form method="POST" action="/spoc/hackathon/{{ event.id }}/update/delete" class="float-end ms-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ u.id or u.at }}"><button class="btn btn-sm btn-outline-danger" type="submit" data-delete-update data-confirm="Delete this update? Teams will no longer see it.">Delete</button></form><span class="hk-note">{{ show(u.at) }}</span><br><strong>{{ u.title }}</strong>{% if u.message %}<div class="small" style="white-space:pre-line">{{ u.message }}</div>{% endif %}</div>
   {% else %}<p class="text-muted mb-0">No updates yet.</p>{% endfor %}
 </section>
 
+{% if has_submissions %}
 <section class="hk-card" id="submissions" aria-labelledby="subsHead">
   <h2 id="subsHead"><i class="fas fa-inbox" aria-hidden="true"></i> Submissions ({{ submissions | length }})</h2>
   {% if submissions %}
-  <div class="table-responsive"><table class="hk-table">
+  <div class="table-responsive"><table class="hk-table table-cards">
     <thead><tr><th>Team</th><th>Title</th><th>Problem</th><th>Last saved</th><th>Answers</th></tr></thead>
     <tbody>
     {% for s in submissions %}
       <tr>
-        <td><strong>{{ s.team_name }}</strong></td>
+        <td class="tc-main"><strong>{{ s.team_name | own_team or team_names.get(s.registration_id) or 'Individual entry' }}</strong></td>
         <td>{{ s.project_title }}</td>
         <td>{{ problem_titles.get(s.problem_id, '—') if s.problem_id else '—' }}</td>
         <td>{{ show(s.updated_at) }}</td>
-        <td>{% for f in fields %}{% set a = (s.answers or {}).get(f.id) %}{% if a %}
+        <td class="tc-main">{% for f in fields %}{% set a = (s.answers or {}).get(f.id) %}{% if a %}
           <div><span class="hk-note">{{ f.label }}:</span>
           {% if f.kind == 'pdf' %}<a href="/hackathon/{{ event.id }}/file/{{ s.registration_id }}/{{ f.id }}" target="_blank" rel="noopener">{{ a.name }}</a>
           {% elif f.kind == 'link' %}<a href="{{ a }}" target="_blank" rel="noopener noreferrer">{{ a | truncate(60) }}</a>
@@ -181,20 +273,80 @@
 </section>
 
 <section class="hk-card" id="evaluation" aria-labelledby="evalHead">
-  <h2 id="evalHead"><i class="fas fa-robot" aria-hidden="true"></i> AI evaluation</h2>
-  {% if not ai_on %}
+  <h2 id="evalHead"><i class="fas fa-scale-balanced" aria-hidden="true"></i> Who scores the submissions</h2>
+  {#- AI or judges for the submission round; later rounds are always judged (UPG-298) -#}
+  <form method="POST" action="/spoc/hackathon/{{ event.id }}/evaluation_mode" class="mb-3" data-evaluation-mode="{{ eval_mode }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="d-flex flex-wrap gap-3 align-items-center">
+      {% for key, label in eval_modes.items() %}
+      <label class="form-check m-0"><input class="form-check-input" type="radio" name="mode" value="{{ key }}" {% if key == eval_mode %}checked{% endif %} {% if shortlist %}disabled{% endif %}> {{ label }}</label>
+      {% endfor %}
+      {% if not shortlist %}<button class="btn btn-sm btn-outline-primary" type="submit">Save</button>{% endif %}
+    </div>
+    <p class="hk-note mt-1 mb-0">This is the round teams submit their work in{% if round %} (round {{ round }}){% endif %}. After you confirm the shortlist, the next round is always scored by judges. You can change this until scoring starts.</p>
+  </form>
+  {% if eval_mode == 'file' %}
+  {#- Marked outside the portal (UPG-308) -#}
+  <div data-file-round>
+    <p class="mb-2"><strong>1.</strong> Download the submissions for the evaluators. Each row starts with the team's <strong>team code</strong> and an empty <strong>Score</strong> column.</p>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <a data-pick-columns class="btn btn-sm btn-outline-primary" href="/spoc/hackathon/{{ event.id }}/evaluators.xlsx" data-evaluators-file><i class="fas fa-file-excel" aria-hidden="true"></i> File for the evaluators (Excel)</a>
+      <a data-pick-columns class="btn btn-sm btn-outline-secondary" href="/spoc/hackathon/{{ event.id }}/evaluators.csv"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV</a>
+    </div>
+    <p class="mb-2"><strong>2.</strong> The evaluators send back the team code and the score out of 100: two columns, or the same file with Score filled in.</p>
+    {% if shortlist %}
+    <p class="hk-note mb-0">The marks are submitted and round {{ round }} has started.</p>
+    {% else %}
+    {#- Step 3 is always shown, so the SPOC knows where and when (UPG-324) -#}
+    <div id="marks-upload" class="border rounded p-2 {% if marks_wait %}bg-light{% else %}border-primary{% endif %}" data-marks-step>
+    <p class="mb-2"><strong>3. Upload the evaluators' file here</strong> (CSV or Excel).</p>
+    {% if marks_wait %}
+    <p class="mb-2 text-warning-emphasis" data-marks-wait><i class="fas fa-lock" aria-hidden="true"></i>
+      {% if form.closes_at %}Opens when submissions close: <strong>{{ show(form.closes_at) }}</strong>.{% else %}Opens when submissions close.{% endif %}
+      {{ marks_wait }} If you need it earlier, change the deadline in <a href="#deadline">Deadline</a>.</p>
+    {% endif %}
+    <form method="POST" action="/spoc/hackathon/{{ event.id }}/marks/preview" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-end" data-marks-upload>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div><label class="form-label fw-semibold" for="mkFile">Their file (CSV or Excel)</label>
+        <input class="form-control" type="file" id="mkFile" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required {% if marks_wait %}disabled{% endif %}></div>
+      <div><label class="form-label fw-semibold" for="mkTop">Teams to the next round</label>
+        <input class="form-control" type="number" min="1" id="mkTop" name="n" value="10" style="width:100px" {% if marks_wait %}disabled{% endif %}></div>
+      <button class="btn btn-primary" type="submit" {% if marks_wait %}disabled{% endif %}>Upload and check</button>
+    </form>
+    <p class="hk-note mt-2 mb-0">You see every team's score, the top teams and anything to fix before you submit. Submit saves the marks and starts the next round with the top teams in one step.</p>
+    </div>
+    {% endif %}
+  </div>
+  {% elif eval_mode == 'judges' %}
+  <div data-judges-round>
+    <p class="mb-2">Judges score each team that submitted, after the deadline, with the judges' criteria:
+      {% if judging.has_criteria %}<strong>{% for c in judging.criteria %}{{ c.name }} (/{{ c.max_score }}){{ ', ' if not loop.last }}{% endfor %}</strong>{% else %}<strong>one overall score out of 100</strong> (no judges' criteria are set){% endif %}{% if judging.can_edit %}. <a href="/spoc/edit_event/{{ event.id }}">Change them in the event's details</a>{% endif %}.</p>
+    <p class="mb-2"><strong>{{ judging.scored }}</strong> of {{ judging.teams }} submitted team(s) scored by at least one judge · {{ judging.judges }} judge(s) on this event.
+      {% if not judging.judges %}<span class="text-danger">Add judges to the event so they can score.</span>{% endif %}</p>
+    <p class="hk-note mb-0">{% if judging.open_hall %}Open hall: every judge sees every team that submitted.{% else %}A team you assign to a judge is scored by that judge only; every judge sees the teams not assigned to anyone.{% endif %} Each team's ranking score is the judges' average, out of 100. Judges don't see each other's scores.</p>
+  </div>
+  {% elif not ai_on %}
   <p class="mb-0" data-ai-off>{{ ai_off }}</p>
   {% else %}
   <p class="hk-note">After the deadline, AI reads each submission (text answers, the chosen problem statement and the first pages of each PDF; links aren't opened) and scores it against the criteria below. The score only helps you sort; it never eliminates anyone, and judges and teams don't see it.</p>
+  <p class="hk-note" data-ai-engine>Scored by <strong>{{ ai_engine }}</strong>, {{ ai_step }} team(s) at a time: press Start once and keep this page open until it finishes.</p>
   <form method="POST" action="/spoc/hackathon/{{ event.id }}/ai/criteria" class="mb-3">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="row g-2">
+    {#- Each criterion: its name, what it means for the AI, and its marks out of 100 (UPG-299) -#}
+    <div class="table-responsive"><table class="hk-table table-cards" data-ai-criteria>
+      <thead><tr><th scope="col">Criterion</th><th scope="col">What it means (for the AI)</th><th scope="col">Marks</th></tr></thead>
+      <tbody>
       {% for i in range(max_criteria) %}{% set c = criteria[i] if i < criteria | length else none %}
-      <div class="col-md-4"><input class="form-control" name="criterion_{{ i }}" value="{{ c.label if c else '' }}" maxlength="80" placeholder="Criterion {{ i + 1 }}" aria-label="Criterion {{ i + 1 }}"></div>
+      <tr>
+        <td class="tc-main"><input class="form-control form-control-sm" name="criterion_{{ i }}" value="{{ c.label if c else '' }}" maxlength="80" placeholder="Criterion {{ i + 1 }}" aria-label="Criterion {{ i + 1 }}"></td>
+        <td class="tc-main"><input class="form-control form-control-sm" name="description_{{ i }}" value="{{ c.description if c and c.description else '' }}" maxlength="{{ max_description }}" placeholder="Optional, e.g. Is the idea new for this problem?" aria-label="What criterion {{ i + 1 }} means"></td>
+        <td class="hk-marks"><input class="form-control form-control-sm" type="number" min="1" max="100" step="1" name="marks_{{ i }}" value="{{ c.weight if c and c.weight else '' }}" aria-label="Marks for criterion {{ i + 1 }}"></td>
+      </tr>
       {% endfor %}
-    </div>
+      </tbody>
+    </table></div>
     <button class="btn btn-sm btn-outline-primary mt-2" type="submit" {% if ai.scored %}disabled{% endif %}>Save criteria</button>
-    <span class="hk-note ms-2">Each scored 0-10; the total is out of 100.{% if ai.scored %} Criteria are fixed once a submission is scored.{% endif %}</span>
+    <span class="hk-note ms-2">The AI scores each criterion 0-10. Give marks to every criterion (they must add up to 100), or leave all marks empty for equal weights. The total is out of 100.{% if ai.scored %} Criteria are fixed once a submission is scored.{% endif %}</span>
   </form>
   <div id="hkAi" data-next-url="/spoc/hackathon/{{ event.id }}/ai/next" data-status="{{ ai.status }}">
     <p class="mb-2" id="hkAiProgress" aria-live="polite">
@@ -223,6 +375,7 @@
 
 <section class="hk-card" id="ranking" aria-labelledby="rankHead">
   <h2 id="rankHead"><i class="fas fa-list-ol" aria-hidden="true"></i> Ranking &amp; shortlist</h2>
+  <div class="mb-3">{% with back='hackathon' %}{% include 'includes/leaderboard_switch.html' %}{% endwith %}</div>
   {% if unsent_results %}
   <form method="POST" action="/spoc/hackathon/{{ event.id }}/results/resend" class="alert alert-warning d-flex flex-wrap gap-2 align-items-center">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -241,30 +394,72 @@
     {% else %}<br><span class="hk-note">{{ undo_why }}</span>{% endif %}
   </div>
   {% endif %}
+  {% set rank_by = 'judges' if shortlist else eval_mode %}
+  {% if shortlist and judging %}
+  {#- The finale: judges only, average of whoever scored (UPG-309) -#}
+  <div class="alert alert-light border mb-3" data-finale-judging>
+    <strong>Round {{ round }}: judges score the finalists.</strong> {% if judging.finale_open %}Every judge sees every finalist and scores any of them, none checked in or assigned{% else %}Each judge sees the checked-in finalists assigned to them{% endif %}; a team's score is the average of the judges who scored it. Earlier marks don't count.
+    <form method="POST" action="/spoc/hackathon/{{ event.id }}/finale_judges" class="d-inline" data-finale-open="{{ 1 if judging.finale_open else 0 }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="open" value="{{ 0 if judging.finale_open else 1 }}">
+      <button class="btn btn-link btn-sm p-0 align-baseline" type="submit">{% if judging.finale_open %}Use assigned, checked-in teams instead{% else %}Let every judge see every finalist{% endif %}</button>
+    </form>
+    <br>Criteria: {% for c in judging.criteria %}{{ c.name }} (/{{ c.max_score }}){{ ', ' if not loop.last }}{% endfor %} · total <strong>{{ judging.criteria_total }}</strong>{% if judging.can_edit %} · <a href="/spoc/edit_event/{{ event.id }}">change them</a>{% endif %}.
+    {% if judging.criteria_total != 100 %}<br><span class="text-danger" data-criteria-not-100>The judges' criteria add up to {{ judging.criteria_total }}, not 100.</span>{% endif %}
+    <br><strong>{{ judging.scored }}</strong> of {{ judging.teams }} finalist(s) scored by at least one judge · {{ judging.judges }} judge(s).
+    {% if judging.unscored %}<br><span class="text-danger" data-finale-unscored>No judge has scored: {{ judging.unscored | join(', ') }}.</span>{% endif %}
+  </div>
+  {% endif %}
   {% if ranking %}
-  <p class="hk-note mb-2">Sort: {% if sort == 'ai' %}<a href="?sort=rank#ranking">by ranking (your score, else AI)</a> · <strong>by AI total</strong>{% else %}<strong>by ranking (your score, else AI)</strong> · <a href="?sort=ai#ranking">by AI total</a>{% endif %}. Your score (0-100) overrides the AI total.</p>
+  {% set by = "judges'" if rank_by == 'judges' else "the evaluators'" if rank_by == 'file' else "AI" %}
+{% if shortlist %}
+  <p class="hk-note mb-2">Ranked by the judges' average (out of 100). The results use this ranking. You can change any judge's mark (out of {{ judging.criteria_total if judging else 100 }}) until you publish the results. Teams never see scores: once the results are out they see only their place.</p>
+  {% elif rank_by == 'file' %}
+  <p class="hk-note mb-2">Ranked by the evaluators' marks from the uploaded file.</p>
+  {% else %}
+  <p class="hk-note mb-2">Sort: {% if sort == 'ai' %}<a href="?sort=rank#ranking">by ranking (your score, else {{ by }})</a> · <strong>by {{ by }} score</strong>{% else %}<strong>by ranking (your score, else {{ by }})</strong> · <a href="?sort=ai#ranking">by {{ by }} score</a>{% endif %}. Your score (0-100) overrides the {{ by }} score.</p>
+  {% endif %}
   <form method="POST" action="/spoc/hackathon/{{ event.id }}/shortlist/preview" id="hkShortlist">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   </form>
-  <div class="table-responsive"><table class="hk-table" id="hkRanking">
-    <thead><tr><th>{% if not shortlist %}<span class="visually-hidden">Pick</span>{% endif %}</th><th>Rank</th><th>Team</th><th>Problem</th><th>AI total</th><th>AI reason</th><th>Your score &amp; note</th></tr></thead>
+  <div class="table-responsive"><table class="hk-table table-cards" id="hkRanking">
+    <thead><tr><th>{% if not shortlist %}<span class="visually-hidden">Pick</span>{% endif %}</th><th>Rank</th><th>Team</th><th>Problem</th>{% if rank_by == 'file' %}<th>Team code</th><th>Evaluators' marks</th>{% elif rank_by == 'judges' %}<th>Judges (out of 100)</th>{% else %}<th>AI total</th><th>AI reason</th>{% endif %}{% if rank_by != 'file' and not shortlist %}<th>Your score &amp; note</th>{% endif %}</tr></thead>
     <tbody>
     {% for r in ranking %}
       <tr data-reg="{{ r.reg_id }}">
-        <td>{% if not shortlist and r.submitted %}<input type="checkbox" name="pick" value="{{ r.reg_id }}" form="hkShortlist" aria-label="Pick {{ r.team }}">{% endif %}</td>
-        <td>{{ r.rank or '—' }}{% if r.tied %} <span class="se-badge se-badge--warning">tie</span>{% endif %}</td>
-        <td><strong>{{ r.team }}</strong>{% if r.submitted %}<br><a href="/hackathon/{{ event.id }}/review/{{ r.reg_id }}" target="_blank" rel="noopener">Open submission</a>{% else %}<br><span class="hk-note">No submission</span>{% endif %}</td>
+        <td class="tc-lead">{% if not shortlist and r.submitted %}<input type="checkbox" name="pick" value="{{ r.reg_id }}" form="hkShortlist" aria-label="Pick {{ r.team }}">{% endif %}</td>
+        <td class="tc-lead">{{ r.rank or '—' }}{% if r.tied %} <span class="se-badge se-badge--warning">tie</span>{% endif %}</td>
+        <td class="tc-main"><strong>{{ r.team }}</strong>{% if r.submitted %}<br><a href="/hackathon/{{ event.id }}/review/{{ r.reg_id }}" target="_blank" rel="noopener">Open submission</a>{% else %}<br><span class="hk-note">No submission</span>{% endif %}</td>
         <td>{{ problem_titles.get(r.sub.problem_id, '—') if r.sub and r.sub.problem_id else '—' }}</td>
+        {% if rank_by == 'file' %}
+        <td><code>{{ r.reg.team_code or '—' }}</code></td>
+        <td data-file-score>{% if r.file_score is not none %}{{ r.file_score }}{% elif r.submitted %}<span class="hk-note">No marks yet</span>{% else %}—{% endif %}</td>
+        {% elif rank_by == 'judges' %}
+        <td data-judges-score>{% if r.judges is not none %}{{ r.judges }}<br><span class="hk-note">{{ r.judges_n }} judge(s)</span>{% elif r.submitted %}<span class="hk-note">Not scored yet</span>{% else %}—{% endif %}
+          {#- Each judge's mark; the SPOC changes it until the results are out (UPG-336) #}
+          {% for m in r.marks %}
+          <form method="POST" action="/spoc/hackathon/{{ event.id }}/judge_mark/{{ r.reg_id }}" class="d-flex flex-wrap gap-1 align-items-center mt-1" data-judge-mark="{{ m.judge }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="judge" value="{{ m.judge }}">
+            <span class="small">{{ m.name }}</span>
+            {% if event.results_published %}<strong class="small">{{ m.score }}</strong>
+            {% else %}<input class="form-control form-control-sm" style="width:72px" type="number" min="0" max="{{ judging.criteria_total if judging else 100 }}" step="0.1" name="score" value="{{ m.score }}" aria-label="{{ m.name }}'s mark for {{ r.team }}">
+            <button class="btn btn-sm btn-outline-primary" type="submit">Save</button>{% endif %}
+            {% if m.edited %}<span class="se-badge se-badge--warning" title="Changed by the SPOC from {{ m.was }}">edited (was {{ m.was }})</span>{% endif %}
+          </form>
+          {% endfor %}</td>
+        {% else %}
         <td data-ai-total>{% if r.ai_total is not none %}{{ r.ai_total }}{% elif r.ai.status == 'not_scored' %}<span class="text-danger">Not scored</span><br><span class="hk-note">{{ r.ai.error }}</span>{% else %}—{% endif %}
           {% if ai_on and r.submitted and window == 'closed' and r.ai %}<form method="POST" action="/spoc/hackathon/{{ event.id }}/ai/{{ r.sub_id }}/rerun"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-link btn-sm p-0" type="submit">Re-run</button></form>{% endif %}</td>
         <td class="small">{% if r.ai.reason %}{{ r.ai.reason }}{% if r.ai.scores %}<br><span class="hk-note">{% for c in r.ai.criteria or criteria %}{{ c.label }} {{ r.ai.scores.get(c.id, '—') }}{% if not loop.last %} · {% endif %}{% endfor %}</span>{% endif %}{% else %}—{% endif %}</td>
-        <td>{% if r.submitted %}
+        {% endif %}
+        {% if rank_by != 'file' and not shortlist %}<td class="tc-act">{% if r.submitted %}
           <form method="POST" action="/spoc/hackathon/{{ event.id }}/review/{{ r.reg_id }}" class="d-flex flex-wrap gap-1">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input class="form-control form-control-sm" style="width:80px" type="number" min="0" max="100" step="0.1" name="score" value="{{ r.spoc_score if r.spoc_score is not none else '' }}" aria-label="Your score for {{ r.team }}">
             <input class="form-control form-control-sm" style="min-width:140px;flex:1" name="note" maxlength="500" value="{{ r.review.note or '' }}" placeholder="Note" aria-label="Your note for {{ r.team }}">
             <button class="btn btn-sm btn-outline-primary" type="submit">Save</button>
-          </form>{% endif %}</td>
+          </form>{% endif %}</td>{% endif %}
       </tr>
     {% endfor %}
     </tbody>
@@ -276,17 +471,18 @@
     <button class="btn btn-primary" type="submit" name="mode" value="top_n" form="hkShortlist">Preview the top N</button>
     <button class="btn btn-outline-primary" type="submit" name="mode" value="pick" form="hkShortlist">Preview the ticked teams</button>
   </div>
-  <p class="hk-note mt-2 mb-0">Nothing changes until you confirm on the next page. Teams that didn't submit can't go through. Every team sees its result on its hackathon page (no email); you can undo until judges start scoring the finale.</p>
+  <p class="hk-note mt-2 mb-0">Nothing changes until you confirm on the next page. Teams that didn't submit can't go through. Every team sees its result on its {{ team_page_name(event) }} (no email); you can undo until judges start scoring the finale.</p>
   {% endif %}
   {% else %}<p class="text-muted mb-0">No teams in round {{ round }}.</p>{% endif %}
 </section>
+{% endif %}
 
 <template id="hkFieldTemplate">
   <div class="hk-row" data-field-row>
     <input type="hidden" data-name="id" value="">
     <input class="form-control" data-name="label" placeholder="Question" aria-label="Question" maxlength="120">
     <select class="form-select" data-name="kind" aria-label="Type">
-      {% for k, label in kinds.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+      {% for k, label in kinds.items() if has_problems or k != 'problem' %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
     </select>
     <input class="form-control" data-name="help" placeholder="Help text (optional)" aria-label="Help text" maxlength="300">
     <label class="small text-nowrap"><input type="checkbox" data-name="required"> Required</label>

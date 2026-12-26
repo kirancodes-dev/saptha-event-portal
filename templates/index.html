@@ -1,7 +1,11 @@
 {% extends "layouts/standalone.html" %}
+{% from "includes/ui.html" import loading_rows %}
 {#- On the shared document since UPG-23a. -#}
-{% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
+{#- ?part=live: the live strip asked for again by home.js; nobody signs anything there (UPG-795) -#}
+{% block csrf_meta %}<meta name="csrf-token" content="{{ '' if request.args.get('part') == 'live' else csrf_token() }}">{% endblock %}
 {% block head %}
+{#- The portal's own address, so search engines and link previews open this site (UPG-774) -#}
+{% set home_address = sports_public_base() %}
 <meta name="theme-color" content="#00185e">
 
 <!-- ═══ SEO Meta Tags ═══ -->
@@ -16,22 +20,22 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="SapthaEvent - Sapthagiri NPS University Event Portal">
 <meta property="og:description" content="Discover and register for campus events. Get instant QR tickets and event updates via email and WhatsApp.">
-<meta property="og:url" content="https://events.snpsu.edu.in">
-<meta property="og:image" content="/static/snpsu-logo.png">
+<meta property="og:url" content="{{ home_address }}/">
+<meta property="og:image" content="{{ home_address }}/static/snpsu-logo.png">
 <meta property="og:site_name" content="SapthaEvent">
 
 <!-- ═══ Twitter Card ═══ -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="SapthaEvent - SNPSU Event Portal">
 <meta name="twitter:description" content="Register for campus events, get instant QR tickets, and receive alerts.">
-<meta name="twitter:image" content="/static/snpsu-logo.png">
+<meta name="twitter:image" content="{{ home_address }}/static/snpsu-logo.png">
 
 <!-- ═══ Canonical URL ═══ -->
-<link rel="canonical" href="https://events.snpsu.edu.in">
+<link rel="canonical" href="{{ home_address }}/">
 
 <!-- ═══ Favicons ═══ -->
 <link rel="icon" type="image/png" href="/static/app-icon.png">
-<link rel="apple-touch-icon" href="/static/app-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
 
 {% include 'includes/pwa_head.html' %}
 
@@ -39,6 +43,7 @@
 {% include "layouts/_bootstrap_css.html" %}
 <link href="/static/css/global.css" rel="stylesheet">
 <link href="/static/css/event-details.css" rel="stylesheet">
+<link href="/static/css/home.css" rel="stylesheet">
 {% include "layouts/_fontawesome.html" %}
 <style>
 /* Home page (UPG-63): brand navy hero and footer, light content sections.
@@ -101,45 +106,12 @@
 }
 .ev-deadline--closed { background: var(--danger) !important; }
 .ev-deadline--past { background: rgba(71, 85, 105, 0.9) !important; }
-.btn-reg.btn-reg-closed { background: var(--surface-muted) !important; color: var(--text-muted) !important; cursor: not-allowed; }
-.skeleton-card { background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 0 0 1rem; height: auto; overflow: hidden; }
-.skeleton-card .skeleton-image { height: 172px; border-radius: 0; margin-bottom: 1rem; }
-.skeleton-card .skeleton-title, .skeleton-card .skeleton-text, .skeleton-card .skeleton-btn { margin-left: 1rem; }
+.btn-reg.btn-reg-closed { background: var(--surface-muted) !important; color: var(--text-muted) !important; }
+.btn-reg[hidden], .ev-state-note[hidden], .live-status[hidden] { display: none !important; }
+    .ev-state-note { margin: 10px 0 0; font-size: 12.5px; color: var(--text-muted); line-height: 1.4; }
 
 /* Load more */
 .load-more-container { display: flex; justify-content: center; margin: 2rem 0 0.5rem; }
-
-/* Hero trust indicators */
-.hero-trust-badges li {
-    display: inline-flex; align-items: center; gap: 0.45rem;
-    font-size: var(--fs-xs); font-weight: 600;
-    color: rgba(255, 255, 255, 0.85);
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: var(--radius-pill);
-    padding: 5px 12px;
-}
-.hero-trust-badges i { color: var(--brand-gold-300); }
-
-/* Campus gallery: two slow marquees, paused on hover, still for reduced motion */
-.photo-collage-section { padding: 64px 0 40px; background: var(--surface-card); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); overflow: hidden; }
-.marquee-outer { overflow: hidden; position: relative; margin-bottom: 12px; }
-.marquee-outer::before, .marquee-outer::after { content: ''; position: absolute; top: 0; bottom: 0; width: 96px; z-index: 2; pointer-events: none; }
-.marquee-outer::before { left: 0; background: linear-gradient(to right, var(--surface-card), transparent); }
-.marquee-outer::after { right: 0; background: linear-gradient(to left, var(--surface-card), transparent); }
-.marquee-track { display: flex; gap: 12px; width: max-content; will-change: transform; }
-@keyframes marquee-scroll-left { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-@keyframes marquee-scroll-right { from { transform: translateX(-50%); } to { transform: translateX(0); } }
-.marquee-left { animation: marquee-scroll-left 45s linear infinite; }
-.marquee-right { animation: marquee-scroll-right 50s linear infinite; }
-.marquee-outer:hover .marquee-left, .marquee-outer:hover .marquee-right { animation-play-state: paused; }
-.marquee-img-wrap { flex-shrink: 0; width: 260px; height: 172px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--surface-muted); }
-.marquee-img-wrap.tall { width: 300px; height: 196px; }
-.marquee-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
-@media (max-width: 576px) {
-    .marquee-img-wrap { width: 180px; height: 124px; }
-    .marquee-img-wrap.tall { width: 200px; height: 140px; }
-}
 
 /* ── Home page with real university information (UPG-86) ── */
 /* Hero: the full campus photograph under brand navy */
@@ -160,6 +132,19 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 .hsc-cat:focus-visible { outline: 2px solid var(--brand-gold-300); outline-offset: 2px; }
 
 /* "Coming up": the next events open for registration */
+/* Watch live (UPG-457): the first thing in the hero, on a phone too */
+.watch-live { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 auto 1.75rem; max-width: 760px;
+  padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.08); border: 1.5px solid rgba(198, 157, 103, 0.7); color: #fff; }
+.watch-live__title { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1rem; white-space: nowrap; }
+.watch-live__title .fa-tv { color: var(--brand-gold-300); }
+.watch-live__dot { width: 10px; height: 10px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 0 rgba(239, 68, 68, .7); animation: watch-pulse 1.6s infinite; }
+@keyframes watch-pulse { 70% { box-shadow: 0 0 0 9px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+@media (prefers-reduced-motion: reduce) { .watch-live__dot { animation: none; } }
+.watch-live__pick { flex: 1 1 140px; min-width: 0; min-height: 44px; border-radius: 10px; border: 0; padding: 0 12px; font-weight: 700; font-size: 1rem; color: #0d2d62; background: #fff; }
+.watch-live__one { flex: 1 1 auto; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.watch-live__go { min-height: 44px; border: 0; border-radius: 10px; padding: 0 16px; font-weight: 800; font-size: 1rem; color: #0d2d62; background: var(--brand-gold-300, #e0c48f); white-space: nowrap; }
+.watch-live__go:hover, .watch-live__go:focus-visible { background: #fff; }
+@media (max-width: 480px) { .watch-live__title { flex: 1 1 100%; } .watch-live__go { flex: 1 1 100%; } }
 .hero-next {
     width: 100%; max-width: 440px; min-width: 0; overflow: hidden;
     background: rgba(0, 10, 46, 0.62);
@@ -207,32 +192,6 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 .fact-row__text { font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.5; }
 .about-source { font-size: var(--fs-xs); color: var(--text-muted); margin: 18px 0 0; }
 
-/* Follow the university */
-.follow-section { background: var(--brand-navy); color: #fff; padding: clamp(48px, 6vw, 72px) 0; position: relative; overflow: hidden; }
-.follow-section::before { content: ''; position: absolute; inset: 0; background: radial-gradient(600px 300px at 10% 0%, rgba(198, 157, 103, 0.18), transparent 60%); pointer-events: none; }
-.follow-section .container-xl { position: relative; }
-.follow-eyebrow { color: var(--brand-gold-300); }
-.follow-h { font-family: var(--font-heading); font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 800; color: #fff; margin: 0 0 0.5rem; }
-.follow-p { color: var(--text-on-brand-muted); }
-.follow-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-.follow-card {
-    display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--radius);
-    background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14);
-    color: #fff; text-decoration: none; transition: transform var(--t-fast), background var(--t-fast), border-color var(--t-fast);
-}
-.follow-card:hover, .follow-card:focus-visible { background: rgba(255, 255, 255, 0.12); border-color: var(--brand-gold); color: #fff; transform: translateY(-2px); }
-.follow-card__icon { flex: 0 0 42px; height: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.15rem; color: #fff; }
-.follow-card--instagram .follow-card__icon { background: linear-gradient(45deg, #f58529, #dd2a7b 50%, #8134af); }
-.follow-card--youtube .follow-card__icon { background: #ff0000; }
-.follow-card--linkedin .follow-card__icon { background: #0a66c2; }
-.follow-card--facebook .follow-card__icon { background: #1877f2; }
-.follow-card--x .follow-card__icon { background: #000; border: 1px solid rgba(255, 255, 255, 0.3); }
-.follow-card__body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.follow-card__name { font-weight: 800; font-size: var(--fs-sm); }
-.follow-card__handle { font-size: var(--fs-xs); color: var(--text-on-brand-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.follow-card__go { font-size: 0.75rem; opacity: 0.55; }
-@media (prefers-reduced-motion: reduce) { .follow-card:hover { transform: none; } }
-
 /* Footer */
 .ft-about { font-size: 13px; line-height: 1.72; margin-bottom: 16px; }
 .site-ft .ft-contact-row a { color: inherit; text-decoration: none; }
@@ -250,6 +209,8 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 .btn-voice-search:hover { color: var(--brand-ink) !important; background: var(--brand-navy-50); }
 .btn-voice-search.listening { color: var(--danger) !important; background: var(--danger-soft); }
 </style>
+<!-- Last, so the new look (UPG-773) wins over the rules above -->
+<link href="/static/css/refresh.css" rel="stylesheet">
 
 
 <!-- ═══ JSON-LD Structured Data for SEO ═══ -->
@@ -259,7 +220,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
   "@type": "WebApplication",
   "name": "SapthaEvent",
   "description": "Official event management portal and registration system for Sapthagiri NPS University",
-  "url": "https://events.snpsu.edu.in",
+  "url": {{ (home_address ~ "/")|tojson }},
   "applicationCategory": "BusinessApplication",
   "creator": {
     "@type": "Organization",
@@ -302,70 +263,86 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 <script src="/static/js/escape.js"></script>
 {% endblock %}
 {% block body %}
+{#- Home page refresh (UPG-604): live and today's matches from each event's
+    tournament (services_sports), and upcoming counts per category, all from
+    the events the route already loaded. Nothing here is invented. -#}
+{%- set live_matches = [] -%}
+{%- set today_matches = [] -%}
+{%- set cat_counts = {'Technical': 0, 'Cultural': 0, 'Sports': 0, 'Management': 0} -%}
+{%- set live_event_ids = [] -%}
+{#- UPG-605: an act on stage right now (services_cultural.now_next) counts as live too. -#}
+{%- set on_stage = [] -%}
+{%- for ev in events -%}
+  {%- set st = stage_of(ev) -%}
+  {%- if st is mapping and not tool_off(ev, 'running_order') -%}
+    {%- for a in st.get('acts') or [] if a is mapping and a.get('status') == 'on_stage' -%}
+      {%- if loop.first -%}
+        {%- set _ = on_stage.append({'event': ev, 'act': a}) -%}
+        {%- if ev.id not in live_event_ids %}{% set _ = live_event_ids.append(ev.id) %}{% endif -%}
+      {%- endif -%}
+    {%- endfor -%}
+  {%- endif -%}
+  {%- if ev.get('date', '') >= current_date and ev.get('category') in cat_counts -%}
+    {%- set _ = cat_counts.update({ev.category: cat_counts[ev.category] + 1}) -%}
+  {%- endif -%}
+  {%- set t = ev.get('tournament') -%}
+  {%- if t is mapping and t.get('matches') and not tool_off(ev, 'fixtures') -%}
+    {%- set names = {} -%}
+    {%- for tm in t.get('teams') or [] -%}{%- if tm is mapping -%}{%- set _ = names.update({tm.get('id'): tm.get('name')}) -%}{%- endif -%}{%- endfor -%}
+    {%- for m in t.matches if m is mapping and m.get('home') and m.get('away') -%}
+      {%- set row = {'event': ev, 'm': m, 'home': names.get(m.home, m.home), 'away': names.get(m.away, m.away), 'sport': (t.get('sport') or 'match')|replace('_', ' ')} -%}
+      {%- if m.get('status') == 'live' -%}
+        {%- set _ = live_matches.append(row) -%}
+        {%- if ev.id not in live_event_ids %}{% set _ = live_event_ids.append(ev.id) %}{% endif -%}
+      {%- elif m.get('status') in ('scheduled', None) and m.get('date') == current_date -%}
+        {%- set _ = today_matches.append(row) -%}
+      {%- endif -%}
+    {%- endfor -%}
+  {%- endif -%}
+{%- endfor -%}
 
 <!-- ═══ SKIP NAVIGATION LINK ═══ -->
 <a href="#main-content" class="skip-link">Skip to Main Content</a>
 
-<!-- NAVBAR -->
-<nav class="snav navbar navbar-expand-lg" role="navigation" aria-label="Main navigation">
-  <div class="container-xl px-3">
-    <a class="navbar-brand" href="/" aria-label="SapthaEvent Home">
+<!-- TOP BAR (owner, 2026-12-17: a cleaner, official home page). The page
+     keeps only the logo, the sign-in or dashboard button and the ⋮ menu,
+     which opens the same side menu as every other page (includes/side_menu.html). -->
+{%- set role = session.get('role','') -%}
+{%- set homes = {'Student': ('/participant/dashboard', 'My tickets'), 'Participant': ('/participant/dashboard', 'My tickets'),
+    'ClubSPOC': ('/spoc/dashboard', 'Dashboard'), 'SuperAdmin': ('/admin/dashboard', 'Dashboard'), 'Super Admin': ('/admin/dashboard', 'Dashboard'),
+    'EventCoordinator': ('/coordinator/dashboard', 'Dashboard'), 'Coordinator': ('/coordinator/dashboard', 'Dashboard'),
+    'Judge': ('/judge/dashboard', 'Judge panel'), 'Volunteer': ('/coordinator/scanner', 'Scanner')} -%}
+<header class="home-bar" role="banner">
+  <div class="container-xl px-3 home-bar__inner">
+    <button type="button" class="app-bar__menu-toggle home-bar__menu" id="side-menu-toggle" data-h-click="menu:toggle"
+            aria-controls="side-menu" aria-expanded="false" aria-label="Open the menu" title="Menu">
+      <span class="menu-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+    </button>
+    <a class="home-bar__brand" href="/" aria-label="SapthaEvent Home">
       <img loading="eager" src="/static/img/snpsu-logo-reversed.png"
            alt="Sapthagiri NPS University" class="brand-logo" width="159" height="40"
            data-h-error="index:1">
-      <div id="nav-logo-fallback" style="display:none;align-items:center;gap:10px;">
-        <div class="nav-logo-sq">SE</div>
-        <div>
-          <span class="brand-n">SapthaEvent</span>
-          <span class="brand-s">Sapthagiri NPS University</span>
-        </div>
-      </div>
+      <span id="nav-logo-fallback" style="display:none;align-items:center;gap:10px;">
+        <span class="nav-logo-sq">SE</span><span class="brand-n">SapthaEvent</span>
+      </span>
     </a>
-    <!-- Mobile: compact Login button, always visible -->
-    <div class="d-flex align-items-center gap-2 d-lg-none">
-      {% if session.get('user_id') %}
-        <a class="btn-login-mini" href="/logout" aria-label="Logout"><i class="fas fa-sign-out-alt"></i></a>
-      {% else %}
-        <a class="btn-login-mini" href="/login" aria-label="Login">
-          <i class="fas fa-sign-in-alt me-1"></i>Login
-        </a>
+    <nav class="home-bar__nav" aria-label="Main navigation">
+      {% if live_matches or today_matches or on_stage %}
+      <a class="home-bar__link nav-live" href="#live-now">{% if live_matches or on_stage %}<span class="live-dot" aria-hidden="true"></span>Live{% else %}Today{% endif %}</a>
       {% endif %}
-    </div>
-    <div class="collapse navbar-collapse" id="mainNav">
-      <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1 py-3 py-lg-0">
-        <li class="nav-item"><a class="nav-link" href="#events" data-i18n="nav_events">Events</a></li>
-        <li class="nav-item"><a class="nav-link" href="#about">About SNPSU</a></li>
-        {% if session.get('user_id') %}
-          {% set role = session.get('role','') %}
-          {% if role == 'Student' %}
-            <li class="nav-item"><a class="nav-link" href="/participant/dashboard"><i class="fas fa-ticket-alt me-1"></i><span data-i18n="nav_tickets">My Tickets</span></a></li>
-          {% elif role in ['SuperAdmin','Super Admin'] %}
-            <li class="nav-item"><a class="nav-link" href="/admin/dashboard"><i class="fas fa-tasks me-1"></i><span data-i18n="nav_dashboard">Dashboard</span></a></li>
-          {% elif role == 'ClubSPOC' %}
-            <li class="nav-item"><a class="nav-link" href="/spoc/dashboard"><i class="fas fa-tasks me-1"></i><span data-i18n="nav_dashboard">Dashboard</span></a></li>
-          {% elif role in ['EventCoordinator','Coordinator'] %}
-            <li class="nav-item"><a class="nav-link" href="/coordinator/dashboard"><i class="fas fa-tasks me-1"></i><span data-i18n="nav_dashboard">Dashboard</span></a></li>
-          {% elif role == 'Judge' %}
-            <li class="nav-item"><a class="nav-link" href="/judge/dashboard"><i class="fas fa-gavel me-1"></i>Judge Panel</a></li>
-          {% endif %}
-          <li class="nav-item ms-lg-2 d-none d-lg-block">
-            <a class="nav-link" href="/logout"><i class="fas fa-sign-out-alt me-1"></i><span data-i18n="nav_logout">Logout</span></a>
-          </li>
-        {% else %}
-          <li class="nav-item ms-lg-2 d-none d-lg-block">
-            <a class="nav-link btn-login" href="/login">
-              <i class="fas fa-sign-in-alt me-1"></i><span data-i18n="nav_login">Login</span>
-            </a>
-          </li>
-        {% endif %}
-
-        <li class="nav-item ms-lg-2">
-          {% include 'components/language_selector.html' %}
-        </li>
-      </ul>
-    </div>
+      <a class="home-bar__link d-none d-sm-inline-flex" href="#events" data-i18n="nav_events">Events</a>
+      {% include 'components/language_selector.html' %}
+      {% if session.get('user_id') %}
+        {%- set home = homes.get(role, ('/dashboard', 'Dashboard')) %}
+        <a class="home-bar__cta" href="{{ home[0] }}"><i class="fas fa-gauge-high me-1" aria-hidden="true"></i>{{ home[1] }}</a>
+      {% else %}
+        <a class="home-bar__cta" href="/login"><i class="fas fa-sign-in-alt me-1" aria-hidden="true"></i><span data-i18n="nav_login">Login</span></a>
+      {% endif %}
+    </nav>
   </div>
-</nav>
+</header>
+{% set hide_menu_items = ['/calendar'] %}{# not on the home page (owner, UPG-87) #}
+{% include 'includes/side_menu.html' %}
 
 <!-- FLASH MESSAGES -->
 {% if get_flashed_messages() %}<div class="container-xl px-3 pt-3">{% include 'includes/flash_messages.html' %}</div>{% endif %}
@@ -376,6 +353,22 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 <!-- ═══ HERO SECTION — Redesigned pure-CSS hero ═══ -->
 <section class="hero-section" id="hero" role="region" aria-label="Sapthagiri NPS University Event Portal Hero">
   <div class="container-xl hero-container">
+    {#- Live scoring to watch, first thing on the page, a phone included (UPG-457) #}
+    {% if watch_live %}
+    <form class="watch-live" action="/tournament/watch" method="get" data-watch-live>
+      <span class="watch-live__title">{% if watch_live[0].live %}<span class="watch-live__dot" aria-hidden="true"></span> Live now{% else %}<i class="fas fa-tv" aria-hidden="true"></i> Live scoring{% endif %}</span>
+      {% if watch_live|length > 1 %}
+      <label class="visually-hidden" for="watch-live-pick">Choose what to watch</label>
+      <select class="watch-live__pick" id="watch-live-pick" name="event" data-watch-pick>
+        {% for w in watch_live %}<option value="{{ w.id }}" title="{{ w.title }}">{{ w.label }}{% if w.live %} · live{% endif %}</option>{% endfor %}
+      </select>
+      {% else %}
+      <input type="hidden" name="event" value="{{ watch_live[0].id }}">
+      <span class="watch-live__one">{{ watch_live[0].label }}</span>
+      {% endif %}
+      <button type="submit" class="watch-live__go"><i class="fas fa-play" aria-hidden="true"></i> Watch live scoring</button>
+    </form>
+    {% endif %}
     <div class="row align-items-center g-5">
       <!-- Left: what the portal is, for whom (UPG-86: no invented figures) -->
       <div class="col-lg-7 text-center text-lg-start">
@@ -393,15 +386,23 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
           <a href="#events" class="btn btn-lg hero-btn-primary">
             <i class="fas fa-calendar-alt me-2" aria-hidden="true"></i><span data-i18n="hero_cta_explore">Explore events</span>
           </a>
+          {% if live_matches %}
+          <a href="#live-now" class="btn btn-lg hero-btn-outline">
+            <span class="live-dot me-2" aria-hidden="true"></span>Live scores
+          </a>
+          {% else %}
           <a href="#about" class="btn btn-lg hero-btn-outline">
             <i class="fas fa-building-columns me-2" aria-hidden="true"></i>About SNPSU
           </a>
+          {% endif %}
         </div>
-        <ul class="hero-trust-badges list-unstyled mt-4 mb-0 d-flex flex-wrap gap-2 justify-content-center justify-content-lg-start">
-          <li><i class="fas fa-building-columns" aria-hidden="true"></i> Official university portal</li>
-          <li><i class="fas fa-qrcode" aria-hidden="true"></i> QR ticket entry</li>
-          <li><i class="fas fa-envelope-open-text" aria-hidden="true"></i> Email &amp; WhatsApp updates</li>
+        {% if open_count or this_month_count or live_matches %}
+        <ul class="hero-stats list-unstyled d-flex flex-wrap gap-2 justify-content-center justify-content-lg-start mt-4 mb-0" aria-label="On the portal now">
+          {% if open_count %}<li class="hero-stat"><strong>{{ open_count }}</strong><span>open now</span></li>{% endif %}
+          {% if this_month_count %}<li class="hero-stat"><strong>{{ this_month_count }}</strong><span>this month</span></li>{% endif %}
+          {% if live_matches %}<li class="hero-stat hero-stat--live"><strong>{{ live_matches|length }}</strong><span>{{ 'match' if live_matches|length == 1 else 'matches' }} live</span></li>{% endif %}
         </ul>
+        {% endif %}
       </div>
 
       <!-- Right: the next events open for registration (from the database) -->
@@ -409,7 +410,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
         <section class="hero-next" aria-labelledby="hero-next-h">
           <div class="hero-next__head">
             <h2 class="hero-next__title" id="hero-next-h"><i class="fas fa-bolt" aria-hidden="true"></i> Coming up</h2>
-            {% if open_count %}<span class="hero-next__count">{{ open_count }} open for registration</span>{% endif %}
+            {% if open_count %}<span class="hero-next__count">{{ open_count }} open for registration</span>{% elif coming_up %}<span class="hero-next__count">Registration not open yet</span>{% endif %}
           </div>
           {% if coming_up %}
           <ul class="hero-next__list list-unstyled m-0">
@@ -424,6 +425,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
                 <span class="hero-next__body">
                   <span class="hero-next__name">{{ ev.title }}</span>
                   <span class="hero-next__meta">{{ ev.get('category', 'General') }}{% if ev.get('venue') %} · {{ ev.venue }}{% endif %}<span class="visually-hidden">, {{ d }}</span></span>
+                  <span class="hero-next__when" data-starts="{{ d }}"></span>
                 </span>
                 <i class="fas fa-chevron-right hero-next__go" aria-hidden="true"></i>
               </a>
@@ -431,7 +433,8 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
             {% endfor %}
           </ul>
           {% else %}
-          <p class="hero-next__empty">New events are published through the semester. Check back soon.</p>
+          {#- "Check back soon" only when nothing is listed at all (UPG-266) -#}
+          <p class="hero-next__empty">{% if events %}Nothing new is coming up right now. The events below are closed or already over.{% else %}New events are published through the semester. Check back soon.{% endif %}</p>
           {% endif %}
           <div class="hsc-cats mt-3 mb-0" role="group" aria-label="Browse by category">
             <button type="button" class="hsc-cat" data-h-click="index:2"><i class="fas fa-code" aria-hidden="true"></i> Technical</button>
@@ -446,8 +449,100 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 </section>
 
 
+{% if live_matches or today_matches or on_stage %}
+<!-- ═══ LIVE SCORES (UPG-604): matches being scored courtside right now, then today's fixtures ═══ -->
+<section class="live-strip" id="live-now" aria-labelledby="live-now-h" data-live="{{ 'true' if live_matches or on_stage else 'false' }}">
+  <div class="container-xl px-3">
+    <div class="live-strip__head">
+      <h2 class="live-strip__title" id="live-now-h">
+        {% if live_matches or on_stage %}<span class="live-dot" aria-hidden="true"></span>Live now{% else %}<i class="fas fa-calendar-day me-2" aria-hidden="true"></i>Today's matches{% endif %}
+      </h2>
+      {% if live_matches or on_stage %}<p class="live-strip__note mb-0" id="live-now-note">This updates on its own while something is live.</p>{% endif %}
+    </div>
+    <ul class="live-strip__list list-unstyled m-0" aria-live="polite">
+      {% for row in on_stage[:4] %}
+      <li class="live-card live-card--live live-card--stage">
+        <a class="live-card__link" href="/cultural/lineup/{{ row.event.id }}">
+          <span class="live-card__top">
+            <span class="live-card__sport">On stage</span>
+            <span class="live-card__badge">Live</span>
+          </span>
+          <span class="live-card__event">{{ row.event.get('title', 'Stage event') }}</span>
+          <span class="live-card__act">{{ row.act.get('name') or 'Performing now' }}</span>
+          <span class="live-card__foot">Running order<i class="fas fa-arrow-right ms-1" aria-hidden="true"></i></span>
+        </a>
+      </li>
+      {% endfor %}
+      {% for row in (live_matches + today_matches)[:(8 - on_stage[:4]|length)] %}
+      {%- set m = row.m -%}
+      {%- set cur = m.sets[-1] if m.get('sets') and m.status == 'live' else none -%}
+      <li class="live-card{% if m.status == 'live' %} live-card--live{% endif %}">
+        <a class="live-card__link" href="/tournament/fixtures/{{ row.event.id }}">
+          <span class="live-card__top">
+            <span class="live-card__sport">{{ row.sport|title }}{% if m.get('label') %} · {{ m.label }}{% endif %}</span>
+            {% if m.status == 'live' %}<span class="live-card__badge">Live</span>{% elif m.get('time') %}<span class="live-card__time"><i class="far fa-clock me-1" aria-hidden="true"></i>{{ m.time }}</span>{% endif %}
+          </span>
+          <span class="live-card__event">{{ row.event.get('title', 'Tournament') }}</span>
+          {% for side in ('home', 'away') %}
+          <span class="live-card__team">
+            <span class="live-card__name">{{ row[side] }}</span>
+            {% if m.status == 'live' %}
+            <span class="live-card__score">
+              {%- if cur %}<span class="live-card__sets" title="Sets won">{{ m.get(side ~ '_score') if m.get(side ~ '_score') is not none else 0 }}</span><span class="visually-hidden"> sets won, this set </span>{{ cur.get(side, 0) }}{% else %}{{ m.get(side ~ '_score') if m.get(side ~ '_score') is not none else 0 }}{% endif -%}
+            </span>
+            {% endif %}
+          </span>
+          {% endfor %}
+          <span class="live-card__foot">
+            {%- if cur %}Set {{ m.sets|length }}{% if m.get('venue') %} · {{ m.venue }}{% endif %}{% elif m.get('venue') %}{{ m.venue }}{% else %}Fixtures and table{% endif -%}
+            <i class="fas fa-arrow-right ms-1" aria-hidden="true"></i>
+          </span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+
+<!-- ═══ BROWSE BY CATEGORY (UPG-604): upcoming counts from the events above ═══ -->
+<section class="cat-section" id="categories" aria-labelledby="cat-h">
+  <div class="container-xl px-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+      <div>
+        <div class="sec-eyebrow">Find your thing</div>
+        <h2 class="sec-h mb-0" id="cat-h">Browse by category</h2>
+      </div>
+      <button type="button" class="btn btn-link cat-all p-0" data-h-click="index:60">See all events <i class="fas fa-arrow-down ms-1" aria-hidden="true"></i></button>
+    </div>
+    <div class="cat-grid">
+      {% for key, icon, blurb, handler in [
+          ('Technical', 'fa-laptop-code', 'Hackathons, coding contests, robotics, CTF and workshops', 'index:2'),
+          ('Cultural', 'fa-masks-theater', 'Dance, music, battle of bands, drama, art and fests', 'index:3'),
+          ('Sports', 'fa-volleyball', 'Volleyball, cricket, kabaddi, badminton and more, with live scores', 'index:4'),
+          ('Management', 'fa-chart-pie', 'Business plans, ideathons, pitches, quizzes and case studies', 'index:5')] %}
+      <button type="button" class="cat-tile cat-tile--{{ key|lower }}" data-h-click="{{ handler }}">
+        <span class="cat-tile__icon" aria-hidden="true"><i class="fas {{ icon }}"></i></span>
+        <span class="cat-tile__body">
+          <span class="cat-tile__name">{{ key }}</span>
+          <span class="cat-tile__blurb">{{ blurb }}</span>
+        </span>
+        <span class="cat-tile__count">{% if cat_counts[key] %}{{ cat_counts[key] }} upcoming{% else %}Coming soon{% endif %}</span>
+      </button>
+      {% endfor %}
+    </div>
+    {#- UPG-605: the tech events page (routes_tech.listing); UPG-606: the cultural and sports pages (routes_categories). -#}
+    <p class="cat-more mb-0">
+      <a class="cat-more__link" href="/tech"><i class="fas fa-laptop-code me-1" aria-hidden="true"></i>All tech events, with their live scoreboards<i class="fas fa-arrow-right ms-1" aria-hidden="true"></i></a>
+      <a class="cat-more__link ms-3" href="/cultural"><i class="fas fa-masks-theater me-1" aria-hidden="true"></i>All cultural events<i class="fas fa-arrow-right ms-1" aria-hidden="true"></i></a>
+      <a class="cat-more__link ms-3" href="/sports"><i class="fas fa-trophy me-1" aria-hidden="true"></i>All sports events, with fixtures and tables<i class="fas fa-arrow-right ms-1" aria-hidden="true"></i></a>
+    </p>
+  </div>
+</section>
+
 <!-- ═══ EVENTS ═══ -->
 <section id="events" class="py-5" role="region" aria-label="Upcoming events for registration">
+  <p class="live-status text-center small text-muted" data-live-status="stale-only" role="status" hidden></p>
   <div class="container-xl px-3">
 
     <!-- Heading Row -->
@@ -513,27 +608,11 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
     <!-- Grid -->
     {% if events|length == 0 and no_firebase %}
     <div class="alert alert-warning py-2 px-3 mb-3" style="font-size:13px;border-radius:10px;">
-      <i class="fas fa-plug me-2"></i>
-      <strong>Dev mode — Firebase not connected.</strong>
-      Add <code>serviceAccountKey.json</code> or set <code>FIREBASE_CREDENTIALS</code> to load real events.
+      <i class="fas fa-plug me-2" aria-hidden="true"></i>
+      <strong>The events can't be shown just now.</strong> Please try again in a few minutes.
     </div>
     {% endif %}
-    <!-- Skeleton Loading State (shown initially) -->
-    <div class="row g-4" id="evGridSkeleton" role="status" aria-live="polite" aria-label="Loading events">
-      {% for i in range(6) %}
-      <div class="col-12 col-sm-6 col-lg-4">
-        <div class="skeleton-card">
-          <div class="skeleton skeleton-image"></div>
-          <div class="skeleton skeleton-title"></div>
-          <div class="skeleton skeleton-text"></div>
-          <div class="skeleton skeleton-text" style="width:70%;"></div>
-          <div class="skeleton skeleton-btn"></div>
-        </div>
-      </div>
-      {% endfor %}
-    </div>
-
-    <div class="row g-4" id="evGrid" role="region" aria-label="Upcoming events" style="display:none;">
+    <div class="row g-4" id="evGrid" role="region" aria-label="Upcoming events">
       {% for event in events %}
       <div class="col-12 col-sm-6 col-lg-4 ev-col scroll-animator" 
            data-cat="{{ event.get('category','General')|lower }}" 
@@ -548,9 +627,10 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
         <div class="ev-card border-0 bg-transparent w-100 p-0 text-start d-flex flex-column h-100 ev-card-clickable" 
              style="cursor: pointer;"
              data-ev-id="{{ event.id }}"
+             {% if not (registered_event_ids and event.id in registered_event_ids) %}data-live-event="{{ event.id }}" data-reg-state="{{ event.reg_state.key }}"{% endif %}
              role="button"
              tabindex="0"
-             aria-label="Event: {{ event.title }}, {% if event.get('date') %}{{ event.date }}{% endif %}, Category: {{ event.get('category','General') }}">
+             aria-label="Event: {{ event.title }}, {% if event.get('date') %}{{ event.date|day }}{% endif %}, Category: {{ event.get('category','General') }}">
           <div class="ev-banner" aria-hidden="true">
             {% if event.get('banner_url') %}
               <img src="{{ event.banner_url }}" alt="" loading="lazy"
@@ -561,16 +641,26 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
             <span class="ev-reg-badge">
               <i class="fas fa-check-circle"></i> Registered
             </span>
+            {% elif event.id in live_event_ids %}
+            <span class="ev-live-badge"><span class="live-dot" aria-hidden="true"></span> Live now</span>
             {% endif %}
             {% set cat = event.get('category','General') %}
             <i class="ev-banner-icon fas {{ {'Technical': 'fa-laptop-code', 'Cultural': 'fa-masks-theater', 'Sports': 'fa-futbol', 'Management': 'fa-chart-pie'}.get(cat, 'fa-star') }}"></i>
             <span class="ev-cat cat-{{ cat|lower }}">{{ cat }}</span>
-            {% if event.is_closed %}
-            <span class="ev-deadline ev-deadline--closed"><i class="fas fa-lock" aria-hidden="true"></i> Registration closed</span>
-            {% elif event.get('date','') < current_date %}
-            <span class="ev-deadline ev-deadline--past"><i class="fas fa-history" aria-hidden="true"></i>Recently past</span>
-            {% elif event.get('deadline') %}
-            <span class="ev-deadline"><i class="fas fa-clock"></i>Deadline: {{ event.deadline }}</span>
+            {#- One registration state for every page (UPG-266) -#}
+            {% set rs = event.reg_state %}
+            {% if rs.key == 'ended' %}
+            <span class="ev-deadline ev-deadline--past" data-reg-state="{{ rs.key }}"><i class="fas fa-history" aria-hidden="true"></i> <span data-live-label-on-change>{{ rs.label }}</span></span>
+            {% elif rs.key in ('closed', 'cancelled', 'full') %}
+            <span class="ev-deadline ev-deadline--closed" data-reg-state="{{ rs.key }}"><i class="fas fa-lock" aria-hidden="true"></i> <span data-live-label-on-change>{{ rs.label }}</span></span>
+            {% elif rs.key == 'not_open' %}
+            <span class="ev-deadline" data-reg-state="{{ rs.key }}"><i class="fas fa-hourglass-start" aria-hidden="true"></i> <span data-live-label-on-change>{% if rs.opens %}Opens {{ rs.opens }}{% else %}{{ rs.label }}{% endif %}</span></span>
+            {% elif rs.key == 'waitlist' %}
+            <span class="ev-deadline" data-reg-state="{{ rs.key }}"><i class="fas fa-user-clock" aria-hidden="true"></i> <span data-live-label-on-change>{{ rs.label }}</span></span>
+            {% elif rs.key == 'programme' %}
+            <span class="ev-deadline" data-reg-state="{{ rs.key }}"><i class="fas fa-list" aria-hidden="true"></i> <span data-live-label-on-change>{{ rs.label }}</span></span>
+            {% elif rs.deadline %}
+            <span class="ev-deadline" data-reg-state="{{ rs.key }}"><i class="fas fa-clock" aria-hidden="true"></i> <span data-live-label-on-change>Register by {{ rs.deadline|day }}</span></span>
             {% endif %}
           </div>
           <div class="ev-body">
@@ -578,17 +668,23 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
             <p class="ev-desc">{{ event.get('description', 'An exciting event hosted by Sapthagiri NPS University. Click to register.') }}</p>
             <div class="ev-meta">
               {% if event.get('date') %}
-              <span data-info="date"><i class="fas fa-calendar-alt" aria-hidden="true"></i>{{ event.date }}</span>
+              <span data-info="date"><i class="fas fa-calendar-alt" aria-hidden="true"></i>{{ event.date|day }}</span>
               {% endif %}
               {% if event.get('venue') %}
               <span data-info="venue"><i class="fas fa-map-marker-alt"></i>{{ event.venue }}</span>
               {% endif %}
               <span><i class="fas fa-users"></i>{{ 'Team' if event.get('is_team_event') else 'Individual' }}</span>
             </div>
+            {#- UPG-605: each public page this event has (tournament, stage line-up, athletics, chess, tech boards). -#}
+            {% for page in public_pages(event) %}
+            <a class="ev-fixtures" href="{{ page.href }}" data-h-click="index:19">
+              <i class="fas {{ page.icon }}" aria-hidden="true"></i> {{ page.label }}
+            </a>
+            {% endfor %}
             <div class="ev-footer">
               <div>
                 {% if event.get('entry_fee') and event.entry_fee|int > 0 %}
-                  <div class="ev-fee-paid" data-info="fee">₹{{ event.entry_fee }}</div>
+                  <div class="ev-fee-paid" data-info="fee">{{ event.entry_fee|rupees }}</div>
                 {% else %}
                   <div class="ev-fee-free" data-info="fee">Free Entry</div>
                 {% endif %}
@@ -597,16 +693,19 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
               <a href="/ticket/{{ registered_events_map.get(event.id, '') }}" class="btn-reg text-decoration-none" data-h-click="index:19">
                 <i class="fas fa-ticket-alt" aria-hidden="true"></i>Ticket
               </a>
-              {% elif event.is_closed %}
-              <a href="#" class="btn-reg text-decoration-none btn-reg-closed" data-h-click="index:20" aria-disabled="true">
-                <i class="fas fa-lock" aria-hidden="true"></i>Closed
-              </a>
               {% else %}
-              <a href="/forms/register/{{ event.id }}" class="btn-reg text-decoration-none" data-h-click="index:21">
-                <i class="fas fa-arrow-right" aria-hidden="true"></i>Register
+              {#- Both are in the page; the live refresh shows the one that fits the state (UPG-267) -#}
+              <a {% if rs.action %}href="{{ rs.action_url }}"{% else %}hidden{% endif %} class="btn-reg text-decoration-none" data-h-click="index:21" data-live-action data-reg-action="{{ rs.action }}">
+                <i class="fas fa-arrow-right" aria-hidden="true"></i><span data-live-action-label>{{ rs.action_label }}</span>
+              </a>
+              <a href="/event/{{ event.id }}" class="btn-reg text-decoration-none btn-reg-closed" data-h-click="index:21" data-live-locked {% if rs.action %}hidden{% endif %}>
+                <i class="fas fa-circle-info" aria-hidden="true"></i>Details
               </a>
               {% endif %}
             </div>
+            {% if not (registered_event_ids and event.id in registered_event_ids) %}
+            <p class="ev-state-note" data-reg-explanation data-live-explanation data-live-only-refused {% if rs.registerable %}hidden{% endif %}>{{ '' if rs.registerable else rs.explanation }}</p>
+            {% endif %}
           </div>
         </div>
       </div>
@@ -634,81 +733,31 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
       </div>
     </div>
 
-    <!-- Load More Button -->
-    <div class="load-more-container d-none" id="loadMoreContainer">
-      <button class="btn btn-outline-primary btn-load-more" id="loadMoreBtn" data-h-click="index:22">
-        <span>Load More Events</span>
-        <i class="fas fa-chevron-down"></i>
-      </button>
+    {#- The next 6 events, then every event on its own page: the home page stays short on a phone (UPG-297 (g)) -#}
+    {% if events %}
+    <div class="load-more-container" id="seeAllEvents">
+      <a href="/events" class="btn btn-outline-primary btn-load-more" data-see-all-events>
+        <span>See all events</span>
+        <i class="fas fa-arrow-right" aria-hidden="true"></i>
+      </a>
     </div>
+    {% endif %}
 
   </div>
 </section>
 
-<!-- ═══ PHOTO COLLAGE GALLERY ═══ -->
-<section class="photo-collage-section" id="campus-gallery" aria-label="Campus photo gallery" role="region">
-  <div class="container-xl px-3 mb-4">
-    <div class="text-center">
-      <div class="sec-eyebrow">Campus Life</div>
-      <h2 class="sec-h">Life at Sapthagiri NPS University</h2>
-      <p class="sec-p mx-auto" style="max-width:520px;">Photographs from the university's own gallery.</p>
-    </div>
-  </div>
-
-  <!-- Row 1: scrolls left -->
-  <div class="marquee-outer" aria-hidden="true">
-    <div class="marquee-track marquee-left">
-      <!-- Photos set 1 (duplicated for seamless loop) -->
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/2048928306_2026-04-29_11-07-47.webp" alt="Campus event" loading="lazy" data-h-error="index:23"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/845797912_2026-04-15_09-36-01.webp" alt="Campus event" loading="lazy" data-h-error="index:24"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1526889240_2026-04-17_12-43-09.webp" alt="Campus event" loading="lazy" data-h-error="index:25"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1103649422_2026-04-17_02-25-58.webp" alt="Campus event" loading="lazy" data-h-error="index:26"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1103508763_2026-04-17_02-35-35.webp" alt="Campus event" loading="lazy" data-h-error="index:27"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1926836658_2026-04-14_03-25-07.webp" alt="Campus event" loading="lazy" data-h-error="index:28"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1624637338_2026-04-15_10-38-55.webp" alt="Campus event" loading="lazy" data-h-error="index:29"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/departments/banner/507099540_2026-04-14_05-45-28.webp" alt="Campus banner" loading="lazy" data-h-error="index:30"></div>
-      <!-- Duplicate for seamless loop -->
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/2048928306_2026-04-29_11-07-47.webp" alt="Campus event" loading="lazy" data-h-error="index:31"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/845797912_2026-04-15_09-36-01.webp" alt="Campus event" loading="lazy" data-h-error="index:32"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1526889240_2026-04-17_12-43-09.webp" alt="Campus event" loading="lazy" data-h-error="index:33"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1103649422_2026-04-17_02-25-58.webp" alt="Campus event" loading="lazy" data-h-error="index:34"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1103508763_2026-04-17_02-35-35.webp" alt="Campus event" loading="lazy" data-h-error="index:35"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1926836658_2026-04-14_03-25-07.webp" alt="Campus event" loading="lazy" data-h-error="index:36"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1624637338_2026-04-15_10-38-55.webp" alt="Campus event" loading="lazy" data-h-error="index:37"></div>
-      <div class="marquee-img-wrap"><img src="https://snpsu.edu.in/uploads/departments/banner/507099540_2026-04-14_05-45-28.webp" alt="Campus banner" loading="lazy" data-h-error="index:38"></div>
-    </div>
-  </div>
-
-  <!-- Row 2: scrolls right -->
-  <div class="marquee-outer" aria-hidden="true">
-    <div class="marquee-track marquee-right">
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/598302472_2026-04-15_09-12-35.webp" alt="Campus event" loading="lazy" data-h-error="index:39"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1466339825_2026-04-15_05-47-24.webp" alt="Campus event" loading="lazy" data-h-error="index:40"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1323184756_2026-04-15_05-29-48.webp" alt="Campus event" loading="lazy" data-h-error="index:41"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/671174912_2026-04-15_05-03-39.webp" alt="Campus event" loading="lazy" data-h-error="index:42"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/845797912_2026-04-15_09-36-01.webp" alt="Campus event" loading="lazy" data-h-error="index:43"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1526889240_2026-04-17_12-43-09.webp" alt="Campus event" loading="lazy" data-h-error="index:44"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/2048928306_2026-04-29_11-07-47.webp" alt="Campus event" loading="lazy" data-h-error="index:45"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1926836658_2026-04-14_03-25-07.webp" alt="Campus event" loading="lazy" data-h-error="index:46"></div>
-      <!-- Duplicate -->
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/598302472_2026-04-15_09-12-35.webp" alt="Campus event" loading="lazy" data-h-error="index:47"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1466339825_2026-04-15_05-47-24.webp" alt="Campus event" loading="lazy" data-h-error="index:48"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1323184756_2026-04-15_05-29-48.webp" alt="Campus event" loading="lazy" data-h-error="index:49"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/671174912_2026-04-15_05-03-39.webp" alt="Campus event" loading="lazy" data-h-error="index:50"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/845797912_2026-04-15_09-36-01.webp" alt="Campus event" loading="lazy" data-h-error="index:51"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1526889240_2026-04-17_12-43-09.webp" alt="Campus event" loading="lazy" data-h-error="index:52"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/2048928306_2026-04-29_11-07-47.webp" alt="Campus event" loading="lazy" data-h-error="index:53"></div>
-      <div class="marquee-img-wrap tall"><img src="https://snpsu.edu.in/uploads/photogallery/thumb/1926836658_2026-04-14_03-25-07.webp" alt="Campus event" loading="lazy" data-h-error="index:54"></div>
-    </div>
-  </div>
-
-  <div class="gallery-cta d-flex flex-wrap justify-content-center gap-2 mt-4">
-    <a href="https://snpsu.edu.in/gallery-category" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm">
-      <i class="fas fa-images me-2" aria-hidden="true"></i>University photo gallery
-    </a>
-    <a href="{{ university.social[0].url }}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm">
-      <i class="fab fa-instagram me-2" aria-hidden="true"></i>More on Instagram
-    </a>
+<!-- ═══ JOIN IN THREE STEPS (UPG-604): what the portal really does, no timings or figures ═══ -->
+<section class="join-strip" id="join" aria-labelledby="join-h">
+  <div class="container-xl px-3">
+    <h2 class="visually-hidden" id="join-h">From finding an event to walking in</h2>
+    <ol class="join-strip__steps list-unstyled m-0">
+      <li><span class="join-num">1</span> <strong>Find an event</strong> <span>search or pick a category</span></li>
+      <li><span class="join-num">2</span> <strong>Register online</strong> <span>alone or with your team</span></li>
+      <li><span class="join-num">3</span> <strong>Walk in with your QR</strong> <span>your ticket arrives by email</span></li>
+    </ol>
+    {% if not session.get('user_id') %}
+    <p class="join-strip__org mb-0">Running an event for your club or department? <a href="/login">Log in as a coordinator</a> to publish it.</p>
+    {% endif %}
   </div>
 </section>
 
@@ -757,33 +806,6 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
   </div>
 </section>
 
-<!-- ═══ FOLLOW THE UNIVERSITY ═══ -->
-<section class="follow-section" id="follow" aria-labelledby="follow-h">
-  <div class="container-xl px-3">
-    <div class="row g-4 align-items-center">
-      <div class="col-lg-4 text-center text-lg-start">
-        <div class="sec-eyebrow follow-eyebrow">Stay in the loop</div>
-        <h2 class="follow-h" id="follow-h">Follow {{ university.short }}</h2>
-        <p class="follow-p mb-0">Fest photos, results and campus news on the university's official accounts.</p>
-      </div>
-      <div class="col-lg-8">
-        <ul class="follow-grid list-unstyled m-0">
-          {% for sm in university.social %}
-          <li>
-            <a class="follow-card follow-card--{{ sm.name|lower }}" href="{{ sm.url }}" target="_blank" rel="noopener">
-              <span class="follow-card__icon" aria-hidden="true"><i class="fab {{ sm.icon }}"></i></span>
-              <span class="follow-card__body"><span class="follow-card__name">{{ sm.name }}</span><span class="follow-card__handle">{{ sm.handle }}</span></span>
-              <i class="fas fa-arrow-up-right-from-square follow-card__go" aria-hidden="true"></i>
-              <span class="visually-hidden">(opens in a new tab)</span>
-            </a>
-          </li>
-          {% endfor %}
-        </ul>
-      </div>
-    </div>
-  </div>
-</section>
-
 </main>
 <footer class="site-ft pt-5 pb-0" role="contentinfo">
   <div class="container-xl px-3">
@@ -807,6 +829,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
         <div class="ft-heading">Portal</div>
         <a href="#events" class="ft-lnk">Browse events</a>
         <a href="/verify" class="ft-lnk">Verify a certificate</a>
+        <a href="/about" class="ft-lnk">About this portal</a>
         {% if session.get('user_id') %}
         <a href="/dashboard" class="ft-lnk">My dashboard</a>
         <a href="/logout" class="ft-lnk">Log out</a>
@@ -849,8 +872,10 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 
 <!-- Bootstrap JS -->
 {% include "layouts/_bootstrap_js.html" %}
+<script src="/static/js/live-refresh.js"></script>
 <script src="/static/js/pages/index.js"></script>
 <script src="/static/js/pages/index__2.js"></script>
+<script src="/static/js/pages/home.js"></script>
 
 <!-- ═══ EVENT DETAIL MODAL ═══ -->
 <div class="modal fade" id="eventModal" tabindex="-1" aria-labelledby="eventModalLabel" aria-hidden="true">
@@ -861,9 +886,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close dialog"></button>
       </div>
       <div class="modal-body" id="eventModalBody">
-        <div class="spinner-border text-primary" role="status">
-          <span class="visually-hidden">Loading event details...</span>
-        </div>
+        {{ loading_rows('Loading the event…', 4) }}
       </div>
     </div>
   </div>
@@ -873,6 +896,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 {% include 'components/mobile_nav.html' %}
 
 <!-- PWA and Internationalization Scripts -->
+<script src="/static/js/side-menu.js"></script>
 <script src="/static/js/pwa.js"></script>
 <script src="/static/js/i18n.js"></script>
 {% endblock %}

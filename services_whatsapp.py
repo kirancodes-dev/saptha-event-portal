@@ -54,7 +54,8 @@ def configured() -> bool:
 def enabled() -> bool:
     """On when a provider is configured, unless WHATSAPP_ENABLED=false: with no
     provider settings (the default) nothing is ever sent."""
-    return os.environ.get('WHATSAPP_ENABLED', '').strip().lower() != 'false' and configured()
+    from services_institution import is_practice
+    return os.environ.get('WHATSAPP_ENABLED', '').strip().lower() != 'false' and configured() and not is_practice()
 
 
 def normalise(phone: str) -> str:

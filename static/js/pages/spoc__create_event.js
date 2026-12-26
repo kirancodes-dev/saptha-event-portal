@@ -36,15 +36,21 @@
     return r ? r.value : '';
   }
   function spec() { return TYPES[selectedType()] || TYPES.custom || {}; }
+  function kindName() {   // a custom event is called what its SPOC calls it (UPG-584)
+    var own = $('#f-kind-name');
+    return (selectedType() === 'custom' && own && own.value.trim()) || spec().name || '';
+  }
 
   // ── Steps ──────────────────────────────────────────────────────────────
   root.classList.add('js');
   nav.hidden = false;
   pager.hidden = false;
 
-  function show(n) {
+  function show(n, opening) {
     current = Math.max(1, Math.min(steps.length, n));
     steps.forEach(function (s) { s.classList.toggle('is-active', +s.dataset.step === current); });
+    var saved = document.getElementById('templates');   // a way to start, so only on step 1 (UPG-586)
+    if (saved) saved.hidden = current !== 1;
     $$('[data-step-go]', nav).forEach(function (b) {
       var i = +b.dataset.stepGo;
       if (i === current) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
@@ -53,6 +59,7 @@
     back.disabled = current === 1;
     next.hidden = current === steps.length;
     if (current === steps.length) buildSummary();
+    if (opening) return;                    // the page opens at its own top (UPG-644)
     var h = steps[current - 1].querySelector('h2');
     if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
     window.scrollTo({ top: Math.max(0, root.getBoundingClientRect().top + window.scrollY - 90), behavior: 'smooth' });
@@ -74,6 +81,10 @@
       var mode = ($('input[name="event_mode"]:checked') || {}).value || 'offline';
       if (mode !== 'online' && !$('#f-venue').value.trim() && !$('#f-room').value)
         return problem($('#f-venue'), 'Add a venue or pick a room.');
+      if (selectedType() === 'custom') {
+        var gap = stageProblem();
+        if (gap) return problem(gap.field, gap.msg);
+      }
     }
     if (n === 5) {
       var missing = $$('.type-details:not([disabled]) [required]').filter(function (f) { return !f.value.trim(); })[0];
@@ -102,30 +113,38 @@
     if (f && (force || !f.value)) f.value = value;
   }
 
+  var featureBoxes = $$('[data-features] input[name="tools"]');
+
   function applyType(initial) {
     var key = selectedType();
     var s = spec();
     // Each type's own fields; the others are disabled so they don't submit
+    var fest = !!s.fest;
+    var hasDetails = false;
     $$('.type-details').forEach(function (fs) {
-      var on = fs.dataset.forType === key;
+      // The company and eligibility fields follow the Placement tick, on any kind (UPG-582)
+      var box = fs.dataset.forTool ? document.getElementById('feat-' + fs.dataset.forTool) : null;
+      var on = box ? box.checked && !fest : fs.dataset.forType === key;
       fs.hidden = !on;
       fs.disabled = !on;
+      if (on) hasDetails = true;
     });
-    var hasDetails = !!$('.type-details[data-for-type="' + key + '"]');
-    var fest = !!s.fest;
     $$('[data-hide-for-fest]').forEach(function (n) { n.hidden = fest; });
     $$('[data-show-for-fest]').forEach(function (n) { n.hidden = !fest; });
-    var competitive = !!s.competitive || key === 'custom';
-    $('#competition-block').hidden = !competitive || fest;
-    $('#judging-block').hidden = s.group === 'sports';
-    $('#nothing-specific').hidden = hasDetails || competitive;
+    // A custom event has its own name and stages (UPG-584)
+    $$('[data-custom-only]').forEach(function (n) { n.hidden = key !== 'custom'; });
+    // Rounds, judging, prizes: asked only when one of their tools is ticked (UPG-583)
+    var on = featureBoxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+    $$('[data-tool-part]').forEach(function (n) {
+      n.hidden = fest || !n.dataset.toolPart.split(' ').some(function (k) { return on.indexOf(k) !== -1; });
+    });
+    $('#nothing-specific').hidden = hasDetails || !$('#competition-block').hidden;
     if (!initial) {
       // Defaults for the newly chosen kind; the SPOC can change them
       setIf('#f-category', s.category, true);
       setIf('#f-participation', s.participation, true);
       setIf('#f-team-min', (s.team || [1, 1])[0], true);
       setIf('#f-team-max', (s.team || [1, 1])[1], true);
-      setIf('#f-submission', s.submission || 'none', true);
       var mode = $('#mode-' + (s.mode || 'offline'));
       if (mode) mode.checked = true;
       $$('input[name="allowed_participants"]').forEach(function (c) {
@@ -134,8 +153,50 @@
     }
     applyMode();
     applyParticipation();
+    followKind();
     drawSuggest();
   }
+
+  // UPG-782: an event being edited shows its own kind; "Change" opens the whole list
+  var changeKind = $('[data-change-kind]');
+  if (changeKind) changeKind.addEventListener('click', function () {
+    document.getElementById('wz-kinds').removeAttribute('data-folded');
+    var on = $('input[name="event_type"]:checked');
+    if (on) on.focus();
+  });
+
+  // UPG-597: picking a sport sets the team size to that sport's usual list
+  // (volleyball 6 to 14); the SPOC can still change it
+  form.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || t.name !== 'detail_' + selectedType() + '__sport') return;
+    var size = (spec().sport_rosters || {})[t.value];
+    if (!size) return;
+    setIf('#f-participation', size[1] > 1 ? 'Team' : 'Individual', true);
+    setIf('#f-team-min', size[0], true);
+    setIf('#f-team-max', size[1], true);
+    applyParticipation();
+    toast('Team size set to ' + size[0] + '–' + size[1] + ' players for ' + t.value + '. You can change it.');
+  });
+
+  // UPG-684: Solo, Duo or Group sets who takes part, so a solo contest doesn't
+  // ask for a team name; a group size already typed is kept
+  form.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || t.name !== 'detail_' + selectedType() + '__performance_size') return;
+    var size = (spec().act_sizes || {})[t.value];
+    if (!size) return;
+    var least = +$('#f-team-min').value, most = +$('#f-team-max').value;
+    var teams = $('#f-participation').value === 'Team';
+    if (size[1] > size[0] && teams && least >= size[0] && most > size[0]) return;
+    setIf('#f-participation', size[1] > 1 ? 'Team' : 'Individual', true);
+    setIf('#f-team-min', size[0], true);
+    setIf('#f-team-max', size[1], true);
+    applyParticipation();
+    toast((size[1] === 1 ? 'People now register alone'
+      : 'Teams are now ' + (size[0] === size[1] ? size[0] : size[0] + '–' + size[1]) + ' people')
+      + ' (step 4). You can change it.');
+  });
 
   function applyMode() {
     var mode = ($('input[name="event_mode"]:checked') || {}).value || 'offline';
@@ -148,7 +209,18 @@
     if (members) members.hidden = p === 'Individual';
   }
 
+  // UPG-531, UPG-583: picking a kind ticks its tools, until the SPOC changes a tick themselves
+  var featuresTouched = false;
+  featureBoxes.forEach(function (b) { b.addEventListener('change', function () { featuresTouched = true; }); });
+  $$('input[name="event_type"]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      if (featuresTouched) return;
+      featureBoxes.forEach(function (b) { b.checked = (' ' + b.dataset.onFor).indexOf(' ' + r.value + ' ') !== -1; });
+    });
+  });
+  // After the ticks above, so the fields a tick opens match the new kind (UPG-582)
   $$('input[name="event_type"]').forEach(function (r) { r.addEventListener('change', function () { applyType(false); }); });
+  featureBoxes.forEach(function (b) { b.addEventListener('change', function () { applyType(true); }); });
   $$('input[name="event_mode"]').forEach(function (r) { r.addEventListener('change', applyMode); });
   $('#f-participation').addEventListener('change', applyParticipation);
 
@@ -177,7 +249,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
       body: JSON.stringify({ title: title, prompt: document.getElementById('ai-prompt').value.trim(),
-                             event_type: spec().name || '' })
+                             event_type: kindName() })
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.description) $('#f-description').value = d.description;
       if (d.rules) $('#f-rules').value = d.rules;
@@ -224,8 +296,14 @@
   };
   document.getElementById('crit-add').addEventListener('click', function () { crit.push({ name: '', max_score: 10, description: '' }); drawCrit(); critRows.lastChild.querySelector('input').focus(); });
   document.getElementById('crit-defaults').addEventListener('click', function () {
-    var set = RUBRICS[spec().group] || RUBRICS.competition;
-    crit = set.map(function (p) { return { name: p[0], max_score: p[1], description: '' }; });
+    // UPG-595: the kind of event's own criteria (a cultural competition's by
+    // its discipline), then its group's
+    var s = spec(), set = null;
+    var disc = $('[name="detail_' + selectedType() + '__discipline"]');
+    if (s.rubrics_by_discipline && disc && s.rubrics_by_discipline[disc.value]) set = s.rubrics_by_discipline[disc.value];
+    if (!set && s.rubric && s.rubric.length) set = s.rubric;
+    if (!set) set = RUBRICS[s.group] || RUBRICS.competition;
+    crit = set.map(function (p) { return { name: p[0], max_score: p[1], description: p[2] || '' }; });
     drawCrit(); syncCrit();
   });
 
@@ -253,10 +331,53 @@
   }
   document.getElementById('sponsor-add').addEventListener('click', function () { sponsors.push({ tier: 'Partner' }); drawSponsors(); syncSponsors(); sponsorRows.lastChild.querySelector('input').focus(); });
 
+  // A custom event's stages: a name and a date each, in the SPOC's order (UPG-584)
+  var stages = readJson('stages-json');
+  var stageRows = document.getElementById('stage-rows');
+  function filled(s) { return !!((s.name || '').trim() || s.date || s.time); }
+  function namedStages() { return stages.filter(filled); }
+  function syncStages() { document.getElementById('stages-json').value = JSON.stringify(namedStages()); }
+  function drawStages() {
+    stageRows.textContent = '';
+    stages.forEach(function (s, i) {
+      var n = i + 1;
+      var name = el('input', { 'class': 'form-control', maxlength: '60', placeholder: 'Stage, e.g. Auditions', 'aria-label': 'Stage ' + n + ' name', value: s.name || '' });
+      var date = el('input', { 'class': 'form-control', type: 'date', 'aria-label': 'Stage ' + n + ' date', value: s.date || '' });
+      var time = el('input', { 'class': 'form-control', type: 'time', 'aria-label': 'Stage ' + n + ' time (optional)', value: s.time || '' });
+      [[name, 'name'], [date, 'date'], [time, 'time']].forEach(function (p) {
+        ['input', 'change'].forEach(function (ev) { p[0].addEventListener(ev, function () { s[p[1]] = p[0].value; syncStages(); }); });
+      });
+      function move(d) { stages[i] = stages[i + d]; stages[i + d] = s; drawStages(); syncStages(); }
+      stageRows.appendChild(el('div', { 'class': 'builder-row stage', 'data-stage-row': n }, [name, date, time,
+        moveBtn('Move stage ' + n + ' up', 'fa-arrow-up', function () { move(-1); }, i === 0),
+        moveBtn('Move stage ' + n + ' down', 'fa-arrow-down', function () { move(1); }, i === stages.length - 1),
+        removeBtn('Remove stage ' + n, function () { stages.splice(i, 1); drawStages(); syncStages(); })]));
+    });
+    document.getElementById('stage-add').disabled = stages.length >= 15;
+  }
+  document.getElementById('stage-add').addEventListener('click', function () {
+    stages.push({ name: '', date: '', time: '' });
+    drawStages();
+    stageRows.lastChild.querySelector('input').focus();
+  });
+  function stageProblem() {
+    var before = '', found = null;
+    stages.forEach(function (s, i) {
+      if (found || !filled(s)) return;
+      var box = stageRows.children[i].querySelectorAll('input');
+      var name = (s.name || '').trim(), at = s.date + 'T' + (s.time || '00:00');
+      if (!name) found = { field: box[0], msg: 'Give the stage a name.' };
+      else if (!s.date) found = { field: box[1], msg: 'Choose a date for "' + name + '".' };
+      else if (at < before) found = { field: box[1], msg: '"' + name + '" is dated before the stage above it.' };
+      before = at;
+    });
+    return found;
+  }
+
   // ── Step 6: the registration form, exactly as listed (UPG-219) ─────────
   // Name and email are fixed rows in the page; phone and USN start as ordinary
-  // questions the SPOC can change or remove; the type's catalogue questions are
-  // only suggested. Editing an event shows the form instead (the builder changes it).
+  // questions the SPOC can change or remove (a faculty programme starts with the
+  // department instead, UPG-711); the type's catalogue questions are only suggested. Editing an event shows the form instead (the builder changes it).
   var FIXED_IDS = ['full_name', 'name', 'email'];
   var DEFAULT_ROWS = [
     { id: 'phone', type: 'tel', label: 'Phone Number', placeholder: '10-digit mobile', required: true, options: [], help_text: '' },
@@ -271,8 +392,22 @@
   var fieldRows = document.getElementById('field-rows');
   var formJson = document.getElementById('form-json');
   var extras = [];
+  function usualRows() {
+    var s = spec();
+    return JSON.parse(JSON.stringify(DEFAULT_ROWS.filter(function (f) {
+      return (s.leaves_out || []).indexOf(f.id) === -1;
+    }).concat(s.asks || [])));
+  }
+  var usual = JSON.stringify(usualRows());
+  // Another kind chosen: its own questions, unless the SPOC has changed the list
+  function followKind() {
+    if (!fieldRows || JSON.stringify(extras) !== usual) return;
+    extras = usualRows();
+    usual = JSON.stringify(extras);
+    drawFields();
+  }
   if (fieldRows && formJson) {
-    extras = formJson.value.trim() ? readJson('form-json') : DEFAULT_ROWS.map(function (f) { return JSON.parse(JSON.stringify(f)); });
+    extras = formJson.value.trim() ? readJson('form-json') : usualRows();
     extras = extras.filter(function (f) { return f && FIXED_IDS.indexOf(f.id) === -1; }).map(function (f) {
       // "Checkboxes" with choices was saved as one tick box before UPG-219
       if (f.type === 'checkbox' && (f.options || []).length) f.type = 'checkbox_group';
@@ -378,10 +513,13 @@
     var mode = ($('input[name="event_mode"]:checked') || {}).value || 'offline';
     var start = v('f-date') + (v('f-time') ? ' ' + v('f-time') : '');
     var end = v('f-end-date') ? v('f-end-date') + (v('f-end-time') ? ' ' + v('f-end-time') : '') : '';
-    row('Kind', s.name);
+    row('Kind', kindName());
     row('Title', v('f-title') || '(missing)');
     row('Category', v('f-category'));
     row('When', end && end !== start ? start + ' to ' + end : start || '(missing)');
+    if (selectedType() === 'custom') {
+      row('Stages', namedStages().map(function (x) { return x.name + (x.date ? ' (' + x.date + (x.time ? ' ' + x.time : '') + ')' : ''); }).join(', '));
+    }
     row('How', { offline: 'In person', online: 'Online', hybrid: 'In person and online' }[mode]);
     row('Where', mode === 'online' ? 'Online' : (v('f-venue') || ($('#f-room').selectedOptions[0] || {}).textContent || '(missing)'));
     if (!s.fest) {
@@ -424,16 +562,20 @@
   }
 
   form.addEventListener('submit', function (e) {
-    syncCrit(); syncSponsors(); syncFields();
+    syncCrit(); syncSponsors(); syncFields(); syncStages();
     for (var i = 1; i < steps.length; i++) {
       if (!stepOk(i)) { e.preventDefault(); show(i); return; }
     }
   });
 
   // ── Start ──────────────────────────────────────────────────────────────
-  drawCrit(); drawSponsors(); drawFields(); previewBanner();
+  drawCrit(); drawSponsors(); drawFields(); drawStages(); previewBanner();
   applyType(true);
   if (!hadErrors && !$('#f-team-min').value) applyType(false);
-  show(hadErrors ? 2 : (selectedType() && selectedType() !== 'custom' && /[?&]type=/.test(location.search) ? 2 : 1));
+  var firstStep = hadErrors ? 2 : (selectedType() && selectedType() !== 'custom' && /[?&]type=/.test(location.search) ? 2 : 1);
+  show(firstStep, firstStep === 1);
+  // The console's links open a step: /spoc/event/<id>/setup#step-3
+  var asked = /^#step-([1-7])$/.exec(location.hash);
+  if (asked && !hadErrors) show(+asked[1]);
   if (hadErrors) { var box = document.getElementById('wz-errors'); if (box) box.focus(); }
 })();

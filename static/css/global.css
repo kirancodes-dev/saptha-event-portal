@@ -320,6 +320,7 @@ body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100vh;
+    min-height: 100dvh;   /* iOS Safari: the visible height, not under the toolbar (UPG-536) */
     overflow-x: hidden;
 }
 
@@ -493,6 +494,7 @@ small, .small { font-size: var(--fs-sm); }
     display: flex;
     flex-direction: column;
     min-width: 0;
+    flex-shrink: 0;   /* the page's name stays whole; a long user name shortens instead (UPG-297 (b)) */
     line-height: 1.2;
 }
 .app-bar__name {
@@ -560,7 +562,8 @@ small, .small { font-size: var(--fs-sm); }
     font-weight: 600;
     max-width: 220px;
 }
-.app-bar__user { text-decoration: none; }
+.app-bar__user { text-decoration: none; min-width: 0; }
+.app-bar__nav { min-width: 0; }
 .app-bar__user:hover { color: #fff; }
 .app-bar__user span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-bar__more { position: relative; }
@@ -948,6 +951,8 @@ button:disabled, .btn:disabled, .btn.disabled {
 }
 .form-control-sm, .form-select-sm { min-height: var(--control-h-sm); font-size: var(--fs-sm); padding: 0.3rem 0.6rem; }
 .form-control-lg, .form-select-lg { min-height: var(--control-h-lg); }
+/* Room for a drop-down's own arrow, which the padding above would write over (UPG-650) */
+.form-select:not([multiple]) { padding-right: 2.25rem; }
 .form-control:hover, .form-select:hover { border-color: var(--text-subtle); }
 .form-control:focus, .form-select:focus, .form-input-v8:focus {
     background-color: var(--surface-card);
@@ -1115,6 +1120,7 @@ input[type="file"]::file-selector-button {
     background: var(--surface-card);
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    position: relative;   /* its hidden labels scroll with it, not the page (UPG-637) */
 }
 .table-responsive > .table, .table-wrap > .table { margin: 0; }
 .card > .table-responsive, .card-body > .table-responsive:only-child { border: 0; border-radius: 0; }
@@ -1199,15 +1205,18 @@ input[type="file"]::file-selector-button {
 .flash-stack { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-4); }
 
 /* Toasts (global.js showToast) */
+/* At the bottom, in the middle: a page's own buttons are at its top right (UPG-774) */
 #sp-toast-container {
     position: fixed;
-    top: calc(var(--header-height) + 12px);
-    right: 16px;
+    bottom: 24px;
+    left: 50%;
+    translate: -50% 0;
     z-index: var(--z-toast);
     display: flex;
     flex-direction: column;
     gap: 8px;
-    max-width: min(380px, calc(100vw - 32px));
+    width: max-content;
+    max-width: min(420px, calc(100vw - 32px));
     pointer-events: none;
 }
 .se-toast {
@@ -1228,13 +1237,25 @@ input[type="file"]::file-selector-button {
     cursor: pointer;
     word-break: break-word;
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(6px);
     transition: opacity var(--t), transform var(--t);
 }
 .se-toast.is-shown { opacity: 1; transform: none; }
+/* On a phone the toast sits at the bottom, above the bottom menu, clear of the page's title (UPG-363) */
+@media (max-width: 767.98px) {
+    #sp-toast-container {
+        bottom: calc(64px + env(safe-area-inset-bottom, 0px) + 12px);
+        left: 16px;
+        right: 16px;
+        translate: none;
+        width: auto;
+        max-width: none;
+    }
+}
 .se-toast__icon { flex-shrink: 0; margin-top: 1px; font-size: 1rem; }
 .se-toast__msg { flex: 1; }
-.se-toast__close { background: none; border: 0; color: var(--text-subtle); font-size: 1.1rem; line-height: 1; padding: 0 0 0 4px; cursor: pointer; }
+/* 44px to press, taking no more room in the message than the × itself (UPG-724) */
+.se-toast__close { background: none; border: 0; color: var(--text-subtle); font-size: 1.35rem; line-height: 1; padding: 0; width: 44px; height: 44px; margin: -12px -12px -12px -8px; flex-shrink: 0; cursor: pointer; }
 .se-toast--success { border-left-color: var(--success); } .se-toast--success .se-toast__icon { color: var(--success); }
 .se-toast--danger { border-left-color: var(--danger); }   .se-toast--danger .se-toast__icon { color: var(--danger); }
 .se-toast--warning { border-left-color: var(--warning); } .se-toast--warning .se-toast__icon { color: var(--warning); }
@@ -1450,6 +1471,7 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
 .main-content {
     margin-left: var(--sidebar-width);
     min-height: 100vh;
+    min-height: 100dvh;   /* iOS Safari: the visible height, not under the toolbar (UPG-536) */
     display: flex;
     flex-direction: column;
     background: var(--surface-page);
@@ -1636,18 +1658,7 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
     animation: sp-spin 0.9s linear infinite;
 }
 @keyframes sp-spin { to { transform: rotate(360deg); } }
-.skeleton, .skeleton-v8 {
-    background: linear-gradient(90deg, var(--surface-muted) 25%, var(--border) 50%, var(--surface-muted) 75%);
-    background-size: 200% 100%;
-    animation: sp-shimmer 1.6s ease-in-out infinite;
-    border-radius: var(--radius-xs);
-}
-@keyframes sp-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-.skeleton-text { height: 14px; margin-bottom: 8px; width: 80%; }
-.skeleton-title { height: 22px; margin-bottom: 12px; width: 60%; }
-.skeleton-card { height: 120px; border-radius: var(--radius); }
-.skeleton-btn { height: 40px; width: 120px; border-radius: var(--radius-sm); }
-.skeleton-avatar { width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0; }
+/* The .skeleton placeholders are in loading.css, which every page has (UPG-619) */
 
 /* --------------------------------------------------------------------------
    24. TIMELINE / TOOLTIP / HELPERS
@@ -1977,6 +1988,8 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
     display: flex; align-items: center; gap: 4px;
 }
 .event-date-chip { top: auto; bottom: 12px; }
+/* "Live now" or "Registered" has that corner already: the state goes below it (UPG-715) */
+.ev-live-badge ~ .ev-deadline, .ev-reg-badge ~ .ev-deadline { top: auto; bottom: 12px; }
 .ev-body, .event-body-v8 { padding: 1.1rem 1.15rem 1.15rem; flex: 1; display: flex; flex-direction: column; }
 .ev-title { font-family: var(--font-heading); font-size: 1.05rem; font-weight: 700; color: var(--text-strong); margin-bottom: 0.4rem; line-height: 1.3; }
 .ev-desc { font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.5; margin-bottom: 1rem; flex: 1; }
@@ -2107,6 +2120,9 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
 }
 .site-footer a { color: var(--text-muted); text-decoration: underline; }
 .site-footer--fixed { border-top: 0; }
+/* The language switch (UPG-173) */
+.site-footer__langs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 6px; }
+.site-footer__langs a, .site-footer__langs strong { padding: 6px 2px; }
 
 /* Event detail modal on the home page */
 .event-modal-banner { width: 100%; height: 220px; object-fit: cover; border-radius: var(--radius-sm); margin-bottom: 1.1rem; }
@@ -2329,6 +2345,12 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
 button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
 @supports (padding-bottom: env(safe-area-inset-bottom)) {
     body { padding-bottom: env(safe-area-inset-bottom); }
+    /* UPG-536: pages now draw edge to edge (viewport-fit=cover), so they keep
+       clear of the iPhone's notch and rounded corners in landscape, and the
+       header sits below the status bar when SapthaEvent is opened from the
+       home screen */
+    body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+    .app-bar { padding-top: env(safe-area-inset-top); }
 }
 @media print {
     .app-bar, .snav, .navbar, .btn, .modal, .sidebar, .chat-fab, .site-footer, .site-ft, .no-print, #sp-toast-container { display: none !important; }
@@ -2345,6 +2367,7 @@ button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
     position: fixed;
     left: 0; right: 0; bottom: 0;
     height: 62px;
+    height: calc(62px + env(safe-area-inset-bottom, 0px));
     background: var(--brand-navy-900);
     border-top: 2px solid var(--brand-gold);
     display: none;
@@ -2389,6 +2412,23 @@ button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
     body:has(.mobile-nav-bar) #sp-btt { bottom: 80px !important; }
     /* Touch targets: controls, not text links */
     .btn, .nav-link, .ftab, .seg__btn, .dropdown-item { min-height: 44px; }
+    /* A finger needs about 44×44 px, and text stays 12 px or more (UPG-364) */
+    .app-bar__link { min-width: 44px; height: 44px; justify-content: center; }
+    .app-bar__brand, .app-bar__user { min-height: 44px; display: inline-flex; align-items: center; }
+    .mobile-nav-item { font-size: 0.75rem; }
+    .hsc-cat { min-height: 44px; font-size: 0.8125rem; }
+    .pw-toggle { right: 0; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+    .login-card .form-check { display: flex; align-items: center; gap: 0.25rem; }
+    .login-card .form-check-input { width: 1.4em; height: 1.4em; margin-top: 0; }
+    .login-card .form-check-label { display: inline-flex; align-items: center; min-height: 44px; padding-left: 0.35rem; }
+    .login-card form a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; }
+}
+/* A narrow phone fits the 44 px header buttons: the bottom menu does the
+   finding, so the search button goes, and the logo and avatar take less room */
+@media (max-width: 479.98px) {
+    body:has(.mobile-nav-bar) .app-bar__link[data-h-click="palette:open"] { display: none; }
+    .app-bar .brand-logo { height: 24px; }
+    .app-bar__user { margin-left: 2px; padding-left: 0; border-left: 0; min-width: 44px; justify-content: center; }
 }
 
 /* PWA install sheet (components/mobile_nav.html) */
@@ -2439,8 +2479,48 @@ button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
    -------------------------------------------------------------------------- */
 .match-card { padding: 0.65rem 0.8rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-card); font-size: var(--fs-sm); }
 .match-card--done { background: var(--surface-sunken); }
+.match-result { margin-top: 4px; font-size: var(--fs-xs); font-weight: 700; color: #15803d; }  /* who won (UPG-456) */
+.match-result .fa-trophy { color: #ca8a04; }
 .match-card .text-muted { font-size: var(--fs-xs); }
 .match-score { min-width: 28px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--surface-muted); color: var(--text-strong); border-radius: var(--radius-xs); padding: 1px 6px; }
+/* Tournaments: live scores, sets, podium and the courtside scorer (UPG-589 to UPG-592) */
+.match-card--live { border-color: var(--danger, #c0392b); box-shadow: 0 0 0 1px var(--danger, #c0392b) inset; }
+.match-live { display: inline-flex; align-items: center; gap: 4px; color: var(--danger, #c0392b); font-weight: 700; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; }
+.match-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: matchPulse 1.2s ease-in-out infinite; }
+@keyframes matchPulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .match-live::before { animation: none; } }
+.match-sets { font-size: var(--fs-xs); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.match-label { font-weight: 600; color: var(--text-strong); }
+.table-mine > td { background: var(--brand-gold-100); --bs-table-bg-state: var(--brand-gold-100); }   /* the reader's own team (UPG-344) */
+.next-match { font-size: var(--fs-lg, 1.15rem); font-weight: 700; color: var(--text-strong); overflow-wrap: anywhere; }
+.podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.podium__place { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .6rem; text-align: center; background: var(--surface-card); }
+.podium__place strong { display: block; font-size: var(--fs-base, 1rem); }
+.scorer { max-width: 560px; margin: 0 auto; }
+.scorer__board { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.scorer__side { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .75rem; text-align: center; background: var(--surface-card); }
+.scorer__name { font-weight: 700; min-height: 2.5em; overflow-wrap: anywhere; }
+.scorer__points { font-size: 3.5rem; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; margin: .25rem 0; }
+.scorer__sets { font-size: var(--fs-sm); color: var(--text-muted); }
+.scorer__add { width: 100%; min-height: 72px; font-size: 1.4rem; font-weight: 700; }
+/* The cricket scorer: a longer score or target takes no more room, so the buttons stay put (UPG-677) */
+.scorer__overs { font-size: var(--fs-base); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.scorer__say { min-height: 3em; line-height: 1.5; margin: 0 0 .5rem; text-align: center; }
+.scorer-top { scroll-margin-top: 1000px; }          /* the whole page fits: a ball leaves it at its top */
+/* On a phone the nine buttons of a ball sit above the bottom bar wherever the page
+   is scrolled to, and each ball opens the page at the score, above them */
+@media (max-width: 575.98px) and (min-height: 500px) {
+    html:has(.scorer__pad) { scroll-behavior: auto; --scorer-pad: 202px; }
+    .scorer-top { scroll-margin-top: calc(var(--header-height) + env(safe-area-inset-top, 0px) + 12px); }
+    .card.scorer__pad { position: fixed; left: 0; right: 0; bottom: calc(62px + env(safe-area-inset-bottom, 0px)); z-index: 1020; margin: 0 !important; border-width: 1px 0 0; border-radius: 0; box-shadow: var(--shadow-md); }
+    .scorer__pad .card-body { padding: 8px var(--safe-pad-x); }
+    .scorer__pad h2 { display: none; }
+    .scorer__pad .btn { height: 56px; padding: 0 .25rem !important; }
+    body:has(.scorer__pad) { padding-bottom: calc(72px + var(--scorer-pad)); }
+    body:has(.scorer__pad) #sp-btt { display: none !important; }     /* it would lie on the score */
+    body:has(.scorer__pad) #sp-toast-container { bottom: calc(76px + var(--scorer-pad) + env(safe-area-inset-bottom, 0px)); }
+}
+.table-tight th, .table-tight td { padding: .35rem .45rem; white-space: nowrap; }
 
 /* --------------------------------------------------------------------------
    36. CHOICE FIELDS — radio / checkbox lists used by registration forms
@@ -2472,7 +2552,7 @@ button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
 /* --------------------------------------------------------------------------
    37. STATUS PAGES (layouts/status.html)
    -------------------------------------------------------------------------- */
-body.status-page { background: var(--surface-page); min-height: 100vh; }
+body.status-page { background: var(--surface-page); min-height: 100vh; min-height: 100dvh; }
 .status-wrap { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px 16px 64px; }
 .status-card { width: 100%; max-width: 440px; background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); overflow: hidden; text-align: center; }
 .status-card__brand { background: var(--brand-navy); border-bottom: 3px solid var(--brand-gold); padding: 16px; display: flex; justify-content: center; }
@@ -2574,6 +2654,9 @@ body.status-page { background: var(--surface-page); min-height: 100vh; }
 .profile-hero { background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-xs); margin-bottom: var(--grid-gap, 20px); }
 .profile-hero__banner { display: block; position: relative; border-bottom: 3px solid var(--brand-gold); }
 .profile-hero__banner img { display: block; width: 100%; height: auto; aspect-ratio: 1347 / 533; object-fit: cover; }
+/* UPG-297 (d): on the student dashboard the photo is a short banner */
+.profile-hero[data-banner="short"] .profile-hero__banner img { aspect-ratio: auto; height: 140px; object-position: center 40%; }
+@media (max-width: 767.98px) { .profile-hero[data-banner="short"] .profile-hero__banner img { height: 96px; } }
 .profile-hero__banner::after { content: ""; position: absolute; inset: auto 0 0 0; height: 28%; background: linear-gradient(180deg, transparent, rgba(0, 16, 70, 0.35)); pointer-events: none; }
 .profile-hero__body { padding: 0 24px 22px; position: relative; }
 .profile-hero__avatar-wrap { position: relative; width: 120px; height: 120px; margin-top: -60px; z-index: 1; }
@@ -2587,4 +2670,242 @@ body.status-page { background: var(--surface-page); min-height: 100vh; }
     .profile-hero__avatar-wrap, .profile-hero__avatar { width: 92px; height: 92px; }
     .profile-hero__avatar-wrap { margin-top: -46px; }
     .profile-hero__avatar { font-size: 1.9rem; }
+}
+
+/* --------------------------------------------------------------------------
+   40. THREE-BAR SIDE MENU (includes/side_menu.html, static/js/side-menu.js; UPG-501)
+       The role's pages live here, so the app bar keeps only the tools and the
+       page gets the whole width. Pinned on a wide screen, it sits beside the page.
+   -------------------------------------------------------------------------- */
+.app-bar__menu-toggle {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; flex-shrink: 0;
+    border: 0; border-radius: var(--radius, 10px);
+    background: rgba(255, 255, 255, 0.08); color: var(--text-on-brand);
+    cursor: pointer;
+}
+.app-bar__menu-toggle:hover, .app-bar__menu-toggle[aria-expanded="true"] { background: rgba(255, 255, 255, 0.18); }
+.app-bar__menu-toggle:focus-visible { outline: 3px solid var(--brand-gold); outline-offset: 2px; }
+.menu-bars { display: inline-flex; flex-direction: column; gap: 4px; width: 20px; }
+.menu-bars span { display: block; height: 2px; border-radius: 2px; background: currentColor; }
+.side-menu {
+    position: fixed; top: 0; bottom: 0; left: 0;
+    width: min(320px, 86vw);
+    background: var(--surface-card, #fff); color: var(--text);
+    border-right: 1px solid var(--border);
+    box-shadow: var(--shadow-lg, 0 10px 30px rgba(0, 0, 0, 0.2));
+    transform: translateX(-105%);
+    transition: transform 0.2s ease;
+    z-index: 1060;
+    display: flex; flex-direction: column;
+    visibility: hidden;
+}
+.side-menu.is-open { transform: translateX(0); visibility: visible; }
+.side-menu { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }   /* scrolling the menu never scrolls the page behind (iOS, UPG-536) */
+@media (prefers-reduced-motion: reduce) { .side-menu { transition: none; } }
+.side-menu-backdrop { position: fixed; inset: 0; background: rgba(0, 8, 40, 0.45); z-index: 1055; }
+body.menu-open { overflow: hidden; }
+.side-menu__head {
+    display: flex; align-items: center; gap: 6px;
+    padding: 12px 12px 12px 18px; min-height: var(--header-height, 64px);
+    background: var(--surface-header); color: var(--text-on-brand);
+    border-bottom: 3px solid var(--brand-gold);
+}
+.side-menu__title { font-weight: 700; flex: 1; }
+.side-menu__pin, .side-menu__close {
+    width: 38px; height: 38px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--text-on-brand); cursor: pointer;
+}
+.side-menu__pin:hover, .side-menu__close:hover { background: rgba(255, 255, 255, 0.14); }
+.side-menu__pin[aria-pressed="true"] { color: var(--brand-gold); }
+.side-menu__pin { display: none; }
+@media (min-width: 1200px) { .side-menu__pin { display: inline-block; } }
+.side-menu__who { padding: 12px 18px; border-bottom: 1px solid var(--divider, var(--border)); display: flex; flex-direction: column; }
+.side-menu__who span { color: var(--text-muted); font-size: var(--fs-xs, 0.75rem); }
+.side-menu__nav { overflow-y: auto; padding: 6px 0 24px; flex: 1; }
+.side-menu__section { padding: 6px 10px; }
+.side-menu__heading {
+    font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--text-muted); margin: 10px 8px 4px;
+}
+.side-menu__section ul { list-style: none; margin: 0; padding: 0; }
+.side-menu__item {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 9px 10px; border-radius: 8px;
+    color: var(--text-strong); text-decoration: none;
+    min-height: 44px;
+}
+.side-menu__item i { width: 18px; text-align: center; margin-top: 3px; color: var(--brand-navy-600, var(--text-muted)); }
+.side-menu__item:hover { background: var(--hover-bg, rgba(0, 24, 94, 0.06)); color: var(--text-strong); }
+.side-menu__item:focus-visible { outline: 3px solid var(--brand-gold); outline-offset: -2px; }
+.side-menu__item.is-current { background: var(--brand-navy-50, rgba(0, 24, 94, 0.08)); box-shadow: inset 3px 0 0 var(--brand-gold); }
+.side-menu__text { display: flex; flex-direction: column; min-width: 0; }
+.side-menu__label { font-weight: 600; font-size: var(--fs-sm, 0.9rem); }
+.side-menu__detail { font-size: var(--fs-xs, 0.75rem); color: var(--text-muted); line-height: 1.3; }
+/* Pinned beside the page on a wide screen: the page moves over, no backdrop */
+@media (min-width: 1200px) {
+    body.menu-pinned .side-menu { top: 0; box-shadow: none; z-index: 1030; }
+    body.menu-pinned .side-menu__head { visibility: hidden; height: var(--header-height, 64px); }
+    body.menu-pinned .app-bar, body.menu-pinned .app-main, body.menu-pinned .site-footer { margin-left: 320px; }
+    body.menu-pinned .side-menu { padding-top: 0; }
+    body.menu-pinned .side-menu__head { visibility: visible; }
+}
+@media print { .side-menu, .side-menu-backdrop, .app-bar__menu-toggle { display: none !important; } }
+
+/* The menu button shows three dots (⋮), and on a phone the menu fills the
+   screen (owner, 2026-12-17: "a three-dot button that opens only what's needed, full screen") */
+.menu-dots { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; width: 20px; }
+.menu-dots span { display: block; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+@media (max-width: 767.98px) {
+    .side-menu { width: 100vw; border-right: 0; padding-top: env(safe-area-inset-top, 0); padding-bottom: env(safe-area-inset-bottom, 0); }
+    .side-menu__item { padding-top: 12px; padding-bottom: 12px; }
+}
+
+/* UPG-529: lists filter as you type, so the Search button only shows without JS */
+form.list-search.is-live .list-search__go { display: none; }
+[data-live-region][aria-busy="true"] .table,
+[data-live-region][aria-busy="true"] .row { opacity: .6; transition: opacity .15s; }
+.table-filter .form-control { max-width: 22rem; }
+
+/* "How this page works" under the page title on organiser pages (UPG-561) */
+.page-help { margin: 0 0 14px; border: 1px solid var(--ink-200, #e2e8f0); border-left: 3px solid var(--brand-navy, #00185e); border-radius: 8px; background: var(--bg-card, #fff); font-size: 13.5px; }
+.page-help > summary { cursor: pointer; list-style: none; padding: 9px 14px; font-weight: 600; color: var(--ink-700, #334155); min-height: 40px; display: flex; align-items: center; gap: 8px; }
+.page-help > summary::-webkit-details-marker { display: none; }
+.page-help > summary i { color: var(--brand-navy, #00185e); }
+.page-help > summary::after { content: "Show"; margin-left: auto; font-weight: 500; font-size: 12px; color: var(--ink-500, #64748b); }
+.page-help[open] > summary::after { content: "Hide"; }
+.page-help__body { padding: 0 14px 12px 36px; color: var(--ink-700, #334155); }
+.page-help__purpose { margin: 0 0 6px; font-weight: 600; color: var(--ink-900, #0f172a); }
+.page-help__steps { margin: 0; padding-left: 18px; }
+.page-help__steps li { margin: 2px 0; }
+[data-theme="dark"] .page-help > summary i { color: var(--brand-gold, #c69d67); }
+[data-theme="dark"] .page-help { border-left-color: var(--brand-gold, #c69d67); }
+/* The live refresh shows and hides with the hidden attribute (UPG-267); buttons and
+   flex rows set their own display, so say it once for the live regions. */
+[data-live-action][hidden], [data-live-locked][hidden], [data-live-explanation][hidden],
+[data-live-status][hidden], [data-live-when-known][hidden] { display: none !important; }
+
+/* A team logo beside its name in fixtures, tables and the scoreboard (UPG-386) */
+.team-logo { width: 24px; height: 24px; object-fit: contain; vertical-align: middle; border-radius: 4px; }
+
+/* What the points table's letters mean (UPG-425) */
+.table-key__letters { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.table-key__letters > div { display: flex; gap: 4px; }
+.table-key__letters dt { font-weight: 700; color: var(--bs-body-color, #222); }
+.table-key__letters dd { margin: 0; }
+
+/* A custom event's own stages, the current one marked (UPG-584, includes/event_stages.html) */
+.ev-stages { isolation: isolate; list-style: none; margin: 0; padding: 0; }
+.ev-stage { position: relative; display: flex; align-items: center; gap: 12px; padding: 7px 0; }
+.ev-stage + .ev-stage::before { content: ""; position: absolute; left: 12px; top: -50%; height: 100%; width: 2px; background: var(--border-strong); }
+.ev-stage__dot { position: relative; z-index: 1; flex: 0 0 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; background: var(--surface-card); border: 2px solid var(--border-strong); color: var(--text-muted); }
+.ev-stage--done .ev-stage__dot { border-color: var(--success); color: var(--success-text); }
+.ev-stage--current .ev-stage__dot { border-color: var(--brand-ink); color: var(--brand-ink); box-shadow: 0 0 0 3px var(--brand-navy-50); }
+.ev-stage__text { min-width: 0; overflow-wrap: anywhere; }
+.ev-stage__name { color: var(--text-strong); font-weight: 600; }
+.ev-stage--current .ev-stage__name { font-weight: 800; }
+.ev-stage__when { display: block; font-size: var(--fs-sm); color: var(--text-muted); }
+
+/* The student's progress on a ticket: a bar with one part for each step the
+   event has, opening to the full list (UPG-585) */
+.ev-line > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; min-height: 44px; }
+.ev-line > summary::-webkit-details-marker { display: none; }
+.ev-line__bar { grid-column: 1 / -1; display: flex; gap: 4px; }
+.ev-line__seg { flex: 1 1 0; height: 6px; border-radius: 3px; background: var(--border); }
+.ev-line__seg--done { background: var(--success); }
+.ev-line__seg--current { background: var(--brand-gold); }
+.ev-line__text { font-size: var(--fs-sm); min-width: 0; overflow-wrap: anywhere; }
+.ev-line__more { font-size: var(--fs-sm); font-weight: 600; color: var(--brand-ink); text-decoration: underline; }
+.ev-line[open] .ev-line__more { visibility: hidden; }
+.ev-line[open] > .ev-stages { margin-top: 6px; }
+/* The points table fits a phone, so the points are seen without a swipe (UPG-620) */
+@media (max-width: 575.98px) {
+  .points-table th, .points-table td { padding: 10px 4px; width: auto !important; }
+  .points-table th:first-child, .points-table td:first-child { padding-left: 10px; }
+  .points-table th:last-child, .points-table td:last-child { padding-right: 8px; }
+  /* A long name wraps in its own column, and a sport with ten columns still shows its points (UPG-721) */
+  .points-table td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; min-width: 88px; }
+  .table.points-table thead th { white-space: normal; vertical-align: bottom; letter-spacing: 0; }
+  .points-table tr > :nth-child(n+3) { text-align: center; }
+  .points-table:has(th:nth-child(10)) :is(th, td) { padding-left: 3px; padding-right: 3px; }
+  .points-table--wide :is(th, td) { padding-left: 2.5px !important; padding-right: 2.5px !important; font-size: .75rem; }
+  .points-table--wide td:nth-child(2) { min-width: 80px; }
+  .points-table:has(th:nth-child(10)) tr > :first-child { padding-left: 7px !important; }   /* clear of the green bar */
+  .points-table.points-table--wide thead th { font-size: .625rem; }
+}
+
+/* Chess and athletics on a phone (UPG-726, UPG-727): names wrap, so the last column shows without a swipe;
+   a table with something to enter gives each row two lines, the names and under them the boxes */
+@media (max-width: 575.98px) {
+  .table-fit :is(th, td) { white-space: normal; padding-left: .25rem; padding-right: .25rem; }
+  .table-fit :is(th, td):first-child { padding-left: .4rem; }
+  .table.table-fit thead th { letter-spacing: 0; vertical-align: bottom; font-size: .625rem; }
+  .table-entry thead { display: none; }
+  .table-entry, .table-entry tbody { display: block; }
+  .table-entry tr { display: grid; grid-template-columns: 2.75rem 1fr 1fr; gap: 6px 8px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .table-entry tr:last-child { border-bottom: 0; }
+  .table-entry td { display: block; width: auto; min-width: 0; padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  .table-entry td[data-label]::before { content: attr(data-label); display: block; font-size: var(--fs-xs); color: var(--text-muted); }
+  .table-entry td:first-child { grid-row: 1 / span 2; font-weight: 700; padding-left: 8px; }
+  .table-entry td:last-child { grid-column: 2 / -1; padding-right: 8px; }
+  .table-entry :is(.form-control, .form-select) { min-height: 44px; font-size: 1rem; }
+  .table-entry--marks tr { grid-template-columns: 2.75rem 1.7fr 1fr 2.75rem; }
+  .table-entry--marks td:nth-child(4) { grid-column: 3 / 5; }
+  .table-entry--marks td:nth-child(2) { grid-column: 2 / 4; }
+  .table-entry--marks td:last-child { grid-column: 4; grid-row: 1; }
+}
+
+/* A wide table whose rows hold buttons is a list of cards on a phone, so nothing people press is off the edge of
+   the screen (UPG-761). Add .table-cards to the table, .tc-main to the cell that names the row, .tc-act to its
+   buttons (.tc-one when it is a single short one: it sits beside the name) and .tc-lead to what stays in front of
+   the name (a place, a tick box); static/js/live-filter.js puts each column's heading on its cells and marks the
+   empty ones. A computer keeps the table as it is. */
+@media (max-width: 767.98px) {
+  .table-cards thead { display: none; }
+  .table-cards, .table-cards tbody { display: block; width: 100%; }
+  .table-cards tbody > tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .9rem; padding: .75rem; border-bottom: 1px solid var(--border); }
+  .table-cards tbody > tr[hidden] { display: none; }
+  .table-cards tbody > tr:last-child { border-bottom: 0; }
+  .table-cards tbody > tr[class*="table-"] { background-color: var(--bs-table-bg); }
+  .table-cards tbody > tr > * { display: block; flex: 0 1 auto; width: auto !important; min-width: 0; max-width: 100%; padding: 0; border: 0; box-shadow: none; text-align: left !important; white-space: normal !important; overflow-wrap: anywhere; }
+  .table-cards tbody > tr > [data-label]::before { content: attr(data-label); margin-right: .4rem; font-size: var(--fs-xs); font-weight: 400; color: var(--text-muted); }
+  .table-cards tbody > tr > .tc-empty { display: none; }
+  .table-cards tbody > tr > :is(.tc-main, .tc-act, [colspan]) { flex: 1 1 100%; }
+  .table-cards tbody > tr > .tc-lead ~ .tc-main { flex: 1 1 60%; }
+  .table-cards tbody > tr > :is(.tc-main, .tc-act, .tc-one, .tc-lead, [colspan])::before { content: none; }
+  .table-cards tbody > tr:has(> .tc-one) > :is(.tc-lead, .tc-main) { order: -3; }
+  .table-cards tbody > tr:has(> .tc-one) > .tc-main { flex: 1 1 55%; }
+  .table-cards tbody > tr > .tc-one { order: -2; margin-left: auto; align-self: flex-start; }
+  .table-cards tbody > tr:has(> .tc-one)::after { content: ""; order: -1; flex: 0 0 100%; }  /* the rest starts on its own line */
+  .table-cards .btn { flex-shrink: 0; overflow-wrap: normal; }
+  .table-cards .tc-act { padding-top: .3rem; }
+  .table-cards .tc-act > div { display: flex !important; flex-flow: row wrap !important; justify-content: flex-start !important; gap: .4rem; min-width: 0 !important; }
+}
+
+/* A day's heading in an event's schedule (UPG-285) */
+.schedule-day { font-size: var(--fs-base); font-weight: 700; color: var(--text-strong); background: var(--surface-sunken); margin: 0; padding: 10px 20px; border-top: 1px solid var(--border); }
+.panel .schedule-day { padding: 8px 12px; margin: 0 0 var(--sp-4); border: 0; border-radius: var(--radius-xs); }
+
+/* Event cards on a phone (UPG-716): without a picture the banner is one line with the category and the state,
+   so three events fit where one did. A browser that doesn't know :has() keeps the tall banner. */
+@media (max-width: 575.98px) {
+  .ev-banner:not(:has(img)) { height: auto; min-height: 44px; padding: 8px 12px; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+  .ev-banner:not(:has(img)) .ev-banner-icon { display: none; }
+  .ev-banner:not(:has(img)) :is(.ev-cat, .ev-deadline, .ev-live-badge, .ev-reg-badge) { position: static; }
+  .ev-banner:not(:has(img)) .ev-cat { order: -1; }
+  .ev-card .ev-body { padding: 12px 14px 14px; }
+  .ev-card .ev-meta { margin-bottom: 10px; padding-bottom: 10px; }
+}
+/* Filters on a phone: all in view, two to a row, the first choice of each saying what it is (UPG-716, UPG-718) */
+@media (max-width: 575.98px) {
+  .filters-short label.form-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .filters-short.row { --bs-gutter-x: 0.75rem; --bs-gutter-y: 0.75rem; }
+  .filters-short .form-select { padding-left: 0.65rem; padding-right: 1.6rem; background-position: right 0.5rem center; text-overflow: ellipsis; }
+}
+/* What a phone shows once already, behind a button; always open without scripts (UPG-718) */
+.fold-btn { display: none; }
+.fold--open > .fold-btn .fold__more, .fold:not(.fold--open) > .fold-btn .fold__less { display: none; }  /* "Show all 12" / "Show fewer" (UPG-755) */
+@media (max-width: 575.98px) and (scripting: enabled) {
+  .fold-btn { display: inline-flex; }
+  .fold:not(.fold--open) .fold__part { display: none !important; }
 }

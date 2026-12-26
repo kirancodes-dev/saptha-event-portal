@@ -1,5 +1,8 @@
+import india_clock  # noqa: F401  first: the server's clock is India's (UPG-657)
 import os
+import re
 import json
+import uuid
 import datetime
 import logging
 try:
@@ -9,7 +12,7 @@ except ImportError:
     firebase_admin = None
     credentials = None
     firestore = None
-from flask import Flask, render_template, session, redirect, request, jsonify, Response, g, flash, send_from_directory
+from flask import Flask, abort, make_response, render_template, session, redirect, request, jsonify, Response, g, flash, send_from_directory
 try:
     from flask_mail import Mail
 except ImportError:
@@ -177,8 +180,31 @@ def _csrf_meta_token():
 
 
 app.jinja_env.globals.update(csrf_token=_safe_csrf_token, csrf_meta_token=_csrf_meta_token)
+from services_website import direct_address  # noqa: E402
+app.jinja_env.globals.update(direct_address=direct_address)   # UPG-795
 from services_participants import allowed_types as _allowed_participant_types, LABELS as _participant_labels  # noqa: E402
+import services_registration_state as registration_state  # noqa: E402  (UPG-266)
 app.jinja_env.globals.update(allowed_types=_allowed_participant_types, participant_labels=_participant_labels)  # UPG-12
+
+
+def _eligibility(event):
+    """Who may register for an event, for any page (UPG-270)."""
+    import services_reach
+    if not isinstance(event, dict):
+        event = event.to_dict() if hasattr(event, 'to_dict') else {}
+    return services_reach.eligibility(event or {}, db)
+
+
+app.jinja_env.globals.update(eligibility=_eligibility)
+
+# What a kind of event is called, and a custom event's own stages (UPG-584)
+import services_event_visibility as visibility  # noqa: E402  (UPG-276)
+from services_event_visibility import public_facts  # noqa: E402  (BLK-20)
+from services_event_types import own_name as _own_name, shown_kind as _shown_kind  # noqa: E402
+from services_event_stages import stages as _event_stages  # noqa: E402
+from services_hackathon import page_name as _team_page_name  # noqa: E402
+app.jinja_env.globals.update(own_kind_name=_own_name, shown_kind=_shown_kind, stages_of=_event_stages,
+                             team_page_name=_team_page_name)
 
 # ── Server-side sessions (BLK-08): Redis when configured, else the database ──
 if app.config.get('SESSION_TYPE') == 'redis':
@@ -218,6 +244,9 @@ _csp = {
     'frame-src':   ["'self'", 'https://api.razorpay.com', 'https://checkout.razorpay.com'],
     'frame-ancestors': ["'self'"],
 }
+import services_website  # noqa: E402  (UPG-795: the portal behind the public website)
+if services_website.direct_address():
+    _csp['connect-src'].append(services_website.direct_address())
 _is_production = os.environ.get('FLASK_ENV') == 'production'
 Talisman(
     app,
@@ -294,6 +323,63 @@ if _USE_FIRESTORE and firebase_admin and not getattr(firebase_admin, '_apps', No
 
 # Initialize database client (reusing resolution logic in models)
 from models import db, DATABASE_TYPE
+# The registration state of an event, for any template (UPG-266)
+app.jinja_env.globals.update(reg_state_of=lambda ev: registration_state.of(db, ev))
+# Dates and organisers' statuses in plain words (UPG-294)
+app.jinja_env.filters['day'] = registration_state.day_text
+app.jinja_env.filters['event_when'] = registration_state.event_when  # UPG-648
+app.jinja_env.filters['rupees'] = __import__('services_payment_state').rupees  # UPG-647
+app.jinja_env.filters['prize'] = registration_state.prize_text   # UPG-367
+app.jinja_env.filters['team'] = registration_state.team_label   # UPG-377
+app.jinja_env.filters['own_team'] = registration_state.own_team   # UPG-303
+app.jinja_env.filters['entrant'] = registration_state.entrant     # UPG-662
+app.jinja_env.filters['entry_word'] = registration_state.entry_word   # UPG-666
+import services_sessions as _sessions                           # noqa: E402
+app.jinja_env.globals.update(schedule_of=_sessions.dated)      # UPG-285
+app.jinja_env.filters['by_day'] = _sessions.by_day
+import services_payment_state as _payment_state                 # noqa: E402
+app.jinja_env.filters['payment'] = _payment_state.label       # UPG-642
+app.jinja_env.tests['paid'] = _payment_state.is_paid
+import services_activity as _activity   # noqa: E402
+app.jinja_env.filters['action_words'] = _activity.action_text   # UPG-297 (a)
+app.jinja_env.filters['ist'] = _activity.when_text
+from services_criteria import names_text as _criteria_names  # noqa: E402  (UPG-311)
+app.jinja_env.filters['criteria_names'] = _criteria_names
+from services_event_types import prize_places as _prize_places  # noqa: E402  (UPG-682)
+app.jinja_env.filters['prize_places'] = _prize_places
+
+
+def _organiser_status(event):
+    data = event if isinstance(event, dict) else (event.to_dict() if hasattr(event, 'to_dict') else {})
+    return registration_state.organiser_status(data or {}, registration_state.of(db, event))
+
+
+app.jinja_env.globals.update(organiser_status=_organiser_status)
+app.jinja_env.globals.update(event_live=__import__('services_workflow').is_live,            # UPG-626
+                             finish_move=__import__('services_workflow').finish_move,
+                             points_due=__import__('services_workflow').points_due,
+                             no_places=__import__('services_leaderboard').NO_PLACES,           # UPG-742
+                             live_statuses=__import__('services_workflow').LIVE_STATUSES)
+app.jinja_env.globals.update(tool_off=__import__('services_event_tools').unticked,          # UPG-583
+                             has_prizes=__import__('services_event_tools').has_prizes,
+                             public_pages=__import__('services_event_tools').public_pages,
+                             stage_of=__import__('services_cultural').stage_of)          # UPG-692
+def _checkin_staff_key():
+    """A key for the signed-in account that says nothing about it: the offline
+    check-in queue on a shared phone belongs to the account that scanned (UPG-269)."""
+    import hashlib
+    import hmac
+    from flask import session as _session
+    user = str(_session.get('user_id') or '')
+    if not user:
+        return ''
+    return hmac.new(str(app.secret_key).encode(), f'checkin-staff:{user}'.encode(), hashlib.sha256).hexdigest()[:20]
+
+
+app.jinja_env.globals.update(checkin_staff_key=_checkin_staff_key)
+# The institution this deployment serves: saved details over the built-in defaults (UPG-268)
+app.jinja_env.globals.update(institution=lambda: __import__('services_institution').profile(db))
+app.jinja_env.globals.update(portal_environment=lambda: __import__('services_institution').environment(app.config))  # UPG-275
 if db is not None:
     logger.info("Database: Connected successfully using models.db (Type: %s)", DATABASE_TYPE)
 else:
@@ -319,12 +405,19 @@ from routes_sponsors    import sponsors_bp     # noqa: E402
 from routes_teams          import teams_bp           # noqa: E402
 from routes_placement      import placement_bp       # noqa: E402  (UPG-57)
 from routes_certificates   import certificates_bp    # noqa: E402  (UPG-123)
+from routes_certificate_studio import certificate_studio_bp  # noqa: E402  (UPG-801)
+from routes_certificate_issue import certificate_issue_bp  # noqa: E402  (UPG-805)
+from routes_certificate_badge import certificate_badge_bp  # noqa: E402  (UPG-823)
+from routes_upi            import upi_bp             # noqa: E402  (UPG-533)
 from routes_verification   import verify_limit       # noqa: E402  (UPG-126)
 from routes_naac           import naac_bp            # noqa: E402  (UPG-144)
 from routes_impact         import impact_bp          # noqa: E402  (UPG-145)
 from routes_reach          import reach_bp           # noqa: E402  (UPG-146)
 from routes_whatsapp       import whatsapp_bp, webhook as whatsapp_webhook  # noqa: E402  (UPG-147)
 from routes_sports         import sports_bp          # noqa: E402  (UPG-13)
+from routes_cultural       import cultural_bp        # noqa: E402  (UPG-598)
+from routes_sports_live    import sports_live_bp     # noqa: E402  (UPG-613, UPG-614)
+from routes_sport_events   import sport_events_bp    # noqa: E402  (UPG-615, UPG-616)
 from routes_push           import push_bp           # noqa: E402
 from routes_checkin        import checkin_bp        # noqa: E402
 from routes_spoc           import spoc_bp           # noqa: E402
@@ -353,13 +446,24 @@ app.register_blueprint(sponsors_bp)
 app.register_blueprint(teams_bp)
 app.register_blueprint(placement_bp)
 app.register_blueprint(certificates_bp)
+app.register_blueprint(certificate_studio_bp)
+app.register_blueprint(certificate_issue_bp)
+app.register_blueprint(certificate_badge_bp)
+app.register_blueprint(upi_bp)
 app.register_blueprint(naac_bp)
 app.register_blueprint(impact_bp)
 app.register_blueprint(reach_bp)
 app.register_blueprint(whatsapp_bp)
 from services_reach import powered_by as _powered_by, share_meta as _share_meta  # noqa: E402  (UPG-146)
 app.jinja_env.globals.update(powered_by=_powered_by, share_meta=_share_meta)
+app.jinja_env.globals.update(app_version=__import__('services_releases').version)  # UPG-373
+app.jinja_env.globals.update(table_key=__import__('services_sports').table_key)  # UPG-425
 app.register_blueprint(sports_bp)
+app.register_blueprint(cultural_bp)
+app.register_blueprint(sports_live_bp)
+app.register_blueprint(sport_events_bp)
+from routes_players import players_bp  # noqa: E402  (UPG-424)
+app.register_blueprint(players_bp)
 app.register_blueprint(push_bp)
 app.register_blueprint(checkin_bp)
 app.register_blueprint(spoc_bp)
@@ -391,6 +495,23 @@ from routes_onboarding      import onboarding_bp       # noqa: E402
 from routes_gamification    import gamification_bp     # noqa: E402
 from routes_exams           import exams_bp            # noqa: E402
 from routes_hackathon       import hackathon_bp        # noqa: E402
+from routes_tech            import tech_bp             # noqa: E402  (UPG-611)
+from routes_categories      import categories_bp       # noqa: E402  (UPG-606)
+from routes_tech_test       import tech_test_bp        # noqa: E402  (UPG-607)
+from routes_tech_challenges import tech_challenges_bp  # noqa: E402  (UPG-608)
+from routes_tech_stage      import tech_stage_bp       # noqa: E402  (UPG-609)
+from routes_results         import results_bp          # noqa: E402  (UPG-501)
+from routes_approvals       import approvals_bp        # noqa: E402  (UPG-503)
+from routes_event_templates import event_templates_bp  # noqa: E402  (UPG-586)
+from routes_budget          import budget_bp           # noqa: E402  (UPG-504)
+from routes_od              import od_bp               # noqa: E402  (UPG-506)
+from routes_room_calendar   import room_calendar_bp    # noqa: E402  (UPG-507)
+from routes_volunteer      import volunteer_bp        # noqa: E402  (UPG-167)
+from routes_gallery        import gallery_bp          # noqa: E402  (UPG-170)
+from routes_clubs          import clubs_bp            # noqa: E402  (UPG-182)
+from routes_stay           import stay_bp             # noqa: E402  (UPG-181)
+from routes_transcript     import transcript_bp       # noqa: E402  (UPG-179)
+from routes_site_feedback   import site_feedback_bp   # noqa: E402  (UPG-304)
 
 app.register_blueprint(api_v1_bp)
 app.register_blueprint(notif_v2_bp)
@@ -409,6 +530,23 @@ app.register_blueprint(onboarding_bp)
 app.register_blueprint(gamification_bp)
 app.register_blueprint(exams_bp)
 app.register_blueprint(hackathon_bp)
+app.register_blueprint(tech_bp)
+app.register_blueprint(categories_bp)
+app.register_blueprint(tech_test_bp)
+app.register_blueprint(tech_challenges_bp)
+app.register_blueprint(tech_stage_bp)
+app.register_blueprint(results_bp)
+app.register_blueprint(approvals_bp)
+app.register_blueprint(event_templates_bp)
+app.register_blueprint(budget_bp)
+app.register_blueprint(od_bp)
+app.register_blueprint(room_calendar_bp)
+app.register_blueprint(volunteer_bp)
+app.register_blueprint(gallery_bp)
+app.register_blueprint(clubs_bp)
+app.register_blueprint(stay_bp)
+app.register_blueprint(transcript_bp)
+app.register_blueprint(site_feedback_bp)
 
 # Initialise internationalization helpers on app
 init_i18n(app)
@@ -441,6 +579,87 @@ csrf.exempt(cron_bp)
 csrf.exempt(whatsapp_webhook)
 
 
+# The three-bar side menu, one per role (UPG-501, templates/includes/side_menu.html)
+import services_menu as _services_menu  # noqa: E402
+def _side_menu(role, signed_in, path=None):
+    from i18n import get_locale
+    try:
+        locale = get_locale()
+    except Exception:
+        locale = 'en'
+    staff_roles = []
+    if signed_in:   # what they help with at events (UPG-630, UPG-632)
+        import services_staff
+        from flask import session
+        staff_roles = services_staff.of_session(session)
+    sections = _services_menu.menu_for(role, signed_in, staff_roles)
+    if signed_in and role in _services_menu.SPOC_ROLES:   # jump to an event from any page (UPG-560)
+        try:
+            from flask import session
+            sections = _services_menu.with_events(sections, session.get('spoc_menu_events'))
+        except Exception:
+            pass
+    return _services_menu.localised(sections, locale)
+
+
+app.jinja_env.globals['side_menu'] = _side_menu
+app.jinja_env.globals['side_menu_current'] = _services_menu.current_href
+
+
+def _page_help(role, path, key=None):
+    """ "How this page works" for organiser pages (UPG-561)."""
+    try:
+        import services_page_help
+        import services_staff
+        from flask import session
+        found = services_page_help.help_for(path, role, key)
+        if not found and 'EventCoordinator' in services_staff.of_session(session):   # they coordinate an event (UPG-630)
+            found = services_page_help.help_for(path, 'EventCoordinator', key)
+        return found
+    except Exception:
+        return None
+
+
+app.jinja_env.globals['page_help'] = _page_help
+
+
+def _nice_date(value):
+    """UPG-565: "2026-12-28" reads "Mon, 28 Dec 2026". Anything that isn't a date comes back as given."""
+    import datetime as _dt
+    text = str(value or '').strip()
+    try:
+        day = _dt.date.fromisoformat(text[:10])
+    except ValueError:
+        return text or 'Date not set'
+    return day.strftime('%a, ') + str(day.day) + day.strftime(' %b %Y')
+
+
+app.jinja_env.filters['nice_date'] = _nice_date
+
+
+# A path at the top of every page that doesn't set its own (UPG-530)
+def _breadcrumbs_for(title=''):
+    import services_breadcrumbs
+    from flask import request, session
+    path = request.path
+    sections = _side_menu(session.get('role', ''), session.get('user_id'), path)
+    event = None
+    event_id = services_breadcrumbs.event_id_in(path)
+    if event_id:
+        try:
+            from models import db as _db
+            doc = _db.collection('events').document(event_id).get()
+            if doc.exists:
+                event = dict(doc.to_dict() or {}, id=doc.id)
+        except Exception:
+            event = None
+    return services_breadcrumbs.trail(sections, path, title, event,
+                                      _services_menu.current_href(sections, path))
+
+
+app.jinja_env.globals['breadcrumbs_for'] = _breadcrumbs_for
+
+
 @app.context_processor
 def inject_auth_features():
     google_configured = bool(
@@ -460,7 +679,7 @@ def inject_auth_features():
         'google_oauth_configured': google_configured,
         'twofa_available': twofa_available,
         # Help and privacy requests (D-4, UPG-42); unset, pages show no address
-        'support_email': (os.environ.get('SUPPORT_EMAIL') or '').strip(),
+        'support_email': __import__('services_institution').profile(db)['support_email'],
         # Browser push opt-in, only once VAPID keys are set (UPG-157)
         'push_enabled': (push_on := __import__('services_push').configured()),
         'push_public_key': __import__('services_push').public_key() if push_on else '',
@@ -475,6 +694,15 @@ def inject_auth_features():
 # =========================================================
 # NOISE SUPPRESSORS
 # =========================================================
+@app.route('/apple-touch-icon.png')
+@app.route('/apple-touch-icon-precomposed.png')
+def apple_touch_icon():
+    """iPhone, iPad and Mac Safari ask for this at the site root when a page
+    names no icon, e.g. a shared link saved to the home screen (UPG-536)."""
+    return send_from_directory(app.static_folder, 'apple-touch-icon.png', mimetype='image/png',
+                               max_age=86400)
+
+
 @app.route('/favicon.ico')
 def favicon():
     try:
@@ -494,9 +722,9 @@ def cdn_cgi_suppress(subpath):
 # =========================================================
 @app.route('/sw.js')
 def service_worker():
-    from flask import send_from_directory, make_response
-    resp = make_response(send_from_directory(
-        os.path.join(app.root_path, 'static'), 'sw.js', mimetype='application/javascript'))
+    import services_build   # each deploy's worker keeps its own copy of the files (UPG-631)
+    with open(os.path.join(app.root_path, 'static', 'sw.js'), encoding='utf-8') as f:
+        resp = Response(services_build.worker(f.read()), mimetype='application/javascript')
     # Service worker needs to be controlled at the root — never cache it long.
     resp.headers['Service-Worker-Allowed'] = '/'
     resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
@@ -670,8 +898,8 @@ def home():
 
                 # Event type filter
                 if filter_type and filter_type != 'all':
-                    ev_type_val = str(d.get('event_type') or d.get('category') or '').lower()
-                    if filter_type not in ev_type_val:
+                    from services_event_types import matches_kind
+                    if not matches_kind(d, filter_type):   # UPG-654
                         continue
 
                 # Mode filter
@@ -693,18 +921,20 @@ def home():
                 d.setdefault('registration_count', 0)
                 d.setdefault('entry_fee', 0)
                 d.setdefault('category', 'General')
-                deadline = d.get('deadline') or d.get('reg_deadline', '')
-                d['is_closed'] = bool(deadline and current_date > deadline)
+                # One registration state for the card, the popup and the form (UPG-266)
+                d['reg_state'] = registration_state.for_event(db, d['id'], d)
+                d['is_closed'] = not d['reg_state']['registerable']
                 events.append(d)
 
-            events.sort(key=lambda x: str(x.get('date', '9999-99-99')))
+            # What a visitor can register for comes first; what is over, last (UPG-294)
+            events.sort(key=lambda x: registration_state.listing_key(x['reg_state'], x.get('date')))
     except Exception as exc:
         app.logger.error("Home page event loading error: %s", exc)
 
     if request.args.get('format') == 'json' or request.headers.get('Accept') == 'application/json':
         return jsonify({
             'total_events': len(events),
-            'events': events,
+            'events': [public_facts(ev) for ev in events],
             'count': len(events),
         })
 
@@ -737,12 +967,22 @@ def home():
     # The hero's "Coming up" list and the counts beside it, from the events
     # above; the university's own facts come from university_info (UPG-86)
     from university_info import UNIVERSITY, SOURCE_URL
-    open_events = [d for d in events if str(d.get('date') or '') >= current_date and not d.get('is_closed')]
+    # "Coming up": upcoming events that take registrations or will (UPG-266)
+    upcoming = [d for d in events if d['reg_state']['key'] in ('open', 'waitlist', 'not_open', 'programme')]
+    open_events = [d for d in upcoming if d['reg_state']['registerable']]
     month = current_date[:7]
+    # Live scoring to watch, at the top of the page (UPG-457)
+    try:
+        import services_live_match
+        watch_live = services_live_match.watchable(db, events) if db is not None else []
+    except Exception as exc:
+        app.logger.warning("Watch live list failed: %s", exc)
+        watch_live = []
     _ctx = {
+        'watch_live': watch_live,
         'university': UNIVERSITY,
         'university_source': SOURCE_URL,
-        'coming_up': open_events[:3],
+        'coming_up': (open_events or upcoming)[:3],
         'open_count': len(open_events),
         'this_month_count': sum(1 for d in events if str(d.get('date') or '')[:7] == month),
         'events': events,
@@ -792,8 +1032,9 @@ def events_catalog():
     selected_type = request.args.get('type', '').strip()
     selected_mode = request.args.get('mode', '').strip()
 
-    events = []
-    categories = set(['Technical', 'Cultural', 'Sports', 'Workshop', 'Conference', 'Hackathon'])
+    from services_event_types import kinds_in_use, matches_kind
+    events, listed = [], []
+    categories = set()   # what the listed events have, so no choice comes up empty (UPG-654)
 
     try:
         if db is not None:
@@ -808,6 +1049,7 @@ def events_catalog():
                 cat = ev.get('category')
                 if cat:
                     categories.add(cat)
+                listed.append(ev)
 
                 # Apply filters
                 if query_search:
@@ -816,22 +1058,26 @@ def events_catalog():
                         continue
                 if selected_category and ev.get('category', '').lower() != selected_category.lower():
                     continue
-                if selected_type and ev.get('event_type', '').lower() != selected_type.lower():
+                if not matches_kind(ev, selected_type):
                     continue
                 if selected_mode and ev.get('event_mode', ev.get('mode', 'offline')).lower() != selected_mode.lower():
                     continue
 
                 events.append(ev)
+            # The same order as the home page: what can be registered for first (UPG-294)
+            events.sort(key=lambda ev: registration_state.listing_key(
+                registration_state.for_event(db, ev['id'], ev), ev.get('date')))
     except Exception as exc:
         logger.error("Error loading events catalog: %s", exc)
 
     if request.headers.get('Accept') == 'application/json' or request.args.get('format') == 'json':
-        return jsonify({'events': events, 'count': len(events)})
+        return jsonify({'events': [public_facts(ev) for ev in events], 'count': len(events)})
 
     return render_template(
         'events/catalog.html',
         events=events,
-        categories=sorted(list(categories)),
+        categories=sorted(categories | ({selected_category} if selected_category else set())),
+        kinds=kinds_in_use(listed),
         query_search=query_search,
         selected_category=selected_category,
         selected_type=selected_type,
@@ -863,7 +1109,7 @@ def event_ics_download(slug):
         except Exception:
             pass
 
-    if not ev:
+    if not ev or visibility.file_hidden_from(db, ev, session):   # UPG-276
         return Response("Event not found", status=404)
 
     ics_content = generate_event_ics(ev)
@@ -906,6 +1152,9 @@ def event_details(event_id):
             from services_permission import can
             if not can(session, 'edit_event', event, db=db):
                 return render_template('404.html'), 404
+        import services_clubs   # a club's members-only event is for its members (UPG-182)
+        if not services_clubs.may_join_event(db, event, session):
+            return render_template('404.html'), 404
         import services_share   # the share link the visitor came from (UPG-162)
         services_share.capture(session, event_id, event, request.args)
         event.setdefault('title',              'Event')
@@ -913,18 +1162,8 @@ def event_details(event_id):
         event.setdefault('overview',           '')
         event.setdefault('rules',              '')
         prizes_val = event.get('prizes')
-        if isinstance(prizes_val, str):
-            event['prizes'] = {
-                '1st': prizes_val or '—',
-                '2nd': '—',
-                '3rd': '—'
-            }
-        elif not isinstance(prizes_val, dict):
-            event['prizes'] = {
-                '1st': '—',
-                '2nd': '—',
-                '3rd': '—'
-            }
+        if not isinstance(prizes_val, dict):
+            event['prizes'] = {'1st': '—', '2nd': '—', '3rd': '—', **_prize_places(prizes_val)}
         event.setdefault('date',               'TBD')
         event.setdefault('deadline',           '')
         if not event.get('venue'):
@@ -992,18 +1231,23 @@ def event_details(event_id):
 
         # Tournament data if present (UPG-13)
         t = event.get('tournament') or {}
-        t_names, t_table, t_champ = {}, [], None
+        t_names, t_table, t_champ, t_groups, t_podium = {}, [], None, [], {}
+        t_pools, t_logos = [], {}
         if t:
             try:
                 import services_sports
                 t_names = services_sports.names(t)
                 t_table = services_sports.standings(t) if t.get('format') == 'league' else []
                 t_champ = services_sports.champion(t)
+                t_groups = services_sports.group_tables(t) if t.get('format') == 'groups' else []  # UPG-591
+                t_podium = services_sports.podium(t)
+                t_pools = services_sports.pool_tables(t)          # UPG-381
+                t_logos = services_sports.logos(t)                # UPG-386
             except Exception:
                 pass
 
         # Kind of event, its fest, and a fest's programme (UPG-73, UPG-74)
-        from services_event_types import get_type, is_listed, id_variants
+        from services_event_types import get_type, in_programme, id_variants
         spec = get_type(event.get('event_type'))
         parent_fest, fest_events = None, []
         if event.get('parent_event_id'):
@@ -1015,7 +1259,9 @@ def event_details(event_id):
                 [dict(d.to_dict() or {}, id=d.id) for d in
                  db.collection('events').where('parent_event_id', 'in', id_variants(doc.id) + id_variants(event_id)).stream()],
                 key=lambda e: (str(e.get('date') or ''), str(e.get('time') or '')))
-            fest_events = [e for e in fest_events if is_listed(e, is_admin=True)]
+            from services_results import _visible as results_shown
+            viewer = {'viewer_dept': _viewer_department(), 'is_admin': _viewer_is_admin()}   # as the results page asks
+            fest_events = [dict(e, results_shown=results_shown(e, **viewer)) for e in fest_events if in_programme(e)]
 
         # Seats taken: counted from the registrations, not the cached counter (UPG-81, UPG-92)
         reg_count = sum(1 for r in db.collection('registrations').where('event_id', '==', event_id).stream()
@@ -1026,18 +1272,24 @@ def event_details(event_id):
             days_until = (datetime.date.fromisoformat(str(event.get('date'))[:10]) - datetime.date.today()).days
         except ValueError:
             days_until = None
-        from routes_forms import registration_closed
-        page_args = dict(share_url=share_url, days_until=days_until, closed=registration_closed(event))
+        reg_state = registration_state.for_event(db, event_id, event)   # UPG-266
+        from services_venue import get_google_calendar_url   # the event's own time (UPG-660)
+        page_args = dict(share_url=share_url, days_until=days_until, closed=not reg_state['registerable'],
+                         reg_state=reg_state, google_calendar_url=get_google_calendar_url(event),
+                         calendar_file=not visibility.file_hidden_from(db, event, session))
 
         # The home page's event popup shows the same content (UPG-92)
         if request.args.get('fragment') == '1':
             return render_template('public/event_fragment.html', event=event, spec=spec,
                                    parent_fest=parent_fest, fest_events=fest_events,
                                    is_registered=is_registered, reg_count=reg_count, fragment=True,
-                                   t=t, names=t_names, table=t_table, champion=t_champ, **page_args)
+                                   t=t, names=t_names, table=t_table, champion=t_champ,
+                                   group_tables=t_groups, podium=t_podium,
+                                   pool_tables=t_pools, logos=t_logos, **page_args)
 
         return render_template('public/event_details.html',
                                fragment=False, **page_args,
+                               started_words=registration_state.started_words(event),   # UPG-713
                                event=event,
                                spec=spec, parent_fest=parent_fest, fest_events=fest_events,
                                is_registered=is_registered,
@@ -1047,7 +1299,10 @@ def event_details(event_id):
                                t=t,
                                names=t_names,
                                table=t_table,
-                               champion=t_champ)
+                               champion=t_champ,
+                               group_tables=t_groups,
+                               podium=t_podium,
+                               pool_tables=t_pools, logos=t_logos)
     except Exception as exc:
         app.logger.error("Event details error: %s", exc)
         return render_template('500.html'), 500
@@ -1072,7 +1327,15 @@ def registration_confirmed():
     return render_template('participant/registration_confirmed.html', **data)
 
 
-def _filter_calendar_events(events_stream, args, session_dict, db_client):
+def _events_of(db_client, email):
+    """The events a student is in, as the one who registered or as a team member (UPG-656)."""
+    from routes_participant import member_registrations
+    own = [r.to_dict() or {} for r in db_client.collection('registrations').where('lead_email', '==', email).stream()]
+    return list(dict.fromkeys(str(r['event_id']) for r in own + [data for _, data in member_registrations(email)]
+                              if r.get('event_id') and str(r.get('status') or '').strip().lower() != 'cancelled'))
+
+
+def _filter_calendar_events(events_stream, args, session_dict, db_client, listed=None):
     """
     Applies filters and visibility rules to events for the university calendar and public discovery.
     Respects visibility: department-only events are hidden from other departments.
@@ -1100,11 +1363,7 @@ def _filter_calendar_events(events_stream, args, session_dict, db_client):
 
     user_registered_event_ids = set()
     if my_events_only and viewer_email and db_client:
-        regs = db_client.collection('registrations').where('lead_email', '==', viewer_email).stream()
-        for r in regs:
-            rd = r.to_dict()
-            if (rd.get('status') or '').strip().lower() != 'cancelled':
-                user_registered_event_ids.add(str(rd.get('event_id')))
+        user_registered_event_ids = set(_events_of(db_client, viewer_email))
 
     filtered_events = []
     for doc in events_stream:
@@ -1116,6 +1375,8 @@ def _filter_calendar_events(events_stream, args, session_dict, db_client):
         from services_event_types import is_listed
         if not is_listed(ev, viewer_dept=(viewer_dept or '') if viewer_email else '', is_admin=is_admin):
             continue
+        if listed is not None:
+            listed.append(ev)
         ev_dept = str(ev.get('department') or ev.get('org_unit_id') or '').strip().lower()
 
         # "My events" filter
@@ -1130,8 +1391,8 @@ def _filter_calendar_events(events_stream, args, session_dict, db_client):
 
         # Event type filter
         if filter_type and filter_type != 'all':
-            ev_type_val = str(ev.get('event_type') or ev.get('category') or '').lower()
-            if filter_type not in ev_type_val:
+            from services_event_types import matches_kind
+            if not matches_kind(ev, filter_type):   # UPG-654
                 continue
 
         # Online / Offline mode filter
@@ -1210,7 +1471,9 @@ def events_calendar():
                  'Sports':'#10b981','Management':'#0891b2'}
     try:
         all_docs = list(db.collection('events').stream())
-        filtered_events = _filter_calendar_events(all_docs, request.args, session, db)
+        listed = []   # every event the viewer may see, so the Type list has their kinds (UPG-654)
+        filtered_events = _filter_calendar_events(all_docs, request.args, session, db, listed)
+        from services_event_types import kinds_in_use
         org_units = [u.to_dict() for u in db.collection('org_units').stream()] if db else []
 
         cal_events = []
@@ -1235,6 +1498,7 @@ def events_calendar():
             events=filtered_events,
             calendar_events=cal_events,
             org_units=org_units,
+            kinds=kinds_in_use(listed),
             filters=request.args,
         )
     except Exception as exc:
@@ -1304,20 +1568,13 @@ def personal_calendar_feed():
         return Response(empty_ics, mimetype="text/calendar", headers={"Content-Disposition": "inline; filename=events_feed.ics"})
 
     clean_email = user_email.strip().lower()
-    regs = list(db.collection('registrations').where('lead_email', '==', clean_email).stream())
-
     events_list = []
-    for r in regs:
-        rd = r.to_dict()
-        if (rd.get('status') or '').strip().lower() == 'cancelled':
-            continue
-        ev_id = rd.get('event_id')
-        if ev_id:
-            ev_doc = db.collection('events').document(str(ev_id)).get()
-            if ev_doc.exists:
-                ev_data = ev_doc.to_dict()
-                ev_data['id'] = ev_doc.id
-                events_list.append(ev_data)
+    for ev_id in _events_of(db, clean_email):
+        ev_doc = db.collection('events').document(ev_id).get()
+        if ev_doc.exists:
+            ev_data = ev_doc.to_dict()
+            ev_data['id'] = ev_doc.id
+            events_list.append(ev_data)
 
     feed_ics = generate_calendar_feed_ics(events_list, calendar_name=f"{clean_email} Events")
     return Response(
@@ -1351,6 +1608,15 @@ def verify_lookup():
 # =========================================================
 # REQUEST LOGGING MIDDLEWARE
 # =========================================================
+@app.url_value_preprocessor
+def event_id_as_stored(_endpoint, values):
+    """An event's id typed without its dashes is the same event: every page
+    looks it up as it is stored (UPG-458)."""
+    typed = (values or {}).get('event_id')
+    if isinstance(typed, str) and re.fullmatch(r'[0-9a-fA-F]{32}', typed):
+        values['event_id'] = str(uuid.UUID(typed))
+
+
 @app.before_request
 def end_sessions_of_deactivated_accounts():
     """Every request re-checks the signed-in account: a Super Admin's
@@ -1365,14 +1631,96 @@ def end_sessions_of_deactivated_accounts():
     except Exception:
         logger.exception("Account check failed for %s", email)
         return None   # a database hiccup shouldn't sign everyone out
-    if user.get('is_active') is not False:
+    # QA Q-14 (UPG-509): a deleted account, or one whose role was changed,
+    # also loses its open session, not only a deactivated one.
+    from routes_auth import _login_role
+    import auth_jwt
+    # A deleted account leaves a record (auth_jwt.revoke_subject); sessions
+    # made in tests without an account document stay as they were.
+    if not doc.exists and auth_jwt.subject_revoked(email):
+        reason, code, message = ("SESSION_ENDED_DELETED", 'account_deleted',
+                                 'This account no longer exists. Contact the portal administrator.')
+    elif isinstance(user, dict) and user.get('is_active') is False:
+        reason, code, message = ("SESSION_ENDED_DEACTIVATED", 'account_deactivated',
+                                 'This account has been deactivated. Contact the portal administrator.')
+    elif (isinstance(user, dict) and isinstance(getattr(user.get('role'), 'value', user.get('role')), str)
+          and _login_role(user.get('role')) and _login_role(session.get('role')) != _login_role(user.get('role'))):
+        reason, code, message = ("SESSION_ENDED_ROLE_CHANGED", 'role_changed',
+                                 'Your role on this account was changed. Please log in again.')
+    else:
+        if isinstance(user, dict) and user:   # their roles on events' staff (UPG-630, UPG-632)
+            import services_staff
+            services_staff.remember(session, user, db)
         return None
     session.clear()
-    log_action(db, "SESSION_ENDED_DEACTIVATED", f"Open session of deactivated account {email} ended")
+    log_action(db, reason, f"Open session of {email} ended ({code})")
     if request.path.startswith('/api/') or request.accept_mimetypes.best == 'application/json':
-        return jsonify({'error': 'account_deactivated'}), 401
-    flash('This account has been deactivated. Contact the portal administrator.', 'danger')
+        return jsonify({'error': code}), 401
+    flash(message, 'danger')
     return redirect('/login')
+
+
+@app.before_request
+def wait_for_email_check():
+    """A self sign-up that hasn't opened its emailed link yet sees only the
+    public pages, its own profile and the email check (UPG-522, QA Q-47):
+    nothing tied to the address, such as certificates, until it's proved."""
+    email = session.get('user_id')
+    if not email:
+        return None
+    import services_email_check
+    if services_email_check.is_open(request.path, request.method):
+        return None
+    try:
+        doc = db.collection('users').document(str(email).lower()).get()
+        user = (doc.to_dict() or {}) if doc.exists else {}
+    except Exception:
+        return None
+    if not services_email_check.pending(user):
+        return None
+    if request.path.startswith('/api/') or request.accept_mimetypes.best == 'application/json':
+        return jsonify({'error': 'email_check_pending',
+                        'message': 'Confirm your email with the link we sent first.'}), 403
+    if request.method in ('GET', 'HEAD'):
+        # Shown in place of the page (the dashboard after signing up included)
+        return render_template('auth/check_email.html', email=email)
+    flash("Confirm your email with the link we sent you first; then try again.", 'warning')
+    return redirect('/verify_email')
+
+
+@app.before_request
+def site_feedback_gate():
+    """While a website feedback round is on (UPG-304), a participant who must
+    answer it is sent to its form from every page until they submit; their
+    ticket, signing out and the privacy and help pages stay open. Staff are
+    never asked. A failure to check never blocks anyone."""
+    email = session.get('user_id')
+    if not email or session.get('force_reset') or request.method == 'OPTIONS':
+        return None
+    import services_site_feedback as site_feedback
+    if session.get('role') not in site_feedback.PARTICIPANT_ROLES or site_feedback.gate_open(request.path):
+        return None
+    try:
+        due = site_feedback.must_answer(db, str(email), session.get('role', ''), session)
+    except Exception:
+        logger.exception("Website feedback check failed")
+        return None
+    if not due:
+        return None
+    if request.path.startswith('/api/') or request.accept_mimetypes.best == 'application/json' \
+            or request.method != 'GET':
+        return jsonify({'error': 'feedback_required', 'url': '/website-feedback'}), 403
+    from urllib.parse import quote
+    full = request.full_path.rstrip('?') if request.query_string else request.path
+    return redirect('/website-feedback?next=' + quote(full, safe='/'))
+
+
+@app.before_request
+def hide_unpublished_events():
+    """An unpublished event's pages are "not found" to anyone but its staff
+    (UPG-638)."""
+    if request.endpoint in visibility.PAGES and visibility.hidden_from(db, request.view_args['event_id'], session):
+        abort(404)
 
 
 @app.before_request
@@ -1395,12 +1743,22 @@ def apply_security_headers(response):
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['X-Frame-Options']        = 'SAMEORIGIN'
     response.headers['Referrer-Policy']        = 'strict-origin-when-cross-origin'
+    # UPG-535: no other window keeps a handle on ours (popups such as a
+    # payment window still work); no Flash/PDF cross-domain policy files
+    response.headers.setdefault('Cross-Origin-Opener-Policy', 'same-origin-allow-popups')
+    response.headers['X-Permitted-Cross-Domain-Policies'] = 'none'
+    # Browsers only ever reach production over HTTPS, so they refuse plain
+    # HTTP for a year even on a first click from an http:// link
+    if os.environ.get('FLASK_ENV') == 'production':
+        response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
     # Don't cache HTML pages — allow static assets to cache normally
     if 'text/html' in response.content_type:
         response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
         response.headers['Pragma']        = 'no-cache'
         response.headers['Expires']       = '0'
-    return response
+        import services_build   # tells the service worker which files belong to this page (UPG-631)
+        response.headers[services_build.HEADER] = services_build.stamp()
+    return services_website.finish(response, request)
 
 
 # =========================================================
@@ -1411,10 +1769,44 @@ def not_found(e):
     logger.warning(f"404 Not Found: {redact(request.path)}")
     return render_template('404.html'), 404
 
+# What a refused request says (UPG-653). A 403 says nothing about the page's
+# own content, so it gives away no event's name.
+REFUSED = {
+    400: ('That didn\'t work', 'Something in the request was missing or out of date. Go back, reload the page and try again.'),
+    403: ('You can\'t open this page', 'Your account doesn\'t have access to it. If you help run this event, ask its SPOC to add you to it.'),
+    405: ('That address opens from a button', 'Go back to the page you came from and use its button.'),
+    410: ('This link has ended', 'It worked once, or its time is over. Ask for a new one.'),
+    413: ('That file is too big', 'Choose a smaller file and try again.'),
+}
+
+
+def refused(e):
+    heading, text = REFUSED[e.code]
+    logger.warning(f"{e.code} on {redact(request.path)}")
+    if request.path.startswith('/api/') or request.is_json or request.accept_mimetypes.best == 'application/json':
+        return jsonify({'status': 'error', 'error': e.name.lower().replace(' ', '_'), 'message': f'{heading}. {text}'}), e.code
+    page = make_response(render_template('refused.html', code=e.code, heading=heading, text=text), e.code)
+    if e.code == 405 and getattr(e, 'valid_methods', None):
+        page.headers['Allow'] = ', '.join(sorted(e.valid_methods))
+    return page
+
+
+for _code in REFUSED:
+    app.register_error_handler(_code, refused)
+
+
 @app.errorhandler(429)
 def rate_limited(e):
     logger.warning(f"429 Rate Limit: {request.remote_addr} on {redact(request.path)}")
     return render_template('429.html'), 429
+
+import services_export as _services_export
+
+
+@app.errorhandler(_services_export.ColumnList)
+def download_columns(e):
+    """A download's column list, for the "choose columns" box (UPG-325)."""
+    return jsonify({'columns': e.columns, 'required': e.required})
 
 @app.errorhandler(500)
 def server_error(e):
@@ -1464,10 +1856,12 @@ def sitemap_xml():
     base = app.config.get('BASE_URL', 'https://saptha-event-portal.xyz')
     urls = [base + '/', base + '/calendar', base + '/login', base + '/register']
     try:
+        from services_event_types import LISTED_STATUSES, is_listed
         for doc in db.collection('events').where(
-            filter=FieldFilter('status', '==', 'active')
+            filter=FieldFilter('status', 'in', list(LISTED_STATUSES))
         ).stream():
-            urls.append(f"{base}/event/{doc.id}")
+            if is_listed(doc.to_dict() or {}, viewer_clubs=()):   # what anyone may see (UPG-626)
+                urls.append(f"{base}/event/{doc.id}")
     except Exception:
         pass
     items = ''.join(f'<url><loc>{u}</loc></url>' for u in urls)

@@ -19,6 +19,7 @@ except ImportError:
     FieldFilter = None
 
 from models import db
+from services_registration_state import own_team
 from services_workflow import is_event_day_status
 from utils import log_action, login_required, role_required
 
@@ -122,21 +123,21 @@ def submit_self_checkin(event_id):
         flash("Invalid venue QR code. Tampering detected.", "danger")
         return redirect(f'/checkin/{event_id}')
 
-    # Find registration belonging to the logged-in user
+    # Find registration belonging to the logged-in user: one they lead, else one
+    # they're a member of; a live one before one that was cancelled (UPG-215)
+    import services_entry
     regs = list(
         _db().collection('registrations')
           .where(filter=FieldFilter('event_id', '==', event_id))
           .where(filter=FieldFilter('lead_email', '==', user_email))
-          .limit(1).stream()
+          .stream()
     )
-    if not regs:
-        # Check team member
+    if not any(not services_entry.inactive(r.to_dict()) for r in regs):
         all_regs = _db().collection('registrations').where(filter=FieldFilter('event_id', '==', event_id)).stream()
-        for r in all_regs:
-            r_data = r.to_dict()
-            if any((m.get('email') or '').lower() == user_email for m in r_data.get('members', [])):
-                regs = [r]
-                break
+        regs += [r for r in all_regs
+                 if any((m.get('email') or '').lower() == user_email
+                        for m in (r.to_dict() or {}).get('members') or [] if isinstance(m, dict))]
+    regs.sort(key=lambda r: services_entry.inactive(r.to_dict()))
 
     if not regs:
         flash("No registration found under your account for this event.", "danger")
@@ -146,12 +147,28 @@ def submit_self_checkin(event_id):
     reg      = reg_doc.to_dict()
     reg_id   = reg_doc.id
 
+    # The scanner's own refusals (UPG-215): cancelled, not confirmed, not paid
+    from routes_ticket import payment_allows_entry
+    why = ''
+    if services_entry.inactive(reg):
+        why = f"This registration was {str(reg.get('status')).strip().lower()}."
+    elif str(reg.get('status') or '').strip().lower() in ('waitlisted', 'pending', 'pending_payment'):
+        why = "Your registration isn't confirmed yet."
+    elif reg.get('attendance') != 'Present' and not payment_allows_entry(reg, event):
+        why = "Your payment isn't complete yet."
+    if why:
+        log_action(_db(), "CHECKIN_REFUSED", f"Reg {reg_id}: {why} (self check-in)")
+        flash(f"{why} {services_entry.SEE_DESK}", "warning")
+        return redirect(f'/checkin/{event_id}')
+
+    days = services_entry.days_with_today(event, reg)
     if reg.get('attendance') == 'Present':
+        if days != sorted(reg.get('attendance_days') or []):   # another day of the event (UPG-379)
+            _db().collection('registrations').document(reg_id).update({'attendance_days': days})
         return render_template('public/checkin_already.html',
                                event=event, name=reg.get('lead_name', ''))
 
     # The SPOC's entry list (UPG-214): no reason given to the student
-    import services_entry
     if not services_entry.may_enter(event, reg):
         services_entry.note_refused(_db(), reg_id, reg)
         log_action(_db(), "CHECKIN_REFUSED", f"Reg {reg_id}: not on the entry list (self check-in)")
@@ -162,6 +179,7 @@ def submit_self_checkin(event_id):
     _db().collection('registrations').document(reg_id).update({
         'attendance':        'Present',
         'checkin_time':      checkin_time,
+        'attendance_days':   days,
         'self_checkin':      True,
     })
 
@@ -175,7 +193,7 @@ def submit_self_checkin(event_id):
     return render_template('public/checkin_success.html',
                            event=event,
                            name=reg.get('lead_name', ''),
-                           team=reg.get('team_name', ''),
+                           team=own_team(reg.get('team_name')),
                            checkin_time=checkin_time)
 
 
@@ -301,7 +319,7 @@ def kiosk_search():
             'reg_id': str(doc_id),
             'event_title': event_title,
             'lead_name': reg_data.get('lead_name', ''),
-            'team_name': reg_data.get('team_name', ''),
+            'team_name': own_team(reg_data.get('team_name')),
             'attendance': reg_data.get('attendance', 'Pending')
         })
         seen_ids.add(doc_id)

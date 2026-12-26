@@ -1,0 +1,181 @@
+{#- Step 2: who gets which certificate, and people added from a list (UPG-128, UPG-142, UPG-310, UPG-805). -#}
+{% from 'certificates/_issue_parts.html' import csrf_token_field, step_head, kind_options, take_back, restore %}
+{% set kind_now, state_now = request.args.get('kind', ''), request.args.get('state', '') %}
+<section class="card ci-card" id="people" aria-labelledby="step-people"><div class="card-body">
+    {{ step_head(steps[1], 2, 'Who gets which certificate') }}
+
+    {% if kinds %}
+    <ul class="ci-kinds" aria-label="Certificates by kind">
+        <li><a href="?#people" {% if not kind_now %}aria-current="true"{% endif %}><strong>{{ owed_count }}</strong> All</a></li>
+        {% for k in kinds %}
+        <li><a href="?kind={{ k.kind }}#people" {% if k.kind == kind_now %}aria-current="true"{% endif %}><strong>{{ k.count }}</strong> {{ k.title }}</a></li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if can_issue %}
+    <form method="POST" action="/certificates/events/{{ event.id }}/participation" class="ci-line ci-part" data-cert-participation>
+        {{ csrf_token_field() }}<input type="hidden" name="delivery" value="{{ cert_delivery }}">
+        <div>
+            <label class="form-label" for="cert-who">{{ base_title }} certificate goes to</label>
+            <select class="form-select" id="cert-who" name="who">
+                {% for k, label in cert_whos.items() if k != 'submitted' or has_form or cert_who == k %}
+                <option value="{{ k }}" {% if k == cert_who %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        {% if days_choices %}
+        <div>
+            <label class="form-label" for="cert-days">Days needed</label>
+            <select class="form-select" id="cert-days" name="days" aria-describedby="cert-days-help">
+                {% for c in days_choices %}
+                <option value="{{ c.key }}" {% if c.chosen %}selected{% endif %}>{{ c.label }}</option>{% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        <button type="submit" class="btn btn-outline-primary">Save</button>
+        {% if days_choices %}<p class="ci-note" id="cert-days-help">Days needed is for “Checked in”: on how many of the event's {{ event_days }} days somebody must be checked in. A team's days are counted together.</p>{% endif %}
+        <p class="ci-note">Winners come from the published results; volunteers, judges and speakers from the event's team.</p>
+    </form>
+
+    <div class="ci-part ci-add" id="add-people" data-people-list data-kind-default="{{ base_kind }}">
+        <h3>Add people from a list</h3>
+        <p class="ci-note">For anybody who isn't registered here: guests, volunteers, or everybody of an event that was held
+            without the portal. You see the whole list and what is wrong with it before anything is saved.</p>
+        <div data-list-start hidden>
+            <label class="form-label" for="list-text">Paste the names, one on each line, or the cells copied from Excel</label>
+            <textarea class="form-control ci-paste" id="list-text" rows="4" spellcheck="false" placeholder="Asha K. Rao, asha.rao@example.com, 1SN22CS001&#10;Rahul D’Souza"></textarea>
+            <div class="ci-line">
+                <div>
+                    <label class="form-label" for="list-kind">Certificate, where the list doesn't say</label>
+                    <select class="form-select" id="list-kind">{{ kind_options(choices, base_kind) }}</select>
+                </div>
+                <button type="button" class="btn btn-primary" data-list-look>Look at the list</button>
+                <span class="ci-or">or</span>
+                <label class="btn btn-outline-primary ci-file"><i class="fas fa-file-excel" aria-hidden="true"></i> Choose an Excel or CSV file
+                    <input type="file" class="visually-hidden" id="list-file" accept=".xlsx,.csv,.tsv,.txt"></label>
+            </div>
+            <p class="ci-note">Up to 2,000 people and 2 MB. <a href="/certificates/people-example.xlsx" download>Example list</a> with the headings the portal knows.</p>
+        </div>
+        <p class="ci-wrong" role="alert" data-list-error hidden></p>
+        <div class="ci-seen" data-list-seen hidden></div>
+        <script type="application/json" id="list-fields">{{ fields.items() | list | tojson }}</script>
+        <details class="ci-fold" data-one-person {% if editing %}open{% endif %}>
+            <summary>{{ 'Change ' ~ editing.name if editing else 'Type one person' }}</summary>
+            {% set one = editing or {} %}
+            <form method="POST" action="/certificates/events/{{ event.id }}/people{% if editing %}/change{% endif %}" class="ci-line">
+                {{ csrf_token_field() }}{% if editing %}<input type="hidden" name="id" value="{{ editing.id }}">{% endif %}
+                <div class="ci-wide"><label class="form-label" for="one-name">Name on the certificate</label>
+                    <input class="form-control" id="one-name" name="name" required maxlength="{{ fields.name[1] }}" value="{{ one.name or '' }}"></div>
+                <div class="ci-wide"><label class="form-label" for="one-email">Email (optional)</label>
+                    <input class="form-control" type="email" id="one-email" name="email" maxlength="{{ fields.email[1] }}" value="{{ one.email or '' }}"></div>
+                <div><label class="form-label" for="one-usn">USN (optional)</label>
+                    <input class="form-control" id="one-usn" name="usn" maxlength="{{ fields.usn[1] }}" value="{{ one.usn or '' }}"></div>
+                <div><label class="form-label" for="one-kind">Kind</label>
+                    <select class="form-select" id="one-kind" name="cert_type">{{ kind_options(choices, one.cert_type or base_kind) }}</select></div>
+                <div class="ci-narrow"><label class="form-label" for="one-place">Place</label>
+                    <input class="form-control" id="one-place" name="position" inputmode="numeric" maxlength="4" value="{{ one.position or '' }}"></div>
+                <button type="submit" class="btn btn-outline-primary">{{ 'Save' if editing else 'Add this person' }}</button>
+                {% if editing %}<a class="btn btn-link" href="/certificates/events/{{ event.id }}#people">Cancel</a>{% endif %}
+            </form>
+        </details>
+        {% set open_lists = batches | selectattr('open') | list %}
+        {% if open_lists %}
+        <ul class="ci-lists">
+            {% for b in open_lists[:5] %}
+            <li><span><strong>{{ b.count }} {{ 'person' if b.count == 1 else 'people' }}</strong> from {{ b.source or 'a list' }}, {{ b.at|day }}{% if b.open != b.count %} ({{ b.count - b.open }} made){% endif %}</span>
+                <form method="POST" action="/certificates/events/{{ event.id }}/people/remove">
+                    {{ csrf_token_field() }}<input type="hidden" name="batch" value="{{ b.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary" data-confirm="Remove the {{ b.open }} people of this list whose certificate isn't made yet?">Undo this list</button>
+                </form></li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </div>
+
+    {% if registered %}
+    <details class="ci-part ci-fold" id="award">
+        <summary>Give an award by hand: merit, special mention</summary>
+        <form method="POST" action="/certificates/events/{{ event.id }}/award" class="ci-line">
+            {{ csrf_token_field() }}
+            <div class="ci-wide">
+                <label class="form-label" for="award-person">Award to</label>
+                <select class="form-select" id="award-person" name="person" required>
+                    {% for p in registered %}<option value="{{ p.person_key }}">{{ p.name }}{% if p.team %} ({{ p.team }}){% endif %}</option>{% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="award-kind">Certificate</label>
+                <select class="form-select" id="award-kind" name="kind">
+                    <option value="merit">Merit</option><option value="special_mention">Special mention</option>
+                    <option value="{{ base_kind }}" data-award-base>{{ base_title }}{% if design %} (your design){% endif %}</option>
+                </select>
+            </div>
+            <div class="ci-wide">
+                <label class="form-label" for="award-note">Wording (optional)</label>
+                <input class="form-control" id="award-note" name="note" maxlength="160" placeholder="for the best design in">
+            </div>
+            <button type="submit" class="btn btn-outline-primary" {% if award_problem %}disabled title="{{ award_problem }}"{% endif %}>Award</button>
+            <p class="ci-note">{{ award_problem or 'It is made and sent at once, without the steps below.' }}</p>
+        </form>
+    </details>
+    {% endif %}
+    {% endif %}
+
+    <div class="ci-part">
+        <h3>Everybody</h3>
+        {% if owed_count or page.total or page.q or kind_now or state_now %}
+        <form method="GET" action="/certificates/events/{{ event.id }}#people" class="ci-line" role="search">
+            {% if kind_now %}<input type="hidden" name="kind" value="{{ kind_now }}">{% endif %}
+            <div class="ci-wide"><label class="form-label" for="people-q">Search by name, USN, team, email or number</label>
+                <input class="form-control" type="search" id="people-q" name="q" value="{{ page.q }}" data-filters="people-rows"></div>
+            <div><label class="form-label" for="people-state">Show</label>
+                <select class="form-select" id="people-state" name="state"><option value="">All</option>
+                    {% for k, label in row_states.items() %}<option value="{{ k }}" {% if k == state_now %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+            <button type="submit" class="btn btn-outline-primary">Show</button>
+        </form>
+        {% endif %}
+        {% if page.items %}
+        <div class="table-responsive">
+        <table class="table table-sm align-middle row-cards" id="people-rows">
+            <thead><tr><th scope="col">Name</th><th scope="col">Certificate</th><th scope="col">Number</th><th scope="col">Issued</th></tr></thead>
+            <tbody>
+            {% for p in page.items %}
+            <tr>
+                <td class="rc-main">{{ p.name }}{% if p.team %}<br><span class="text-muted small">{{ p.team }}</span>{% endif %}</td>
+                <td>{{ p.type_title }}{% if p.position and p.cert_type == 'position' %} <span class="ci-note">Place {{ p.position }}</span>{% elif roles.get(p.cert_type) %} <span class="ci-note">{{ roles[p.cert_type] }}</span>{% endif %}{% if p.listed %} <span class="ci-note">from a list</span>{% endif %}</td>
+                <td>{% if p.cert %}<code>{{ p.cert.number }}</code>{% if p.cert.status == 'revoked' %} <span class="se-badge se-badge--danger">Revoked</span>{% if p.cert.revoked_reason %} <span class="ci-note">{{ p.cert.revoked_reason }}</span>{% endif %}{% endif %}{% else %}<span class="text-muted">Not yet</span>{% endif %}</td>
+                <td class="rc-act">
+                    {% if p.cert %}{{ p.cert.issued_at.strftime('%d %b %Y') if p.cert.issued_at else '' }}{% if not p.owed %} <span class="text-muted small">({{ p.why }})</span>{% endif %}
+                        {% if can_issue %}
+                        {% if p.cert.status == 'valid' %}{{ take_back(event, p.cert) }}
+                        {% elif p.owed or p.cert_type not in ('winner', 'runner_up', 'position') %}{{ restore(event, p.cert) }}{% endif %}
+                        {% endif %}
+                    {% elif can_issue %}
+                        {% if not issue_problem and not p.blocked %}
+                        <form method="POST" action="/certificates/events/{{ event.id }}/issue_one">
+                            {{ csrf_token_field() }}<input type="hidden" name="pair" value="{{ p.pair }}">
+                            <button type="submit" class="btn btn-sm btn-outline-primary">Issue<span class="visually-hidden"> the certificate of {{ p.name }}</span></button>
+                        </form>
+                        {% endif %}
+                        {% if p.listed %}
+                        <form method="POST" action="/certificates/events/{{ event.id }}/people/remove">
+                            {{ csrf_token_field() }}<input type="hidden" name="id" value="{{ p.listed }}">
+                            <a class="btn btn-sm btn-outline-secondary" href="?edit={{ p.listed }}#add-people">Edit<span class="visually-hidden"> {{ p.name }}</span></a>
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">Remove<span class="visually-hidden"> {{ p.name }}</span></button>
+                        </form>
+                        {% endif %}
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% set page_anchor = 'people' %}{% include 'includes/pagination.html' %}
+        {% elif page.q or kind_now or state_now %}
+        <p class="ci-empty">Nobody fits this search. <a href="/certificates/events/{{ event.id }}#people">Show everybody</a></p>
+        {% else %}
+        <p class="ci-empty">Nobody is owed a certificate yet: participants need to be marked Present{% if can_issue %}, or added from a list above{% endif %}.</p>
+        {% endif %}
+    </div>
+</div></section>

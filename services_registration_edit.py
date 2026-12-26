@@ -34,8 +34,16 @@ TEAM_KEYS = ('team_name', 'team', 'group_name')
 # details (shown once, above), the email (the login) and the registration's type
 NOT_QUESTIONS = export.IDENTITY_KEYS | {'lead_name'}
 CANCELLED = ('cancelled', 'refunded')
-MEMBER_PARTS = (('name', 'Name', 'text'), ('usn', 'USN', 'text'), ('phone', 'Phone', 'tel'))
-LIMITS = {'name': 150, 'usn': 30, 'phone': 20, 'team_name': 100}
+MEMBER_PARTS = (('name', 'Name', 'text'), ('usn', 'USN', 'text'), ('phone', 'Phone', 'tel'),
+                ('jersey', 'Jersey number', 'number'),   # a sports team's players (UPG-405)
+                ('dob', 'Date of birth', 'date'), ('position', 'Position', 'select'),   # and UPG-423
+                ('jersey_name', 'Jersey name', 'text'))   # when the SPOC asks it (UPG-427)
+LIMITS = {'name': 150, 'usn': 30, 'phone': 20, 'team_name': 100, 'jersey': 3, 'dob': 10, 'position': 20,
+          'jersey_name': 20}   # routes_forms.JERSEY_NAME_MAX
+JERSEY_RULES = ('min', 'max', 'pattern', 'pattern_error')
+# A sports team's logo and the lead's jersey number (UPG-405) aren't questions
+# here: the number is the lead's, above; the logo changes on the tournament page
+SPORTS_TEAM_IDS = ('team_logo', 'lead_jersey', 'lead_jersey_name', 'lead_dob', 'lead_position')
 
 
 def _email(value) -> str:
@@ -82,7 +90,8 @@ def build(db, event_id: str, event: dict, reg: dict) -> dict:
     """What the edit page shows: {'lead', 'team', 'members', 'questions',
     'values', 'lead_email'}. Each input has a `name` (the form field) and a
     current value in `values`."""
-    from routes_forms import registration_schema, team_limits
+    from routes_forms import (DOB_FIELD, JERSEY_FIELD, JERSEY_NAME_MAX, player_details, registration_schema, sports_team_details,
+                              team_limits)
     import services_team_confirm as confirm
     fields = [f for f in registration_schema(event_id, event).get('fields') or [] if isinstance(f, dict) and _fid(f)]
     by_id = {_fid(f): f for f in fields}
@@ -114,6 +123,28 @@ def build(db, event_id: str, event: dict, reg: dict) -> dict:
         'lead_phone': export._lead(reg, 'phone', phone_ids, profile),
     }
 
+    jersey_rules = {k: JERSEY_FIELD[k] for k in JERSEY_RULES}
+    lead_row = next((m for m in reg.get('members') or [] if isinstance(m, dict)
+                     and confirm.is_lead(reg, m)), {})
+    if sports_team_details(event)['jersey'] or str(lead_row.get('jersey') or '').strip():
+        lead.append(dict(jersey_rules, name='lead_jersey', key='jersey', label='Jersey number', type='number',
+                         required=False, targets=('lead_jersey',)))
+        values['lead_jersey'] = str(lead_row.get('jersey') or answers.get('lead_jersey') or '')
+    if 'lead_jersey_name' in by_id or str(lead_row.get('jersey_name') or '').strip():   # UPG-427
+        lead.append({'name': 'lead_jersey_name', 'key': 'jersey_name', 'label': 'Jersey name', 'type': 'text',
+                     'maxlength': JERSEY_NAME_MAX, 'required': bool(by_id.get('lead_jersey_name', {}).get('required')),
+                     'targets': ('lead_jersey_name',)})
+        values['lead_jersey_name'] = str(lead_row.get('jersey_name') or answers.get('lead_jersey_name') or '')
+    player = player_details(event)   # the lead's date of birth and position (UPG-423)
+    if player['dob'] or str(lead_row.get('dob') or '').strip():
+        lead.append(dict(DOB_FIELD, name='lead_dob', key='dob', label='Date of birth', required=False,
+                         targets=('lead_dob',)))
+        values['lead_dob'] = str(lead_row.get('dob') or answers.get('lead_dob') or '')
+    if player['positions'] or str(lead_row.get('position') or '').strip():
+        lead.append({'name': 'lead_position', 'key': 'position', 'label': 'Position', 'type': 'select',
+                     'options': list(player['positions']), 'required': False, 'targets': ('lead_position',)})
+        values['lead_position'] = str(lead_row.get('position') or answers.get('lead_position') or '')
+
     team = None
     if team_limits(event)[1] > 1 or reg.get('team_code'):
         team = {'name': 'team_name', 'label': 'Team name', 'type': 'text', 'required': True}
@@ -128,8 +159,12 @@ def build(db, event_id: str, event: dict, reg: dict) -> dict:
             if key != 'name' and not asked and not str(m.get(key) or '').strip():
                 continue   # a part the event doesn't ask, and the member never gave
             name = f'm{i}_{key}'
-            parts.append({'name': name, 'key': key, 'label': label, 'type': ftype,
-                          'required': key == 'name' or bool((by_id.get(f'member_{i}_{key}') or {}).get('required'))})
+            rules = jersey_rules if key == 'jersey' else DOB_FIELD if key == 'dob' else \
+                {'maxlength': JERSEY_NAME_MAX} if key == 'jersey_name' else {}
+            if key == 'position':
+                rules = {'options': list(player['positions'] or (asked or {}).get('options') or [])}
+            parts.append(dict(rules, name=name, key=key, label=label, type=ftype,
+                              required=key == 'name' or bool((by_id.get(f'member_{i}_{key}') or {}).get('required'))))
             values[name] = str(m.get(key) or '')
         st = confirm.status(m) if confirming else None
         members.append({'n': i + 1, 'index': i, 'key': _member_key(m), 'email': _email(m.get('email')),
@@ -142,7 +177,7 @@ def build(db, event_id: str, event: dict, reg: dict) -> dict:
     for f in fields:
         fid = _fid(f)
         if (f.get('type') in export.LAYOUT_TYPES or fid in NOT_QUESTIONS or fid.startswith('member_')
-                or fid in usn_ids or fid in phone_ids):
+                or fid in usn_ids or fid in phone_ids or fid in SPORTS_TEAM_IDS):
             continue
         questions.append(dict(f, name='q_' + fid))
         value = answers.get(fid)
@@ -161,24 +196,32 @@ def _submitted(form, field) -> object:
     return str(form.get(field['name']) or '').strip()
 
 
-def apply(db, reg_id: str, event_id: str, event: dict, form, by: str, organiser: bool) -> dict:
+def apply(db, reg_id: str, event_id: str, event: dict, form, by: str, organiser: bool, only=None) -> dict:
     """Save the corrections a form sent. {'changed': [labels], 'errors':
     {input name: message}, 'values', 'page', 'gone': [members no longer on the
-    team], 'certificates': whether any were already issued to this team}."""
-    from routes_forms import _field_errors
+    team], 'certificates': whether any were already issued to this team,
+    'shared': notes on players now sharing a jersey number (UPG-460)}.
+    `only`: the input names the form sends (the Jersey numbers page, UPG-461);
+    every other detail keeps its value."""
+    from routes_forms import _field_errors, jersey_number
     doc = db.collection('registrations').document(reg_id).get()
     reg = (doc.to_dict() or {}) if doc.exists else {}
     page = build(db, event_id, event, reg)
     current = dict(page['values'])
     values = dict(current)
-    out = {'changed': [], 'errors': {}, 'values': values, 'page': page, 'gone': [], 'certificates': False}
+    out = {'changed': [], 'errors': {}, 'values': values, 'page': page, 'gone': [], 'certificates': False,
+           'shared': []}
 
     # What was sent, in the inputs of the page as it is now
     changed, pseudo = [], []
     for f in page['lead'] + ([page['team']] if page['team'] else []):
+        if only is not None and f['name'] not in only:
+            continue
         values[f['name']] = _submitted(form, f)
         if f['name'] == 'lead_usn':
             values[f['name']] = _norm(values[f['name']], upper=True)
+        if f.get('key') == 'jersey':
+            values[f['name']] = jersey_number(values[f['name']])
         if _norm(values[f['name']], f['name'] == 'lead_usn') != _norm(current.get(f['name']), f['name'] == 'lead_usn'):
             changed.append(f)
             pseudo.append(f)
@@ -196,6 +239,8 @@ def apply(db, reg_id: str, event_id: str, event: dict, form, by: str, organiser:
             if sent is None:
                 continue
             value = _norm(sent, part['key'] == 'usn')
+            if part['key'] == 'jersey':
+                value = jersey_number(value)
             values[part['name']] = value
             if value != _norm(current.get(part['name']), part['key'] == 'usn'):
                 member_changes.setdefault(key, {})[part['key']] = value
@@ -207,6 +252,8 @@ def apply(db, reg_id: str, event_id: str, event: dict, form, by: str, organiser:
     new_answers = dict(answers)
     changed_q = []
     for q in page['questions']:
+        if only is not None and q['name'] not in only:
+            continue
         value = _submitted(form, q)
         values[q['name']] = value
         if _norm(value) != _norm(current.get(q['name'])):
@@ -221,6 +268,7 @@ def apply(db, reg_id: str, event_id: str, event: dict, form, by: str, organiser:
         errors.setdefault('q_' + fid, msg)
     for fid, msg in _field_errors({'fields': [dict(p, id=p['name']) for p in pseudo]}, values):
         errors.setdefault(fid, msg)
+    out['shared'] = _jersey_twice(page, values, {p['name'] for p in pseudo})
     out['errors'] = errors
     if errors or not changed:
         return out
@@ -300,9 +348,29 @@ def apply(db, reg_id: str, event_id: str, event: dict, form, by: str, organiser:
     return out
 
 
+def _jersey_twice(page: dict, values: dict, changed: set) -> list:
+    """Two players of a team with the same jersey number, one of them just
+    changed: a note, not a refusal (the owner, UPG-460; refused before, UPG-405)."""
+    players = [('The lead', f['name']) for f in page['lead'] if f['key'] == 'jersey'] + [
+        (m['name'] or f"Member {m['n']}", p['name']) for m in page['members'] for p in m['parts']
+        if p['key'] == 'jersey']
+    seen: dict = {}
+    notes = []
+    for who, name in players:
+        number = str(values.get(name) or '')
+        if not number:
+            continue
+        if number in seen and (name in changed or seen[number][1] in changed):
+            notes.append(f"{seen[number][0]} and {who} both wear {number}")
+        seen.setdefault(number, (who, name))
+    return notes
+
+
 def message(result: dict, organiser: bool) -> str:
     """The note after saving."""
     text = "Saved: " + ', '.join(result['changed']) + '.'
+    if result.get('shared'):
+        text += f" Note: {'; '.join(result['shared'])}."
     if result['gone']:
         text += f" Not changed: {', '.join(result['gone'])}, no longer on the team."
     if result['certificates']:

@@ -4,7 +4,7 @@
 from flask import Blueprint, flash, redirect, render_template, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 from models import db
-from utils import login_required, log_action, safe_int
+from utils import login_required, log_action
 
 profile_bp = Blueprint('profile', __name__, url_prefix='/profile')
 
@@ -15,11 +15,10 @@ def view_profile():
     user_doc = db.collection('users').document(session['user_id']).get()
     user     = user_doc.to_dict() or {}
     my_teams = []
-    stats    = {'total': 0, 'attended': 0, 'avg_score': None, 'top_rank': None}
+    stats    = {'total': 0, 'attended': 0, 'top_rank': None}   # places only, never a score (UPG-336, UPG-736)
 
     if session.get('role') == 'Student':
-        all_scores = []
-        ranks      = []
+        ranks = []
         for r in db.collection('registrations').where('lead_email', '==', session['user_id']).stream():
             d       = r.to_dict()
             d['id'] = r.id
@@ -30,19 +29,14 @@ def view_profile():
                     evt = event_doc.to_dict()
                     d['event_title'] = evt.get('title', d.get('event_title', ''))
             my_teams.append(d)
+            if str(d.get('status') or '').strip().lower() in ('cancelled', 'refunded'):
+                continue   # shown in the list, not counted as an event taken part in (QA Q-44)
             stats['total'] += 1
             if d.get('attendance') == 'Present':
                 stats['attended'] += 1
-            raw_scores = d.get('scores', {})
-            if raw_scores:
-                avgs = [safe_int(s.get('total', 0)) for s in raw_scores.values()]
-                if avgs:
-                    all_scores.append(round(sum(avgs) / len(avgs), 1))
             if d.get('final_rank'):
                 ranks.append(d['final_rank'])
 
-        if all_scores:
-            stats['avg_score'] = round(sum(all_scores) / len(all_scores), 1)
         if ranks:
             stats['top_rank'] = min(ranks)
 
@@ -67,6 +61,15 @@ def update_profile():
         name  = request.form.get('name', '').strip()
         phone = request.form.get('phone', '').strip()
         usn   = request.form.get('usn', '').strip().upper()
+
+        # A name is required and a phone must be a phone number (QA Q-34, UPG-513)
+        from utils_validation import validate_phone
+        if not name:
+            flash("Your name can't be empty.", "warning")
+            return redirect('/profile/')
+        if phone and not validate_phone(phone):
+            flash("Enter a 10-digit mobile number, or leave the phone empty.", "warning")
+            return redirect('/profile/')
 
         update_data = {'name': name, 'phone': phone}
         if usn:

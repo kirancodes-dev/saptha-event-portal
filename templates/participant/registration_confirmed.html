@@ -20,7 +20,7 @@
   {% if event_date %}
   <div class="detail-row">
     <div class="detail-icon" aria-hidden="true"><i class="fas fa-calendar-alt"></i></div>
-    <div><div class="detail-label">Event date</div><div class="detail-val">{{ event_date }}</div></div>
+    <div><div class="detail-label">Event date</div><div class="detail-val" data-event-days>{{ ticket.days or event_date|day }}</div></div>
   </div>
   {% endif %}
   {% if venue %}
@@ -29,14 +29,20 @@
     <div><div class="detail-label">Venue</div><div class="detail-val">{{ venue }}</div></div>
   </div>
   {% endif %}
+  {#- QA Q-45: never "sent" when the email could not go -#}
   <div class="detail-row">
     <div class="detail-icon" aria-hidden="true"><i class="fas fa-envelope"></i></div>
-    <div><div class="detail-label">Confirmation email</div><div class="detail-val">Sent to your inbox</div></div>
+    <div><div class="detail-label">Confirmation email</div><div class="detail-val" data-confirmation-email>{% if login_email in ('limit', 'failed') %}Not sent, see below{% else %}Sent to your inbox{% endif %}</div></div>
   </div>
 
   <div class="callout callout--brand text-start mt-3 mb-0">
+    {% if ticket.key == 'open' %}
+    <i class="fas fa-qrcode" aria-hidden="true"></i>
+    Your <strong>QR entry ticket</strong> is <strong>ready in your dashboard</strong>. Show it at the entrance.
+    {% else %}
     <i class="fas fa-lock" aria-hidden="true"></i>
-    Your <strong>QR entry ticket</strong> is emailed to you <strong>1 day before the event</strong> and unlocked in your dashboard.
+    Your <strong>QR entry ticket</strong> is emailed to you <strong>1 day before the event</strong>{% if ticket.opens %} ({{ ticket.opens }}){% endif %} and opens in your dashboard the same day.
+    {% endif %}
   </div>
 
   {# New account: the set-password link was emailed (no password is ever shown) #}
@@ -46,7 +52,7 @@
     <div class="d-flex justify-content-between gap-2 mt-2 small"><span>Email</span><span class="fw-bold font-monospace" id="cred-email">{{ user_email }}</span></div>
     {% if login_email in ('limit', 'failed') %}
     {#- UPG-152: today's email limit was reached, or the mail provider failed -#}
-    <div class="small mt-2" role="alert">We could not send your password-setup email. Please contact the hackathon organizer for assistance; your registration is saved.</div>
+    <div class="small mt-2" role="alert">We could not send your password-setup email. Please contact the event's organiser for assistance; your registration is saved.</div>
     {% else %}
     <div class="small mt-2">We've emailed you a one-time link to set your password; it expires in 48 hours. After that, log in with this email and your new password to open your dashboard and ticket.</div>
     {% endif %}

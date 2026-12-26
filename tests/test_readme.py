@@ -4,7 +4,7 @@ run the app and its tests, and its test numbers agree with each other.
 """
 import re
 
-LIVE = 'https://saptha-967997581752.asia-south1.run.app'
+LIVE = 'https://saptha-events.pages.dev'
 
 
 def _readme():

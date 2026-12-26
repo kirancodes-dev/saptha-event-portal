@@ -36,11 +36,14 @@
     <dt>Awarded to</dt><dd>{{ view.name }}</dd>
     <dt>Certificate</dt><dd>{{ view.type_title }}{% if view.position %} ({{ view.position }}){% endif %}</dd>
     <dt>Event</dt><dd>{{ view.event_title }}</dd>
-    {% if view.date %}<dt>Held</dt><dd>{{ view.date }}</dd>{% endif %}
+    {% if view.date %}<dt>Held</dt><dd>{{ view.date|day }}</dd>{% endif %}
     <dt>Issued by</dt><dd>{{ view.college }}</dd>
     <dt>Issued on</dt><dd>{{ view.issued_on }}</dd>
     <dt>Number</dt><dd class="verify-number">{{ view.number }}{% if view.versions > 1 %} · version {{ view.version }}{% endif %}</dd>
   </dl>
+  {% if has_badge %}
+  <p class="mt-3 mb-0"><i class="fas fa-award me-1" aria-hidden="true"></i><a href="/badges/{{ view.number }}">See the digital badge</a></p>
+  {% endif %}
   {% if file_check %}
   <div class="callout {{ 'callout--success' if file_check.state == 'current' else 'callout--danger' }} text-start small mt-3" role="status" id="file-result">
     {% if file_check.state == 'current' %}The file you checked is this certificate, as issued (version {{ file_check.version }}).

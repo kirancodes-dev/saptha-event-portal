@@ -84,7 +84,7 @@
         <h2 class="pf-h2"><i class="fas fa-trophy" aria-hidden="true"></i> Achievements</h2>
         {% for w in winners %}
         <div class="timeline-item">
-            <div class="tl-date">{{ w.event_date[:10] if w.event_date else '—' }}</div>
+            <div class="tl-date">{{ (w.event_date[:10] if w.event_date else '—')|day }}</div>
             <div class="tl-body">
                 <div class="tl-title">{{ w.event_title }}</div>
                 <div class="tl-meta">Rank {{ w.final_rank }}{% if w.final_score %} · Score {{ w.final_score }}{% endif %}</div>
@@ -106,7 +106,7 @@
         <h2 class="pf-h2"><i class="fas fa-calendar-check" aria-hidden="true"></i> Upcoming Events</h2>
         {% for u in upcoming %}
         <div class="timeline-item">
-            <div class="tl-date">{{ u.event_date[:10] if u.event_date else 'TBD' }}</div>
+            <div class="tl-date">{{ (u.event_date[:10] if u.event_date else 'TBD')|day }}</div>
             <div class="tl-body">
                 <div class="tl-title">{{ u.event_title }}</div>
                 <div class="tl-meta"><i class="fas fa-location-dot me-1"></i>{{ u.event_venue }}</div>
@@ -123,7 +123,7 @@
         {% if all_regs %}
             {% for r in all_regs %}
             <div class="timeline-item">
-                <div class="tl-date">{{ r.event_date[:10] if r.event_date else '—' }}</div>
+                <div class="tl-date">{{ (r.event_date[:10] if r.event_date else '—')|day }}</div>
                 <div class="tl-body">
                     <div class="tl-title">{{ r.event_title }}</div>
                     <div class="tl-meta"><i class="fas fa-location-dot me-1"></i>{{ r.event_venue }}</div>

@@ -1,11 +1,14 @@
 {% extends "base_classic.html" %}
 {#- Public live leaderboard (UPG-63): app layout; reloads every 15 s for projectors. -#}
-{% block robots %}index, follow{% endblock %}
+{% block robots %}{% if hidden or staff_only %}noindex, nofollow{% else %}index, follow{% endif %}{% endblock %}
 {% block title %}Live leaderboard — {{ event.get('title','Event') }}{% endblock %}
 {% block page_title %}{{ event.get('title','Event') }}{% endblock %}
 {% block page_sub %}Live leaderboard · Sapthagiri NPS University{% endblock %}
 {% block page_actions %}<span class="se-badge se-badge--success live-pill">Live</span>{% endblock %}
 {% block extra_css %}
+{#- Behind the public website the scores change without loading the page again (UPG-795);
+    not for staff looking at a board the public can't see: only their own sign-in shows it -#}
+{% if direct_address() and not staff_only %}{% from "includes/self_refresh.html" import self_refresh %}{{ self_refresh(15) }}{% endif %}
 <style>
 .live-pill::before { animation: livePulse 1.6s ease-in-out infinite; }
 .top-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--grid-gap); margin-bottom: var(--sp-6); align-items: end; }
@@ -26,6 +29,20 @@
 </style>
 {% endblock %}
 {% block content %}
+  {#- Hidden until the organiser makes it public (UPG-300); this page reloads itself, so it appears once they do. -#}
+  {% if hidden %}
+  <div class="empty-state" data-leaderboard-hidden>
+    <i class="fas fa-eye-slash" aria-hidden="true"></i>
+    <h3>Not public yet</h3>
+    <p>{{ hidden }}</p>
+  </div>
+  <div class="updated" id="updated-ts" aria-live="polite">Last updated: loading…</div>
+  {% else %}
+  {% if staff_only %}
+  <div class="alert alert-warning" role="status" data-leaderboard-staff-only>
+    <i class="fas fa-user-shield" aria-hidden="true"></i> Only the event's staff can see these scores. The public sees "Not public yet" until the organiser makes the leaderboard public.
+  </div>
+  {% endif %}
   {% if board %}
 
   {#- Places come from services_leaderboard: equal scores share a place (UPG-84). -#}
@@ -37,6 +54,7 @@
       <div class="podium-place">{{ 'Joint ' if row.tied }}{{ place_names.get(row.rank, 'Place ' ~ row.rank) }}</div>
       <div class="podium-name">{{ row.team_name }}</div>
       <div class="podium-score">{{ row.score_text }}</div>
+      {% if row.penalty_text %}<div class="podium-lead">{{ row.penalty_text }}</div>{% endif %}
       <div class="podium-lead">{{ row.lead_name }}</div>
       {% endif %}
     </div>
@@ -56,7 +74,7 @@
           <th scope="col">Team</th>
           <th scope="col">Lead</th>
           <th scope="col">Room</th>
-          <th scope="col">Judges</th>
+          {% if judged %}<th scope="col">Judges</th>{% endif %}
           <th scope="col" class="text-end">Score</th>
         </tr>
       </thead>
@@ -67,8 +85,8 @@
           <td class="fw-semibold text-strong">{{ row.team_name }}</td>
           <td class="text-subtle">{{ row.lead_name }}</td>
           <td class="text-subtle">{{ row.room or '—' }}</td>
-          <td><span class="se-badge se-badge--info se-badge--plain">{{ row.judges_count }}</span></td>
-          <td class="score-cell">{{ row.score_text }}</td>
+          {% if judged %}<td><span class="se-badge se-badge--info se-badge--plain">{{ row.judges_count }}</span></td>{% endif %}
+          <td class="score-cell">{{ row.score_text }}{% if row.penalty_text %}<div class="small fw-normal text-subtle">{{ row.penalty_text }}</div>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -80,15 +98,18 @@
   <div class="empty-state">
     <i class="fas fa-hourglass-half" aria-hidden="true"></i>
     <h3>No scores yet</h3>
-    <p>Scores will appear here as judges submit them.</p>
+    <p>Scores will appear here as they come in.</p>
   </div>
   {% endif %}
 
   <div class="updated" id="updated-ts" aria-live="polite">Last updated: loading…</div>
 
+  {% if not staff_only %}
   {% set share_title = "Check out the live leaderboard for " ~ event.get('title','Event') ~ " at Sapthagiri NPS University! #SapthaEvent" %}
   {% set share_label = "Share leaderboard" %}
   {% include 'includes/share_strip.html' %}
+  {% endif %}
+  {% endif %}
 {% endblock %}
 {% block extra_js %}
 <script src="/static/js/pages/public__leaderboard.js"></script>

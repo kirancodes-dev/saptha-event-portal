@@ -1,0 +1,38 @@
+{% extends "base_classic.html" %}
+{#- A judge who knows an entry says so, and another judge marks it (UPG-166). -#}
+{% import 'includes/ui.html' as ui with context %}
+{% set app_active = 'dashboard' %}
+{% set word = event | entry_word %}
+{% block title %}A {{ word }} you know — {{ event.title }}{% endblock %}
+{% block page_title %}Do you know one of the {{ word }}s?{% endblock %}
+{% block page_sub %}{{ event.title }}{% endblock %}
+{% block page_actions %}<a href="/judge/event/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Score {{ word }}s</a>{% endblock %}
+{% block content %}
+{% if conflicts.mine %}
+<div class="card mb-4" data-my-conflicts><div class="card-body">
+    <h2 class="h5">You don't mark</h2>
+    <ul class="mb-2">{% for c in conflicts.mine %}<li><strong>{{ c.name }}</strong>{% if c.reason %} <span class="text-muted small">{{ c.reason }}</span>{% endif %}</li>{% endfor %}</ul>
+    {% if not event.results_published %}<p class="text-muted small mb-0">Chosen by mistake? Ask the organiser to change it.</p>{% endif %}
+</div></div>
+{% endif %}
+{% if conflicts.choices %}
+<div class="card"><div class="card-body">
+    <p>A relative, a friend, a student you guide: tell the organiser before you mark them, and another judge does it. It doesn't lower their score.</p>
+    <form method="post" action="/judge/conflict/{{ event.id }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-label" for="conflictEntry">{{ word | capitalize }} you know</label>
+        <select class="form-select mb-3" id="conflictEntry" name="entry" required>
+            <option value="">Choose a {{ word }}</option>
+            {% for c in conflicts.choices %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+        </select>
+        <label class="form-label" for="conflictReason">How you know them (optional, only the organiser sees it)</label>
+        <input class="form-control mb-3" id="conflictReason" name="reason" maxlength="200" autocomplete="off">
+        <button class="btn btn-primary">I shouldn't mark this {{ word }}</button>
+    </form>
+</div></div>
+{% elif not conflicts.mine %}
+<div class="card"><div class="card-body">
+    {{ ui.empty_state('fa-users', 'Nothing to choose now', 'The results are out.' if event.results_published else 'You can choose a ' ~ word ~ ' here until you have marked it.') }}
+</div></div>
+{% endif %}
+{% endblock %}

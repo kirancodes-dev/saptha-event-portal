@@ -1,15 +1,5 @@
 /* Moved unchanged from an inline <script> in templates/login.html so the CSP
    needs no inline script (UPG-25). */
-        // ── SKELETON LOADER ────
-        document.addEventListener('DOMContentLoaded', function(){
-            setTimeout(function(){
-                const skeleton = document.getElementById('formSkeleton');
-                const form = document.getElementById('main-content');
-                if(skeleton) skeleton.style.display = 'none';
-                if(form) form.style.display = '';
-            }, 250);
-        });
-
         // ── PWA modal logic (mirrors mobile_nav.html) ────
             const isIOS      = /iPad|iPhone|iPod/.test(navigator.userAgent);
             const isAndroid  = /Android/.test(navigator.userAgent);
@@ -80,6 +70,32 @@
                 icon.classList.replace('fa-eye-slash', 'fa-eye');
             }
         }
+
+        // ── THE ROLE USED LAST TIME (UPG-774) ────
+        // Chosen again for the next visit on this device, and after a mistyped password.
+        // An admin's choice lasts only until the tab is closed. Never the email or password.
+        (function () {
+            const role = document.getElementById('roleSelect');
+            const note = document.getElementById('roleRemembered');
+            const known = v => [...role.options].some(o => o.value && o.value === v);
+            const next = new URLSearchParams(location.search).get('next') || '';
+            let last = '';
+            try { last = sessionStorage.getItem('se-role') || localStorage.getItem('se-role') || ''; } catch (e) { /* private mode */ }
+            // A page only students open sent them here
+            if (!known(last) && /^\/(participant|forms\/register|certificates\/mine)/.test(next)) last = 'Student';
+            if (!role.value && known(last)) {
+                role.value = last;
+                if (note) note.hidden = false;
+                setTimeout(() => role.dispatchEvent(new Event('change')), 0);   // after the handler below is set
+            }
+            role.addEventListener('change', e => { if (e.isTrusted && note) note.hidden = true; });
+            role.form.addEventListener('submit', () => {
+                try {
+                    sessionStorage.setItem('se-role', role.value);
+                    if (role.value !== 'SuperAdmin') localStorage.setItem('se-role', role.value);
+                } catch (e) { /* private mode */ }
+            });
+        })();
 
         // ── ROLE SELECTION HANDLER ────
         document.getElementById('roleSelect').addEventListener('change', function() {

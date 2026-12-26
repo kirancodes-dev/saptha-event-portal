@@ -36,7 +36,7 @@ class TestMobileBottomNavigation:
         assert "mobile-nav-bar" in html
         assert "Explore" in html
         assert "Tickets" in html
-        assert "Results" in html
+        assert "Certificates" in html      # the old "Results" tab opened a 404 (UPG-334)
         assert "Home" in html
 
 
@@ -48,6 +48,7 @@ class TestOfflineTicketManifest:
         mock_db.collection("events").document(event_id).set({
             "id": event_id,
             "title": "Offline Summit 2026",
+            "coordinators": ["coord@saptha.org"],  # only the event's own staff (QA Q-01/Q-02)
             "capacity": 200,
         })
 
@@ -102,6 +103,7 @@ class TestBatchCheckinSyncAndConflictResolution:
         mock_db.collection("events").document(event_id).set({
             "id": event_id,
             "title": "Batch Sync Event",
+            "coordinators": ["coord@saptha.org"],  # only the event's own staff (QA Q-01/Q-02)
         })
         mock_db.collection("registrations").document(reg_id).set({
             "id": reg_id,

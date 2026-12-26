@@ -1,0 +1,55 @@
+{% extends "base_classic.html" %}
+{#- The public challenge scoreboard (UPG-608): no login, team names only, for a
+    projector. It reloads itself every 20 seconds with a meta refresh (no
+    script, so the CSP is untouched). After the freeze time it stops changing. -#}
+{% set app_active = 'events' %}
+{% block robots %}noindex{% endblock %}
+{% block extra_css %}{% from "includes/self_refresh.html" import self_refresh %}{{ self_refresh(20) }}
+<style>
+.sb-wrap{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px 22px;}
+.sb-table{width:100%;border-collapse:collapse;font-size:16px;}
+.sb-table th{text-align:left;padding:10px 12px;font-size:12px;color:#475569;text-transform:uppercase;letter-spacing:.4px;background:#f8fafc;}
+.sb-table td{padding:10px 12px;border-top:1px solid #f1f5f9;}
+.sb-rank{font-weight:700;width:60px;}
+.sb-top td{font-weight:600;}
+.sb-pts{font-weight:700;color:var(--brand,#2563eb);}
+.sb-note{font-size:13px;color:#64748b;}
+.sb-blood{color:#b91c1c;}
+</style>
+{% endblock %}
+{% block title %}Scoreboard — {{ event.title }}{% endblock %}
+{% block breadcrumbs %}
+<ol class="crumbs" aria-label="Breadcrumb">
+  <li><a href="/events">Events</a></li>
+  <li><a href="/event/{{ event.id }}">{{ event.title }}</a></li>
+  <li><span aria-current="page">Scoreboard</span></li>
+</ol>
+{% endblock %}
+{% block page_title %}{{ event.title }} — scoreboard{% endblock %}
+{% block page_sub %}{{ challenges }} challenge{{ '' if challenges == 1 else 's' }}
+  · {% if window == 'open' %}Live{% if settings.closes_at %} until {{ show(settings.closes_at) }}{% endif %}{% elif window == 'not_yet' %}Opens {{ show(settings.opens_at) }}{% else %}Final{% endif %}{% endblock %}
+{% block page_actions %}<a href="/event/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Event details</a>{% endblock %}
+{% block content %}
+<div class="sb-wrap">
+  {% if frozen %}<p class="alert alert-info"><i class="fas fa-snowflake" aria-hidden="true"></i> The scoreboard is frozen since {{ show(settings.freeze_at) }}: solves after that are revealed at the end.</p>{% endif %}
+  {% if rows %}
+  <div class="table-responsive"><table class="sb-table">
+    <thead><tr><th>#</th><th>Team</th><th>Points</th><th>Solves</th><th><span class="visually-hidden">First bloods</span></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr class="{% if r.rank and r.rank <= 3 %}sb-top{% endif %}">
+        <td class="sb-rank">{{ r.rank or '—' }}</td>
+        <td>{{ r.team }}</td>
+        <td class="sb-pts">{{ r.score }}</td>
+        <td>{{ r.solves }}</td>
+        <td class="sb-blood">{% if r.first_bloods %}<i class="fas fa-droplet" aria-hidden="true"></i> {{ r.first_bloods }} first blood{{ '' if r.first_bloods == 1 else 's' }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty-state border-0"><i class="fas fa-ranking-star" aria-hidden="true"></i><h3>No teams yet</h3></div>
+  {% endif %}
+  <p class="sb-note mt-3 mb-0"><i class="fas fa-rotate me-1" aria-hidden="true"></i> This page updates every 20 seconds. Ties on points go to the team that reached them first.</p>
+</div>
+{% endblock %}

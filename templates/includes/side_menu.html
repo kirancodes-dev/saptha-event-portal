@@ -1,0 +1,46 @@
+{#- The three-bar side menu (UPG-501). One menu per role, in sections; each
+    item shows a line on what the page is for. Opened by the ☰ button in the
+    app bar (and Menu in the phone bar); on a wide screen it can be pinned
+    open beside the page. A page may set `hide_menu_items` (hrefs) to leave
+    links out (the home page leaves out the calendar, UPG-87). Script: static/js/side-menu.js. -#}
+{%- set _sections = side_menu(session.get('role', ''), session.get('user_id'), request.path) -%}
+{%- set _current = side_menu_current(_sections, request.path) -%}
+<div class="side-menu-backdrop" id="side-menu-backdrop" data-h-click="menu:close" hidden></div>
+<aside class="side-menu" id="side-menu" aria-label="Menu" aria-hidden="true">
+  <div class="side-menu__head">
+    <span class="side-menu__title"><i class="fas fa-bars" aria-hidden="true"></i> Menu</span>
+    <button type="button" class="side-menu__pin" id="side-menu-pin" data-h-click="menu:pin"
+            aria-pressed="false" title="Keep the menu open beside the page">
+      <i class="fas fa-thumbtack" aria-hidden="true"></i><span class="visually-hidden">Keep the menu open</span>
+    </button>
+    <button type="button" class="side-menu__close" data-h-click="menu:close" aria-label="Close the menu" title="Close">
+      <i class="fas fa-times" aria-hidden="true"></i>
+    </button>
+  </div>
+  {%- if session.get('user_id') %}
+  <div class="side-menu__who">
+    <strong>{{ (session.get('name') or session.get('user_id') or '').split('(')[0] | trim }}</strong>
+    <span>{{ session.get('role', '') }}</span>
+  </div>
+  {%- endif %}
+  <nav class="side-menu__nav" aria-label="Pages">
+    {%- for section in _sections %}
+    <section class="side-menu__section">
+      <h2 class="side-menu__heading">{{ section.title }}</h2>
+      <ul>
+        {%- for item in section['items'] if item.href not in (hide_menu_items or []) %}
+        <li>
+          <a href="{{ item.href }}" class="side-menu__item{% if item.href == _current %} is-current{% endif %}"{% if item.href == _current %} aria-current="page"{% endif %}>
+            <i class="fas {{ item.icon }}" aria-hidden="true"></i>
+            <span class="side-menu__text">
+              <span class="side-menu__label">{{ item.label }}</span>
+              <span class="side-menu__detail">{{ item.detail }}</span>
+            </span>
+          </a>
+        </li>
+        {%- endfor %}
+      </ul>
+    </section>
+    {%- endfor %}
+  </nav>
+</aside>

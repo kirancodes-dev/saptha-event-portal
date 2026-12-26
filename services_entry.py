@@ -13,6 +13,8 @@ competition (eliminated in a round) can't come in while the switch is on.
 """
 import datetime
 
+from services_payment_state import is_paid
+
 SWITCH = 'entry_selection'      # event: only selected teams may enter
 LIMIT = 'entry_hall_limit'      # event: seats in the hall (0 = no limit), a warning only
 FIELD = 'entry_selected'        # registration: the SPOC ticked it
@@ -46,6 +48,23 @@ def checked_in(reg) -> bool:
         return True
     return any(str(m.get('attendance') or '').strip().lower() == 'present'
                for m in reg.get('members') or [] if isinstance(m, dict))
+
+
+def refusal(reg) -> str:
+    """Why this registration can't come in whatever the entry list says: it was
+    cancelled or refunded (UPG-215). '' when it can."""
+    return f"This registration was {str(reg.get('status')).strip().lower()}; no entry." if inactive(reg) else ''
+
+
+def days_with_today(event, reg) -> list:
+    """The days this registration came, with today when the event is on. A
+    multi-day event certifies people by the days they came (UPG-122), so every
+    way of checking in records the day, not only the ticket scanner (UPG-379)."""
+    import services_registration_state as state
+    days = set((reg or {}).get('attendance_days') or [])
+    if state.checkin_window(event)['key'] == 'open':
+        days.add(state.today().isoformat())
+    return sorted(days)
 
 
 def selected(reg) -> bool:
@@ -124,8 +143,7 @@ def set_selected(db, regs, value: bool, actor: str) -> dict:
         db.collection('registrations').document(rid).update(
             {FIELD: value, 'entry_selected_by': actor, 'entry_selected_at': now})
         out['changed'] += 1
-        if not value and str(r.get('payment_status') or r.get('paymentStatus') or '').strip().lower() \
-                in ('paid', 'completed'):
+        if not value and is_paid(r):
             out['paid_out'] += 1
     return out
 

@@ -75,19 +75,23 @@ def world(real_app, monkeypatch):
 
 
 def _appoint(d, key, role, department=''):
-    """The Super Admin adds the account; the person sets their password; they log in."""
+    """An account given the role before UPG-618 (an admin can no longer give it) logs in."""
     address = f"{_unique(key)}@test.edu"
-    resp = d['admin'].post('/admin/users/add', data={'name': key.title(), 'email': address, 'role': role,
-                                                    'department': department})
-    assert resp.status_code == 302, resp.data[:200]
-    d['db'].collection('users').document(address).update({'password': generate_password_hash(PASSWORD)})
+    d['db'].collection('users').document(address).set({
+        'name': key.title(), 'email': address, 'role': role, 'department': department,
+        'password': generate_password_hash(PASSWORD), 'needs_password_reset': False})
     return _login(d['app'], address, role)
 
 
 # ── Criterion 1 ─────────────────────────────────────────────────────────────
 
-def test_the_super_admin_assigns_the_two_roles_and_they_land_on_naac(world):
+def test_the_two_older_roles_still_land_on_naac_and_are_no_longer_given(world):
     d = world
+    # The owner kept five roles (UPG-618, 2026-12-22): the admin can't give these two any more
+    for role in ('IQACCoordinator', 'DepartmentAdmin'):
+        refused = f"{_unique('no')}@test.edu"
+        d['admin'].post('/admin/users/add', data={'name': 'No', 'email': refused, 'role': role, 'department': CSE})
+        assert not d['db'].collection('users').document(refused).get().exists
     for role in ('IQACCoordinator', 'DepartmentAdmin'):
         client = _appoint(d, role.lower(), role, department=CSE)
         resp = client.get('/', follow_redirects=False)
@@ -186,6 +190,20 @@ def test_overdue_reports_get_one_reminder_a_day_and_the_iqac_coordinator_can_rem
                                                              'outcomes': 'c'})
     assert 'Late Report' not in iqac.get('/naac/').get_data(as_text=True)
     assert not_yet
+
+
+@pytest.mark.parametrize('utc', ['2026-12-10T18:40:00', '2026-12-10T23:50:00', '2026-12-11T06:00:00'])
+def test_one_reminder_a_day_also_just_after_midnight_in_india(world, monkeypatch, utc):
+    """UPG-295, UPG-332, UPG-361: 00:10 and 05:20 in India are still the day before in UTC."""
+    d = world
+    now = datetime.datetime.fromisoformat(utc).replace(tzinfo=datetime.timezone.utc)
+    d['event']('Night Report', days_ago=(datetime.date.today() - now.date()).days + 60)   # 60 days before that night
+    ist = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+    monkeypatch.setattr(naac, '_now', lambda: now)
+    monkeypatch.setattr(naac, '_today', lambda: now.astimezone(ist).date())
+    naac.daily_reminders(d['db'])
+    naac.daily_reminders(d['db'])
+    assert len([m for m in d['mail'] if 'Night Report' in m['subject']]) == 1
 
 
 # ── Criteria 5 and 6 ────────────────────────────────────────────────────────

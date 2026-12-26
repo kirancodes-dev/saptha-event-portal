@@ -24,6 +24,8 @@ import datetime
 import logging
 import re
 
+from services_registration_state import own_team
+
 logger = logging.getLogger(__name__)
 
 _EMAIL = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
@@ -97,7 +99,7 @@ def correct(db, reg_id: str, reg: dict, event: dict, new: str, by: str) -> dict:
     # The login goes to the right address
     name = reg.get('lead_name') or ''
     title = event.get('title') or 'the event'
-    team = reg.get('team_name') or ''
+    team = own_team(reg.get('team_name'))
     doc = db.collection('users').document(new).get()
     user = (doc.to_dict() or {}) if doc.exists else {}
     if not user:

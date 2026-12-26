@@ -1,0 +1,51 @@
+{% extends "base_classic.html" %}
+{#- Every version of the portal and what changed in it, newest first (UPG-373).
+    The list is config/releases.json; the top entry is the version serving this page. -#}
+{% block title %}What's new{% endblock %}
+{% block meta_description %}Every version of the portal, with its date and what changed.{% endblock %}
+{% block page_title %}What's new{% endblock %}
+{% block page_sub %}Every version of the portal and what changed in it{% endblock %}
+{% block content %}
+{% set first_lines = 12 %}
+{% if not releases %}
+<p class="text-muted">The list of versions isn't available right now.</p>
+{% endif %}
+<div class="whats-new" data-whats-new>
+  {% for r in releases %}
+  {#- The two newest are open; an older one opens at a tap, and a long list shows
+      its first lines (UPG-731). Everything is in the page, so the browser's own
+      search still finds it. -#}
+  <article class="card mb-3" id="v{{ r.version }}" data-release="{{ r.version }}">
+    {% if loop.index <= 2 %}
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+        <h2 class="h5 mb-0">Version {{ r.version }}</h2>
+        {% if loop.first %}<span class="badge bg-success" data-current-version>You're using this version</span>{% endif %}
+        <span class="text-muted small">{{ r.date | day }}</span>
+      </div>
+      <p class="fw-semibold mb-2">{{ r.title }}</p>
+      <ul class="mb-0">
+        {% for line in r.notes[:first_lines] %}<li>{{ line }}</li>{% endfor %}
+      </ul>
+      {% if r.notes|length > first_lines %}
+      <details class="mt-2" data-more-notes>
+        <summary class="text-primary cursor-pointer py-2">{{ r.notes|length - first_lines }} more change{{ '' if r.notes|length - first_lines == 1 else 's' }} in this version</summary>
+        <ul class="mb-0">
+          {% for line in r.notes[first_lines:] %}<li>{{ line }}</li>{% endfor %}
+        </ul>
+      </details>
+      {% endif %}
+    </div>
+    {% else %}
+    <details class="card-body py-2" data-older>
+      <summary class="cursor-pointer py-2"><h2 class="h6 d-inline mb-0">Version {{ r.version }}</h2>
+        <span class="text-muted small ms-1">{{ r.date | day }}</span> <span class="d-block small">{{ r.title }}</span></summary>
+      <ul class="mt-2 mb-1">
+        {% for line in r.notes %}<li>{{ line }}</li>{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -25,7 +25,8 @@ import logging
 
 from google.cloud import firestore   # a pinned requirement; the adapter honours its sentinels
 
-from services_leaderboard import score_of
+from services_leaderboard import penalty_of, penalty_text, score_of
+from services_registration_state import entrant, taking_part
 
 log = logging.getLogger(__name__)
 
@@ -54,10 +55,6 @@ def round_info(event: dict) -> dict:
             'multi': total > 1}
 
 
-def _out(reg: dict) -> bool:
-    return str(reg.get('status') or '').lower() in ('cancelled', 'refunded')
-
-
 def round_teams(db, event_id: str, event: dict) -> list:
     """The teams still in the event's current round, with their score:
     [{'id', 'reg', 'score', 'judges', 'present'}]."""
@@ -65,7 +62,7 @@ def round_teams(db, event_id: str, event: dict) -> list:
     rows = []
     for doc in db.collection('registrations').where('event_id', '==', event_id).stream():
         reg = doc.to_dict() or {}
-        if reg.get('is_eliminated') or _out(reg) or _int(reg.get('current_round'), 1) != cur:
+        if reg.get('is_eliminated') or not taking_part(reg) or _int(reg.get('current_round'), 1) != cur:
             continue
         score, judges = score_of(reg)
         rows.append({'id': doc.id, 'reg': reg, 'score': score, 'judges': judges,
@@ -79,7 +76,7 @@ def history(db, event_id: str) -> list:
     by_round: dict = {}
     for doc in db.collection('registrations').where('event_id', '==', event_id).stream():
         reg = doc.to_dict() or {}
-        name = reg.get('team_name') or reg.get('lead_name') or '—'
+        name = entrant(reg, '—')
         for entry in reg.get('round_history') or []:
             if not isinstance(entry, dict):
                 continue
@@ -92,7 +89,8 @@ def history(db, event_id: str) -> list:
                 r['absent'] += 1
             else:
                 r['eliminated'] += 1
-            r['rows'].append({'team': name, 'score': entry.get('score'), 'result': result})
+            r['rows'].append({'team': name, 'score': entry.get('score'), 'result': result,
+                              'penalty_text': penalty_text(entry.get('penalty'))})
     out = []
     for n in sorted(by_round):
         r = by_round[n]
@@ -104,7 +102,10 @@ def history(db, event_id: str) -> list:
 
 def status_for(event: dict, reg: dict):
     """What a student sees for a multi-round event, or None for a one-round one:
-    {'label', 'tone'}."""
+    {'label', 'tone'}. None too when the SPOC unticked rounds (UPG-582)."""
+    from services_event_types import ticked
+    if ticked(event, 'rounds') is False:
+        return None
     info = round_info(event)
     if not info['multi'] or not reg:
         return None
@@ -146,10 +147,10 @@ def advance(db, *, event_id: str, event: dict, mode: str, top_n=0, cutoff=None,
     absent = [t for t in teams if t['score'] is None and not t['present']]
 
     if not scored:
-        return {**refused, 'message': "No team has a score in this round yet. Judges must score before you advance."}
+        return {**refused, 'message': "No team has a score in this round yet. Teams need scores before you advance."}
     if present_unscored and not eliminate_unscored:
         return {**refused, 'message': f"{len(present_unscored)} present team(s) have no score yet. Wait for "
-                                      "the judges, or tick “eliminate unscored teams”."}
+                                      "their scores, or tick “eliminate unscored teams”."}
 
     if mode == 'top_n':
         n = _int(top_n, 0)
@@ -182,9 +183,10 @@ def advance(db, *, event_id: str, event: dict, mode: str, top_n=0, cutoff=None,
     db.collection('events').document(event_id).update({'active_round': nxt, 'scoring_locked': False})
     advanced, eliminated = _apply(db, teams, results, cur, nxt, actor)
 
+    import services_hackathon
     portal = _notify(event, advanced, eliminated, cur, nxt, db=db, event_id=event_id)
     note = f" {len(absent)} absent." if absent else ''
-    told = ("Every team sees the result on its hackathon page." if portal
+    told = (f"Every team sees the result on its {services_hackathon.page_name(event)}." if portal
             else "Every team has been emailed.")
     return {'ok': True, 'round': nxt, 'advanced': advanced, 'eliminated': eliminated,
             'message': f"Round {nxt} of {info['total']} started: {len(advanced)} team(s) went through, "
@@ -218,8 +220,9 @@ def advance_to(db, *, event_id: str, event: dict, go_ids, scores: dict | None = 
     db.collection('events').document(event_id).update(fields)
     advanced, eliminated = _apply(db, teams, results, cur, nxt, actor, scores=scores or {}, kind='shortlist')
 
+    import services_hackathon
     portal = _notify(event, advanced, eliminated, cur, nxt, db=db, event_id=event_id, texts=texts)
-    told = ("Every team sees the result on its hackathon page." if portal
+    told = (f"Every team sees the result on its {services_hackathon.page_name(event)}." if portal
             else "Every team has been emailed.")
     return {'ok': True, 'round': nxt, 'advanced': advanced, 'eliminated': eliminated,
             'message': f"{len(advanced)} team(s) go through to round {nxt}; {len(eliminated)} didn't. {told}"}
@@ -234,6 +237,8 @@ def _apply(db, teams, results, cur, nxt, actor, scores=None, kind=''):
         entry = {'round': cur, 'score': t['score'] if scores is None else scores.get(t['id']),
                  'judges': t['judges'], 'scores': reg.get('scores') or {}, 'result': result,
                  'at': now, 'by': actor}
+        if scores is None and t['score'] is not None and penalty_of(reg):
+            entry['penalty'] = penalty_of(reg)   # named beside the round's score (UPG-712)
         if kind:
             entry['kind'] = kind
         past = [h for h in (reg.get('round_history') or []) if isinstance(h, dict)]
@@ -263,7 +268,7 @@ def _notify(event, advanced, eliminated, cur, nxt, db=None, event_id='', texts=N
         link = f"/hackathon/{event_id}"
         texts = texts or {}
         through = texts.get('through') or (f"Through to round {nxt}: {title}",
-                                           f"Your team is through to round {nxt}. Check the hackathon page for what's next.")
+                                           f"Your team is through to round {nxt}. Check the {services_hackathon.page_name(event)} for what's next.")
         out = texts.get('out') or (f"Round {cur} result: {title}",
                                    f"Your team didn't go through after round {cur}. Thank you for taking part.")
         update = texts.get('update') or (f"Round {cur} results are out",
@@ -294,6 +299,6 @@ def _notify(event, advanced, eliminated, cur, nxt, db=None, event_id='', texts=N
 
 def can_score(event: dict, reg: dict) -> bool:
     """A judge may score only a team that's still in the event's current round."""
-    if not reg or reg.get('is_eliminated') or _out(reg):
+    if not reg or reg.get('is_eliminated') or not taking_part(reg):
         return False
     return _int(reg.get('current_round'), 1) == round_info(event)['current']

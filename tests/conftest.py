@@ -11,6 +11,13 @@ from unittest.mock import MagicMock, patch
 # Ensure project root is on path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# The app keeps the university's calendar in IST (services_certificates._ist_today).
+# Tests that set an event "today" with datetime.date.today() must use the same
+# calendar, or between 18:30 and 24:00 UTC "today" is already over in IST.
+os.environ["TZ"] = "Asia/Kolkata"
+if hasattr(__import__("time"), "tzset"):
+    __import__("time").tzset()
+
 # Ensure tests run with non-production development settings and no HTTPS redirects
 os.environ.setdefault("FLASK_ENV", "development")
 os.environ["FORCE_HTTPS"] = "false"
@@ -21,7 +28,7 @@ os.environ["FORCE_HTTPS"] = "false"
 OUTBOUND_CREDENTIALS = (
     'MAIL_USER', 'MAIL_PASS', 'MAIL_PASSWORD', 'BREVO_API_KEY', 'RESEND_API_KEY',
     'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_WHATSAPP_FROM',
-    'GEMINI_API_KEY', 'GOOGLE_API_KEY',
+    'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'ANTHROPIC_API_KEY',
     'RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'STRIPE_SECRET_KEY',
     'VAPID_PRIVATE_KEY', 'VAPID_PUBLIC_KEY',
     'APPLE_PASS_TYPE_ID', 'APPLE_TEAM_ID', 'APPLE_PASS_CERT', 'APPLE_PASS_KEY', 'APPLE_PASS_KEY_PASSWORD',

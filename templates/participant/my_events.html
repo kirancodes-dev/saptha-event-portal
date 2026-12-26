@@ -2,14 +2,9 @@
 {#- My events (UPG-63): app layout; tabs for upcoming, registered, waitlisted, attended, certificates, cancelled. -#}
 {% set app_active = 'my_events' %}
 {% block title %}My events{% endblock %}
-{% block page_sub %}Your registrations, gate passes, attendance and certificates.{% endblock %}
+{% block page_sub %}Everything you signed up for: tickets, waitlists and certificates.{% endblock %}
 {% block page_actions %}
   <a href="/calendar" class="btn btn-primary"><i class="fas fa-search" aria-hidden="true"></i> Discover events</a>
-  <a href="{{ calendar_feed_url() }}" class="btn btn-secondary" title="Subscribe to your events in a calendar app"><i class="fas fa-rss" aria-hidden="true"></i> Calendar feed</a>
-  <form method="POST" action="/calendar/feed/rotate" class="m-0" data-h-submit="participant/my_events:1">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit" class="btn btn-secondary" title="Reset your private calendar link"><i class="fas fa-rotate" aria-hidden="true"></i> Reset link</button>
-  </form>
 {% endblock %}
 {% block extra_css %}
 <style>
@@ -57,7 +52,7 @@
   <div class="tab-content" id="eventsTabContent">
 
     <!-- Macro for rendering cards -->
-    {% macro render_event_cards(items, empty_msg, show_cert=False) %}
+    {% macro render_event_cards(items, empty_msg, show_cert=False, past=False) %}
       {% if items %}
         <div class="row g-3">
           {% for r in items %}
@@ -79,27 +74,24 @@
 
                 <h3 class="h6 mb-1">{{ r.event_title }}</h3>
                 <div class="text-muted small mb-2">
-                  <i class="fas fa-calendar-alt me-1" aria-hidden="true"></i> {{ r.event_date or 'TBA' }}
+                  <i class="fas fa-calendar-alt me-1" aria-hidden="true"></i> {{ (r.event_date or 'TBA')|day }}
                   &nbsp;·&nbsp;
                   <i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i> {{ r.event_venue }}
                 </div>
 
                 {% if r.ticket_code %}
                 <div class="p-2 mb-3 bg-light rounded text-center small border">
-                  <span class="text-muted">Ticket Pass:</span>
+                  <span class="text-muted">Ticket number:</span>
                   <strong class="text-primary font-monospace ms-1">{{ r.ticket_code }}</strong>
                 </div>
                 {% endif %}
               </div>
 
               <div class="pt-3 border-top d-flex gap-2 flex-wrap">
-                {% if r.ticket_code %}
-                <a href="/ticket/{{ r.id }}" class="btn btn-sm btn-outline-primary flex-fill">
-                  <i class="fas fa-qrcode me-1"></i> View Ticket
-                </a>
-                {% elif r.id %}
-                <a href="/participant/badge/{{ r.id }}" class="btn btn-sm btn-outline-primary flex-fill">
-                  <i class="fas fa-id-badge me-1"></i> Digital Badge
+                {#- Every registration has a ticket page, as on the dashboard (UPG-774) -#}
+                {% if r.registration_id and (r.status or '')|lower not in ('cancelled', 'waitlist', 'waitlisted') %}
+                <a href="/ticket/{{ r.registration_id }}" class="btn btn-sm {{ 'btn-outline-primary' if past else 'btn-primary' }} flex-fill">
+                  <i class="fas fa-qrcode me-1" aria-hidden="true"></i> View ticket
                 </a>
                 {% endif %}
 
@@ -115,9 +107,11 @@
                 </a>
                 {% endif %}
 
+                {% if r.ics_url %}
                 <a href="{{ r.ics_url }}" class="btn btn-sm btn-outline-secondary" title="Download .ics" aria-label="Download {{ r.event_title }} as a calendar file">
                   <i class="fas fa-calendar-plus" aria-hidden="true"></i>
                 </a>
+                {% endif %}
               </div>
             </div>
           </div>
@@ -134,7 +128,7 @@
 
     <!-- 1. Upcoming -->
     <div class="tab-pane fade {% if active_tab == 'upcoming' %}show active{% endif %}" id="upcoming" role="tabpanel">
-      {{ render_event_cards(upcoming, "No upcoming confirmed events scheduled.") }}
+      {{ render_event_cards(upcoming, "No events coming up.") }}
     </div>
 
     <!-- 2. Registered -->
@@ -152,20 +146,39 @@
 
     <!-- 4. Attended -->
     <div class="tab-pane fade {% if active_tab == 'attended' %}show active{% endif %}" id="attended" role="tabpanel">
-      {{ render_event_cards(attended, "No event attendance records yet.") }}
+      {{ render_event_cards(attended, "You haven't attended an event yet.", past=True) }}
     </div>
 
     <!-- 5. Certificates -->
     <div class="tab-pane fade {% if active_tab == 'certificates' %}show active{% endif %}" id="certificates" role="tabpanel">
-      {{ render_event_cards(certificates, "No certificates issued yet.", show_cert=True) }}
+      {{ render_event_cards(certificates, "No certificates yet. They appear here after an event you attended.", show_cert=True, past=True) }}
     </div>
 
     <!-- 6. Cancelled -->
     <div class="tab-pane fade {% if active_tab == 'cancelled' %}show active{% endif %}" id="cancelled" role="tabpanel">
-      {{ render_event_cards(cancelled, "No cancelled events or registrations.") }}
+      {{ render_event_cards(cancelled, "Nothing here: none of your events was cancelled.", past=True) }}
     </div>
 
   </div>
+
+  {#- Two buttons at the top that nobody could guess ("Calendar feed", "Reset link") are one line here (UPG-774) -#}
+  <details class="card mt-4" data-own-calendar>
+    <summary class="card-body py-3 fw-semibold"><i class="fas fa-calendar-plus me-2" aria-hidden="true"></i>See my events in my own calendar</summary>
+    <div class="card-body pt-0">
+      {% set feed = calendar_feed_url() %}
+      <p class="mb-2"><strong>Add them once.</strong> <span class="text-muted">Puts the events you have now into your calendar.</span></p>
+      <a href="{{ feed }}" class="btn btn-primary btn-sm mb-3">Add my events</a>
+      <p class="mb-2"><strong>Keep it up to date.</strong> <span class="text-muted">Copy your private link and paste it in your calendar. In Google Calendar on a computer: Other calendars, then From URL. Events you sign up for later appear there too.</span></p>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <button type="button" class="btn btn-secondary btn-sm" data-copy="{{ portal_address }}{{ feed }}">Copy my link</button>
+        <form method="POST" action="/calendar/feed/rotate" class="m-0" data-h-submit="participant/my_events:1">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-link btn-sm">Make a new link</button>
+        </form>
+      </div>
+      <p class="text-muted small mt-3 mb-0">The link is only yours. If someone else got it, make a new one and the old one stops working.</p>
+    </div>
+  </details>
 {% endblock %}
 {% block extra_js %}{% include "layouts/_bootstrap_js.html" %}{% endblock %}
 {% block handler_scripts %}{{ super() }}<script src="/static/js/handlers/participant__my_events.js"></script>{% endblock %}

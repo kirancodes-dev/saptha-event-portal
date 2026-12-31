@@ -282,6 +282,14 @@ cp .env.example .env          # the defaults are enough to start
 python app.py                 # http://localhost:5001
 ```
 
+**To show it to somebody:** one command starts the whole portal on your computer with 49 sample events, one of them
+today, and opens a page with a sign-in for every role. It never reads your `.env` or your database, sends no email,
+needs no internet, and nobody else on the network can open it:
+
+```bash
+python demo.py                # add --fresh on the day you present, so that the events are dated from today
+```
+
 **Your own super admin:** put `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASS` in `.env`, then
 
 ```bash

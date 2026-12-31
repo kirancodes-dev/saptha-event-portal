@@ -5,7 +5,7 @@
     <title>Entry scanner HUD | {{ event.title }}</title>
     {% include "layouts/_fontawesome.html" %}
     <link href="/static/css/global.css" rel="stylesheet">
-    <script integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous" src="/static/vendor/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="/static/js/ios-video.js"></script>{# camera inline on iPhone and iPad (UPG-536) #}
     <script src="/static/js/offline-sync.js"></script>
     <style>
@@ -494,7 +494,7 @@ window.addEventListener('DOMContentLoaded', () => {
     scanner = new Html5Qrcode('qr-reader');
     scanner.start(
         { facingMode: "environment" },
-        { fps: 20, qrbox: { width: 250, height: 250 } },
+        { fps: 20, qrbox: function (w, h) { var side = Math.floor(Math.min(w, h) * 0.85); return { width: side, height: side }; } },
         (decodedText) => processScan(decodedText),
         () => {}
     ).catch(err => {

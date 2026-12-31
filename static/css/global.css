@@ -1140,7 +1140,7 @@ input[type="file"]::file-selector-button {
     font-weight: 600;
     border-radius: var(--radius-pill);
     padding: 0.35em 0.7em;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     letter-spacing: 0.01em;
 }
 .badge.bg-primary { background: var(--brand-navy) !important; color: #fff !important; }
@@ -1431,7 +1431,7 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
 .nav-section { padding: 0.5rem 0; }
 .nav-section + .nav-section { border-top: 1px solid rgba(255, 255, 255, 0.07); }
 .nav-section-title {
-    font-size: 0.68rem; font-weight: 700;
+    font-size: 0.75rem; font-weight: 700;
     text-transform: uppercase; color: rgba(255, 255, 255, 0.45);
     padding: 0.5rem 1.25rem; letter-spacing: 0.1em;
 }
@@ -1682,7 +1682,7 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
     position: absolute; bottom: calc(100% + 6px); left: 50%;
     transform: translateX(-50%);
     background: var(--text-strong); color: #fff;
-    font-size: 11px; font-weight: 500; line-height: 1.4;
+    font-size: 12px; font-weight: 500; line-height: 1.4;
     padding: 5px 8px; border-radius: var(--radius-xs);
     white-space: pre-wrap; width: max-content; max-width: 220px;
     pointer-events: none; opacity: 0;
@@ -1699,7 +1699,7 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
 .divider { height: 1px; background: var(--border); margin: var(--sp-8) 0; }
 .section-rule { border: 0; height: 2px; width: 48px; background: var(--brand-gold); margin: 0.6rem 0 1.25rem; opacity: 1; }
 .kbd, kbd {
-    font-size: 0.72rem; padding: 1px 6px; border-radius: 4px;
+    font-size: 0.75rem; padding: 1px 6px; border-radius: 4px;
     background: var(--surface-muted); color: var(--text-muted); border: 1px solid var(--border);
 }
 
@@ -1887,7 +1887,7 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
     background: rgba(198, 157, 103, 0.16);
     border: 1px solid rgba(198, 157, 103, 0.4);
     color: var(--brand-gold-300);
-    font-size: 0.65rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+    font-size: 0.75rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
     padding: 3px 10px; border-radius: var(--radius-pill); margin-bottom: 0.6rem;
 }
 .hsc-live-dot { width: 7px; height: 7px; background: #4ade80; border-radius: 50%; display: inline-block; animation: livePulse 2s infinite; }
@@ -1911,7 +1911,7 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
 .hsc-cats { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 1.1rem; }
 .hsc-cat {
     padding: 0.3rem 0.75rem; border-radius: var(--radius-pill);
-    font-size: 0.72rem; font-weight: 700;
+    font-size: 0.75rem; font-weight: 700;
     display: inline-flex; align-items: center; gap: 5px;
     background: rgba(255, 255, 255, 0.08) !important;
     color: #fff !important;
@@ -1970,7 +1970,7 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
 .ev-banner-icon { font-size: 3rem; position: relative; z-index: 2; color: var(--brand-gold-300); }
 .ev-cat, .event-category-badge {
     position: absolute; top: 12px; left: 12px; z-index: 3;
-    font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+    font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
     padding: 4px 10px; border-radius: var(--radius-pill);
     background: rgba(255, 255, 255, 0.95); color: var(--brand-navy);
 }
@@ -1982,7 +1982,7 @@ body.auth > .site-footer { border-top: 0; padding: 0; }
 .ev-cat.cat-technical, .ev-cat.cat-sports, .ev-cat.cat-cultural, .ev-cat.cat-management, .ev-cat.cat-general { background: rgba(255, 255, 255, 0.95); }
 .ev-deadline, .event-date-chip {
     position: absolute; top: 12px; right: 12px; z-index: 3;
-    font-size: 0.68rem; font-weight: 700;
+    font-size: 0.75rem; font-weight: 700;
     padding: 4px 10px; border-radius: var(--radius-pill);
     background: rgba(0, 16, 70, 0.82); color: #fff;
     display: flex; align-items: center; gap: 4px;
@@ -2385,7 +2385,7 @@ button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
     flex: 1;
     color: rgba(255, 255, 255, 0.65);
     text-decoration: none;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 600;
     background: none;
     border: 0;
@@ -2412,6 +2412,10 @@ button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
     body:has(.mobile-nav-bar) #sp-btt { bottom: 80px !important; }
     /* Touch targets: controls, not text links */
     .btn, .nav-link, .ftab, .seg__btn, .dropdown-item { min-height: 44px; }
+    /* and the fields, the calendar's and the lists' buttons (UPG-837) */
+    .form-control, .form-select, .form-control-sm, .form-select-sm, .btn-sm, .btn-voice-search,
+    :root .action-btn, .fc .fc-button, .page-help > summary { min-height: 44px; }
+    :root .action-btn, .btn-voice-search, .fc .fc-button { min-width: 44px; }
     /* A finger needs about 44×44 px, and text stays 12 px or more (UPG-364) */
     .app-bar__link { min-width: 44px; height: 44px; justify-content: center; }
     .app-bar__brand, .app-bar__user { min-height: 44px; display: inline-flex; align-items: center; }
@@ -2431,6 +2435,15 @@ button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
     .app-bar__user { margin-left: 2px; padding-left: 0; border-left: 0; min-width: 44px; justify-content: center; }
 }
 
+/* The bar at the top stays in view (UPG-813). 'hidden' on the body makes the body the box that
+   scrolls, so nothing in it could stay; 'clip' cuts off the same without that. On a low screen, a
+   phone held sideways or with its keyboard open, the bar leaves with the page as before. */
+@media (min-height: 480px) {
+    body { overflow-x: clip; }
+    body.modal-open { overflow: clip !important; }            /* Bootstrap hides it: the bar would jump away behind the window */
+    body:has(.app-bar) .fc .fc-scrollgrid-section-sticky > * { top: calc(var(--header-height) + 3px); }   /* the calendar's weekdays, below it */
+    html:has(.app-bar) { scroll-padding-top: calc(var(--header-height) + 12px); }   /* a link to a place on the page ends below the bar */
+}
 /* PWA install sheet (components/mobile_nav.html) */
 .pwa-sheet-backdrop {
     display: none; position: fixed; inset: 0; z-index: 100000;

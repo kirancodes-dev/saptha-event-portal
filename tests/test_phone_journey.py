@@ -25,7 +25,7 @@ from tests.test_shared_layout import BOOTSTRAP, DESKTOP_ONLY, MEASURE
 PHONE = {'width': 375, 'height': 812}
 DESKTOP = {'width': 1280, 'height': 800}
 
-# Stands in for html5-qrcode (the CDN file is blocked): start() succeeds and keeps the decode callback,
+# Stands in for html5-qrcode (_routes blocks the real one): start() succeeds and keeps the decode callback,
 # so the test can play "the camera read this QR"
 FAKE_QR = """
 window.Html5Qrcode = function (id) { this.id = id; };
@@ -65,6 +65,8 @@ def _routes(context, base):
 
     def handle(route):
         url = route.request.url
+        if 'html5-qrcode' in url:
+            return route.abort()                     # FAKE_QR stands in for it: a test has no camera
         if url.startswith(base):
             return route.continue_()
         if 'bootstrap@5.3.3/dist/css' in url:

@@ -6,7 +6,7 @@
     {% include "layouts/_bootstrap_css.html" %}
     <link href="/static/css/global.css" rel="stylesheet">
     {% include "layouts/_fontawesome.html" %}
-    <script integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous" src="/static/vendor/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="/static/js/ios-video.js"></script>{# camera inline on iPhone and iPad (UPG-536) #}
     <style>
         /* Coordinator entry scanner (UPG-63): navy device screen, gold accents */
@@ -202,7 +202,7 @@
                 showCamError("Camera not supported on this browser. Use the manual Ticket ID entry below.");
                 return;
             }
-            if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+            if (!window.isSecureContext) {      // https, or this computer itself (localhost and names under it, UPG-844)
                 showCamError("Camera requires HTTPS. Access this page over a secure connection, or use manual entry.");
                 return;
             }
@@ -214,7 +214,7 @@
                 html5Qr = new Html5Qrcode("reader");
                 await html5Qr.start(
                     { facingMode: "environment" },
-                    { fps: 10, qrbox: { width: 250, height: 250 } },
+                    { fps: 10, qrbox: function (w, h) { var side = Math.floor(Math.min(w, h) * 0.85); return { width: side, height: side }; } },
                     onScanSuccess,
                     () => { /* ignore per-frame decode errors */ }
                 );

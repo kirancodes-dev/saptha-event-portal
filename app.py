@@ -230,13 +230,12 @@ else:
 _csp = {
     'default-src': ["'self'"],
     'img-src':     ["'self'", 'data:', 'https:'],
-    # Fonts, Bootstrap and the icons are the portal's own files (UPG-24, UPG-826)
-    'style-src':   ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net'],
+    # Fonts, Bootstrap, the icons and every library are the portal's own files (UPG-24, UPG-826, UPG-835)
+    'style-src':   ["'self'", "'unsafe-inline'"],
     'font-src':    ["'self'", 'data:'],
     # No 'unsafe-inline': page scripts live in static/js, and the few inline
     # scripts that carry template values have a per-request nonce (UPG-25)
-    'script-src':  ["'self'", 'https://cdn.jsdelivr.net', 'https://www.gstatic.com',
-                    'https://checkout.razorpay.com'],
+    'script-src':  ["'self'", 'https://www.gstatic.com', 'https://checkout.razorpay.com'],
     'connect-src': ["'self'", 'https://api.razorpay.com',
                     'https://lumberjack.razorpay.com'],
     # Razorpay checkout renders its payment form in an iframe

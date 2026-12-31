@@ -279,7 +279,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
   </div>
 </div>
 
-<script integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous" src="/static/vendor/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="/static/js/ios-video.js"></script>{# camera inline on iPhone and iPad (UPG-536) #}
 <script src="/static/js/escape.js"></script>
 <script nonce="{{ csp_nonce() }}">
@@ -631,7 +631,7 @@ function startScanner() {
   scanner = new Html5Qrcode('qr-reader');
   scanner.start(
     { facingMode: 'environment' },
-    { fps: 10, qrbox: { width: 260, height: 260 }, aspectRatio: 1.0 },
+    { fps: 10, qrbox: function (w, h) { var side = Math.floor(Math.min(w, h) * 0.85); return { width: side, height: side }; }, aspectRatio: 1.0 },
     onQRDetected,
     () => {}
   ).catch(err => {

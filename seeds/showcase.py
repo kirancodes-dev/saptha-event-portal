@@ -227,6 +227,10 @@ CRIT = {
 }
 
 UPCOMING = [
+    # On the day the data is made: an event to register for, scan at the door and score (UPG-844)
+    (0, 'A', 'C', 'cultural_competition', 'Open Mic: Poetry and Storytelling',
+     dict(room='Seminar Hall 2', crit='perf', participation='Individual', time=('08:00', '22:00'),
+          details={'discipline': 'Literary', 'performance_size': 'Solo', 'time_limit_minutes': '5'})),
     (1, 'A', 'T', 'workshop', 'Hands-on Workshop: Building AI Agents with Python',
      dict(room='CSE Lab 1', fee=0, cap=60, details={'trainer': 'Dr. Ananya Rao', 'prerequisites': 'Basic Python',
                                                      'bring': 'Laptop with Python 3.11'})),
@@ -396,7 +400,7 @@ def event_form(day, slot, kind, title, opts, rooms):
     date = TODAY + datetime.timedelta(days=day)
     start, end = opts.get('time') or SLOTS[slot]
     end_date = date + datetime.timedelta(days=opts.get('days', 0))
-    deadline = max(date - datetime.timedelta(days=1), TODAY) if day > 0 else date - datetime.timedelta(days=1)
+    deadline = max(date - datetime.timedelta(days=1), TODAY) if day >= 0 else date - datetime.timedelta(days=1)
     team = opts.get('team')
     # Left out, the event type's own participation and team size apply
     participation = opts.get('participation') or (('Team' if team[1] > 1 else 'Individual') if team else '')
@@ -603,6 +607,19 @@ FEEDBACK = [
 
 # ── Run ────────────────────────────────────────────────────────────────────
 
+def start_today(client, event_id):
+    """Today's event has begun (UPG-844): half the people are checked in at
+    the door, as a scan does it, and every judge may mark everyone."""
+    from routes_ticket import generate_ticket_token
+    db.collection('events').document(event_id).update({'open_hall_mode': True})
+    regs = [r for r in db.collection('registrations').stream() if (r.to_dict() or {}).get('event_id') == event_id]
+    for reg in sorted(regs, key=lambda r: r.id)[:len(regs) // 2]:
+        answer = client.post('/ticket/api/checkin', json={
+            'token': generate_ticket_token(reg.id, event_id, reg.to_dict().get('lead_name', '')), 'event_id': event_id})
+        if answer.status_code != 200:
+            print(f"   ! not checked in: {answer.get_json(silent=True) or answer.status_code}")
+
+
 def main():
     parser = argparse.ArgumentParser(description='Seed a clean demo of SapthaEvent.')
     parser.add_argument('--summary', help='write the accounts and events created to this JSON file')
@@ -635,7 +652,7 @@ def main():
         for day, slot, owner, kind, title, opts in UPCOMING + PAST:
             client = spoc_clients[owner]
             eid = create_event(client, event_form(day, slot, kind, title, opts, rooms))
-            if day > 0:
+            if day >= 0:
                 client.post(f'/spoc/event/{eid}/publish')
             created.append(dict(id=eid, day=day, slot=slot, owner=owner, kind=kind, title=title, opts=opts))
             # Staff: the SPOC's coordinator; two judges for judged events
@@ -653,10 +670,13 @@ def main():
             doc = db.collection('events').document(ev['id']).get().to_dict() or {}
             team = doc.get('is_team_event') and (doc.get('limits') or {}).get('team_max', 1) > 1
             fee = ev['opts'].get('fee', 0)
-            if ev['day'] > 0:
+            if ev['day'] >= 0:
                 n = random.randint(3, 6) if team else random.randint(10, 26)
                 n = max(3 if team else 5, int(n * max(0.5, 1 - ev['day'] / 30)))   # nearer events: more sign-ups
-                ev['registrations'] = register_live(student_clients, students, ev['id'], doc, n, fee)
+                ev['registrations'] = register_live(
+                    student_clients, students if ev['day'] else students[1:], ev['id'], doc, n, fee)   # the first can still register today
+                if ev['day'] == 0:
+                    start_today(spoc_clients[ev['owner']], ev['id'])
             else:
                 date = TODAY + datetime.timedelta(days=ev['day'])
                 n = random.randint(5, 8) if team else random.randint(22, 40)
@@ -728,7 +748,8 @@ def main():
                     'id': ev['id'], 'title': d.get('title'), 'type': d.get('event_type'),
                     'category': d.get('category'), 'date': d.get('date'), 'end_date': d.get('end_date'),
                     'time': d.get('time'), 'end_time': d.get('end_time'), 'venue': d.get('venue'),
-                    'status': d.get('status'), 'fee': (d.get('fees') or {}).get('regular', 0),
+                    'status': d.get('status'), 'staff': [p.get('email') for p in d.get('staff') or []],
+                    'fee': (d.get('fees') or {}).get('regular', 0),
                     'team': d.get('is_team_event'), 'team_min': (d.get('limits') or {}).get('team_min'),
                     'team_max': (d.get('limits') or {}).get('team_max'), 'owner': SPOCS[ev['owner']]['name'],
                     'registrations': ev.get('registrations', 0), 'winners': d.get('winners') or [],

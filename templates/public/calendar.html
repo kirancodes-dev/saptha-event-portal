@@ -22,7 +22,7 @@
 .fc .fc-button-primary:not(:disabled).fc-button-active, .fc .fc-button-primary:not(:disabled):active { background: var(--brand-navy) !important; border-color: var(--brand-navy) !important; color: #fff !important; }
 .fc .fc-today-button { background: var(--brand-gold) !important; border-color: var(--brand-gold) !important; color: var(--brand-navy-900) !important; }
 .fc .fc-col-header-cell-cushion, .fc .fc-daygrid-day-number { color: var(--text-muted); text-decoration: none; font-size: var(--fs-sm); }
-.fc-event { border-radius: var(--radius-xs) !important; border: none !important; font-size: 0.72rem !important; font-weight: 600 !important; padding: 2px 6px !important; cursor: pointer; }
+.fc-event { border-radius: var(--radius-xs) !important; border: none !important; font-size: 0.75rem !important; font-weight: 600 !important; padding: 2px 6px !important; cursor: pointer; }
 .fc-daygrid-event-dot { display: none; }
 
 /* Event list beside the calendar */
@@ -172,7 +172,7 @@
 {% endblock %}
 {% block extra_js %}
 {% include "layouts/_bootstrap_js.html" %}
-<script integrity="sha384-5JIwZN3kuxX2zKsavvNmbZ3zhZZMUtu/eQiK3BbXukpSXp0Cd2ZP4OAYKx7mrPgI" crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+<script integrity="sha384-5JIwZN3kuxX2zKsavvNmbZ3zhZZMUtu/eQiK3BbXukpSXp0Cd2ZP4OAYKx7mrPgI" crossorigin="anonymous" src="/static/vendor/fullcalendar@6.1.11/index.global.min.js"></script>
 <script id="cal-events-data" type="application/json">{{ calendar_events | tojson }}</script>
 <script src="/static/js/pages/public__calendar.js"></script>
 {% endblock %}

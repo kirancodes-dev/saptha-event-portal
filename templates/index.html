@@ -169,7 +169,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
     display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
 }
 .hero-next__date .d { font-family: var(--font-heading); font-size: 1.25rem; font-weight: 800; }
-.hero-next__date .m { font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
+.hero-next__date .m { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
 .hero-next__body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .hero-next__name { font-weight: 700; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero-next__meta { font-size: var(--fs-xs); color: var(--text-on-brand-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -207,6 +207,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 /* Voice search */
 .btn-voice-search { border-radius: 50%; width: 32px; height: 32px; min-height: 32px; display: flex; align-items: center; justify-content: center; }
 .btn-voice-search:hover { color: var(--brand-ink) !important; background: var(--brand-navy-50); }
+@media (max-width: 767.98px) { .btn-voice-search { width: 44px; height: 44px; min-height: 44px; } }
 .btn-voice-search.listening { color: var(--danger) !important; background: var(--danger-soft); }
 </style>
 <!-- Last, so the new look (UPG-773) wins over the rules above -->

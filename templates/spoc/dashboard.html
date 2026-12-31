@@ -1500,7 +1500,7 @@ body.tour-on .app-bar:has(.tour-highlight) { z-index: 1051; }   /* the header co
         {% set rc = event.registration_count | default(0) %}
         {% set fill_pct = [(rc / max_p * 100)|int, 100]|min if max_p > 0 else 0 %}
         {% set fee = ((event.fees or {}).get('regular', 0) or event.get('entry_fee', 0) or 0) | int %}
-        {% set p_count = event.get('attendance_count', 0) or 0 %}
+        {% set p_count = (event.panel or {}).checked_in | default(0) %}{#- counted, not the copy kept with the event (UPG-848) -#}
         {% set att_pct = ((p_count / rc * 100) | round | int) if rc > 0 else 0 %}
         
         <div id="detail-panel-{{ event.id }}" class="event-detail-panel event-detail-panel-container" style="display:none;">
@@ -1623,7 +1623,7 @@ body.tour-on .app-bar:has(.tour-highlight) { z-index: 1051; }   /* the header co
               <div class="panel-num"><span class="panel-num-val">{{ rc }}{% if max_p > 0 %}<small>/{{ max_p }}</small>{% endif %}</span><span class="panel-num-label">registered</span></div>
               <div class="panel-num"><span class="panel-num-val">{{ pn.waiting | default(0) }}</span><span class="panel-num-label">waiting</span></div>
               {% if pn.unconfirmed is defined %}<div class="panel-num"><span class="panel-num-val{{ ' text-warning' if pn.unconfirmed else '' }}">{{ pn.unconfirmed }}</span><span class="panel-num-label">members not confirmed</span></div>{% endif %}
-              <div class="panel-num"><span class="panel-num-val">{{ pn.checked_in | default(p_count) }}</span><span class="panel-num-label">checked in</span></div>
+              <div class="panel-num"><span class="panel-num-val">{{ p_count }}</span><span class="panel-num-label">checked in</span></div>
             </div>
             <div class="panel-top-actions">
               <a href="/coordinator/registrations/{{ event.id }}" class="btn btn-sm btn-primary" data-top-registrations><i class="fas fa-users me-1" aria-hidden="true"></i>Registrations &amp; Waitlist</a>
@@ -1979,6 +1979,11 @@ body.tour-on .app-bar:has(.tour-highlight) { z-index: 1051; }   /* the header co
                         Every judge scores every entry: {% if event.get('open_hall_mode') %}<strong>ON</strong>{% else %}OFF{% endif %}
                       </button>
                     </form>
+                    {% if not event.get('open_hall_mode') and pn.stage in ('open', 'closed', 'day') %}{#- the desk lists no event that is over -#}
+                    <a href="/coordinator/dashboard#allocateModal{{ event.id }}" class="action-btn btn-outline justify-content-start" data-rooms-and-judges>
+                      <i class="fas fa-door-open" aria-hidden="true"></i> Rooms and judges: share the entries out
+                    </a>
+                    {% endif %}
                     {% endif %}
                     <a href="/spoc/results/{{ event.id }}" class="action-btn btn-outline justify-content-start">
                       <i class="fas fa-trophy"></i> Scores and leaderboard

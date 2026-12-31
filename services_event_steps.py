@@ -8,7 +8,8 @@ line has a step for each of those tools and none for the others.
 
     used(event)                                 the tools this event really uses, main one first
     made(event, tool)                           whether that tool has been set up
-    next_steps(event_id, event, stage)          [(label, href, why)] for "What to do now"
+    judges_see_nobody(event, regs)              whether the entries still have to be given to the judges
+    next_steps(event_id, event, stage, regs)    [(label, href, why)] for "What to do now"
     student_line(event, reg, submission, now)   [{key, label, name, state, note, when, ...}]
     here_and_next(line)                         (the current step or None, the one after or None)
 """
@@ -172,8 +173,27 @@ def _on_the_day(event: dict, tool: str, pages: Dict[str, str]) -> Step:
     }[tool]
 
 
-def next_steps(event_id: str, event: dict, current: str) -> List[Step]:
-    """[(label, href, why)] for the "What to do now" card, the first one first."""
+def judges_see_nobody(event: dict, regs) -> bool:
+    """Judges are added, but no entry of this round was given to one and "Every
+    judge scores every entry" is off, so each judge's page is empty (UPG-846).
+    Not once a mark is in, nor in a round that every judge sees by itself."""
+    from routes_judge import finale_round, submission_round
+    from services_registration_state import taking_part
+    from services_rounds import _int, round_info
+    ev = event or {}
+    if not made(ev, 'judging') or ev.get('open_hall_mode') or ev.get('results_published'):
+        return False
+    current = round_info(ev)['current']
+    entries = [r for r in regs if not r.get('is_eliminated') and taking_part(r)
+               and _int(r.get('current_round'), 1) == current]
+    if not entries or any(r.get('assigned_judge_email') or r.get('scores') for r in entries):
+        return False
+    return not finale_round(ev) and submission_round(ev) is None
+
+
+def next_steps(event_id: str, event: dict, current: str, registered=()) -> List[Step]:
+    """[(label, href, why)] for the "What to do now" card, the first one first.
+    `registered`: the event's registrations, to see whether its judges have anybody."""
     from routes_forms import team_limits
     from services_event_tools import competing, offered
     from services_event_types import LISTED_STATUSES
@@ -230,7 +250,11 @@ def next_steps(event_id: str, event: dict, current: str) -> List[Step]:
         # Nothing on the day said where the marks become results (UPG-840)
         finish = [('Publish the results', f"/spoc/results/{event_id}",
                    "Once the last score is in. Then send the certificates.")] if competing(offered(ev)) else []
-        return work[:1] + door[:1] + work[1:] + door[1:] + finish
+        # Judges with an empty page come out when they sit down, so this is first (UPG-846)
+        give = [('Give the judges their entries', f"#event-{event_id}/certs",
+                 "Until then they see nobody. Let every judge score everyone, or share the entries out.")
+                ] if 'judging' in tools and judges_see_nobody(ev, registered) else []
+        return give + work[:1] + door[:1] + work[1:] + door[1:] + finish
     if current == 'after':
         steps = [('Certificates', f"/certificates/events/{event_id}", "Design and send them."),
                  ('Event report', f"/spoc/event_report/{event_id}", "The Excel report."),

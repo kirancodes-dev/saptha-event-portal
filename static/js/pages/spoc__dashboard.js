@@ -300,6 +300,12 @@ window.addEventListener('hashchange', () => {
   }
 });
 
+// A step that leads to a part of this page, pressed a second time: the address doesn't change (UPG-846)
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('a[href^="#event-"]');
+  if (link && link.getAttribute('href') === window.location.hash) openEventOfHash();
+});
+
 // UPG-529: the event list on the left filters as you type, without pressing Enter
 (function () {
   var box = document.getElementById('event-search');

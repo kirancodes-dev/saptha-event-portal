@@ -1816,8 +1816,8 @@ def toggle_openhall(event_id):
         return redirect('/spoc/dashboard')
     current = doc.to_dict().get('open_hall_mode', False)
     db.collection('events').document(event_id).update({'open_hall_mode': not current})
-    state = "ON" if not current else "OFF"
-    flash(f"Open-Hall mode turned {state}.", "success")
+    flash("Judges now score only the entries given to them." if current
+          else "Every judge now scores every entry.", "success")
     return redirect(f'/spoc/dashboard#event-{event_id}')
 
 

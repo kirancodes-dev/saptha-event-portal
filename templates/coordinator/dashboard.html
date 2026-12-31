@@ -422,7 +422,7 @@
             <div class="modal-dialog modal-lg modal-dialog-centered">
                 <div class="modal-content border-dark">
                     <div class="modal-header on-brand">
-                        <h5 class="modal-title"><i class="fas fa-network-wired me-2"></i>Smart auto-allocation</h5>
+                        <h5 class="modal-title"><i class="fas fa-network-wired me-2"></i>Rooms and judges</h5>
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <form action="/coordinator/allocate_rooms/{{ event.id }}" method="POST">
@@ -430,7 +430,7 @@
                         <div class="modal-body p-4">
                             <div class="alert alert-info border-info bg-light">
                                 <span><strong>Total Registered Teams:</strong> {{ event.registration_count }}<br>
-                                <small>Define rooms and capacities — the system randomly assigns judges and active participants.</small></span>
+                                <small>Type each room and how many teams it takes. Each room gets one judge, and teams are put in at random. <strong>A team that already has a room gets the new one instead.</strong></small></span>
                             </div>
                             <div id="roomContainer{{ event.id }}">
                                 <div class="row g-2 mb-3 align-items-end room-row">

@@ -353,6 +353,73 @@ def test_the_day_ends_with_publishing_and_what_is_shared_opens_for_anybody(site)
     assert site.app.test_client().get('/' + shared[0].split('/', 3)[3]).status_code == 200
 
 
+def test_after_a_check_in_both_numbers_on_the_page_are_the_same(site):
+    """UPG-848: "8 checked in" stood over "Attendance 7", a copy written later."""
+    event_id = site.event(datetime.date.today().isoformat(), status='in_progress')
+    came, _ = site.register(event_id, payment_status='Free'), site.register(event_id, payment_status='Free')
+    site.client.get('/spoc/api/stats')                                   # writes the copy, before anybody came
+    assert site.client.post(f'/spoc/api/checkin/{event_id}/{came}', json={}).get_json()['status'] == 'success'
+    panel = _panel(site.page('/spoc/dashboard'), event_id)
+    top = re.search(r'panel-num-val">(\d+)</span><span class="panel-num-label">checked in', panel)[1]
+    card = re.search(r'Attendance</div>\s*<div class="event-stat-val">(\d+) <span[^>]*>\((\d+)%\)', panel)
+    assert (top, card[1], card[2]) == ('1', '1', '50')
+
+
+@pytest.fixture
+def judged(site):
+    """Today's contest with a judge and one person checked in: the judge's page is empty."""
+    judge = f"{_unique('judge')}@test.edu"
+    _user(site.db, judge, 'Judge', name='Dr. Arun Menon')
+    event_id = site.event(datetime.date.today().isoformat(), team=False, status='in_progress',
+                          staff=[{'name': 'Dr. Arun Menon', 'email': judge, 'role': 'Judge'}])
+    site.register(event_id, attendance='Present', payment_status='Free', team_name='', lead_name='Meera Reddy')
+    client = _login(site.app, judge, 'Judge')
+    return types.SimpleNamespace(id=event_id, sees=lambda: 'data-judge-teams-empty' not in client.get(
+        f'/judge/event/{event_id}').get_data(as_text=True))
+
+
+def test_one_switch_from_the_first_step_gives_the_judges_everybody(site, phone, judged):
+    """UPG-846: nobody told the organiser that the judges had nobody to mark."""
+    assert not judged.sees()
+    page, here = phone.page, f'#detail-panel-{judged.id}'
+    page.goto(f'{phone.url}/spoc/dashboard#event-{judged.id}')
+    step = page.locator(f'{here} [data-next-step]').first
+    step.wait_for(state='visible')
+    assert step.inner_text().startswith('Give the judges their entries')
+    switch = page.locator(f'{here} form[action="/spoc/toggle_openhall/{judged.id}"] button')
+    for _ in range(2):                                                   # and again after looking elsewhere
+        assert not switch.is_visible()
+        step.click()
+        switch.wait_for(state='visible')
+        page.locator(f'{here} .tab-btn[data-tab="overview"]').click()
+    step.click()
+    switch.click()
+    page.wait_for_load_state('load')
+    assert 'Every judge now scores every entry.' in page.inner_text('body')
+    assert 'Give the judges their entries' not in page.locator(f'{here} [data-next-steps]').inner_text()
+    assert judged.sees() and phone.errors == []
+
+
+def test_the_rooms_are_one_tap_from_the_same_place(site, phone, judged):
+    page, here = phone.page, f'#detail-panel-{judged.id}'
+    page.goto(f'{phone.url}/spoc/dashboard#event-{judged.id}/certs')
+    page.locator(f'{here} [data-rooms-and-judges]').click()
+    window = page.locator(f'#allocateModal{judged.id}')
+    window.locator('[name="room_name[]"]').wait_for(state='visible')
+    assert 'already has a room gets the new one' in window.inner_text()   # it replaces the SPOC's own room plan (UPG-307)
+    window.locator('[name="room_name[]"]').fill('Hall A')
+    window.locator('[name="capacity[]"]').fill('20')
+    window.locator('[type=submit]').click()
+    page.wait_for_load_state('load')
+    assert judged.sees() and phone.errors == []
+    assert 'Give the judges their entries' not in _panel(site.page('/spoc/dashboard'), judged.id)
+    yesterday = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
+    site.db.collection('events').document(judged.id).update(
+        {'date': yesterday, 'end_date': yesterday, 'end_datetime': f'{yesterday}T17:00'})
+    over = _panel(site.page(f'/spoc/dashboard?event={judged.id}'), judged.id)
+    assert 'data-rooms-and-judges' not in over                           # the desk no longer lists it
+
+
 def test_a_finished_event_is_still_open_after_something_is_done_to_it(site):
     yesterday = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
     event_id = site.event(status='evaluation', date=yesterday, end_date=yesterday)

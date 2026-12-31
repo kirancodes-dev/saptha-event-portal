@@ -274,10 +274,10 @@ def numbers(db, event_id: str, event: dict, regs: list, waiting_now=None) -> dic
             'checked_in': sum(1 for r in regs if str(r.get('attendance') or '').strip().lower() == 'present')}
 
 
-def next_steps(event_id: str, event: dict, current: str) -> list:
+def next_steps(event_id: str, event: dict, current: str, regs=()) -> list:
     """[(label, href, why)] for the "What to do now" card, from the event's tools (UPG-585)."""
     import services_event_steps
-    return services_event_steps.next_steps(event_id, event, current)
+    return services_event_steps.next_steps(event_id, event, current, regs)
 
 
 def panel(db, event_id: str, event: dict, regs: list, waiting=None) -> dict:
@@ -289,6 +289,6 @@ def panel(db, event_id: str, event: dict, regs: list, waiting=None) -> dict:
     offered = event_tools.offered(ev)   # only the tools this event uses (UPG-583, UPG-709)
     return {'links': event_tools.console_links(ev), 'judged': 'judging' in offered,
             'competes': event_tools.competing(offered), 'people': event_tools.takes_people(ev, len(regs)),
-            'stage': current, 'stage_title': stage_title(event, current), 'steps': next_steps(event_id, event, current),
+            'stage': current, 'stage_title': stage_title(event, current), 'steps': next_steps(event_id, event, current, regs),
             'badge': badge, 'tone': tone, 'line': stage_line(current),
             'kinds': kinds(event), **numbers(db, event_id, event, regs, waiting)}

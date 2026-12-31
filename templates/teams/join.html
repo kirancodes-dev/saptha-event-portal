@@ -21,7 +21,8 @@
 </div>
 {% else %}
 <div class="panel" style="max-width:520px;">
-    <p class="text-muted">Enter the 6-character code your team lead shared. You'll be added to their registration and get the team ticket.</p>
+    <p class="text-muted">Enter the 6-character code your team lead shared. You'll be added to their registration and get the team ticket.
+       Your lead finds the code on their team page.</p>
     <form method="POST" action="/teams/join">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label for="join_code" class="form-label">Invite code</label>

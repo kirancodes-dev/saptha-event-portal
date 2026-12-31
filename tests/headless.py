@@ -174,3 +174,13 @@ def cdn_stand_ins():
             pytest.skip(f'CDN file unavailable offline and not cached: {url}')
         out[url] = (body, 'text/css' if url.endswith('.css') else 'application/javascript')
     return out
+
+
+def until(page, js, seconds=10):
+    """Waits until js is true on the page. Playwright's own wait_for_function asks again with eval,
+    which the portal's page rules (CSP) forbid: it works only when the first look is already true."""
+    for _ in range(seconds * 20):
+        if page.evaluate(js):
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(f'not true after {seconds} s: {js}')

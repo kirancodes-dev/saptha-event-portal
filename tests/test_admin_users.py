@@ -75,7 +75,7 @@ def test_the_super_admin_sees_who_is_waiting_and_a_resend_button_only_for_them(r
     assert 'name="csrf_token"' in form.group(1) and 'Resend set-password link' in form.group(1)
 
     row = _find(client, has_password)
-    assert 'Pat Password' in row and 'ClubSPOC' in row and 'Waiting' not in row
+    assert 'Pat Password' in row and 'Club SPOC' in row and 'Waiting' not in row
     assert '<form' not in row and 'Resend' not in row
 
     # The Super Admin's own dashboard links to the page

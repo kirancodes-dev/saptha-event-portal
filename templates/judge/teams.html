@@ -5,28 +5,29 @@
 {% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
 {% block title %}Score {{ event | entry_word }}s — {{ event.title }}{% endblock %}
 {% block page_title %}Score {{ event | entry_word }}s{% endblock %}
-{% block page_sub %}{{ event.title }} · Round {{ event.active_round or 1 }}{% if open_hall %} <span class="se-badge se-badge--gold ms-1"><i class="fas fa-door-open" aria-hidden="true"></i> Open hall mode</span>{% endif %}{% endblock %}
+{% block page_sub %}{{ event.title }} · Round {{ event.active_round or 1 }}{% if open_hall %} <span class="se-badge se-badge--gold ms-1"><i class="fas fa-door-open" aria-hidden="true"></i> You mark every {{ event | entry_word }}</span>{% endif %}{% endblock %}
 {% block page_actions %}<a href="/judge/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Judge panel</a>{% endblock %}
 {% block extra_css %}
 <style>
 h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 .content{}
-.team-card{background:#fff;border-radius:12px;border:1px solid #e2e8f0;padding:16px 18px;transition:border-color .15s;}
+/* The page's own colours, so names can be read in dark mode too (UPG-843) */
+.team-card{background:var(--surface-card);border-radius:12px;border:1px solid var(--border);padding:16px 18px;transition:border-color .15s;}
 .team-card:hover{border-color:var(--brand-gold);}
 .team-card.scored{border-left:4px solid #22c55e;}
-.team-card.unscored{border-left:4px solid #e2e8f0;}
+.team-card.unscored{border-left:4px solid var(--border);}
 .team-name{font-family: var(--font-heading);font-size:14.5px;font-weight:700;color: var(--brand-ink);}
-.lead-name{font-size:12.5px;color:#64748b;}
-.room-tag{font-size:11.5px;color:var(--text-muted);}
+.lead-name{font-size:12.5px;color:var(--text-muted);}
+.room-tag{font-size:12px;color:var(--text-muted);}
 .score-badge{background:var(--brand-gold);color:var(--brand-navy);font-family: var(--font-heading);font-size:16px;font-weight:800;padding:6px 14px;border-radius:9px;}
 .score-badge.done{background:var(--success-soft);color:var(--success-text);}
 .btn-score-sm{background:var(--brand-gold);color:var(--brand-navy);border:none;font-size:12.5px;font-weight:600;padding:7px 18px;border-radius:8px;cursor:pointer;transition:.15s;}
 .btn-score-sm:hover{background:var(--brand-gold-700);}
-.btn-edit-sm{background:transparent;color: var(--brand-ink);border:1.5px solid var(--brand-navy);font-size:12px;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;transition:.15s;}
+.btn-edit-sm{background:transparent;color: var(--brand-ink);border:1.5px solid var(--brand-ink);font-size:12px;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;transition:.15s;}
 .btn-edit-sm:hover{background:var(--brand-navy);color:#fff;}
 .criteria-slider{-webkit-appearance:none;height:5px;border-radius:3px;background:#e2e8f0;outline:none;width:100%;}
 .criteria-slider::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--brand-gold);cursor:pointer;}
-.score-input{width:70px;border:1.5px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:14px;font-weight:600;color: var(--brand-ink);text-align:center;}
+.score-input{width:70px;border:1.5px solid var(--border);background:var(--surface-card);border-radius:8px;padding:6px 10px;font-size:14px;font-weight:600;color: var(--brand-ink);text-align:center;}
 .score-input:focus{border-color:var(--brand-gold);outline:none;}
 .score-saved{margin:0;padding:9px 24px;background:var(--success-soft);color:var(--success-text);font-size:var(--fs-sm);font-weight:600;}
 #scoreModalTitle:focus{outline:none;}
@@ -57,6 +58,8 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
       </div>
 
       {% if teams %}
+      {#- The end of the work is said, not left to a count (UPG-843) -#}
+      <p class="callout callout--success" id="allMarked" role="status"{% if teams|rejectattr('my_score')|list %} hidden{% endif %}><i class="fas fa-circle-check" aria-hidden="true"></i> All done: every {{ word }} here has your marks. To correct one, press Edit.</p>
       {#- Find a team by its name, code or lead (UPG-309) -#}
       <input type="search" id="teamSearch" class="form-control mb-3" placeholder="Find a {{ word }} by name or {{ word if word == 'team' else 'entry' }} code" aria-label="Find a {{ word }} by name or {{ word if word == 'team' else 'entry' }} code" autocomplete="off" data-team-search>
       <p class="text-muted small d-none" id="teamSearchNone" data-team-search-none>No {{ word }} matches.</p>
@@ -76,7 +79,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
               </div>
               {% if is_hackathon %}<a class="small" href="/hackathon/{{ event.id }}/review/{{ team.id }}" target="_blank" rel="noopener"><i class="fas fa-folder-open me-1" aria-hidden="true"></i>View submission</a>{% endif %}
               {% set remark = (team.my_score or {}).get('remarks') or '' %}
-              <div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;font-style:italic;" data-my-remark{{ '' if remark else ' hidden' }}>{% if remark %}"{{ remark }}"{% endif %}</div>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:4px;font-style:italic;" data-my-remark{{ '' if remark else ' hidden' }}>{% if remark %}"{{ remark }}"{% endif %}</div>
             </div>
             <div class="d-flex flex-column align-items-end gap-2">
               {% if team.my_score %}
@@ -96,7 +99,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
       </div>
 
       {% else %}
-      <div style="text-align:center;padding:48px 24px;background:#fff;border-radius:14px;border:1px solid #e2e8f0;" data-judge-teams-empty>
+      <div style="text-align:center;padding:48px 24px;background:var(--surface-card);border-radius:14px;border:1px solid var(--border);" data-judge-teams-empty>
         <i class="fas fa-users fa-3x" style="color:#cbd5e1;display:block;margin-bottom:12px;"></i>
         {% if submission_round and submission_round.open %}
         <h5 class="fw-bold text-secondary mb-2">Submissions are still open</h5>
@@ -128,12 +131,12 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 
     <!-- Right: live leaderboard -->
     <div class="col-12 col-xl-4">
-      <div style="background:#fff;border-radius:14px;border:1px solid #e2e8f0;padding:18px;position:sticky;top:72px;">
+      <div style="background:var(--surface-card);border-radius:14px;border:1px solid var(--border);padding:18px;position:sticky;top:72px;">
         <div class="d-flex align-items-center justify-content-between mb-3">
           <h6 style="font-family: var(--font-heading);font-weight:700;color: var(--brand-ink);margin:0;">
             <i class="fas fa-trophy me-2" style="color:var(--brand-gold);"></i>Live Leaderboard
           </h6>
-          <span id="lb-updated" style="font-size:10.5px;color:var(--text-muted);"></span>
+          <span id="lb-updated" style="font-size:12px;color:var(--text-muted);"></span>
         </div>
         <div id="leaderboard-container">
           {{ loading_rows('Loading the scores…', 4) }}
@@ -147,7 +150,8 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 </div>
 
 <!-- SCORING MODAL -->
-<div class="modal fade" id="scoreModal" tabindex="-1">
+{#- A tap beside the window doesn't close it: that lost the marks typed (UPG-843) -#}
+<div class="modal fade" id="scoreModal" tabindex="-1" data-bs-backdrop="static">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content" style="border-radius:16px;border:none;">
       <div class="modal-header" style="background:var(--brand-navy);border-radius:16px 16px 0 0;">
@@ -193,6 +197,23 @@ let   currentRegId = null;
 let   recognition = null, dictating = false;
 const scoreModal    = new bootstrap.Modal(document.getElementById('scoreModal'));
 
+/* The marks and remark as they stand; `opened` is how the window opened (UPG-843) */
+let opened = '', finished = false;
+function typedNow() {
+  return JSON.stringify([...document.querySelectorAll('#scoreModalBody .score-input, #remarksField')].map(b => b.value));
+}
+document.getElementById('scoreModal').addEventListener('hide.bs.modal', function (e) {
+  if (typedNow() !== opened && !confirm('Close without saving these marks?')) e.preventDefault();
+});
+document.getElementById('scoreModal').addEventListener('hidden.bs.modal', function () {   // the last one saved: show that it is
+  if (finished) document.getElementById('allMarked').scrollIntoView({ block: 'center' });
+  finished = false;
+});
+// Tapping a box selects the 0 in it, so typing 8 gives 8 and not 08
+document.getElementById('scoreModalBody').addEventListener('focusin', function (e) {
+  if (e.target.matches('.score-input')) e.target.select();
+});
+
 /* The next one in the list this judge has not marked, going round to the top (UPG-780) */
 function nextUnmarked(regId) {
   const at = TEAMS_DATA.findIndex(t => t.id === regId);
@@ -236,7 +257,7 @@ function openScoreModal(regId, saved) {
   });
 
   html += `
-    <div style="background:#f8fafc;border-radius:10px;padding:12px 14px;
+    <div style="background:var(--surface-sunken);border-radius:10px;padding:12px 14px;
                 display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
       <span style="font-size:13px;color:var(--text-muted);font-weight:600;">Total</span>
       <span id="totalDisplay" style="font-family: var(--font-heading);font-size:22px;
@@ -267,6 +288,7 @@ function openScoreModal(regId, saved) {
     </div>`;
 
   document.getElementById('scoreModalBody').innerHTML = html;
+  opened = typedNow();
   scoreModal.show();
   if (saved) {   // the window stays open: back to its top for the next entry
     document.getElementById('scoreModal').scrollTop = 0;
@@ -299,6 +321,9 @@ async function submitScore(andNext) {
   const box = c => document.getElementById('score-' + c.name.replace(/\s/g,'_'));
   const unread = CRITERIA.find(c => box(c).validity.badInput);   // typed, but no number: never saved as 0 (UPG-712)
   if (unread) { alert(unread.name + ' needs a number, like 8 or 8.5.'); box(unread).focus(); return; }
+  const name = (TEAMS_DATA.find(t => t.id === currentRegId) || {}).team_name || 'this one';
+  if (typedNow() === opened && !CRITERIA.some(c => Number(box(c).value))   // one tap saved 0 for a team nobody marked (UPG-843)
+      && !confirm(`No marks are entered for ${name}. Save 0 out of ${OUT_OF}?`)) return;
   const both = [document.getElementById('submitScoreBtn'), document.getElementById('saveNextBtn')];
   const btn = both[andNext ? 1 : 0], label = [...btn.childNodes];
   both.forEach(b => { b.disabled = true; });
@@ -333,6 +358,10 @@ async function submitScore(andNext) {
       if (team) team.my_score = { details: data.scores, raw_total: data.total, remarks: remarks };
       document.getElementById('scoredCount').textContent =
         TEAMS_DATA.filter(t => t.my_score).length + ' / ' + TEAMS_DATA.length + ' scored';
+      const done = document.getElementById('allMarked');
+      finished = done.hidden && !TEAMS_DATA.some(t => !t.my_score);
+      if (finished) done.hidden = false;
+      opened = typedNow();   // saved: closing asks nothing
       const next = andNext ? nextUnmarked(currentRegId) : null;
       if (next) openScoreModal(next.id, `Saved: ${(team && team.team_name) || 'the last one'}, ${data.total} / ${OUT_OF}`);
       else scoreModal.hide();
@@ -341,7 +370,7 @@ async function submitScore(andNext) {
       alert(data.message);
     }
   } catch (e) {
-    alert('Network error. Please try again.');
+    alert('Not saved: no network. Your marks are still here; press save again when the signal is back.');
   } finally {
     both.forEach(b => { b.disabled = false; });
     btn.replaceChildren(...label);

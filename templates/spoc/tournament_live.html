@@ -15,9 +15,9 @@
 <div class="scorer">
   {% if m.status == 'played' %}
   <div class="alert alert-success" role="status">
-    <strong>Match over.</strong>
+    <span><strong>Match over.</strong>
     {% if m.winner %}{{ names.get(m.winner, m.winner) }} win {{ m.home_score }}-{{ m.away_score }}{% if m.home_score == m.away_score %} (went through on the tie-break){% endif %}.{% else %}Drawn {{ m.home_score }}-{{ m.away_score }}.{% endif %}
-    To change it, use "Correct the result" on the matches page.
+    To change it, use "Correct the result" on the matches page.</span>
   </div>
   {% elif m.status == 'live' %}
   <p class="text-center mb-2" aria-live="polite"><span class="match-live">Live</span> · {{ taps }} tap{{ '' if taps == 1 else 's' }} so far</p>

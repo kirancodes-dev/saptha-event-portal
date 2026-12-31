@@ -61,7 +61,8 @@ def test_every_cdn_script_and_stylesheet_has_integrity_and_crossorigin():
             tag = m.group(0)
             if m.group(1).lower() == 'link' and not re.search(r'''rel\s*=\s*["']stylesheet''', tag, re.I):
                 continue
-            url = _external(tag)
+            own = re.search(r'''(?:src|href)=["'](/static/vendor/[^"']+)''', tag)      # the portal's own copies too (UPG-826, UPG-835)
+            url = own.group(1) if own else _external(tag)
             if not url or url.startswith(UNHASHED_OK):
                 continue
             checked += 1

@@ -79,7 +79,7 @@ def test_a_room_with_bookings_is_not_deleted_with_them(real_app):
     db.collection('venue_bookings').document(booking).set({'room_id': room_id, 'status': 'confirmed',
                                                           'date': '2027-01-10', 'start': '10:00', 'end': '12:00'})
     resp = admin_c.post(f'/admin/venues/room/{room_id}/delete', follow_redirects=True)
-    assert 'Move or cancel it on the room calendar first' in resp.get_data(as_text=True)
+    assert 'This room has 1 booking' in resp.get_data(as_text=True)   # it told to use the calendar, which can't (UPG-842)
     assert db.collection('rooms').document(room_id).get().exists
     assert db.collection('venue_bookings').document(booking).get().exists
     # once the booking is cancelled the room can go

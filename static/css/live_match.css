@@ -189,7 +189,7 @@ body:has(.live-scorer) #sp-btt { display: none !important; }
 
 /* The scorer's steps on the page (UPG-408) */
 .live-howto { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--border-color, #e5e7eb); border-radius: 8px; background: #f8fafc; }
-.live-howto summary { font-weight: 700; cursor: pointer; min-height: 32px; }
+.live-howto summary { font-weight: 700; cursor: pointer; min-height: 44px; }
 .live-howto ol { margin: 8px 0; padding-left: 1.3em; }
 .live-howto li { margin-bottom: 6px; }
 

@@ -134,6 +134,7 @@ def dashboard():
     return render_template(
         'admin/dashboard.html',
         attention=attention,
+        first_steps=_first_steps(user_stats) if not events else [],
         email_trouble=services_email_trouble.notice(db),     # emails have stopped going out (UPG-794)
         events=events,
         page=paginate_events(events),   # the table shows 25 a page; stats and charts use every event (UPG-19)
@@ -371,6 +372,7 @@ def users():
             'year':       u.get('year', ''),
             'section':    u.get('section', ''),
             'role':       role,
+            'role_label': _role_label(role),
             'waiting':    waiting,
             'can_resend': waiting and role not in SUPER_ROLE_NAMES,
             'active':     u.get('is_active', True) is not False,   # UPG-75
@@ -827,14 +829,17 @@ def view_audit_log():
             entries = [e for e in entries
                        if (not role or str(e.get('role', '')) == role)
                        and (not action or action in str(e.get('action', '')).upper())]
-            page = paginate_items(entries, search_fields=('action', 'details', 'user'))
+            from services_activity import action_text
+            for e in entries:       # the words on the page find an entry too, not only its code (UPG-842)
+                e['action_words'] = action_text(e.get('action'))
+            page = paginate_items(entries, search_fields=('action', 'action_words', 'details', 'user'))
         else:
             page = paginate_query(newest_first, transform=lambda d: d.to_dict() or {})
     except Exception:
         logger.exception("Error loading audit log")
         flash("The audit log couldn't be loaded. Try again.", "danger")
         page = Page([], 1, page_args()[1], 0)
-    return render_template('admin/audit_log.html', entries=page.items, page=page,
+    return render_template('admin/audit_log.html', entries=page.items, page=page, roles=ASSIGNABLE_ROLES,
                            role_filter=role, action_filter=action)
 
 
@@ -854,6 +859,49 @@ def _mail_counts() -> dict:
     return out
 
 
+def _first_steps(user_stats) -> list:
+    """What to set up on an empty portal, in order; done or not is read from the portal (UPG-842)."""
+    import services_institution
+    has = lambda name: any(True for _ in db.collection(name).limit(1).stream())   # noqa: E731
+    try:
+        return [
+            {'key': 'details', 'label': "Check your institution's details", 'link': '/admin/institution',
+             'why': 'The name, logo and support email that everyone sees.', 'done': bool(services_institution.saved(db))},
+            {'key': 'units', 'label': 'Add your departments and clubs', 'link': '/admin/org_units',
+             'why': 'So each event belongs to somebody.',
+             'done': any(u.id != 'central' for u in db.collection('org_units').limit(2).stream())},   # the portal makes 'central' itself
+            {'key': 'rooms', 'label': 'Add your rooms', 'link': '/admin/venues',
+             'why': 'Organisers pick from them, and no room is given to two events at once.', 'done': has('rooms')},
+            {'key': 'people', 'label': 'Add the people who run events', 'link': '/admin/users',
+             'why': 'SPOCs create events; coordinators and judges help on the day. Each gets an email to set a password.',
+             'done': bool(user_stats.get('spocs'))},
+            {'key': 'students', 'label': 'Import your students from a list', 'link': '/admin/users#roster',
+             'why': 'Optional: students can also sign up themselves.', 'done': bool(user_stats.get('students'))},
+            {'key': 'event', 'label': 'Create the first event', 'link': '/spoc/create_event',
+             'why': 'Or let a SPOC do it and approve it here.', 'done': False},
+        ]
+    except Exception as exc:
+        logger.warning("First steps not read: %s", exc)
+        return []
+
+
+def _role_label(role) -> str:
+    """A role as people say it, "Club SPOC", also for one stored under an older name (UPG-842)."""
+    return dict(ASSIGNABLE_ROLES).get(current_name(role or ''), role or '')
+
+
+def _mail_is_set_up() -> bool:
+    """Whether this server has any way to send an email (UPG-842)."""
+    return any(_configured(*names) for names in (('BREVO_API_KEY',), ('RESEND_API_KEY',), ('MAIL_USER', 'MAIL_PASS'),
+                                                 ('MAIL_USER', 'MAIL_PASSWORD')))
+
+
+def _people_by_role() -> dict:
+    """How many accounts there are, and how many of each role, for "Send to" (UPG-842)."""
+    counts = collections.Counter(current_name(_role_name(d.to_dict() or {})) for d in db.collection('users').stream())
+    return {'all': sum(counts.values()), 'roles': counts}
+
+
 @admin_bp.route('/send_email', methods=['GET', 'POST'])
 @login_required
 @role_required(SUPER_ROLES)
@@ -862,8 +910,10 @@ def send_bulk_email():
     GET  → show compose form (recipient options + subject + body)
     POST → send to selected audience and show delivery report
     """
-    def _page(**kw):
-        return render_template('admin/send_email.html', mail=_mail_counts(), **kw)
+    def _page(typed=None, **kw):
+        # `typed`: what was written comes back when nothing was sent (UPG-842)
+        return render_template('admin/send_email.html', mail=_mail_counts(), typed=typed or {}, roles=ASSIGNABLE_ROLES,
+                               people=_people_by_role(), mail_ready=_mail_is_set_up(), **kw)
 
     events = []
     try:
@@ -875,10 +925,10 @@ def send_bulk_email():
         pass
 
     if request.method == 'GET':
-        return _page( events=events)
+        return _page(events=events)
 
     # ── POST — collect form values ────────────────────────
-    audience   = request.form.get('audience', 'all_users')  # all_users | event_regs | role_filter
+    audience   = request.form.get('audience', '').strip()  # all_users | event_regs | role_filter
     event_id   = request.form.get('event_id', '').strip()
     role_filter = request.form.get('role_filter', '').strip()  # Student / Coordinator / Judge / …
     subject    = request.form.get('subject', '').strip()
@@ -886,7 +936,13 @@ def send_bulk_email():
 
     if not subject or not message:
         flash('Subject and message are required.', 'warning')
-        return _page( events=events)
+        return _page(typed=request.form, events=events)
+    # A choice left open never means everybody: it used to email every account (UPG-842)
+    missing = {'all_users': '', 'event_regs': '' if event_id else 'Choose the event',
+               'role_filter': '' if role_filter else 'Choose the role'}.get(audience, 'Choose who it goes to')
+    if missing:
+        flash(f'{missing} first. Nothing was sent.', 'warning')
+        return _page(typed=request.form, events=events)
 
     emails = []
 
@@ -903,10 +959,11 @@ def send_bulk_email():
             emails = list(seen)
 
         elif audience == 'role_filter' and role_filter:
-            users = db.collection('users') \
-                      .where('role', '==', role_filter).stream()
-            for u in users:
+            for u in db.collection('users').stream():
                 d = u.to_dict()
+                # Also accounts stored under an older name of the role (UPG-842)
+                if current_name(_role_name(d)) != current_name(role_filter):
+                    continue
                 addr = d.get('email') or u.id  # doc ID == email in this system
                 if addr:
                     emails.append(addr.lower().strip())
@@ -922,8 +979,8 @@ def send_bulk_email():
         emails = [e for e in emails if e and '@' in e]
 
         if not emails:
-            flash('No recipients found for that selection.', 'warning')
-            return _page( events=events)
+            flash('Nobody matches that choice, so nothing was sent.', 'warning')
+            return _page(typed=request.form, events=events)
 
         # Send individually and count successes
         from utils_email import _html_wrapper, _send
@@ -947,8 +1004,8 @@ def send_bulk_email():
             log_action(db, 'ANNOUNCEMENT_POSTED', f"{session.get('user_id')} → in-app {posted} | {subject}")
         if channel == 'app':
             flash(f'Posted in the app to {posted} recipient(s).', 'success')
-            return _page( events=events,
-                                   last_sent={'count': posted, 'subject': subject, 'audience': audience})
+            return _page(events=events,
+                         last_sent={'count': posted, 'subject': subject, 'audience': audience})
         sent_ok, sent_fail = 0, 0
         failed_addrs = []
         for addr in emails:
@@ -966,7 +1023,10 @@ def send_bulk_email():
 
         if sent_ok == 0:
             err = _ue.LAST_EMAIL_ERROR or 'Unknown error — check server logs'
-            flash(f'❌ All {sent_fail} emails failed to send. Error: {err}', 'danger')
+            flash(f'❌ All {sent_fail} emails failed to send. Error: {err}'
+                  + (f' It was posted in the app to {posted}.' if posted else ''), 'danger')
+            # Said once, not also "Sent!"; what is in the app already isn't posted again (UPG-842)
+            return _page(typed={**request.form.to_dict(), 'channel': 'email'}, events=events)
         elif sent_fail:
             flash(f'⚠️ Sent to {sent_ok} recipient(s). Failed: {sent_fail} '
                   f'({", ".join(failed_addrs[:5])}{"…" if len(failed_addrs)>5 else ""})',
@@ -983,7 +1043,7 @@ def send_bulk_email():
     except Exception as exc:
         current_app.logger.exception("Bulk email route error: %s", exc)
         flash(f'Send failed: {exc}', 'danger')
-        return _page( events=events)
+        return _page(typed=request.form, events=events)
 
 
 # =========================================================
@@ -1081,6 +1141,7 @@ def manage_org_units():
         for r in roles_stream:
             d = r.to_dict() or {}
             d['id'] = r.id
+            d['role_label'] = _role_label(d.get('role'))
             role_assignments.append(d)
 
         # Pending approval events
@@ -1095,6 +1156,7 @@ def manage_org_units():
         for u in db.collection('users').stream():
             d = u.to_dict() or {}
             d['id'] = u.id
+            d['role_label'] = _role_label(d.get('role'))
             users.append(d)
 
         all_events = []
@@ -1108,7 +1170,8 @@ def manage_org_units():
             role_assignments=role_assignments,
             pending_events=pending_events,
             users=users,
-            events=all_events,
+            events=sorted(all_events, key=lambda e: str(e.get('title') or '').lower()),
+            names={**{u['id']: u.get('name') for u in units}, **{e['id']: e.get('title') for e in all_events}},   # not ids (UPG-842)
             user_name=session.get('name'),
         )
     except Exception as exc:
@@ -1149,7 +1212,7 @@ def create_org_unit():
             'updated_at': now_iso,
         })
         log_action(db, "ORG_UNIT_CREATED", f"Unit {name} ({unit_type}) created by {session.get('user_id')}")
-        flash(f"✅ Unit '{name}' created successfully.", "success")
+        flash(f"✅ {name} added.", "success")
     except Exception as exc:
         flash(f"Error creating unit: {exc}", "danger")
     return redirect('/admin/org_units')
@@ -1185,6 +1248,9 @@ def assign_role():
 
         if scope_type == 'university' and not scope_id:
             scope_id = 'default'
+        if not scope_id:      # it was saved with nothing to be in charge of (UPG-842)
+            flash(f"Choose which {'event' if scope_type == 'event' else 'department or club'} it is for. Nothing was changed.", "warning")
+            return redirect('/admin/org_units')
 
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         clean_user = user_id.replace('@', '_').replace('.', '_')
@@ -1216,7 +1282,8 @@ def assign_role():
             pass
 
         log_action(db, "ROLE_ASSIGNED", f"Role {role} ({scope_type}:{scope_id}) assigned to {user_id} by {session.get('user_id')}")
-        flash(f"✅ Assigned {role} to {user_id} ({scope_type}: {scope_id}).", "success")
+        flash(f"✅ {user_id} is now {dict(ASSIGNABLE_ROLES)[role]} for "
+              + {'university': 'the whole university', 'unit': 'that department or club'}.get(scope_type, 'that event') + '.', "success")
     except Exception as exc:
         flash(f"Error assigning role: {exc}", "danger")
     return redirect('/admin/org_units')
@@ -1257,7 +1324,7 @@ def revoke_role(assignment_id):
         restored = _restore_role(ra)
         log_action(db, "ROLE_REVOKED", f"Role assignment {assignment_id} revoked by {session.get('user_id')}"
                    + (f"; account role back to {restored}" if restored else ''))
-        flash("✅ Role assignment revoked." + (f" Their role is {restored} again." if restored else ''), "success")
+        flash("✅ Role taken away." + (f" Their role is {_role_label(restored)} again." if restored else ''), "success")
     except Exception as exc:
         flash(f"Error revoking role: {exc}", "danger")
     return redirect('/admin/org_units')
@@ -1292,15 +1359,15 @@ def trigger_role_migration():
     try:
         from services_permission import migrate_roles_and_units
         result = migrate_roles_and_units(db, dry_run=not confirm)
-        summary = (f"{len(result.get('migrated_admins', []))} admins → university-wide grant, "
-                   f"{len(result.get('migrated_spocs', []))} SPOCs → unit grant, "
-                   f"{len(result.get('backfilled_events', []))} events → 'central' unit")
+        summary = (f"{len(result.get('migrated_admins', []))} admins recorded for the whole university, "
+                   f"{len(result.get('migrated_spocs', []))} SPOCs for their own department or club, "
+                   f"{len(result.get('backfilled_events', []))} events put under the central office")
         if confirm:
-            flash(f"✅ Migration complete: {summary}. Migrated accounts still log in with their usual role.", "success")
+            flash(f"✅ Done: {summary}. Everyone still signs in as before.", "success")
         else:
             flash(f"Preview only, nothing changed: {summary}. Press \"Confirm migration\" to apply.", "info")
         if result.get('unmapped_users'):
-            flash(f"⚠️ Unmapped users: {[u['email'] for u in result['unmapped_users']]}", "warning")
+            flash(f"⚠️ Left as they are, because their role isn't one of the five: {', '.join(u['email'] for u in result['unmapped_users'])}", "warning")
     except Exception as exc:
         flash(f"Migration error: {exc}", "danger")
     return redirect('/admin/org_units' if confirm else '/admin/org_units?migration_preview=1')
@@ -1389,9 +1456,13 @@ def seed_venues_route():
     try:
         from services_venue import seed_default_venues
         counts = seed_default_venues(db)
-        flash(f"✅ Venues seeded: {counts.get('campuses', 0)} campuses, {counts.get('buildings', 0)} buildings, {counts.get('rooms', 0)} rooms.", "success")
+        if any(counts.values()):
+            flash(f"✅ Added {counts.get('campuses', 0)} campus, {counts.get('buildings', 0)} buildings and "
+                  f"{counts.get('rooms', 0)} rooms to start with. Change them to match your own.", "success")
+        else:
+            flash("The starter rooms are here already, so nothing was added.", "info")
     except Exception as exc:
-        flash(f"Error seeding venues: {exc}", "danger")
+        flash(f"Error adding the starter rooms: {exc}", "danger")
     return redirect('/admin/venues')
 
 
@@ -1553,7 +1624,7 @@ def edit_room(room_id):
         updates['updated_at'] = datetime.datetime.now(datetime.timezone.utc).isoformat()
         db.collection('rooms').document(room_id).update(updates)
         log_action(db, "ROOM_UPDATED", f"Room {room_id} updated by {session.get('user_id')}")
-        flash(f"✅ Room '{room_id}' updated successfully.", "success")
+        flash(f"✅ {updates.get('name') or (doc.to_dict() or {}).get('name') or room_id} saved.", "success")
     except Exception as exc:
         flash(f"Error updating room: {exc}", "danger")
     return redirect('/admin/venues')
@@ -1571,8 +1642,17 @@ def delete_room(room_id):
     except Exception:
         live = []
     if live:
-        flash(f"This room has {len(live)} booking{'s' if len(live) != 1 else ''}. Move or cancel "
-              f"{'them' if len(live) != 1 else 'it'} on the room calendar first, then delete the room.", "warning")
+        # Which events, and what can really be done: the room calendar only shows bookings (UPG-842)
+        coming, over = _bookings_in_words([b.to_dict() or {} for b in live])
+        if coming:
+            names = [f"'{b['title']}'" for b in coming if b.get('title')][:3]
+            flash(f"This room has {len(coming)} booking{'s' if len(coming) != 1 else ''} to come"
+                  + (f": {', '.join(names)}{' and more' if len(coming) > len(names) else ''}" if names else '')
+                  + ". Give the event another room or cancel it first (Events, then Edit), then delete the room.", "warning")
+        else:
+            flash(f"This room has {len(over)} booking{'s' if len(over) != 1 else ''} that {'are' if len(over) != 1 else 'is'} over. "
+                  "Deleting the room would lose that record, so it is kept. If nobody uses the room any more, press Edit "
+                  "and say so in its name.", "warning")
         return redirect('/admin/venues')
     try:
         db.collection('rooms').document(room_id).delete()
@@ -1720,6 +1800,9 @@ def add_user():
     if category and category not in SPOC_CATEGORIES:
         problems.append("Choose a category from the list.")
     if email and db.collection('users').document(email).get().exists:
+        if len(problems) == 0:      # that account is what they are looking for (UPG-842)
+            flash(f"{email} already has an account: this is it. Change the role below if you need to.", "warning")
+            return redirect(f'/admin/users/{email}')
         problems.append(f"{email} already has an account. Open it from the list to change it.")
     if problems:
         for p in problems:
@@ -1732,7 +1815,7 @@ def add_user():
     sent = send_set_password_link(db, email, name, reason=f"by the portal administrator as {dict(ASSIGNABLE_ROLES)[role]}")
     log_action(db, "ADMIN_USER_ADDED", f"{session.get('user_id')} added {email} as {role}")
     flash(f"Account created for {email}." + (" A set-password link was emailed." if sent else
-                                             " The set-password email couldn't be sent; resend it from their page."),
+                                             " The set-password email couldn't be sent. Send it again below."),
           "success" if sent else "warning")
     return redirect(f'/admin/users/{email}')
 

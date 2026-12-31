@@ -39,7 +39,7 @@
                     <div class="col-md-4"><label class="form-label" for="nu-email">Email</label><input class="form-control" type="email" id="nu-email" name="email" required></div>
                     <div class="col-md-4"><label class="form-label" for="nu-phone">Phone <span class="text-muted fw-normal">(optional)</span></label><input class="form-control" id="nu-phone" name="phone"></div>
                     <div class="col-md-4"><label class="form-label" for="nu-role">Role</label>
-                        <select class="form-select" id="nu-role" name="role" required>{% for value, label in roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+                        <select class="form-select" id="nu-role" name="role" required><option selected value="">Choose a role</option>{#- it began on Student, so staff were added as students (UPG-842) #}{% for value, label in roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
                     <div class="col-md-4"><label class="form-label" for="nu-cat">Category <span class="text-muted fw-normal">(SPOCs, coordinators)</span></label>
                         <select class="form-select" id="nu-cat" name="category"><option value="">Not set</option>{% for c in categories %}<option value="{{ c }}">{{ 'All categories' if c == 'All' else c }}</option>{% endfor %}</select></div>
                     <div class="col-md-4"><label class="form-label" for="nu-dept">Department <span class="text-muted fw-normal">(optional)</span></label><input class="form-control" id="nu-dept" name="department"></div>
@@ -97,7 +97,7 @@
                             {% endif %}
                         </td>
                         <td>{{ a.email }}</td>
-                        <td data-label="Role">{{ a.role or '—' }}</td>
+                        <td data-label="Role">{{ a.role_label or '—' }}</td>
                         <td data-label="Password">
                             {% if a.waiting %}
                                 <span class="badge badge-warning">Waiting for first password</span>
@@ -120,7 +120,7 @@
                         </td>
                     </tr>
                     {% else %}
-                    <tr><td colspan="5">No accounts yet.</td></tr>
+                    <tr><td colspan="5">{% if page.q or role_filter %}Nobody matches. Try part of the name or the email, or press "All".{% else %}No accounts yet.{% endif %}</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

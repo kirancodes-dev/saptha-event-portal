@@ -49,6 +49,15 @@ def _event_or_abort(event_id, permission):
         abort(403)
     return event
 
+
+def _on_console(event_id, event):
+    """The event opened on the console. A finished or cancelled one isn't in the list the
+    console opens with, so it is asked for by name (UPG-840)."""
+    from utils_pagination import event_over
+    ended = event_over(event) or str(event.get('status') or '').lower() == 'cancelled'
+    return f"/spoc/dashboard{f'?event={event_id}' if ended else ''}#event-{event_id}"
+
+
 # --- 1. SPOC DASHBOARD ---
 @spoc_bp.route('/dashboard')
 @login_required
@@ -140,14 +149,18 @@ def dashboard():
         for e in coming[:8] if e.get('id')]
     # Past their last day but never moved on: on Home until the SPOC closes them, newest first
     still_open = [] if (status_filter or request.args.get('q')) else past_but_open(events)[::-1][:10]
+    page = paginate_events(events, default_status='active')   # sidebar and panels: 25 a page; stats use every event (UPG-19)
+    listed = {e.get('id') for e in [*page.items, *still_open]}
+    asked_for = [e for e in events if e.get('id') == request.args.get('event') and e.get('id') not in listed]   # UPG-840
     return render_template(
         'spoc/dashboard.html',
         events=events,
         still_open=still_open,
+        asked_for=asked_for,
         stage_meanings=services_spoc_panel.meanings,    # under each stage button (UPG-253)
         stage_action=services_spoc_panel.action_label,  # the button's words (UPG-559)
         stage_quiet=services_spoc_panel.QUIET,          # back to draft, cancel, archive: under More
-        page=paginate_events(events, default_status='active'),   # sidebar and panels: 25 a page; stats use every event (UPG-19)
+        page=page,
         status_filter=status_filter,
         first_event_guide=services_spoc_panel.first_event(events),   # UPG-566: how an event runs, until one is live
         now_count=len(filter_events(events, '', 'active')),
@@ -769,10 +782,11 @@ def transition_event(event_id):
                 float((r.to_dict() or {}).get('amount_paid') or 0) > 0
                 for r in db.collection('registrations').where('event_id', '==', event_id).stream()):
             flash(f"This event has paid registrations. Refund them at /admin/events/{event_id}/refunds.", "warning")
+        ev_data['status'] = target_state
     except Exception as e:
         flash(str(e), "warning")
 
-    return redirect(f'/spoc/dashboard#event-{event_id}')
+    return redirect(_on_console(event_id, ev_data))
 
 # --- 3. EXPORTS AND THE EVENT REPORT (one service, UPG-03) ---
 # Anyone with export_data on the event: its owner, unit admins, assigned
@@ -1141,22 +1155,25 @@ def end_event(event_id):
         import services_certificates
         try:
             run = services_certificate_runs.start(db, event_id, session.get('user_id', ''), reason='event ended')
-            note = f"{run['total']} certificates are being issued."
+            note, unsent = f" {run['total']} certificates are being issued.", ''
         except services_certificates.CertificateError as exc:
-            note = f"Certificates weren't issued: {exc}"
+            note, unsent = '', f"Certificates weren't issued: {exc}"
         # Points are given once, also when the event was opened again by mistake or two requests cross (UPG-704)
         if not before.get('ended_at') and claim_submission(f'event-points:{event_id}'):
             db.collection('events').document(event_id).update({'points_by_person': True})
             _award_achievements(event_id)
-            flash(f"{'Points and badges are given' if late else 'Event ended and achievements awarded'}. {note}", "success")
+            flash(f"{'Points and badges are given' if late else 'Event ended and achievements awarded'}.{note}", "success")
         else:
             more = _points_for_latecomers(event_id)
             flash("Event ended. Points and badges were given the first time"
                   + (f"; {more} {'person' if more == 1 else 'people'} checked in since got theirs now" if more else '')
-                  + f". {note}", "success")
+                  + f".{note}", "success")
+        if unsent:      # it was the end of a green message, and nobody saw it (UPG-840); it is put right on this page
+            flash(unsent, "warning")
+            return redirect(f'/certificates/events/{event_id}')
     except Exception as e:
         flash(f"Error ending event: {e}", "danger")
-    return redirect('/spoc/dashboard')
+    return redirect(_on_console(event_id, dict(before, status='completed')))   # and not to the list, without it (UPG-840)
 
 
 def _points_for_latecomers(event_id: str) -> int:
@@ -1470,8 +1487,8 @@ def publish_results(event_id):
         flash("Results have been published to the student portal!", "success")
         from services_workflow import points_due
         if points_due(db.collection('events').document(event_id).get().to_dict()):
-            flash("One thing is left: points, badges and certificates. On your console, open the event's "
-                  "certificates tab and press “Give points and send certificates”.", "info")
+            flash("One thing is left: points, badges and certificates. Press “Go to certificates”, then "
+                  "“Give points and send certificates”.", "info")
         # Places on each registration, judge-scored or played (a tournament's podium)
         from services_leaderboard import for_event
         for row in for_event(db, event_id):
@@ -1644,6 +1661,22 @@ def _blast_html(event, name, subject, body) -> str:
     """, f"{_e(event.get('title', 'Event'))} — {_e(subject)}")
 
 
+def _blast_people(event_id, event, audience):
+    """(email, name) of everyone the email goes to. The question before sending
+    counts the same people (UPG-840)."""
+    import services_entry
+    people = []
+    for r in db.collection('registrations').where('event_id', '==', event_id).stream():
+        d = r.to_dict() or {}
+        if audience != 'all' and str(d.get('status') or '').lower() not in ('confirmed', 'paid', 'free'):
+            continue
+        if services_entry.left_out(event, d):   # not on the SPOC's entry list (UPG-214)
+            continue
+        if d.get('lead_email'):
+            people.append((d['lead_email'], d.get('lead_name', 'Participant')))
+    return people
+
+
 @spoc_bp.route('/blast_preview/<event_id>', methods=['POST'])
 @login_required
 @role_required('ClubSPOC')
@@ -1663,8 +1696,11 @@ def blast_preview(event_id):
     if not subject or not body:
         return jsonify({'error': 'Subject and body are required'}), 400
 
-    html = _blast_html(event, '[Participant Name]', subject, body)
-    return jsonify({'html': html})
+    import services_hackathon
+    posted = not services_hackathon.email_allowed(event, 'broadcast')
+    return jsonify({'html': _blast_html(event, '[Participant Name]', subject, body),
+                    'posted_on': services_hackathon.page_name(event) if posted else '',
+                    'people': len(_blast_people(event_id, event, data.get('audience', 'confirmed')))})
 
 
 # =========================================================
@@ -1690,11 +1726,11 @@ def blast_email(event_id):
 
     if not subject or not body:
         flash("Subject and message body are required.", "warning")
-        return redirect('/spoc/dashboard')
+        return redirect(_on_console(event_id, event))   # back to the event, not the list (UPG-840)
 
     if len(body) > 5000:
         flash("Message body too long (max 5000 characters).", "warning")
-        return redirect('/spoc/dashboard')
+        return redirect(_on_console(event_id, event))
 
     import services_hackathon
     if not services_hackathon.email_allowed(event, 'broadcast'):   # an update on the portal (UPG-195)
@@ -1704,26 +1740,14 @@ def blast_email(event_id):
                                       f"portal of event {event_id} (portal-only emails)")
         flash("This event sends no bulk email: your message is posted as an update on the "
               f"{services_hackathon.page_name(event)}.", "success")
-        return redirect('/spoc/dashboard')
+        return redirect(_on_console(event_id, event))
 
     from utils_email import _send
 
-    regs   = list(db.collection('registrations').where('event_id', '==', event_id).stream())
     sent   = 0
     failed = 0
 
-    import services_entry
-    for r in regs:
-        d = r.to_dict() or {}
-        if audience == 'confirmed' and d.get('status') not in ('Confirmed', 'Paid', 'Free'):
-            continue
-        if services_entry.left_out(event, d):   # not on the SPOC's entry list (UPG-214)
-            continue
-        email = d.get('lead_email', '')
-        name  = d.get('lead_name', 'Participant')
-        if not email:
-            continue
-
+    for email, name in _blast_people(event_id, event, audience):
         html = _blast_html(event, name, subject, body)
 
         try:
@@ -1740,7 +1764,7 @@ def blast_email(event_id):
     if failed:
         msg += f" ({failed} failed — check email credentials.)"
     flash(msg, "success" if sent else "warning")
-    return redirect('/spoc/dashboard')
+    return redirect(_on_console(event_id, event))
 
 
 # =========================================================
@@ -2095,7 +2119,8 @@ def _put_judge_on_event(event_id, event, name, email, expertise=''):
             return 'refused', (f"{email} is registered as '{user_role or 'no role'}', so they can't be a judge. "
                                "Ask the Super Admin to change their role first.")
         name = user.get('name', name)
-        result, message = 'added', f"⚠️ {email} already has an account — added to event staff."
+        result, message = 'added', (f"✅ {name} ({email}) is now a judge for this event. They have an account already, "
+                                    "so no email was sent: tell them to sign in.")   # it worked, so no warning (UPG-840)
     else:
         # New judge: a one-time set-password link, never a password (UPG-33)
         create_unverified_account(db, email, name, role='Judge', expertise=expertise)
@@ -2105,7 +2130,7 @@ def _put_judge_on_event(event_id, event, name, email, expertise=''):
     staff = event.get('staff') or []
     # Someone already on the staff in another role becomes a judge as well (UPG-632)
     if any(s.get('email') == email and s.get('role') == 'Judge' for s in staff):
-        return 'there', message
+        return 'there', f"{name} ({email}) was already a judge for this event."
     event['staff'] = staff + [{'name': name, 'email': email, 'role': 'Judge'}]
     db.collection('events').document(event_id).update({'staff': event['staff']})
     return result, message
@@ -2132,7 +2157,7 @@ def add_judge(event_id):
 
     event = dict(doc.to_dict() or {}, id=event_id)
     result, message = _put_judge_on_event(event_id, event, name, email, expertise)
-    flash(message, {'new': 'success', 'refused': 'warning'}.get(result, 'info'))
+    flash(message, {'new': 'success', 'added': 'success', 'refused': 'warning'}.get(result, 'info'))
     if result == 'refused':
         return redirect(f'/spoc/dashboard#event-{event_id}')
     services_staff.refresh(db, email)   # their judge panel opens beside their own pages (UPG-632)
@@ -2814,7 +2839,7 @@ def spoc_marketing_event_writer():
 # =========================================================
 def _share_url(event_id, code):
     from utils_email import _base_url
-    return f"{_base_url()}/event/{event_id}?src={code}"
+    return f"{_base_url()}/event/{event_id}" + (f"?src={code}" if code else '')
 
 
 @spoc_bp.route('/event/<event_id>/share')
@@ -2827,7 +2852,9 @@ def share_links(event_id):
     import services_share
     rows = services_share.report(db, event_id, event)
     links = [dict(link, url=_share_url(event_id, link['code'])) for link in services_share.links_for(event)]
+    from services_event_visibility import is_hidden
     return render_template('spoc/share_links.html', event=event, links=links, rows=rows,
+                           plain_url=_share_url(event_id, ''), hidden=is_hidden(event),   # UPG-840
                            most=max([r['registrations'] for r in rows] + [1]),
                            can_edit=can(session, 'edit_event', event, db=db))
 

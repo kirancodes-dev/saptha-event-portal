@@ -61,7 +61,7 @@
 .reg-wrap .form-control, .reg-wrap .form-select {
   border-width: 0 0 1.5px; border-style: solid; border-color: var(--border-strong);
   border-radius: 0; background-color: transparent; box-shadow: none;
-  padding: 8px 2px 7px; min-height: 42px;
+  padding: 8px 2px 7px; min-height: 44px;
 }
 .reg-wrap .form-select { padding-right: 2rem; background-position: right 2px center; }
 .reg-wrap .form-control:hover, .reg-wrap .form-select:hover { border-color: var(--text-subtle); }
@@ -111,7 +111,7 @@
   .reg-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
   .reg-facts li { grid-template-columns: 16px minmax(0, 1fr); gap: 6px; }
   .reg-facts li[data-eligibility] { grid-column: 1 / -1; order: 1; }
-  .reg-facts .k { font-size: 0.68rem; line-height: 1.3; }
+  .reg-facts .k { font-size: 0.75rem; line-height: 1.3; }
   .reg-facts .v { line-height: 1.3; }
   .reg-summary .note { margin-top: 10px; padding-top: 8px; }
   .reg-sheet { padding: 16px 18px 24px; }
@@ -275,7 +275,7 @@
         {% endif %}
         {% set who = eligibility(event) %}{#- UPG-270 -#}
         <li data-eligibility="{{ who.mode }}"><i class="fas fa-user-check" aria-hidden="true"></i><span><span class="k">Who can register</span><span class="v">{{ who.line }}</span></span></li>
-        <li><i class="fas fa-rupee-sign" aria-hidden="true"></i><span><span class="k">{{ _t('reg_entry_fee') }}</span><span class="v">{% if paid %}{{ event.entry_fee|rupees }}{% else %}{{ _t('fee_free') }}{% endif %}</span></span></li>
+        <li><i class="fas fa-rupee-sign" aria-hidden="true"></i><span><span class="k">{{ _t('reg_entry_fee') }}</span><span class="v">{% if paid %}{{ event.entry_fee|rupees }}{{ fee_unit(event) }}{% else %}{{ _t('fee_free') }}{% endif %}</span></span></li>
         {% if team_size and team_size[1] > 1 %}
         <li><i class="fas fa-users" aria-hidden="true"></i><span><span class="k">{{ _t('reg_team_size') }}</span><span class="v">{{ team_size[0] }}–{{ team_size[1] }} {{ _t('reg_people') }}</span></span></li>
         {% endif %}
@@ -351,6 +351,13 @@
         <fieldset class="reg-section" data-section="participant">
           <legend><span class="reg-step">{{ step.n }}</span> {{ _t('reg_participant_details') }}</legend>
           <p class="section-hint">{% if desk or organiser %}Exactly as they should appear on their ticket and certificate.{% else %}{{ _t('reg_own_hint' if own else 'reg_participant_hint') }}{% endif %}</p>
+          {#- UPG-841: who has an account needn't type all this, and whose team is registered needn't at all -#}
+          {% if not session.get('user_id') %}
+          <p class="section-hint" data-sign-in-first><i class="fas fa-right-to-bracket me-1" aria-hidden="true"></i>Have an account? <a href="/login?next=/forms/register/{{ event.id }}">Sign in first</a> and we fill in your details.</p>
+          {% endif %}
+          {% if sections.team and not (desk or organiser) %}
+          <p class="section-hint" data-join-a-team><i class="fas fa-users me-1" aria-hidden="true"></i>Is your team registered already? <a href="/teams/join">Join it with the code</a> your team lead gives you.</p>
+          {% endif %}
           {% if ptypes != ['student'] %}
             {% set chosen = values.get('participant_type') or ptypes[0] %}
             {% if ptypes|length > 1 %}
@@ -444,7 +451,7 @@
         {% set step.n = step.n + 1 %}
         <fieldset class="reg-section" data-section="team">
           <legend><span class="reg-step">{{ step.n }}</span> {{ _t('reg_team') }}</legend>
-          <p class="section-hint">You are the team lead (member 1). Add each member's name and email so they get their own notices.{% if schema.fields|selectattr('id', 'equalto', 'lead_jersey')|list %} Every player gives their jersey number, the one on their shirt: it shows beside their name on the scoreboard.{% endif %}</p>
+          <p class="section-hint">You are the team lead (member 1). Add each member's name and email so they get their own notices.{% if team_size and team_size[1] > team_size[0] and not (desk or organiser) %} The optional ones can also join later: you get a link to send them.{% endif %}{% if schema.fields|selectattr('id', 'equalto', 'lead_jersey')|list %} Every player gives their jersey number, the one on their shirt: it shows beside their name on the scoreboard.{% endif %}</p>
           <div class="reg-grid">
             {% for field in team_blocks.general %}{{ render_field(field) }}{% endfor %}
           </div>

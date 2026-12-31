@@ -607,11 +607,20 @@ FEEDBACK = [
 
 # ── Run ────────────────────────────────────────────────────────────────────
 
+def signed(event_id, actor):
+    """No certificate goes out without a signed signatory (UPG-123), so the
+    showcase signs as the principal first, then issues (Q-31, UPG-517)."""
+    if not services_signatories.ready(services_signatories.listing(db, event_id)):
+        services_signatories.add(db, event_id, name='Dr. A. Kumar', title='Principal',
+                                 image=_demo_signature(), actor=actor)
+
+
 def start_today(client, event_id):
     """Today's event has begun (UPG-844): half the people are checked in at
     the door, as a scan does it, and every judge may mark everyone."""
     from routes_ticket import generate_ticket_token
     db.collection('events').document(event_id).update({'open_hall_mode': True})
+    signed(event_id, 'showcase')      # so that its certificates can go out at the end
     regs = [r for r in db.collection('registrations').stream() if (r.to_dict() or {}).get('event_id') == event_id]
     for reg in sorted(regs, key=lambda r: r.id)[:len(regs) // 2]:
         answer = client.post('/ticket/api/checkin', json={
@@ -695,11 +704,9 @@ def main():
                 db.collection('events').document(ev['id']).update({'results_published': True})
             else:
                 db.collection('events').document(ev['id']).update({'status': 'completed'})
-            # No certificate goes out without a signed signatory (UPG-123), so the
-            # showcase signs as the principal first, then issues (Q-31, UPG-517).
-            if not services_signatories.ready(services_signatories.listing(db, ev['id'])):
-                services_signatories.add(db, ev['id'], name='Dr. A. Kumar', title='Principal',
-                                         image=_demo_signature(), actor=ev['owner'])
+            # Past entries are written straight in, without the form that counts them (UPG-844)
+            db.collection('events').document(ev['id']).update({'registration_count': len(ev['past_regs'])})
+            signed(ev['id'], ev['owner'])
             client.post(f"/spoc/bulk_certs/{ev['id']}")
             if ev['kind'] in ('workshop', 'seminar', 'hackathon', 'cultural_competition'):
                 for rid, doc, lead in ev['past_regs']:

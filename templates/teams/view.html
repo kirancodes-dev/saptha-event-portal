@@ -12,6 +12,28 @@
         <p><a class="btn btn-primary" href="/ticket/{{ reg_id }}">Open the team ticket</a>
         {% if may_edit %}<a class="btn btn-outline-primary ms-1" href="/participant/registration/{{ reg_id }}/edit" data-edit-details>Edit details</a>{% endif %}</p>
 
+        {#- UPG-841: teammates got a code but no address to use it at. A link does both; the code stays for typing in -#}
+        {% if is_lead %}
+        <section class="mt-4" id="invite" aria-labelledby="invite-title" data-invite>
+          <h2 class="h6 mb-1" id="invite-title">Invite teammates</h2>
+          {% if room_left and can_join %}
+          <p class="mb-2">Send this link: whoever opens it signs in and joins your team. Room for {{ room_left }} more.</p>
+          {% set invite_text = 'Join my team ' ~ (reg.team_name or '') ~ ' for ' ~ (event.title or 'the event') ~ ' on SapthaEvent: ' ~ invite_url %}
+          <div class="d-flex flex-wrap gap-2 mb-2">
+            <a class="btn btn-success" href="https://api.whatsapp.com/send?text={{ invite_text|urlencode }}" target="_blank" rel="noopener" data-invite-whatsapp><i class="fab fa-whatsapp" aria-hidden="true"></i> Send on WhatsApp</a>
+            <button type="button" class="btn btn-outline-secondary" data-copy="{{ invite_url }}"><i class="fas fa-link" aria-hidden="true"></i> Copy the link</button>
+          </div>
+          <p class="small mb-2">Or they choose <strong>Join a team</strong> on their dashboard and type the code <strong class="font-monospace fs-5 text-strong" style="letter-spacing:.12em;">{{ reg.team_code }}</strong></p>
+          {% else %}
+          <p class="text-subtle small mb-2">{% if can_join %}Your team is full, so nobody else can join. Remove someone first to make room.{% else %}Registration has closed, so nobody can join any more.{% endif %} Your invite code is <strong class="font-monospace text-strong">{{ reg.team_code }}</strong>.</p>
+          {% endif %}
+          <form method="POST" action="/teams/{{ reg_id }}/regenerate">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-link px-0" data-confirm="Make a new code? The link and code you already sent stop working.">Make a new code (the old one stops working)</button>
+          </form>
+        </section>
+        {% endif %}
+
         <h2 class="h6 mt-4 mb-2">Members</h2>
         <ul class="list-unstyled mb-0">
             {% for m in reg.members %}
@@ -26,7 +48,7 @@
                 <form method="POST" action="/teams/{{ reg_id }}/remove" class="m-0">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="email" value="{{ m.email }}">
-                    <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                    <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Remove {{ m.name or m.email }} from the team? They lose their place and their ticket.">Remove</button>
                 </form>
                 {% endif %}
               </div>
@@ -110,17 +132,10 @@
         {% endif %}
 
 
-        {% if is_lead %}
-        <h2 class="h6 mt-4 mb-2">Invite code</h2>
-        <p>Teammates join at <strong>/teams/join</strong> with code <strong class="font-monospace fs-5 text-strong" style="letter-spacing:.12em;">{{ reg.team_code }}</strong>.</p>
-        <form method="POST" action="/teams/{{ reg_id }}/regenerate">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn btn-sm btn-outline-secondary">Make a new code (the old one stops working)</button>
-        </form>
-        {% else %}
+        {% if not is_lead %}
         <form method="POST" action="/teams/{{ reg_id }}/leave" class="mt-4">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn btn-sm btn-outline-danger">Leave this team</button>
+            <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Leave {{ reg.team_name or 'this team' }}? You lose your place in this event and your ticket. To come back, you need the team lead's invite.">Leave this team</button>
         </form>
         {% endif %}
 </div>

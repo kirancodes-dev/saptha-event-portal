@@ -238,7 +238,8 @@ def test_on_a_phone_buttons_are_one_row_and_help_starts_folded(real_app, browser
     phone = browser.new_context(viewport={'width': 390, 'height': 800}, is_mobile=True)
     page = _show(phone, admin, '/admin/dashboard')
     tops = page.evaluate("[...document.querySelectorAll('.page-head__actions > *')].map(b => Math.round(b.getBoundingClientRect().top))")
-    assert len(tops) >= 5 and len(set(tops)) == 1
+    assert len(tops) >= 3 and len(set(tops)) == 1      # there were more; five are in the menu now (UPG-842)
+    assert page.evaluate("(row => row.scrollWidth > row.clientWidth)(document.querySelector('.page-head__actions'))")   # too wide for the phone, and still one row
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     first = page.evaluate("[...document.querySelectorAll('.page-head__actions > *')].sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)[0].textContent.trim()")
     assert first == 'New event'

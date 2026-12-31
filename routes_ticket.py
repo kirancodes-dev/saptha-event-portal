@@ -446,6 +446,7 @@ def view_ticket(reg_id):
         verify_url=verify_url,
         show_qr=show_qr,
         cancelled=cancelled,
+        is_member=is_member and not is_lead,   # UPG-841
         event_date=event_date_str,
         ticket=ticket_note(event),
         placement_status=placement_status,

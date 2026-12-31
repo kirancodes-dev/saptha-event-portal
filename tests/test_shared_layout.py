@@ -199,7 +199,8 @@ DESKTOP_ONLY = '.auth-info-panel'
 # Pages that open a second view with a tap: what to tap before comparing. The
 # SPOC console shows Home with its event list; tapping an event opens that
 # event's panel (UPG-560; it used to be a phone-only list/overview switch).
-PHONE_TAP = {'/spoc/dashboard': '.home-row-main'}
+PHONE_TAP = {'/spoc/dashboard': '.home-row-main',
+             '/calendar': '.fc-dayGridMonth-button'}       # a phone opens the list of the week, the month is one tap away
 # The rest of a long list waits behind its "Show all" button on a phone (UPG-755):
 # each one is tapped, and what it opens has to be there and fit
 FOLDED = '.fold:not(.fold--open) > .fold-btn'

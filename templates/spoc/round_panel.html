@@ -14,7 +14,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 .lock-on{background:#fef9c3;border:1.5px solid #fde047;color:#854d0e;}
 .lock-off{background:#f0fdf4;border:1.5px solid #86efac;color:#166534;}
 .board-table{width:100%;border-collapse:collapse;font-size:13px;}
-.board-table thead th{background:var(--brand-navy);color:#fff;font-weight:600;padding:10px 14px;white-space:nowrap;font-family: var(--font-heading);font-size:11.5px;letter-spacing:.3px;}
+.board-table thead th{background:var(--brand-navy);color:#fff;font-weight:600;padding:10px 14px;white-space:nowrap;font-family: var(--font-heading);font-size:12px;letter-spacing:.3px;}
 .board-table tbody tr{border-bottom:1px solid #f1f5f9;transition:.15s;}
 .board-table tbody tr:hover{background:#f8faff;}
 .board-table td{padding:10px 14px;vertical-align:middle;}
@@ -25,9 +25,9 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 .rank-n{background:#f1f5f9;color:#64748b;}
 .score-pill{display:inline-block;background:#dbeafe;color:#1e40af;font-weight:700;font-size:12px;padding:3px 10px;border-radius:100px;}
 .no-score{color:#94a3b8;font-size:12px;font-style:italic;}
-.room-chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;background:#f0fdf4;color:#15803d;border:1px solid #86efac;padding:2px 8px;border-radius:100px;font-weight:600;}
-.att-present{color:#15803d;font-size:11.5px;font-weight:600;}
-.att-pending{color:#94a3b8;font-size:11.5px;}
+.room-chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;background:#f0fdf4;color:#15803d;border:1px solid #86efac;padding:2px 8px;border-radius:100px;font-weight:600;}
+.att-present{color:#15803d;font-size:12px;font-weight:600;}
+.att-pending{color:#94a3b8;font-size:12px;}
 .advance-card{background:#fff;border-radius:14px;border:2px solid #e2e8f0;padding:22px 24px;margin-bottom:20px;}
 .advance-card.danger{border-color:#fca5a5;}
 .mode-tab{border:1.5px solid #e2e8f0;border-radius:9px;padding:8px 18px;font-size:13px;font-weight:600;cursor:pointer;transition:.15s;background:#f8fafc;color:#64748b;}
@@ -148,14 +148,14 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
           <td class="tc-main">
             <div style="font-weight:600;color: var(--brand-ink);">{{ row.team_name }}</div>
             {% if row.lead_name != row.team_name %}
-            <div style="font-size:11.5px;color:#94a3b8;">{{ row.lead_name }}</div>
+            <div style="font-size:12px;color:#94a3b8;">{{ row.lead_name }}</div>
             {% endif %}
           </td>
           <td>
             {% if row.assigned_room and row.assigned_room != '—' and row.assigned_room != None %}
             <span class="room-chip"><i class="fas fa-door-open"></i> {{ row.assigned_room }}</span>
             {% else %}
-            <span style="color:#94a3b8;font-size:11.5px;">—</span>
+            <span style="color:#94a3b8;font-size:12px;">—</span>
             {% endif %}
           </td>
           <td>
@@ -171,7 +171,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="judge" value="{{ m.judge }}">
               <input type="hidden" name="back" value="round">
-              <span style="font-size:11.5px;color:#64748b;">{{ m.name }}</span>
+              <span style="font-size:12px;color:#64748b;">{{ m.name }}</span>
               {% if event.results_published %}<strong style="font-size:12px;">{{ m.score }}</strong>
               {% else %}<input class="form-control form-control-sm" style="width:70px" type="number" min="0" step="0.1" name="score" value="{{ m.score }}" aria-label="{{ m.name }}'s mark for {{ row.team_name }}">
               <button class="btn btn-sm btn-outline-primary" type="submit">Save</button>{% endif %}

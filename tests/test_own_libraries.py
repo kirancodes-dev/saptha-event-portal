@@ -43,7 +43,7 @@ def test_every_library_file_is_there_and_is_the_one_published():
     ('/admin/dashboard', 'SuperAdmin', "document.querySelectorAll('[_echarts_instance_]').length > 0"),
 ])
 def test_calendar_map_and_charts_start_with_every_other_site_blocked(site, browser, path, role, there):
-    from tests.headless import live_server
+    from tests.headless import live_server, until
     site.event()
     with live_server(site.app) as server:
         page = browser.new_context(viewport={'width': 1280, 'height': 800}).new_page()
@@ -55,7 +55,7 @@ def test_calendar_map_and_charts_start_with_every_other_site_blocked(site, brows
             _user(site.db, email, role)
             _login_in_browser(page, server.url, email, role)
         page.goto(server.url + path)
-        page.wait_for_function(there, timeout=10000)
+        until(page, there)
         assert not errors
         page.context.close()
 

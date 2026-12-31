@@ -1021,6 +1021,8 @@ def stages(event: dict, reg: dict | None = None, submission: dict | None = None,
         add('problems', 'Problem statements', 'done', f"{len(released)} released.")
     elif upcoming:
         add('problems', 'Problem statements', 'current', f"Released on {show(_iso(upcoming), event)}.", upcoming)
+    elif event.get('results_published'):   # over: nothing more is coming (UPG-841)
+        add('problems', 'Problem statements', 'done')
     else:
         add('problems', 'Problem statements', 'upcoming', "Coming soon. Check back here.")
 
@@ -1043,6 +1045,8 @@ def stages(event: dict, reg: dict | None = None, submission: dict | None = None,
     done_note = 'Submitted.' if submission else 'Not submitted.'
     if not has_part(event, 'submissions'):
         pass
+    elif state == 'not_set' and event.get('results_published'):   # UPG-841
+        add('submission', 'Submission', 'done')
     elif state == 'not_set':
         add('submission', 'Submission', 'upcoming', "The submission form isn't open yet.")
     elif state == 'not_open':
@@ -1073,6 +1077,8 @@ def stages(event: dict, reg: dict | None = None, submission: dict | None = None,
         add('shortlist', 'Evaluation & shortlist', 'done', "Your team is shortlisted for the finale.")
     elif state == 'closed':
         add('shortlist', 'Evaluation & shortlist', 'current', "Submissions are being evaluated.")
+    elif results:   # UPG-841
+        add('shortlist', 'Evaluation & shortlist', 'done')
     else:
         add('shortlist', 'Evaluation & shortlist', 'upcoming', "After the submission deadline.")
 

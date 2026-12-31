@@ -29,13 +29,14 @@
 <section class="panel mb-3" aria-labelledby="rows-h">
   <h2 class="h6 fw-bold mb-2" id="rows-h">{{ {'create': 'New students', 'update': 'Students with changes', 'same': 'Already up to date', 'skip': "Rows that can't be used"}.get(show, 'Every row') }}</h2>
   <div class="table-responsive">
-    <table class="table table-sm align-middle" data-roster-rows>
+    {#- On a phone a card for each row: the reason a row can't be used was off the screen (UPG-842) -#}
+    <table class="table table-sm align-middle table-cards" data-roster-rows>
       <thead><tr><th scope="col">Line</th><th scope="col">Email</th><th scope="col">Name</th><th scope="col">USN</th><th scope="col">What happens</th><th scope="col">Details</th></tr></thead>
       <tbody>
         {% for r in page.items %}
         <tr data-line="{{ r.line }}" data-action="{{ r.action }}">
           <td>{{ r.line }}</td>
-          <td>{{ r.email or '—' }}</td>
+          <td class="tc-main">{{ r.email or 'No email' }}</td>
           <td>{{ r['values'].name or '—' }}</td>
           <td>{{ r['values'].usn or '—' }}</td>
           <td><span class="se-badge se-badge--{{ words[r.action][1] }}">{{ words[r.action][0] }}</span></td>

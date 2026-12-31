@@ -11,9 +11,13 @@
   <section class="panel" id="approval-{{ ev.id }}">
     <div class="d-flex flex-wrap justify-content-between gap-2 align-items-start">
       <div>
-        <h2 class="h5 mb-1">{{ ev.title or 'Untitled event' }}</h2>
+        <h2 class="h5 mb-1">{% if is_super %}<a href="/spoc/event/{{ ev.id }}/review">{{ ev.title or 'Untitled event' }}</a>{% else %}{{ ev.title or 'Untitled event' }}{% endif %}</h2>
         <p class="mb-1 text-muted small">{{ (ev.date or 'No date')|day }}{% if ev.venue %} · {{ ev.venue }}{% endif %}{% if ev.department %} · {{ ev.department }}{% endif %}</p>
+        {#- Who sent it, and where to read all of it, before deciding (UPG-842) -#}
+        {% set sender = (ev.organizer.name if ev.organizer is mapping) or ev.spoc_id or ev.created_by_email or ev.created_by %}
+        {% if sender %}<p class="mb-1 text-muted small">Sent by {{ sender }}</p>{% endif %}
         <span class="badge bg-warning text-dark">{{ ev.step_label }}</span>
+        {% if is_super %}<a class="small ms-2" href="/spoc/event/{{ ev.id }}/review">Read the whole event</a>{% endif %}
       </div>
       <form method="POST" action="/approvals/{{ ev.id }}/approve">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

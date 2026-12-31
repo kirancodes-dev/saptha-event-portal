@@ -1001,6 +1001,8 @@ def live_board(event_id, match_id):
     except live.LiveMatchError:
         abort(404)
     names = services_sports.names(t)
+    if t.get('rules'):   # every sport but kabaddi: the fixtures page has its live score (UPG-798)
+        return redirect(f'/tournament/fixtures/{event_id}')
     doc = live.get(db, event_id, match_id)
     # How many have watched (UPG-433): every opening adds a view, a new browser a device
     seen = None

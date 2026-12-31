@@ -254,7 +254,7 @@ def test_university_admin_sees_everything(client, mock_db):
     # Admin org_units management page loads
     resp_org = client.get("/admin/org_units")
     assert resp_org.status_code == 200
-    assert b"Configured OrgUnits" in resp_org.data
+    assert b"Your departments and clubs" in resp_org.data   # said "Configured OrgUnits" before UPG-842
 
 
 # ═══════════════════════════════════════════════════════════════════════════

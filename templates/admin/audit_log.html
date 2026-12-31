@@ -2,40 +2,48 @@
 {#- On the app layout and portal design system (UPG-63). -#}
 {% block title %}Audit log | Admin{% endblock %}
 {% block page_title %}Audit log{% endblock %}
-{% block page_sub %}System-wide record of privileged actions, newest first.{% if page and page.total %} <span class="se-badge se-badge--neutral ms-1">{{ page.total }} entries</span>{% endif %}{% endblock %}
+{% block page_sub %}Who did what on the portal, and when. The newest is first; times are Indian time.{% if page and page.total %} <span class="se-badge se-badge--neutral ms-1">{{ page.total }} entr{{ 'y' if page.total == 1 else 'ies' }}</span>{% endif %}{% endblock %}
 {% block extra_css %}
 <style>
+/* The page's own colours were for the light look only: dark text on a dark page (UPG-842) */
 h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
-.filter-bar { background:#fff; border-radius:12px; border:1px solid #e2e8f0; padding:16px 20px; margin-bottom:24px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
-.filter-bar input, .filter-bar select { font-size:13px; border:1.5px solid #e2e8f0; border-radius:8px; padding:7px 12px; outline:none; color:#334155; }
+.filter-bar { background:var(--bg-card); border-radius:12px; border:1px solid var(--border); padding:16px 20px; margin-bottom:24px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+.filter-bar input, .filter-bar select { font-size:13px; border:1.5px solid var(--border); border-radius:8px; padding:7px 12px; outline:none; background:var(--bg-card); color:var(--text-strong); }
 .filter-bar input:focus, .filter-bar select:focus { border-color:var(--brand-navy); }
-.log-table-wrap { background:#fff; border-radius:14px; border:1px solid #e2e8f0; overflow:hidden; }
+.log-table-wrap { background:var(--bg-card); border-radius:14px; border:1px solid var(--border); overflow:hidden; }
 .log-table { width:100%; border-collapse:collapse; font-size:13px; }
 .log-table thead th { background:var(--brand-navy); color:#fff; font-weight:600; padding:12px 16px; white-space:nowrap; font-family: var(--font-heading); font-size:12px; letter-spacing:.3px; }
-.log-table tbody tr { border-bottom:1px solid #f1f5f9; transition:.15s; }
+.log-table tbody tr { border-bottom:1px solid var(--border); transition:.15s; }
 .log-table tbody tr:last-child { border:none; }
-.log-table tbody tr:hover { background:#f8faff; }
-.log-table td { padding:12px 16px; vertical-align:middle; color:#334155; }
-.action-badge { display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-weight:700; letter-spacing:.3px; padding:3px 10px; border-radius:100px; white-space:nowrap; }
+.log-table tbody tr:hover { background:var(--surface-sunken); }
+.log-table td { padding:12px 16px; vertical-align:middle; color:var(--text-strong); }
+.action-badge { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:700; letter-spacing:.3px; padding:3px 10px; border-radius:100px; white-space:nowrap; }
 .ab-create  { background:#dcfce7; color:#166534; }
 .ab-update  { background:#dbeafe; color:#1e40af; }
 .ab-delete  { background:#fee2e2; color:#991b1b; }
 .ab-login   { background:#f0fdf4; color:#15803d; }
 .ab-publish { background:#fef9c3; color:#854d0e; }
 .ab-score   { background:#ede9fe; color:#6d28d9; }
-.ab-default { background:#f1f5f9; color:#475569; }
-.role-badge { font-size:10px; font-weight:700; padding:2px 8px; border-radius:100px; }
+.ab-default { background:var(--surface-sunken); color:var(--text-strong); }
+.role-badge { font-size:12px; font-weight:700; padding:2px 8px; border-radius:100px; }
 .role-SuperAdmin { background:#fee2e2; color:#991b1b; }
 .role-ClubSPOC   { background:#dbeafe; color:#1e40af; }
 .role-EventCoordinator { background:#ede9fe; color:#6d28d9; }
-.role-default    { background:#f1f5f9; color:#475569; }
-.ts { font-size:11.5px; color:var(--text-muted); white-space:nowrap; }
-.ip-chip { font-size:10px; background:#f1f5f9; color:#64748b; border-radius:6px; padding:2px 7px; font-family:monospace; }
-.details-cell { max-width:340px; word-break:break-word; color:#475569; }
+.role-default    { background:var(--surface-sunken); color:var(--text-strong); }
+.ts { font-size:12px; color:var(--text-muted); white-space:nowrap; }
+.ip-chip { font-size:12px; background:var(--surface-sunken); color:var(--text-muted); border-radius:6px; padding:2px 7px; font-family:monospace; }
+.details-cell { max-width:340px; word-break:break-word; }
 .empty-state { padding:60px 24px; text-align:center; }
 .empty-state i { font-size:48px; color:#cbd5e1; display:block; margin-bottom:16px; }
 .empty-state h5 { color: var(--brand-ink); font-family: var(--font-heading); font-weight:700; }
 .empty-state p { color:var(--text-muted); font-size:13px; }
+/* On a phone each entry is a card: what happened, then what, who and when (UPG-842) */
+@media (max-width: 767.98px) {
+  .log-table .al-no { display: none; }
+  .log-table .tc-main { order: -2; }
+  .log-table .details-cell { order: -1; flex: 1 1 100%; max-width: none; }
+  .log-table-wrap .table-responsive + nav { padding: 0 12px; }
+}
 </style>
 {% endblock %}
 {% block content %}
@@ -44,20 +52,20 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
     <!-- FILTER BAR: filters, search and page stay in the URL (UPG-19) -->
     <form method="get" action="/admin/audit_log" class="filter-bar" role="search">
         <i class="fas fa-filter" style="color: var(--brand-ink);font-size:13px;" aria-hidden="true"></i>
-        <label for="filterText" class="visually-hidden">Search action, details or user</label>
-        <input type="search" id="filterText" name="q" autocomplete="off" value="{{ page.q }}" placeholder="Search action, details or user…" style="flex:1;min-width:180px;">
+        <label for="filterText" class="visually-hidden">Search by person, event or action</label>
+        <input type="search" id="filterText" name="q" autocomplete="off" value="{{ page.q }}" placeholder="Search by person, event or action…" style="flex:1;min-width:180px;">
         <label for="filterRole" class="visually-hidden">Role</label>
         <select id="filterRole" name="role">
-            <option value="">All Roles</option>
-            {% for r in ['SuperAdmin', 'ClubSPOC', 'EventCoordinator'] %}
-            <option value="{{ r }}" {% if role_filter == r %}selected{% endif %}>{{ r }}</option>
+            <option value="">Every role</option>
+            {% for r, label in roles %}
+            <option value="{{ r }}" {% if role_filter == r %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
         </select>
         <label for="filterAction" class="visually-hidden">Action</label>
         <select id="filterAction" name="action">
-            <option value="">All Actions</option>
-            {% for a in ['CREATE', 'UPDATE', 'DELETE', 'LOGIN', 'PUBLISH', 'SCORE'] %}
-            <option value="{{ a }}" {% if action_filter == a %}selected{% endif %}>{{ a }}</option>
+            <option value="">Every action</option>
+            {% for a, label in [('CREATE', 'Created'), ('UPDATE', 'Changed'), ('DELETE', 'Deleted'), ('LOGIN', 'Signing in'), ('PUBLISH', 'Published'), ('SCORE', 'Scores')] %}
+            <option value="{{ a }}" {% if action_filter == a %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
         </select>
         <button type="submit" class="btn btn-sm" style="background:var(--brand-navy);color:#fff;border-radius:8px;font-size:12px;">
@@ -70,11 +78,11 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
     <div class="log-table-wrap">
         {% if entries %}
         <div class="table-responsive">{# the card hides overflow: scroll the table inside it on a phone (UPG-121) #}
-        <table class="log-table" id="auditTable" data-no-filter>{#- searched on Enter: a search reads the whole log (UPG-763) #}
+        <table class="log-table table-cards" id="auditTable" data-no-filter>{#- searched on Enter: a search reads the whole log (UPG-763) #}
             <thead>
                 <tr>
                     <th>#</th>
-                    <th>Timestamp</th>
+                    <th>When</th>
                     <th>Action</th>
                     <th>User</th>
                     <th>Role</th>
@@ -85,33 +93,28 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
             <tbody id="auditBody">
                 {% for entry in entries %}
                 <tr data-action="{{ entry.get('action','') }}" data-role="{{ entry.get('role','') }}" data-text="{{ (entry.get('action','') ~ ' ' ~ entry.get('details','') ~ ' ' ~ entry.get('user','')) | lower }}">
-                    <td style="color:#94a3b8;font-size:12px;">{{ page.first_index + loop.index0 }}</td>
+                    <td class="al-no" style="color:var(--text-muted);font-size:12px;">{{ page.first_index + loop.index0 }}</td>
                     <td class="ts">
                         {% set ts = entry.get('timestamp') %}
-                        {% if ts %}
-                            {% if ts is string %}
-                                {{ ts }}
-                            {% else %}
-                                {{ ts.strftime('%d %b %Y, %H:%M') }}
-                            {% endif %}
-                        {% else %}—{% endif %}
+                        {{ (ts | ist) if ts else '—' }}
                     </td>
-                    <td>
-                        {% set action = entry.get('action', '') %}
+                    <td class="tc-main">
+                        {#- In words; the code stays in the tooltip for whoever looks after the server (UPG-842) -#}
+                        {% set action = entry.get('action', '') %}{% set said = action | action_words %}
                         {% if 'CREATE' in action or 'ADD' in action %}
-                            <span class="action-badge ab-create"><i class="fas fa-plus-circle"></i> {{ action }}</span>
+                            <span class="action-badge ab-create" title="{{ action }}"><i class="fas fa-plus-circle" aria-hidden="true"></i> {{ said }}</span>
                         {% elif 'UPDATE' in action or 'EDIT' in action %}
-                            <span class="action-badge ab-update"><i class="fas fa-pen"></i> {{ action }}</span>
+                            <span class="action-badge ab-update" title="{{ action }}"><i class="fas fa-pen" aria-hidden="true"></i> {{ said }}</span>
                         {% elif 'DELETE' in action or 'REMOVE' in action %}
-                            <span class="action-badge ab-delete"><i class="fas fa-trash"></i> {{ action }}</span>
+                            <span class="action-badge ab-delete" title="{{ action }}"><i class="fas fa-trash" aria-hidden="true"></i> {{ said }}</span>
                         {% elif 'LOGIN' in action %}
-                            <span class="action-badge ab-login"><i class="fas fa-sign-in-alt"></i> {{ action }}</span>
+                            <span class="action-badge ab-login" title="{{ action }}"><i class="fas fa-sign-in-alt" aria-hidden="true"></i> {{ said }}</span>
                         {% elif 'PUBLISH' in action %}
-                            <span class="action-badge ab-publish"><i class="fas fa-bullhorn"></i> {{ action }}</span>
+                            <span class="action-badge ab-publish" title="{{ action }}"><i class="fas fa-bullhorn" aria-hidden="true"></i> {{ said }}</span>
                         {% elif 'SCORE' in action %}
-                            <span class="action-badge ab-score"><i class="fas fa-star"></i> {{ action }}</span>
+                            <span class="action-badge ab-score" title="{{ action }}"><i class="fas fa-star" aria-hidden="true"></i> {{ said }}</span>
                         {% else %}
-                            <span class="action-badge ab-default"><i class="fas fa-circle-dot"></i> {{ action or '—' }}</span>
+                            <span class="action-badge ab-default" title="{{ action }}"><i class="fas fa-circle-dot" aria-hidden="true"></i> {{ said }}</span>
                         {% endif %}
                     </td>
                     <td style="font-size:12.5px;">
@@ -121,7 +124,7 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
                     <td>
                         {% set role = entry.get('role', '') %}
                         <span class="role-badge role-{{ role | replace(' ','') if role else 'default' }}">
-                            {{ role or '—' }}
+                            {{ dict(roles).get(role, 'Not signed in' if role in ('', 'unknown') else role) }}
                         </span>
                     </td>
                     <td class="details-cell">{{ entry.get('details', '—') }}</td>
@@ -135,8 +138,8 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
         {% else %}
         <div class="empty-state">
             <i class="fas fa-clipboard-list"></i>
-            <h5>{% if page.q or role_filter or action_filter %}No entries match{% else %}No Audit Entries Yet{% endif %}</h5>
-            <p>Privileged actions will appear here as they happen.</p>
+            <h5>{% if page.q or role_filter or action_filter %}No entries match{% else %}Nothing recorded yet{% endif %}</h5>
+            <p>{% if page.q or role_filter or action_filter %}Try another word, or press Clear.{% else %}What people change on the portal appears here as it happens.{% endif %}</p>
         </div>
         {% endif %}
     </div>

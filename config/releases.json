@@ -6,7 +6,7 @@
       "date": "2026-12-31",
       "commit": "",
       "revision": "",
-      "title": "Easier when you are new",
+      "title": "Easier for everybody",
       "notes": [
         "A mistake in a form no longer empties it: everything you typed stays, and the page opens at the field to correct",
         "Open a page that needs an account and you are asked to sign in, then taken to that page",
@@ -15,9 +15,15 @@
         "Your ticket, dashboard and confirmation show the start time beside the date, and an event page says how many people a team needs",
         "Messages about something to correct stay on the page instead of vanishing after a few seconds",
         "Creating an event on a phone: Next is always in reach and you can see which step you are on",
-        "Pages look right even where other websites are blocked, and the lists of events ask the database for much less"
+        "Pages look right even where other websites are blocked, and the lists of events ask the database for much less",
+        "Team leads send a link and their teammates are in",
+        "The scanner says in green, yellow or red what happened to a ticket, reads it from further away, and finds people by name when there is no QR code",
+        "Organisers are led from publishing an event to sharing it, and from the results to the certificates",
+        "Judges can't lose marks by a tap beside the window, and are told when everybody is marked",
+        "An email to many people says who gets it and how many, and is never sent while a choice is open",
+        "On a phone every button is big enough for a finger, and the menu stays at the top"
       ],
-      "items": ["UPG-675", "UPG-825", "UPG-826", "UPG-827", "UPG-828", "UPG-829", "UPG-830", "UPG-831"]
+      "items": ["UPG-675", "UPG-825", "UPG-826", "UPG-827", "UPG-828", "UPG-829", "UPG-830", "UPG-831", "UPG-798", "UPG-799", "UPG-813", "UPG-835", "UPG-837", "UPG-840", "UPG-841", "UPG-842", "UPG-843", "UPG-844", "UPG-845"]
     },
     {
       "version": "1.31",

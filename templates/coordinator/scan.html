@@ -22,7 +22,7 @@
         .attendance-card { border-top: 4px solid var(--brand-gold); }
         .attendance-card #t_team { color: var(--brand-navy); }
         .room-banner { background: var(--success-soft); border: 2px solid #86efac; border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; text-align: center; }
-        .room-banner__label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #15803d; margin-bottom: 4px; }
+        .room-banner__label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #15803d; margin-bottom: 4px; }
         .room-banner__name { font-family: var(--font-mono, monospace); font-size: 28px; font-weight: 800; color: #14532d; }
         .btn-cam-start:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
         #reader { width: 100%; min-height: 320px; border-radius: 15px; overflow: hidden; border: 4px solid #c69d67; background: #000; display: flex; align-items: center; justify-content: center; position: relative; }
@@ -32,6 +32,19 @@
         .btn-cam-start { background:#c69d67; color:#00185e; border:none; border-radius:10px; padding:12px 28px; font-weight:700; font-size:15px; cursor:pointer; }
         .btn-cam-start:hover { background:#e1b970; }
         .member-row { background: white; color: #1e293b; padding: 15px; border-radius: 10px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; border-left: 5px solid #10b981;}
+        /* What happened to the ticket, in one glance (UPG-843) */
+        .scan-band { display: flex; align-items: center; gap: 14px; padding: 16px; margin-bottom: 16px; border-radius: 12px; background: #166534; color: #fff; }
+        .scan-band i { font-size: 2rem; }
+        .scan-band p { margin: 0; font-size: 1.35rem; font-weight: 700; line-height: 1.25; }
+        .scan-band small { display: block; font-size: 1rem; font-weight: 400; }
+        .scan-band.is-already { background: #fbbf24; color: #1e293b; }
+        .scan-band.is-refused { background: #b91c1c; }
+        .scan-more { border: 1px solid #cbd5e1; border-radius: 10px; margin-bottom: 14px; }
+        .scan-more > summary { padding: 12px 14px; min-height: 48px; font-weight: 600; cursor: pointer; }
+        .scan-more > div { padding: 0 14px 14px; }
+        .scan-help { background: #fff; color: #1e293b; text-align: left; }
+        .scan-help .found { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #e2e8f0; }
+        .scan-help .found .btn { flex-shrink: 0; min-height: 44px; }
         .form-check-input { width: 25px; height: 25px; cursor: pointer; accent-color: #10b981; border: 2px solid #cbd5e1; }
     </style>
 {% endblock %}
@@ -44,13 +57,15 @@
         <p class="scan-event mb-0">{{ event_title }}</p>
     </div>
 
-    {% if not scanning_open %}
+    {% if not scanning_open or shift %}
     <div class="text-center px-3 py-5 scan-locked">
       <div class="scan-locked__icon" aria-hidden="true"><i class="fas fa-lock"></i></div>
-      <h2 class="fw-bold mt-3">Scanner locked</h2>
+      <h2 class="fw-bold mt-3">{{ ('Your shift has not started' if shift.key == 'before' else 'Your shift is over') if shift else 'Scanner locked' }}</h2>
       {#- The event's days in India (UPG-378) -#}
       <p class="text-white-50">
-        {% if checkin.key == 'before' %}Check-in opens on <strong class="text-white">{{ checkin.first }}</strong>. Come back on the event day.
+        {% if shift and shift.key == 'before' %}Your shift is {{ shift.start }} to {{ shift.end }}{% if not shift.today %} on {{ shift.day }}{% endif %}. You can scan tickets from <strong class="text-white">{{ shift.opens }}</strong>.
+        {% elif shift %}It ended at <strong class="text-white">{{ shift.end }}</strong>{% if not shift.today %} on {{ shift.day }}{% endif %}. Thank you for helping.
+        {% elif checkin.key == 'before' %}Check-in opens on <strong class="text-white">{{ checkin.first }}</strong>. Come back on the event day.
         {% else %}The event ended on <strong class="text-white">{{ checkin.last }}</strong>. To mark someone who came but wasn't scanned, ask the event's SPOC.{% endif %}
       </p>
       <a href="/coordinator/scanner" class="btn btn-outline-light mt-3"><i class="fas fa-arrow-left me-2"></i>Back</a>
@@ -79,19 +94,39 @@
             </div>
         </div>
         <div id="cam-error" role="alert"></div>
-        <div class="mt-4 text-center">
-            <p>Or paste the ticket link or code:</p>
-            <div class="input-group">
-                <input aria-label="Ticket link or code" type="text" id="manual_id" class="form-control form-control-lg" placeholder="Ticket link or code">
-                <button type="button" class="btn btn-gold px-4" data-h-click="coordinator/scan:2">Fetch</button>
+        <p id="scan-note" class="fw-bold text-center mt-3 mb-0" role="status"></p>
+        {#- The way that works when the camera, the phone or the ticket doesn't (UPG-843):
+            a name, for those the kiosk's own search lets in; a helper reads who to ask -#}
+        {% if by_name %}
+        <details class="scan-more scan-help mt-3" id="by-name" data-by-name>
+            <summary><i class="fas fa-search me-2" aria-hidden="true"></i>Can't scan? Find them by name</summary>
+            <div>
+                <form class="input-group" data-h-submit="coordinator/scan:5">
+                    <input type="search" id="name_q" class="form-control form-control-lg" aria-label="Name or team name" placeholder="Name or team name" autocomplete="off" required>
+                    <button type="submit" class="btn btn-primary px-4">Find</button>
+                </form>
+                <div id="name-results" class="mt-2" role="status"></div>
             </div>
+        </details>
+        {% else %}
+        <p class="text-center mt-3 mb-0" data-who-to-ask>Can't scan? Take them to {{ ask|join(' or ') if ask else 'the event\'s coordinator' }}, who can find them by name.</p>
+        {% endif %}
+        <div class="mt-4 text-center">
+            <form data-h-submit="coordinator/scan:2">
+                <label for="manual_id" class="mb-2">Using a USB scanner? Tap this box, then scan the QR code on the ticket.</label>
+                <div class="input-group">
+                    <input type="text" id="manual_id" class="form-control form-control-lg" placeholder="Filled in by the scanner" autocomplete="off">
+                    <button type="submit" class="btn btn-gold px-4">Check in</button>
+                </div>
+            </form>
+            {% if by_name %}<p class="mt-4 mb-0">Weak network? <a href="/coordinator/scan-hud/{{ event_id }}" class="text-white" data-offline-scanner>Use the scanner that works offline</a></p>{% endif %}
             <a href="/coordinator/scanner" class="btn btn-outline-light mt-4"><i class="fas fa-arrow-left me-2"></i>Back to scanner menu</a>
         </div>
     </div>
     <div id="attendance-view" class="w-100 d-none scan-wide">
         <div class="bg-white text-dark p-4 rounded-4 shadow-lg attendance-card">
+            <div class="scan-band" id="t_band" role="status"><i class="fas" id="t_icon" aria-hidden="true"></i><p><span id="t_status"></span><small id="t_more"></small></p></div>
             <h2 class="h4 fw-bold mb-1" id="t_team">Team name</h2>
-            <p class="fw-bold mb-1" id="t_status"></p>
             <a id="t_badge" class="btn btn-outline-primary btn-sm mb-2" target="_blank" rel="noopener" hidden>
               <i class="fas fa-id-badge me-1" aria-hidden="true"></i>Print badge</a>
             <p class="text-muted border-bottom pb-3 mb-3">Ticket ID: <span id="t_id" class="fw-bold"></span></p>
@@ -102,19 +137,37 @@
               <div id="room-name" class="room-banner__name"></div>
             </div>
 
-            <div class="alert alert-warning border-warning">
-                <i class="fas fa-exclamation-triangle me-2"></i> Only leave checkboxes checked for students physically present. <strong>Absent students will not receive certificates.</strong>
-            </div>
-            
             <form id="attendanceForm">
                 <input type="hidden" id="submit_reg_id">
-                <div id="members-list"></div>
-                
-                <div class="d-flex justify-content-between mt-4 pt-3 border-top">
-                    <button type="button" class="btn btn-secondary px-4" data-h-click="coordinator/scan:3">Next scan</button>
-                    <button type="button" id="save-members" class="btn btn-success px-4 fw-bold" data-h-click="coordinator/scan:4">Save member attendance <i class="fas fa-check-circle ms-2" aria-hidden="true"></i></button>
-                </div>
+                {#- Open for a team; one person is already in, so theirs is only for a mistake (UPG-843) -#}
+                <details class="scan-more" id="members-box">
+                    <summary id="members-title">Who is here?</summary>
+                    <div>
+                        <div class="alert alert-warning border-warning">
+                            <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+                            <span>Untick anyone who is not here, then save. <strong>Absent students will not receive certificates.</strong></span>{# one text beside its icon, not columns (UPG-799) #}
+                        </div>
+                        <div id="members-list"></div>
+                        <p id="save-error" class="text-danger fw-bold" role="alert"></p>
+                        <button type="button" id="save-members" class="btn btn-success btn-lg w-100 fw-bold" data-h-click="coordinator/scan:4">Save member attendance <i class="fas fa-check-circle ms-2" aria-hidden="true"></i></button>
+                    </div>
+                </details>
+                <button type="button" id="next-scan" class="btn btn-primary btn-lg w-100" data-h-click="coordinator/scan:3">Next scan</button>
             </form>
+        </div>
+    </div>
+    {#- Not let in: why and what to do next stay on the screen until the next scan (UPG-843) -#}
+    <div id="refused-view" class="w-100 d-none scan-wide">
+        <div class="bg-white text-dark p-4 rounded-4 shadow-lg attendance-card">
+            <div class="scan-band is-refused" role="alert"><i class="fas fa-circle-xmark" aria-hidden="true"></i><p id="r_title"></p></div>
+            <p class="h4 fw-bold" id="r_name"></p>
+            <p id="r_message" class="fw-bold"></p>
+            <p id="r_next"></p>
+            <div class="d-grid gap-2">
+                <button type="button" id="r_retry" class="btn btn-primary btn-lg" data-h-click="coordinator/scan:6" hidden>Try again</button>
+                {% if by_name %}<button type="button" id="r_by_name" class="btn btn-primary btn-lg" data-h-click="coordinator/scan:7" hidden>Find them by name</button>{% endif %}
+                <button type="button" class="btn btn-outline-primary btn-lg" data-h-click="coordinator/scan:3">Next scan</button>
+            </div>
         </div>
     </div>
     {% endif %}{# end scanning_open #}
@@ -195,15 +248,15 @@
         async function startCamera() {
             hideCamError();
             if (typeof Html5Qrcode === 'undefined') {
-                showCamError("Scanner library failed to load. Check your internet connection and refresh the page, or use manual Ticket ID entry below.");
+                showCamError("Scanner library failed to load. Check your internet connection and refresh the page, or let people in without the camera, below.");
                 return;
             }
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                showCamError("Camera not supported on this browser. Use the manual Ticket ID entry below.");
+                showCamError("This browser can't use the camera. Let people in without it, below.");
                 return;
             }
             if (!window.isSecureContext) {      // https, or this computer itself (localhost and names under it, UPG-844)
-                showCamError("Camera requires HTTPS. Access this page over a secure connection, or use manual entry.");
+                showCamError("The camera works only on a secure (https) address. Open this page there, or let people in without the camera, below.");
                 return;
             }
 
@@ -258,36 +311,143 @@
 
         const EVENT_ID = {{ event_id|tojson }};
 
+        let again = null;   // what "Try again" repeats
+        let busy = false;
+
+        function showView(id) {
+            ['scanner-view', 'attendance-view', 'refused-view'].forEach(view =>
+                document.getElementById(view).classList.toggle('d-none', view !== id));
+            window.scrollTo(0, 0);
+        }
+        function note(text) { document.getElementById('scan-note').innerText = text; }
+
         // Every scan goes through the shared check-in (UPG-02): it marks the
         // registration present, or says when it was first checked in.
-        async function fetchTicket(rawInput) {
+        function fetchTicket(rawInput) {
             if(!rawInput) return;
+            // Session mode (UPG-159): the same ticket, recorded at the chosen session
+            const sessionId = document.getElementById('scanMode')?.value || '';
+            checkIn(sessionId ? '/ticket/api/session_checkin' : '/ticket/api/checkin',
+                    { token: rawInput.trim(), event_id: EVENT_ID, session_id: sessionId, source: 'coordinator scanner' });
+        }
+
+        async function checkIn(url, body) {
+            if (busy) return;
+            busy = true;
+            note('Checking…');
             let data;
             try {
-                // Session mode (UPG-159): the same ticket, recorded at the chosen session
-                const sessionId = document.getElementById('scanMode')?.value || '';
-                const post = (extra) => fetch(sessionId ? '/ticket/api/session_checkin' : '/ticket/api/checkin', {
+                const post = (extra) => fetch(url, {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify(Object.assign({ token: rawInput.trim(), event_id: EVENT_ID,
-                                                         session_id: sessionId, source: 'coordinator scanner' }, extra || {}))
+                    body: JSON.stringify(Object.assign({}, body, extra || {}))
                 });
                 data = await (await post()).json();
                 if (data.status === 'session_full' && confirm(data.message + '\n\nAdmit anyway?')) {
                     data = await (await post({ allow_over: true })).json();
                 }
             } catch (err) {
-                playScanSound('error');
-                alert("Network error. Try again.");
-                resumeCamera();
+                // The ticket is kept, so nobody has to scan it again (UPG-843)
+                again = () => checkIn(url, body);
+                showRefusal(err instanceof SyntaxError
+                    ? { status: 'no_answer', message: 'The portal did not answer.', next: 'You may be signed out. Go back to the scanner menu, sign in, then scan again.' }
+                    : { status: 'offline', message: 'No network, so this ticket was not checked.', next: 'Move to where the signal is better, then try again. The ticket is kept here.' });
+                return;
+            } finally {
+                busy = false;
+                note('');
+            }
+            showAnswer(data);
+        }
+
+        // Someone found by name is checked in by the kiosk's own search and check-in (UPG-843)
+        async function findByName() {
+            const box = document.getElementById('name-results');
+            if (document.getElementById('scanMode')?.value) {
+                box.textContent = 'Finding by name works for event entry only. Choose "Event entry" at the top.';
                 return;
             }
+            box.textContent = 'Looking…';
+            let found;
+            try {
+                const answer = await (await fetch('/checkin/kiosk/search', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ query: document.getElementById('name_q').value, event_id: EVENT_ID })
+                })).json();
+                if (!answer.success) throw new Error(answer.error);
+                found = answer.results;
+            } catch (err) {
+                box.textContent = 'The names could not be read. Check the network, then press Find again.';
+                return;
+            }
+            box.replaceChildren();
+            if (!found.length) {
+                box.append('Nobody with that name is registered for this event. Try part of the name, or ');
+                const desk = document.createElement('a');
+                desk.href = '/coordinator/on_spot?event=' + encodeURIComponent(EVENT_ID);
+                desk.textContent = 'register them at the walk-in desk';
+                box.append(desk, '.');
+                return;
+            }
+            found.forEach(person => {
+                const row = document.createElement('div');
+                row.className = 'found';
+                const who = document.createElement('div');
+                const name = document.createElement('strong');
+                name.className = 'd-block';
+                name.textContent = person.lead_name || 'No name given';
+                const team = document.createElement('small');
+                team.textContent = [person.team_name && person.team_name !== 'Individual' ? person.team_name : '',
+                                    person.attendance === 'Present' ? 'Already checked in' : ''].filter(Boolean).join(' · ');
+                who.append(name, team);
+                const go = document.createElement('button');
+                go.type = 'button';
+                go.className = 'btn btn-success';
+                go.textContent = 'Check in';
+                go.setAttribute('aria-label', 'Check in ' + name.textContent);
+                go.addEventListener('click', () => checkIn('/checkin/kiosk/confirm/' + encodeURIComponent(person.reg_id), {}));
+                row.append(who, go);
+                box.append(row);
+            });
+        }
 
+        function openByName() {
+            resetScanner();
+            const box = document.getElementById('by-name');
+            box.open = true;
+            box.scrollIntoView();
+            document.getElementById('name_q').focus();
+        }
+
+        const REFUSED = {
+            invalid: ['Not a valid ticket', "Ask them to open their ticket and show its QR code. The ticket's web address and the number printed on it don't work here."],
+            wrong_event: ['Ticket for another event', 'If they registered for this event too, ask for that ticket.'],
+            unpaid: ['Payment pending', ''], offline: ['No network', ''],
+        };
+        function showRefusal(data) {
+            playScanSound('error');
+            const [title, next] = REFUSED[data.status] || ['Not checked in', ''];
+            document.getElementById('r_title').innerText = title;
+            document.getElementById('r_name').innerText = data.team && data.team !== 'Individual' ? data.team : data.name || '';
+            // The server's words for a ticket it can't read say what to do in other words
+            document.getElementById('r_message').innerText = data.status === 'invalid' && next ? '' : data.message || 'Please try again.';
+            document.getElementById('r_next').innerText = data.next || next;
+            const byName = document.getElementById('r_by_name');
+            if (byName) byName.hidden = !['invalid', 'wrong_event'].includes(data.status);
+            document.getElementById('r_retry').hidden = data.status !== 'offline';
+            showView('refused-view');
+        }
+
+        function showAnswer(data) {
             if (data.status === 'success' || data.status === 'already_in') {
                 playScanSound(data.status);
-                document.getElementById('scanner-view').classList.add('d-none');
-                document.getElementById('attendance-view').classList.remove('d-none');
+                showView('attendance-view');
 
+                const already = data.status === 'already_in';
+                document.getElementById('t_band').classList.toggle('is-already', already);
+                document.getElementById('t_icon').className = 'fas ' + (already ? 'fa-triangle-exclamation' : 'fa-circle-check');
+                document.getElementById('t_more').innerText = already ? 'This ticket was used before. Nothing has changed.' : '';
                 document.getElementById('t_team').innerText = (data.team && data.team !== 'Individual') ? data.team : data.name;
                 document.getElementById('t_status').innerText = data.session
                     ? data.message
@@ -342,11 +502,12 @@
                     label.append(info, box);
                     list.appendChild(label);
                 });
-                document.getElementById('save-members').classList.toggle('d-none', members.length === 0);
+                document.getElementById('save-error').innerText = '';
+                document.getElementById('members-box').classList.toggle('d-none', members.length === 0);
+                document.getElementById('members-box').open = members.length > 1;
+                document.getElementById('members-title').innerText = members.length > 1 ? 'Who is here?' : 'Checked in by mistake?';
             } else {
-                playScanSound('error');
-                alert("" + data.message);
-                resumeCamera();
+                showRefusal(data);
             }
         }
 
@@ -355,26 +516,38 @@
             const present = Array.from(checkboxes).map(cb => cb.value);   // each person's place (UPG-318)
             const reg_id = document.getElementById('submit_reg_id').value;
 
-            const response = await fetch('/coordinator/mark_attendance_granular', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ reg_id: reg_id, present: present })
-            });
-            const data = await response.json();
-            
-            if(data.status === 'success') {
-                playScanSound('success');
-            } else {
-                playScanSound('error');
+            let data;
+            try {
+                const response = await fetch('/coordinator/mark_attendance_granular', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ reg_id: reg_id, present: present })
+                });
+                data = await response.json();
+            } catch (err) {
+                data = { message: 'Not saved: no network. Press save again when the signal is back.' };
             }
-            alert(data.message);
+
+            // What went wrong stays beside the ticks (UPG-843); it was an alert, and nothing without a network
+            if(data.status !== 'success') {
+                playScanSound('error');
+                document.getElementById('save-error').innerText = data.message;
+                return;
+            }
+            playScanSound('success');
             resetScanner();
+            note(document.getElementById('t_team').innerText + ': ' + (present.length ? data.message : 'marked as not here.'));
         }
 
         function resetScanner() {
-            document.getElementById('attendance-view').classList.add('d-none');
-            document.getElementById('scanner-view').classList.remove('d-none');
+            showView('scanner-view');
             document.getElementById('manual_id').value = '';
+            const names = document.getElementById('by-name');
+            if (names) {   // the last person's name isn't left for the next one
+                names.open = false;
+                document.getElementById('name_q').value = '';
+                document.getElementById('name-results').replaceChildren();
+            }
             resumeCamera();
         }
     </script>

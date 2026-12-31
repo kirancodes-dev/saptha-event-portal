@@ -40,9 +40,13 @@ def _is_lead(reg):
 
 
 def _registered_for(event_id, email):
-    """Whether email already leads or belongs to a registration for the event."""
+    """Whether email already leads or belongs to a registration for the event.
+    One they cancelled doesn't keep them out of a teammate's team (UPG-841)."""
+    from services_registration_edit import cancelled
     for d in db.collection('registrations').where('event_id', '==', event_id).stream():
         r = d.to_dict() or {}
+        if cancelled(r):
+            continue
         if (r.get('lead_email') or '').lower() == email or any(_email(m) == email for m in r.get('members') or []):
             return True
     return False
@@ -96,6 +100,12 @@ def _add_member(reg_id, member, team_max):
     return 'added'
 
 
+def invite_url(code: str) -> str:
+    """The whole address a teammate opens to join, their code already in it (UPG-841)."""
+    from utils_email import _base_url
+    return f'{_base_url()}/teams/join?code={code}'
+
+
 @teams_bp.route('/create/<event_id>', methods=['GET', 'POST'])
 def create_team(event_id):
     """A team is created by registering it through the event's form."""
@@ -114,7 +124,8 @@ def join_team():
     found = list(db.collection('registrations').where('team_code', '==', code).limit(1).stream()) if len(code) == 6 else []
     if not found:
         flash("No team has that code. Check it with your team lead.", "warning")
-        return redirect('/teams/join')
+        from urllib.parse import quote
+        return redirect('/teams/join' + (f'?code={quote(code[:6])}' if code else ''))   # still there to correct (UPG-841)
     reg_id, reg = found[0].id, found[0].to_dict() or {}
     event_id = str(reg.get('event_id', ''))
     ev_doc = db.collection('events').document(event_id).get()
@@ -215,6 +226,8 @@ def view_team(reg_id):
                            window_closes=services_team_members.window_closes(event or {}),
                            may_remove=not services_team_members.why_not_remove(reg, event or {}),
                            room_left=services_team_members.room_left(reg, team_max),
+                           invite_url=invite_url(reg.get('team_code') or ''),   # UPG-841
+                           can_join=not services_team_members.closed_for_changes(event or {}),
                            player_questions=services_team_members.player_questions(event or {}),   # UPG-406
                            confirm_on=confirm.enabled(event or {}) and services_hackathon.email_allowed(
                                event or {}, 'member_confirm'))

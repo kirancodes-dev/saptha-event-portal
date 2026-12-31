@@ -12,6 +12,16 @@
 {% block page_title %}{{ ev.title }}{% endblock %}
 {% block page_sub %}<span class="se-badge se-badge--{{ status_labels.get(status, (status, 'neutral'))[1] }}">{{ status_labels.get(status, (status|replace('_', ' ')|capitalize, 'neutral'))[0] }}</span> <span class="ms-1" data-event-kind>{{ type_label(ev) }}{% if parent %} · part of <a href="/spoc/event/{{ parent.id }}/review">{{ parent.title }}</a>{% endif %}</span>{% endblock %}
 {% block page_actions %}
+{#- UPG-840: the one that matters first; at the end of a dozen it was off a phone's screen -#}
+{% if status in ('draft', 'published') %}
+<form method="POST" action="/spoc/event/{{ ev.id }}/publish" class="d-inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit" class="btn btn-gold"><i class="fas fa-rocket" aria-hidden="true"></i>
+    {% if status == 'published' and not ev.is_fest %}Open registration{% elif ev.org_unit_id and ev.org_unit_id|lower not in ('central', 'none') %}Publish or send for approval{% else %}Publish{% endif %}</button>
+</form>
+{% elif status not in ('pending_approval', 'cancelled') %}
+<a href="/event/{{ ev.id }}" class="btn btn-outline-primary" target="_blank" rel="noopener"><i class="fas fa-up-right-from-square" aria-hidden="true"></i> Public page</a>
+{% endif %}
 <a href="/spoc/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Console</a>
 <a href="/spoc/event/{{ ev.id }}/setup" class="btn btn-outline-primary"><i class="fas fa-pen" aria-hidden="true"></i> Edit</a>
 <a href="/certificates/events/{{ ev.id }}" class="btn btn-outline-primary"><i class="fas fa-award" aria-hidden="true"></i> Certificates</a>
@@ -25,15 +35,6 @@
 <a href="/spoc/event/{{ ev.id }}/stay" class="btn btn-outline-primary"><i class="fas fa-bed" aria-hidden="true"></i> Accommodation</a>
 <a href="/reach/events/{{ ev.id }}/listing-kit" class="btn btn-outline-primary"><i class="fas fa-bullhorn" aria-hidden="true"></i> Listing kit</a>
 <a href="#who-can-register" class="btn btn-outline-secondary"><i class="fas fa-user-check" aria-hidden="true"></i> Who can register</a>
-{% if status in ('draft', 'published') %}
-<form method="POST" action="/spoc/event/{{ ev.id }}/publish" class="d-inline">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <button type="submit" class="btn btn-gold"><i class="fas fa-rocket" aria-hidden="true"></i>
-    {% if status == 'published' and not ev.is_fest %}Open registration{% elif ev.org_unit_id and ev.org_unit_id|lower not in ('central', 'none') %}Publish or send for approval{% else %}Publish{% endif %}</button>
-</form>
-{% elif status not in ('pending_approval', 'cancelled') %}
-<a href="/event/{{ ev.id }}" class="btn btn-outline-primary" target="_blank" rel="noopener"><i class="fas fa-up-right-from-square" aria-hidden="true"></i> Public page</a>
-{% endif %}
 {% endblock %}
 
 {% block extra_css %}
@@ -70,6 +71,14 @@
 {% if approval_chain %} Step {{ step_i + 1 }} of {{ approval_chain|length }}: {{ approval_chain[step_i if step_i < approval_chain|length else 0].name }}. It goes live after the last step.{% else %} It goes live once your unit approves it.{% endif %}</div>
 {% elif status == 'published' and not ev.is_fest %}
 <div class="callout callout--info mb-3"><i class="fas fa-circle-info me-1" aria-hidden="true"></i> <strong>Published, registration not open yet.</strong> Open registration when you're ready.</div>
+{% elif status in ('registration_open', 'active') and not ev.is_fest %}{#- UPG-840: published, and then what? -#}
+{% set now = reg_state_of(ev) %}
+{% if now.key in ('open', 'not_open') %}
+<div class="callout callout--brand d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" data-next-share>
+  <span><strong>{{ 'People can register now.' if now.key == 'open' else now.label ~ '.' }}</strong> Next: tell them. Send the event's link to your groups.</span>
+  <a href="/spoc/event/{{ ev.id }}/share" class="btn btn-primary"><i class="fas fa-share-nodes" aria-hidden="true"></i> Share the link</a>
+</div>
+{% endif %}
 {% endif %}
 
 <div class="rv-grid">
@@ -170,7 +179,7 @@
     </section>
     <hr>
     {% endif %}
-    <h2 class="h6 fw-bold mb-2"><i class="fas fa-list-check text-gold me-1" aria-hidden="true"></i> Before you publish</h2>
+    <h2 class="h6 fw-bold mb-2"><i class="fas fa-list-check text-gold me-1" aria-hidden="true"></i> {{ 'Before you publish' if status in ('draft', 'published', 'pending_approval') else 'Worth a look' }}</h2>
     {% if checklist %}
     <ul class="rv-check">
       {% for level, msg in checklist %}

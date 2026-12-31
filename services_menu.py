@@ -150,18 +150,25 @@ def _admin():
         {'title': 'Campus', 'items': [
             _i('/admin/users', 'fa-users', 'Users', 'Accounts, roles and invites'),
             _i('/admin/roles', 'fa-user-lock', 'Who can do what', 'The five roles and what each one opens'),
-            _i('/admin/org_units', 'fa-sitemap', 'Units and roles', 'Departments, clubs and who runs them'),
+            _i('/admin/org_units', 'fa-sitemap', 'Departments and clubs', 'Add them and put someone in charge'),
             _i('/admin/approval_chain', 'fa-list-ol', 'Approval steps', 'Who approves events, in what order'),
             _i('/admin/event_templates', 'fa-bookmark', 'Event templates', 'Ready-made set-ups every SPOC can start from'),
             _i('/admin/venues', 'fa-map-marker-alt', 'Venues', 'Campuses, buildings and rooms'),
             _i('/admin/venues/calendar', 'fa-calendar-week', 'Room calendar', 'Which rooms are free this week'),
             _i('/admin/send_email', 'fa-bullhorn', 'Announcements', 'Email or notify students'),
         ]},
+        {'title': 'Reports and publicity', 'items': [      # were only on the dashboard, off a phone's edge (UPG-842)
+            _i('/naac/', 'fa-file-lines', 'NAAC reports', 'Event reports for accreditation'),
+            _i('/impact/dashboard', 'fa-seedling', 'Impact', 'What all the events added up to'),
+            _i('/certificates/reports/counts', 'fa-award', 'Certificate counts', 'How many were given, by event'),
+            _i('/reach/settings', 'fa-share-nodes', 'Public pages', 'What visitors see under each page'),
+            _i('/whatsapp/settings', 'fa-comment-dots', 'WhatsApp', 'Messages to people who asked for them'),
+        ]},
         {'title': 'System', 'items': [
             _i('/admin/institution', 'fa-university', 'Institution setup', 'Name, logo, colours and contacts'),
             _i('/admin/website-feedback', 'fa-comments', 'Website feedback', 'What people say about the portal'),
             _i('/admin/system', 'fa-server', 'System status', 'Email, jobs and integrations'),
-            _i('/diag/email', 'fa-stethoscope', 'Email diagnostics', 'Why an email did not go out'),
+            _i('/diag/email', 'fa-stethoscope', 'Email test', 'Send yourself one and see if it goes out'),
             _i('/admin/audit_log', 'fa-clipboard-list', 'Audit log', 'Who changed what, and when'),
         ]},
         {'title': 'Other views', 'items': [

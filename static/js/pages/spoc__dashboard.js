@@ -103,6 +103,32 @@ function selectEvent(eventId) {
   // Update URL hash
   window.location.hash = 'event-' + eventId;
   window.scrollTo(0, 0);   // one column: start the event at the top (UPG-560)
+  // On a phone the stages run off the screen: bring the one it is at into view (UPG-840)
+  const line = document.querySelector('#detail-panel-' + CSS.escape(eventId) + ' .stage-line ol');
+  const now = line && line.querySelector('[aria-current]');
+  if (now) line.scrollLeft = now.offsetLeft - line.offsetLeft - (line.clientWidth - now.offsetWidth) / 2;
+}
+
+// An event that isn't in the list on this page (a finished one, or page 2): ask for it by name.
+// '' when that was done already (UPG-840)
+function whereElse(hash) {
+  const eventId = hash.replace('#event-', '').split('/')[0];
+  if (new URLSearchParams(window.location.search).get('event') === eventId) return '';
+  return '/spoc/dashboard?event=' + encodeURIComponent(eventId) + hash;
+}
+
+// "#event-<id>", or "#event-<id>/certs" to open it at one of its parts (UPG-840)
+function openEventOfHash() {
+  const [eventId, tabName] = window.location.hash.replace('#event-', '').split('/');
+  const panel = document.getElementById('detail-panel-' + eventId);
+  if (!panel) return false;
+  if (eventId !== activeEventId) selectEvent(eventId);
+  const tab = tabName && panel.querySelector('.tab-btn[data-tab="' + CSS.escape(tabName) + '"]');
+  if (tab) {
+    switchTab(tabName, tab);
+    tab.closest('.tabs-navigation').scrollIntoView({ block: 'center' });
+  }
+  return true;
 }
 
 function selectGlobalOverview() {
@@ -253,9 +279,9 @@ function toggleWayfinderMap(btn, contentId) {
 window.addEventListener('DOMContentLoaded', () => {
   const hash = window.location.hash;
   if (hash && hash.startsWith('#event-')) {
-    const eventId = hash.replace('#event-', '');
-    if (document.getElementById('detail-panel-' + eventId)) selectEvent(eventId);
-    else if (window.location.search) window.location.assign('/spoc/dashboard' + hash);  // not in this list
+    if (openEventOfHash()) return;
+    const said = document.querySelector('[data-flash], .se-toast');   // going on would lose the message
+    if (whereElse(hash) && !said) window.location.replace(whereElse(hash));
     else selectGlobalOverview();
   } else {
     selectGlobalOverview();
@@ -267,10 +293,8 @@ window.addEventListener('DOMContentLoaded', () => {
 window.addEventListener('hashchange', () => {
   const hash = window.location.hash;
   if (hash.startsWith('#event-')) {
-    const eventId = hash.replace('#event-', '');
-    if (eventId === activeEventId) return;
-    if (document.getElementById('detail-panel-' + eventId)) selectEvent(eventId);
-    else if (window.location.search) window.location.assign('/spoc/dashboard' + hash);  // not in this list
+    if (openEventOfHash()) return;
+    if (whereElse(hash)) window.location.assign(whereElse(hash));
   } else if (activeEventId) {
     selectGlobalOverview();
   }

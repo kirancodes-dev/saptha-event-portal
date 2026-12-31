@@ -15,7 +15,7 @@ import pytest
 import demo
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-MADE = {'today': '2031-05-04', 'events': [{'date': '2031-05-04', 'title': 'Open <Mic>', 'venue': 'Hall 2',
+MADE = {'today': '2031-05-04', 'events': [{'id': 'ev1', 'date': '2031-05-04', 'title': 'Open <Mic>', 'venue': 'Hall 2',
                                            'owner': 'Prof. Iyer', 'staff': ['coord2@x.test']}],
         'accounts': [{'role': role, 'name': f'{role} {n}', 'email': f'{role.lower()}{n}@x.test', 'password': 'demo-1234'}
                      for role, *_ in demo.ROLES for n in (1, 2)]
@@ -57,12 +57,21 @@ def test_the_start_page_has_a_sign_in_for_every_role(folder):
     for role, name, label, _ in demo.ROLES:
         assert f'http://{name}.localhost:5009/login' in page and f'Sign in as {label}' in page
     assert 'coord2@x.test' in page and 'eventcoordinator1@x.test' not in page      # today's event's own coordinator
-    assert 'Open &lt;Mic&gt;' in page and '--fresh' not in page
+    assert 'Open &lt;Mic&gt;' in page and 'are not from today' not in page
+
+
+def test_the_start_page_says_what_to_show_in_order(folder):
+    page = pathlib.Path(demo.start_page(str(folder), 5009)[0]).read_text(encoding='utf-8')
+    steps = re.findall(r'<li><a target="_blank" href="http://(\w+)\.localhost:5009(/[^"]*)">', page)
+    assert [name for name, _ in steps] == ['student', 'student', 'coordinator', 'judge', 'spoc', 'student', 'admin']
+    today = next(e for e in MADE['events'] if e['date'] == MADE['today'])
+    assert ('coordinator', f"/coordinator/scan/{today['id']}") in steps and '{id}' not in page
 
 
 def test_it_says_when_the_sample_events_are_old(folder):
     (folder / 'accounts.json').write_text(json.dumps(dict(MADE, today='2031-05-06')), encoding='utf-8')
-    assert '--fresh' in pathlib.Path(demo.start_page(str(folder), 5009)[0]).read_text(encoding='utf-8')
+    page = pathlib.Path(demo.start_page(str(folder), 5009)[0]).read_text(encoding='utf-8')
+    assert 'are not from today' in page and '--fresh' in page
 
 
 def test_the_old_data_stays_when_new_data_cannot_be_made(folder, monkeypatch):
@@ -150,6 +159,9 @@ def test_every_role_signs_in_side_by_side_and_the_event_day_works(running):
         for page in pages.values():                               # one sign-in does not end another
             page.reload()
             assert '/login' not in page.url
+        step = context.new_page()
+        for link in [a.get_attribute('href') for a in start.query_selector_all('.story a')]:
+            assert step.goto(link).status == 200 and '/login' not in step.url, link
 
         student = pages['Student']
         student.goto(f"{student.url.split('/', 3)[0]}//student.localhost:{running.port}/forms/register/{event['id']}")
@@ -177,6 +189,34 @@ def test_every_role_signs_in_side_by_side_and_the_event_day_works(running):
         judge.goto(f"http://judge.localhost:{running.port}/judge/event/{event['id']}")
         name = next(a['name'] for a in running.made['accounts'] if a['role'] == 'Student')
         assert name in judge.inner_text('main') and judge.locator('button:has-text("Score")').count() >= 3
+        judge.locator(f'.team-card:has-text("{name}") .btn-score-sm').click()
+        for box in judge.locator('#scoreModalBody .score-input').all():
+            box.fill(box.get_attribute('max'))
+        with judge.expect_response('**/judge/score_inline/**') as saved:
+            judge.click('#submitScoreBtn')
+        assert saved.value.ok
+
+        spoc = pages['ClubSPOC']                                  # the winner has a certificate a minute later
+        spoc.on('dialog', lambda question: question.accept())
+        spoc.goto(f"http://spoc.localhost:{running.port}/spoc/dashboard?event={event['id']}#event-{event['id']}")
+        spoc.locator('a:has-text("Publish the results") >> visible=true').click()
+        spoc.get_by_role('button', name='Publish results').click()
+        spoc.locator('[data-next-certificates] a').click()
+        spoc.locator('[data-points-due] button >> visible=true').click()
+        spoc.locator('button:has-text("End the event and send") >> visible=true').click()
+        spoc.wait_for_url(f"**/spoc/dashboard?event={event['id']}*")
+        for _ in range(40):
+            student.goto(f'http://student.localhost:{running.port}/certificates/mine')
+            if event['title'] in student.inner_text('main'):
+                break
+            time.sleep(0.5)
+        assert event['title'] in student.inner_text('main') and 'Download PDF' in student.inner_text('main')
+        student.goto(f"http://student.localhost:{running.port}/results/{event['id']}")
+        assert name in student.inner_text('main tbody tr')
+        admin = pages['SuperAdmin']                               # past events count their people too
+        admin.goto(f'http://admin.localhost:{running.port}/admin/events?status=completed')
+        counts = admin.eval_on_selector_all('td[data-label=Registrations]', 'cells => cells.map(c => parseInt(c.textContent))')
+        assert len(counts) >= 2 and min(counts) > 0, counts
         assert not outside, outside
     finally:
         browser.close()

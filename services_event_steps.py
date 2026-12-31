@@ -227,7 +227,10 @@ def next_steps(event_id: str, event: dict, current: str) -> List[Step]:
         made_ready = dict(to_do)
         work = [made_ready.get(tool) or _on_the_day(ev, tool, pages) for tool in tools
                 if tool != 'problems' or 'submissions' not in tools][:MOST_TOOLS]   # one page holds both
-        return work[:1] + door[:1] + work[1:] + door[1:]
+        # Nothing on the day said where the marks become results (UPG-840)
+        finish = [('Publish the results', f"/spoc/results/{event_id}",
+                   "Once the last score is in. Then send the certificates.")] if competing(offered(ev)) else []
+        return work[:1] + door[:1] + work[1:] + door[1:] + finish
     if current == 'after':
         steps = [('Certificates', f"/certificates/events/{event_id}", "Design and send them."),
                  ('Event report', f"/spoc/event_report/{event_id}", "The Excel report."),

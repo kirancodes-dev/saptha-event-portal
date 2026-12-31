@@ -73,6 +73,28 @@ def make(folder, port):
     os.replace(new, folder)
 
 
+# The presentation, in order: who, what they do, and the page where they do it
+STORY = [
+    ('student', 'Student', 'Register for today’s event.', '/event/{id}'),
+    ('student', 'Student', 'Open the ticket and take a photo of its QR code with your phone.', '/participant/dashboard'),
+    ('coordinator', 'Coordinator', 'Hold the phone up to this computer’s camera. No camera? Press “Find them by name”.',
+     '/coordinator/scan/{id}'),
+    ('judge', 'Judge', 'Mark everyone who came. The board beside it changes at once.', '/judge/event/{id}'),
+    ('spoc', 'Club SPOC', 'Press “Publish the results”, then “Go to certificates” and send them.', '/spoc/dashboard?event={id}#event-{id}'),
+    ('student', 'Student', 'Show the place, the points and the certificate.', '/participant/dashboard'),
+    ('admin', 'Super admin', 'Show every event, person and approval in one place.', '/admin/dashboard'),
+]
+
+
+def story(event, port):
+    """The steps to show, each a link to the right page for the right person (UPG-844)."""
+    steps = ''.join(f'<li><a target="_blank" href="http://{name}.localhost:{port}{html.escape(page.format(id=event["id"]))}">{who}</a>: {what}</li>'
+                    for name, who, what, page in STORY)
+    return ('<h2>What to show, in this order</h2><p>First sign in as each person above, before anybody is watching. '
+            f'Then each link opens the right page.</p><ol class="story">{steps}</ol>'
+            '<p>To practise and then start again: stop the demo and run <code>python demo.py --fresh</code>.</p>')
+
+
 def start_page(folder, port):
     """The page to present from: a card with the address, email and password of every role."""
     with open(os.path.join(folder, 'accounts.json'), encoding='utf-8') as fh:
@@ -101,10 +123,11 @@ body{{font:16px/1.5 system-ui,sans-serif;margin:0;background:#f4f6fb;color:#0b15
 h1{{margin:0 0 4px}}h2{{margin:0;font-size:1.15rem}}.today{{background:#fff7e6;border-left:4px solid #c69d67;padding:12px 16px}}
 .all{{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}}section{{background:#fff;border:1px solid #d9dfec;border-radius:12px;padding:18px;display:flex;flex-direction:column}}
 section p{{margin:4px 0 10px;color:#475569}}dl{{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 14px}}dt{{color:#475569}}dd{{margin:0;overflow-wrap:anywhere}}
+.story li{{margin:6px 0}}main>h2{{margin-top:28px}}
 button{{min-height:32px;border:1px solid #b9c2d6;background:#fff;border-radius:8px;cursor:pointer}}.go{{margin-top:auto;background:#00185e;color:#fff;text-align:center;padding:12px;border-radius:10px;text-decoration:none;font-weight:600}}
 </style><main><h1>SapthaEvent demo</h1>
 <p>Running on this computer only, with made-up people. No email or message is sent. <a target="_blank" href="http://localhost:{port}/">Open the home page</a></p>
-{event}<div class="all">{''.join(cards)}</div>
+{event}<div class="all">{''.join(cards)}</div>{story(today, port) if today else ''}
 <p>Every role has its own address, so all of them stay signed in side by side. If your browser cannot open one of them,
 use <a href="http://localhost:{port}/login">localhost:{port}/login</a> and a private window for each role.</p></main>
 <script>document.addEventListener('click',function(e){{var t=e.target.dataset&&e.target.dataset.copy;if(!t)return;

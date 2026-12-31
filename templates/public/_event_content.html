@@ -19,7 +19,7 @@
             {% if event.event_mode in ('online', 'hybrid') %}<span class="ev-hero__chip"><i class="fas fa-video" aria-hidden="true"></i> {{ 'Online' if event.event_mode == 'online' else 'In person and online' }}</span>{% endif %}
             {% if parent_fest %}<a class="ev-hero__chip" href="/event/{{ parent_fest.id }}"><i class="fas fa-flag" aria-hidden="true"></i> Part of {{ parent_fest.title }}</a>{% endif %}
             {% if event.fees and event.fees.regular and event.fees.regular|int > 0 %}
-            <span class="ev-hero__chip ev-hero__chip--fee"><i class="fas fa-rupee-sign" aria-hidden="true"></i> {{ event.fees.regular|rupees }}</span>
+            <span class="ev-hero__chip ev-hero__chip--fee"><i class="fas fa-rupee-sign" aria-hidden="true"></i> {{ event.fees.regular|rupees }}{{ fee_unit(event) }}</span>
             {% else %}
             <span class="ev-hero__chip ev-hero__chip--fee"><i class="fas fa-ticket-alt" aria-hidden="true"></i> Free entry</span>
             {% endif %}
@@ -57,7 +57,11 @@
             <h2 class="ev-section-title"><i class="fas fa-align-left" aria-hidden="true"></i>About this event</h2>
             <p class="desc-text">{{ event.description }}</p>
             {% if not event.is_fest %}{% set who = eligibility(event) %}{#- UPG-270: who may register, before the form -#}
-            <p class="mb-0 mt-3" data-eligibility="{{ who.mode }}"><i class="fas fa-user-check me-1" aria-hidden="true"></i><strong>Who can register:</strong> {{ who.line }}</p>{% endif %}
+            <p class="mb-0 mt-3" data-eligibility="{{ who.mode }}"><i class="fas fa-user-check me-1" aria-hidden="true"></i><strong>Who can register:</strong> {{ who.line }}</p>
+            {#- UPG-841: the way in for somebody whose team is registered already -#}
+            {% if not entry and team_limits(event)[1] > 1 and reg_state_of(event).registerable %}
+            <p class="mb-0 mt-2" data-join-a-team><i class="fas fa-users me-1" aria-hidden="true"></i><strong>Is your team registered already?</strong> <a href="/teams/join">Join it with the code</a> your team lead gives you.</p>{% endif %}
+            {% if results_open(event) %}<p class="mb-0 mt-3"><a class="btn btn-primary" href="/results/{{ event.id }}" data-see-results><i class="fas fa-trophy" aria-hidden="true"></i> See the results</a></p>{% endif %}{% endif %}
         </section>
 
         {% if event.is_fest %}
@@ -112,7 +116,7 @@
         </section>
         {% endif %}
 
-        {% if event.online_link and is_registered %}
+        {% if event.online_link and entry and entry.state == 'in' %}
         <section class="panel">
             <h2 class="ev-section-title"><i class="fas fa-video" aria-hidden="true"></i>Join online</h2>
             <p class="mb-2">You're registered. Join with this link when the event starts:</p>

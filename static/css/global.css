@@ -2414,7 +2414,8 @@ button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
     .btn, .nav-link, .ftab, .seg__btn, .dropdown-item { min-height: 44px; }
     /* and the fields, the calendar's and the lists' buttons (UPG-837) */
     .form-control, .form-select, .form-control-sm, .form-select-sm, .btn-sm, .btn-voice-search,
-    :root .action-btn, .fc .fc-button, .page-help > summary { min-height: 44px; }
+    :root .action-btn, .fc .fc-button, summary, .search-wrap input, .btn-edit-sm, .btn-score-sm, .score-input { min-height: 44px; }
+    summary { align-content: center; }
     :root .action-btn, .btn-voice-search, .fc .fc-button { min-width: 44px; }
     /* A finger needs about 44×44 px, and text stays 12 px or more (UPG-364) */
     .app-bar__link { min-width: 44px; height: 44px; justify-content: center; }
@@ -2782,7 +2783,7 @@ form.list-search.is-live .list-search__go { display: none; }
 
 /* "How this page works" under the page title on organiser pages (UPG-561) */
 .page-help { margin: 0 0 14px; border: 1px solid var(--ink-200, #e2e8f0); border-left: 3px solid var(--brand-navy, #00185e); border-radius: 8px; background: var(--bg-card, #fff); font-size: 13.5px; }
-.page-help > summary { cursor: pointer; list-style: none; padding: 9px 14px; font-weight: 600; color: var(--ink-700, #334155); min-height: 40px; display: flex; align-items: center; gap: 8px; }
+.page-help > summary { cursor: pointer; list-style: none; padding: 9px 14px; font-weight: 600; color: var(--ink-700, #334155); min-height: 44px; display: flex; align-items: center; gap: 8px; }
 .page-help > summary::-webkit-details-marker { display: none; }
 .page-help > summary i { color: var(--brand-navy, #00185e); }
 .page-help > summary::after { content: "Show"; margin-left: auto; font-weight: 500; font-size: 12px; color: var(--ink-500, #64748b); }

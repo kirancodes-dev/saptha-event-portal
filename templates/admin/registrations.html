@@ -68,11 +68,11 @@
           <div class="ar-actions fold">
             <a class="btn btn-sm btn-outline-primary" href="/ticket/{{ r.id }}">Ticket</a>
             {% if (r.status or '')|lower != 'cancelled' %}
-            <form method="POST" action="/admin/registrations/{{ r.id }}/cancel" class="row-fold">
+            <form method="POST" action="/admin/registrations/{{ r.id }}/cancel" class="row-fold" data-h-submit="admin/events:ask">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
               <label class="visually-hidden" for="why-{{ r.id }}">Reason for cancelling {{ r.lead_name }}</label>
               <input class="form-control form-control-sm" id="why-{{ r.id }}" name="reason" placeholder="Reason" required maxlength="300">
-              <button class="btn btn-sm btn-outline-danger" type="submit">Cancel</button>
+              <button class="btn btn-sm btn-outline-danger" type="submit" data-ask="Cancel {{ r.lead_name or 'this person' }}'s registration for {{ r.event_title }}? They are told by email with your reason, and their ticket stops working.">Cancel registration</button>
             </form>
             {% endif %}
             <button type="button" class="btn btn-sm btn-outline-secondary fold-btn row-more" data-h-click="base_classic:fold" aria-expanded="false">Manage<span class="visually-hidden"> {{ r.lead_name }}</span> <i class="fas fa-chevron-down" aria-hidden="true"></i></button>
@@ -86,7 +86,8 @@
 </div>
 {% include "includes/pagination.html" %}
 {% else %}
-<div class="panel">{{ ui.empty_state('fa-magnifying-glass', 'No registrations match', 'Try another search or filter.') }}</div>
+<div class="panel">{% if page.q or event_filter or status_filter or attendance_filter %}{{ ui.empty_state('fa-magnifying-glass', 'No registrations match', 'Try another search or filter.') }}{% else %}{{ ui.empty_state('fa-ticket', 'No registrations yet', 'Everyone who registers for an event is listed here.') }}{% endif %}</div>
 {% endif %}
 </div>
 {% endblock %}
+{% block handler_scripts %}{{ super() }}<script src="/static/js/handlers/admin__events.js"></script>{% endblock %}

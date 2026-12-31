@@ -387,7 +387,10 @@ def portal(event_id):
     if services_hackathon.submissions_off(event):
         return _no_submissions(event)
     errors = session.pop('hackathon_errors', {}) if request.args.get('errors') else {}
-    return render_template('hackathon/portal.html', errors=errors, **_portal_context(event, reg_id, reg))
+    # What was typed in a submission that was sent back (UPG-841)
+    typed = session.pop('hackathon_typed', None) if request.args.get('errors') else None
+    typed = typed if typed and typed.get('event') == str(event_id) else None
+    return render_template('hackathon/portal.html', errors=errors, typed=typed, **_portal_context(event, reg_id, reg))
 
 
 @hackathon_bp.route('/hackathon/<event_id>/state')
@@ -428,10 +431,15 @@ def portal_submit(event_id):
         return _no_submissions(event)
     ok, message, errors = services_hackathon.submit(db, event_id, event, reg_id, reg, request.form,
                                                     request.files, _me())
-    flash(message, 'success' if ok else 'danger')
-    if errors:
+    if not ok:   # nothing typed is lost; only a chosen file has to be chosen again (UPG-841)
+        session['hackathon_typed'] = {
+            'event': str(event_id), 'answers': {k[2:]: v[:services_hackathon.TEXTAREA_LIMIT]
+                                                for k, v in request.form.items() if k.startswith('f_')},
+            'files': [k[2:] for k, f in request.files.items() if f and f.filename]}
         session['hackathon_errors'] = errors
+        flash(message + (" Everything you typed is still here." if errors else ''), 'danger')
         return redirect(url_for('hackathon.portal', event_id=event_id, errors=1) + '#submission')
+    flash(message, 'success')
     return redirect(url_for('hackathon.portal', event_id=event_id) + '#submission')
 
 

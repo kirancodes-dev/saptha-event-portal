@@ -47,6 +47,7 @@
   pager.hidden = false;
 
   function show(n, opening) {
+    unsay();
     current = Math.max(1, Math.min(steps.length, n));
     steps.forEach(function (s) { s.classList.toggle('is-active', +s.dataset.step === current); });
     var saved = document.getElementById('templates');   // a way to start, so only on step 1 (UPG-586)
@@ -68,15 +69,34 @@
     window.scrollTo({ top: Math.max(0, root.getBoundingClientRect().top + window.scrollY - 90), behavior: 'smooth' });
   }
 
+  // What is missing stands at its field, one at a time, and goes once it's put
+  // right. As messages at the bottom they piled up over Next (UPG-840)
+  var note = null;
+  function unsay() {
+    if (!note) return;
+    note.at.classList.remove('is-invalid');
+    note.at.removeAttribute('aria-invalid');
+    note.box.remove();
+    note = null;
+  }
   function problem(field, msg) {
-    toast(msg, 'warning');
-    if (field) field.focus();
+    unsay();
+    if (!field) { toast(msg, 'warning'); return false; }
+    var kinds = field.name === 'event_type' && field.closest('.wz-kinds');
+    note = { at: field, box: el('p', { id: 'wz-problem', role: 'alert', text: msg }) };
+    if (kinds) kinds.parentNode.insertBefore(note.box, kinds);
+    else (field.closest('.input-group') || field).insertAdjacentElement('afterend', note.box);
+    if (!kinds) { field.classList.add('is-invalid'); field.setAttribute('aria-invalid', 'true'); }
+    field.focus({ preventScroll: true });
+    (kinds ? note.box : field).scrollIntoView({ block: 'center' });
     return false;
   }
+  form.addEventListener('input', unsay);
+  form.addEventListener('change', unsay);
 
   function stepOk(n) {
     var s = spec();
-    if (n === 1 && !selectedType()) return problem($('input[name="event_type"]'), 'Choose the kind of event.');
+    if (n === 1 && !selectedType()) return problem($('input[name="event_type"]'), 'Choose the kind of event first. If none fits, take "Custom event", the last one.');
     if (n === 2 && !$('#f-title').value.trim()) return problem($('#f-title'), 'Give the event a title.');
     if (n === 3) {
       if (!$('#f-date').value) return problem($('#f-date'), 'Choose the date it starts.');
@@ -100,13 +120,31 @@
     return true;
   }
 
-  back.addEventListener('click', function () { show(current - 1); });
-  next.addEventListener('click', function () { if (stepOk(current)) show(current + 1); });
+  // The phone's Back goes one step back, not out of the page with everything typed (UPG-840)
+  function go(n) {
+    var from = history.state || {};
+    if (from.wizardFrom === n) { history.back(); return; }
+    var left = current;
+    show(n);
+    if (current !== left) history.pushState({ wizard: current, wizardFrom: left }, '');
+  }
+  window.addEventListener('popstate', function (e) { if (e.state && e.state.wizard) show(e.state.wizard); });
+  function stopAt(n) { show(n, true); stepOk(n); }     // the step first, then what is missing on it
+
+  // Leaving with something typed asks first: nothing is saved before the last step (UPG-840)
+  var typed = false;
+  function touched(e) { if (!e || e.target.name !== 'event_type') typed = true; }
+  form.addEventListener('input', touched);
+  form.addEventListener('change', touched);
+  window.addEventListener('beforeunload', function (e) { if (typed) { e.preventDefault(); e.returnValue = ''; } });
+
+  back.addEventListener('click', function () { go(current - 1); });
+  next.addEventListener('click', function () { if (stepOk(current)) go(current + 1); });
   $$('[data-step-go]', nav).forEach(function (b) {
     b.addEventListener('click', function () {
       var target = +b.dataset.stepGo;
-      for (var i = current; i < target; i++) { if (!stepOk(i)) { show(i); return; } }
-      show(target);
+      for (var i = current; i < target; i++) { if (!stepOk(i)) { stopAt(i); return; } }
+      go(target);
     });
   });
 
@@ -154,6 +192,8 @@
         c.checked = (s.audience || ['student']).indexOf(c.value) !== -1;
       });
     }
+    var ticks = $('[data-features]');   // the kind ticks them, so not before one is chosen (UPG-840)
+    if (ticks && !key) ticks.hidden = true;
     applyMode();
     applyParticipation();
     followKind();
@@ -256,7 +296,7 @@
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.description) $('#f-description').value = d.description;
       if (d.rules) $('#f-rules').value = d.rules;
-      if (d.description || d.rules) { toast('Written. Read it through and edit before saving.', 'success'); aiBox.hidden = true; }
+      if (d.description || d.rules) { touched(); toast('Written. Read it through and edit before saving.', 'success'); aiBox.hidden = true; }
       else toast(d.error || "The assistant couldn't write this now.", 'danger');
     }).catch(function () { toast("The assistant couldn't be reached.", 'danger'); })
       .finally(function () { btn.disabled = false; });
@@ -514,8 +554,11 @@
     }
     function v(id) { var f = document.getElementById(id); return f ? f.value.trim() : ''; }
     var mode = ($('input[name="event_mode"]:checked') || {}).value || 'offline';
-    var start = v('f-date') + (v('f-time') ? ' ' + v('f-time') : '');
-    var end = v('f-end-date') ? v('f-end-date') + (v('f-end-time') ? ' ' + v('f-end-time') : '') : '';
+    function day(id) {   // "Sat, 20 Feb 2027", as on the other pages (UPG-840)
+      return v(id) && new Date(v(id) + 'T00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    }
+    var start = day('f-date') + (v('f-time') ? ', ' + v('f-time') : '');
+    var end = v('f-end-date') ? day('f-end-date') + (v('f-end-time') ? ', ' + v('f-end-time') : '') : '';
     row('Kind', kindName());
     row('Title', v('f-title') || '(missing)');
     row('Category', v('f-category'));
@@ -526,7 +569,7 @@
     row('How', { offline: 'In person', online: 'Online', hybrid: 'In person and online' }[mode]);
     row('Where', mode === 'online' ? 'Online' : (v('f-venue') || ($('#f-room').selectedOptions[0] || {}).textContent || '(missing)'));
     if (!s.fest) {
-      row('Registration', (v('f-reg-opens') ? 'From ' + v('f-reg-opens') + ' ' : '') + 'until ' + (v('f-deadline') || '(missing)'));
+      row('Registration', (v('f-reg-opens') ? 'From ' + day('f-reg-opens') + ' ' : '') + 'until ' + (day('f-deadline') || '(missing)'));
       var who = $$('input[name="allowed_participants"]:checked').map(function (c) { return c.nextElementSibling.textContent; });
       row('Who can register', who.length ? who.join(', ') : 'Default for this kind');
       row('Seats', v('f-capacity') && v('f-capacity') !== '0' ? v('f-capacity') : 'No limit');
@@ -567,8 +610,9 @@
   form.addEventListener('submit', function (e) {
     syncCrit(); syncSponsors(); syncFields(); syncStages();
     for (var i = 1; i < steps.length; i++) {
-      if (!stepOk(i)) { e.preventDefault(); show(i); return; }
+      if (!stepOk(i)) { e.preventDefault(); stopAt(i); return; }
     }
+    typed = false;
   });
 
   // ── Start ──────────────────────────────────────────────────────────────
@@ -580,5 +624,6 @@
   // The console's links open a step: /spoc/event/<id>/setup#step-3
   var asked = /^#step-([1-7])$/.exec(location.hash);
   if (asked && !hadErrors) show(+asked[1]);
+  history.replaceState({ wizard: current }, '');
   if (hadErrors) { var box = document.getElementById('wz-errors'); if (box) box.focus(); }
 })();

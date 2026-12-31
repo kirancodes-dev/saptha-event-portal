@@ -11,7 +11,7 @@
 <form class="m-0" action="/spoc/publish_results/{{ event.id }}" method="POST">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% if event.unplaced %}{% include 'includes/publish_tick.html' %}{% endif %}
-  <button type="submit" class="btn btn-gold"{% if not leaderboard and event.tournament %} disabled title="The places aren't known yet"{% endif %}>
+  <button type="submit" class="btn btn-gold" data-confirm="Publish the results? Everyone who took part is told, and the event is marked finished.{% if unscored and leaderboard %} {{ unscored|length }} {{ 'entry has' if unscored|length == 1 else 'entries have' }} no score yet and will get no place.{% endif %}"{% if not leaderboard and event.tournament %} disabled title="The places aren't known yet"{% endif %}>
     <i class="fas fa-bullhorn" aria-hidden="true"></i> Publish results
   </button>
 </form>
@@ -42,6 +42,12 @@
 </style>
 {% endblock %}
 {% block content %}
+{% if event.results_published and points_due(event) %}{#- UPG-840: the next step was only a sentence that went away -#}
+<div class="callout callout--brand d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" data-next-certificates>
+  <span><strong>The results are out. Next: certificates.</strong> Give the points and badges and send the certificates in one go.</span>
+  <a href="/spoc/dashboard#event-{{ event.id }}/certs" class="btn btn-primary"><i class="fas fa-award" aria-hidden="true"></i> Go to certificates</a>
+</div>
+{% endif %}
 <div class="mb-3">{% with back='results' %}{% include 'includes/leaderboard_switch.html' %}{% endwith %}</div>
 <div class="res-stats stat-strip">
   {{ ui.stat_tile('fa-ranking-star', summary.scored, 'Teams scored') }}
@@ -122,9 +128,13 @@
 
 <p class="small text-muted">{% if judged %}A team's score is the average of its judges' scores. {% endif %}Equal scores share a place (shown with “=”).</p>
 
+{#- UPG-840: only once they are out, and the page anybody can open; this one asks for the organiser's sign-in -#}
+{% if results_open(event) %}
 <div class="mt-3 mb-5">
+  {% set share_url = sports_public_base() ~ "/results/" ~ event.id %}
   {% set share_title = "Results are live for " ~ event.title ~ " at Sapthagiri NPS University! #SapthaEvent" %}
   {% set share_label = "Share results" %}
   {% include 'includes/share_strip.html' %}
 </div>
+{% endif %}
 {% endblock %}

@@ -33,6 +33,13 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
     </div>
     {% endif %}
 
+    {% if not mail_ready %}
+    {#- Said before anything is written, not after 300 failed emails (UPG-842) -#}
+    <div class="callout callout--warning mb-4" data-mail-not-ready>
+        <strong>Email isn't set up on this portal yet</strong>, so an email can't go out. Choose "In-app notification" under "Send by" to reach people inside the portal, and ask whoever looks after the server to set up email.
+    </div>
+    {% endif %}
+
     {% if mail %}
     {#- What's been sent against the plan's limits (UPG-255) -#}
     <div class="card mb-4" data-mail-counts>
@@ -55,7 +62,7 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
             <span class="fw-bold fs-5">Compose & Send Email</span>
         </div>
         <div class="card-body p-4">
-            <form method="POST" action="/admin/send_email" id="emailForm">
+            <form method="POST" action="/admin/send_email" id="emailForm" data-everybody="{{ people.all }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                 <!-- ── Audience ──────────────────────────────── -->
@@ -65,19 +72,19 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
 
                         <div class="col-12 col-md-4">
                             <label class="audience-card d-flex align-items-start gap-2 h-100">
-                                <input type="radio" name="audience" value="all_users" checked class="mt-1">
+                                <input type="radio" name="audience" value="all_users" class="mt-1" required{{ ' checked' if typed.audience == 'all_users' }}>
                                 <div>
                                     <div class="fw-bold" style="color: var(--brand-ink)">
                                         <i class="fas fa-users me-1"></i> All Users
                                     </div>
-                                    <small class="text-muted">Every registered account</small>
+                                    <small class="text-muted">Every account: {{ people.all }} {{ 'person' if people.all == 1 else 'people' }}</small>
                                 </div>
                             </label>
                         </div>
 
                         <div class="col-12 col-md-4">
                             <label class="audience-card d-flex align-items-start gap-2 h-100">
-                                <input type="radio" name="audience" value="event_regs" class="mt-1" id="radioEvent">
+                                <input type="radio" name="audience" value="event_regs" class="mt-1" id="radioEvent"{{ ' checked' if typed.audience == 'event_regs' }}>
                                 <div>
                                     <div class="fw-bold" style="color: var(--brand-ink)">
                                         <i class="fas fa-calendar-check me-1"></i> Event Registrants
@@ -89,7 +96,7 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
 
                         <div class="col-12 col-md-4">
                             <label class="audience-card d-flex align-items-start gap-2 h-100">
-                                <input type="radio" name="audience" value="role_filter" class="mt-1" id="radioRole">
+                                <input type="radio" name="audience" value="role_filter" class="mt-1" id="radioRole"{{ ' checked' if typed.audience == 'role_filter' }}>
                                 <div>
                                     <div class="fw-bold" style="color: var(--brand-ink)">
                                         <i class="fas fa-user-tag me-1"></i> By Role
@@ -107,7 +114,7 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
                     <select aria-label="Select Event" name="event_id" class="form-select">
                         <option value="">— choose an event —</option>
                         {% for ev in events %}
-                        <option value="{{ ev.id }}">{{ ev.get('title','(untitled)') }} — {{ ev.get('date','')|day }}</option>
+                        <option value="{{ ev.id }}"{{ ' selected' if typed.event_id == ev.id }}>{{ ev.get('title','(untitled)') }} — {{ ev.get('date','')|day }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -116,18 +123,17 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
                 <div class="mb-3" id="rolePicker" style="display:none;">
                     <label class="form-label">Select Role</label>
                     <select aria-label="Select Role" name="role_filter" class="form-select">
-                        <option value="Student">Students (Participants)</option>
-                        <option value="Coordinator">Coordinators</option>
-                        <option value="Judge">Judges</option>
-                        <option value="ClubSPOC">Club SPOCs</option>
-                        <option value="Admin">Admins</option>
+                        <option value="">— choose a role —</option>
+                        {#- The roles as they are stored, so nobody is missed (UPG-842) -#}
+                        {% for value, label in roles %}<option value="{{ value }}" data-people="{{ people.roles[value] or 0 }}"{{ ' selected' if typed.role_filter == value }}>{{ label }} ({{ people.roles[value] or 0 }})</option>
+                        {% endfor %}
                     </select>
                 </div>
 
                 <!-- ── Subject ───────────────────────────────── -->
                 <div class="mb-3">
                     <label class="form-label">Subject <span class="text-danger">*</span></label>
-                    <input aria-label="Subject" type="text" name="subject" class="form-control"
+                    <input aria-label="Subject" type="text" name="subject" class="form-control" value="{{ typed.subject or '' }}"
                            placeholder="e.g. Important update about SapthaEvent 2026" required
                            maxlength="120">
                 </div>
@@ -137,12 +143,12 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
                     <label class="form-label">
                         Message <span class="text-danger">*</span>
                         <span class="text-muted fw-normal ms-2" style="font-size:.75rem;text-transform:none;">
-                            Supports line breaks. Will be wrapped in the SapthaEvent email template.
+                            It goes out under the university's heading, as in the preview below.
                         </span>
                     </label>
-                    <textarea aria-label="Message Supports line breaks. Will be wrapped in the SapthaEvent email template" name="message" class="form-control" rows="8" required
+                    <textarea aria-label="Message" name="message" class="form-control" rows="8" required
                               placeholder="Dear participant,&#10;&#10;We are excited to announce..."
-                              id="msgBody"></textarea>
+                              id="msgBody">{{ typed.message or '' }}</textarea>
                     <div class="d-flex justify-content-end mt-1">
                         <small class="text-muted" id="charCount">0 characters</small>
                     </div>
@@ -162,9 +168,9 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
                 <fieldset class="mb-3">
                     <legend class="form-label">Send by</legend>
                     <div class="d-flex flex-wrap gap-3">
-                        <div class="form-check"><input class="form-check-input" type="radio" name="channel" id="ch-email" value="email" checked><label class="form-check-label" for="ch-email">Email</label></div>
-                        <div class="form-check"><input class="form-check-input" type="radio" name="channel" id="ch-app" value="app"><label class="form-check-label" for="ch-app">In-app notification (the bell)</label></div>
-                        <div class="form-check"><input class="form-check-input" type="radio" name="channel" id="ch-both" value="both"><label class="form-check-label" for="ch-both">Both</label></div>
+                        <div class="form-check"><input class="form-check-input" type="radio" name="channel" id="ch-email" value="email"{{ ' checked' if typed.channel not in ('app', 'both') }}><label class="form-check-label" for="ch-email">Email</label></div>
+                        <div class="form-check"><input class="form-check-input" type="radio" name="channel" id="ch-app" value="app"{{ ' checked' if typed.channel == 'app' }}><label class="form-check-label" for="ch-app">In-app notification (the bell)</label></div>
+                        <div class="form-check"><input class="form-check-input" type="radio" name="channel" id="ch-both" value="both"{{ ' checked' if typed.channel == 'both' }}><label class="form-check-label" for="ch-both">Both</label></div>
                     </div>
                 </fieldset>
 
@@ -172,7 +178,7 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
                     <button type="submit" class="btn-send" id="sendBtn">
                         <i class="fas fa-paper-plane me-2" aria-hidden="true"></i> Send
                     </button>
-                    <small class="text-muted">Sends immediately to all selected recipients.</small>
+                    <small class="text-muted">You are asked once more before it goes. A sent email can't be taken back.</small>
                 </div>
             </form>
         </div>
@@ -185,7 +191,7 @@ h1,h2,h3,h4,h5 { font-family: var(--font-heading); }
         </a>
         <a href="/diag/email?to={{ session.get('user_id','') }}" target="_blank"
            class="btn btn-outline-success btn-sm">
-            <i class="fas fa-vial me-1"></i> Test Email (sends to you)
+            <i class="fas fa-vial me-1" aria-hidden="true"></i> Send yourself a test email
         </a>
     </div>
 </div>

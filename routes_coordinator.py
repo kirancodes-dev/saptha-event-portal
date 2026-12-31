@@ -127,6 +127,12 @@ def dashboard():
             d['competes'] = event_tools.competing(d['offers'])
             d['people'] = event_tools.takes_people(d, len(regs))
             d['match_page'] = event_tools.fixtures_page(d)
+            window = registration_state.checkin_window(d)
+            d['today'] = window['key'] == 'open' and bool(window['first'])   # on today, any of its days
+            # Whom the scanner's own page lets in (UPG-843)
+            d['scans'] = _runs_a_desk() and (user_role in ('SuperAdmin', 'Super Admin')
+                                             or services_staff.on_staff(d, user_email, except_as=('Judge',))
+                                             or user_email in (d.get('coordinators') or []))
     except Exception as exc:
         flash(f"Dashboard error: {exc}", "danger")
         events = []; total_regs = 0; total_staff = 0
@@ -135,7 +141,7 @@ def dashboard():
     # the finished ones last and newest first
     over = {d['id'] for d in events if d.get('status') == 'cancelled' or event_over(d)}
     events.sort(key=lambda d: str(d.get('date') or ''), reverse=True)
-    events = (sorted((d for d in events if d['id'] not in over), key=lambda d: str(d.get('date') or '9999'))
+    events = (sorted((d for d in events if d['id'] not in over), key=lambda d: (str(d.get('date') or '9999'), str(d.get('time') or '99:99')))
               + [d for d in events if d['id'] in over])
     page = paginate_events(events)   # cards: 25 a page (UPG-19)
     today = registration_state.today().isoformat()
@@ -1590,6 +1596,13 @@ def _runs_a_desk() -> bool:
     return bool(held & {'EventCoordinator', 'Coordinator', 'SuperAdmin', 'Super Admin', 'UniversityAdmin'})
 
 
+def _coordinators_of(event) -> list:
+    """The names of the event's coordinators, each once."""
+    people = [str(m.get('name') or '').strip() for m in event.get('staff') or []
+              if isinstance(m, dict) and m.get('role') in ('EventCoordinator', 'Coordinator')]
+    return [p for p in dict.fromkeys(people) if p]
+
+
 def _who_runs_the_desk(db):
     """For a helper who may not register walk-ins: their events still to end, and
     the coordinators who do it there (UPG-784). Names only."""
@@ -1600,10 +1613,8 @@ def _who_runs_the_desk(db):
         window = registration_state.checkin_window(event)
         if window['key'] == 'over' or not services_staff.on_staff(event, me, except_as=('Judge',)):
             continue
-        people = [str(m.get('name') or '').strip() for m in event.get('staff') or []
-                  if isinstance(m, dict) and m.get('role') in ('EventCoordinator', 'Coordinator')]
         rows.append({'title': event.get('title') or 'Untitled', 'date': str(event.get('date') or ''),
-                     'now': window['key'] == 'open', 'people': [p for p in dict.fromkeys(people) if p]})
+                     'now': window['key'] == 'open', 'people': _coordinators_of(event)})
     return sorted(rows, key=lambda r: (not r['now'], r['date'], r['title'].lower()))
 
 
@@ -1746,7 +1757,7 @@ def scanner_selector():
                 can(session, p, dict(d, id=e.id), db=db) for p in ('edit_event', 'manage_registrations')),
         })
 
-    events.sort(key=lambda x: x['date'])
+    events.sort(key=lambda x: (x['date'], str(x['time'] or '99:99')))   # in the order of the day (UPG-843)
     today_events    = [e for e in events if e['is_today']]
     tomorrow_events = [e for e in events if e['is_tomorrow']]
     upcoming_events = [e for e in events if not e['is_today'] and not e['is_tomorrow']]
@@ -1783,7 +1794,16 @@ def scan_page(event_id):
     import services_registration_state
     window = services_registration_state.checkin_window(d)   # first day to last, in India (UPG-378)
     scanning_open  = window['key'] == 'open'
-    return render_template('coordinator/scan.html', checkin=window,
+    # Outside their shift a rota volunteer's scans are all refused (BLK-18): the page
+    # says when the shift is, before a queue forms (UPG-843)
+    import services_volunteer
+    from services_permission import can
+    shift = None
+    if scanning_open and not can(session, 'check_in', dict(d, id=event_id), db=db):
+        shift = services_volunteer.nearest_shift(d, user_email)
+    return render_template('coordinator/scan.html', checkin=window, shift=shift,
+                            by_name=_runs_a_desk(),   # those the kiosk's search lets in
+                            ask=_coordinators_of(d),
                             event_id=event_id,
                             event_title=d.get('title'),
                             event_date=event_date_str,

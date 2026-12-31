@@ -26,7 +26,7 @@ MEANING = {
     'in_progress': "The event is on: check-in and judging.",
     'evaluation': "Judges finish scoring; results aren't out yet.",
     'completed': "The event is over: results and certificates.",
-    'certified': "Certificates are done.",
+    'certified': "Only notes that you have sent them. Nothing is sent.",
     'archived': "Kept for records, off the lists.",
     'cancelled': "Calls the event off.",
     'active': "Live: open for registration.",

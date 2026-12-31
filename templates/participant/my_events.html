@@ -88,7 +88,7 @@
               </div>
 
               <div class="pt-3 border-top d-flex gap-2 flex-wrap">
-                {#- Every registration has a ticket page, as on the dashboard (UPG-774) -#}
+                {#- Every registration has a ticket page, as on the dashboard (UPG-774); the calendar buttons say what they are (UPG-841) -#}
                 {% if r.registration_id and (r.status or '')|lower not in ('cancelled', 'waitlist', 'waitlisted') %}
                 <a href="/ticket/{{ r.registration_id }}" class="btn btn-sm {{ 'btn-outline-primary' if past else 'btn-primary' }} flex-fill">
                   <i class="fas fa-qrcode me-1" aria-hidden="true"></i> View ticket
@@ -103,13 +103,13 @@
 
                 {% if r.google_calendar_url %}
                 <a href="{{ r.google_calendar_url }}" target="_blank" class="btn btn-sm btn-outline-secondary" title="Add to Google Calendar" aria-label="Add {{ r.event_title }} to Google Calendar">
-                  <i class="fab fa-google" aria-hidden="true"></i>
+                  <i class="fab fa-google" aria-hidden="true"></i> Calendar
                 </a>
                 {% endif %}
 
                 {% if r.ics_url %}
                 <a href="{{ r.ics_url }}" class="btn btn-sm btn-outline-secondary" title="Download .ics" aria-label="Download {{ r.event_title }} as a calendar file">
-                  <i class="fas fa-calendar-plus" aria-hidden="true"></i>
+                  <i class="fas fa-calendar-plus" aria-hidden="true"></i> Other calendar
                 </a>
                 {% endif %}
               </div>

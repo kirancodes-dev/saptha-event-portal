@@ -1656,6 +1656,12 @@ def submit_form(event_id):
             'login_email': login_email,   # 'sent', 'limit' or 'failed' for a new account (UPG-152)
             'ticket': ticket_note(event_data),   # when its QR opens (UPG-713), and every day of the event (UPG-735)
         }
+        if reg_data.get('team_code') and len(members) < team_max:   # how the others get in (UPG-841)
+            from routes_teams import invite_url
+            session['reg_confirmed']['invite'] = {
+                'code': reg_data['team_code'], 'url': invite_url(reg_data['team_code']), 'team': team_name,
+                'room': team_max - len(members),
+                'page': f'/teams/{reg_id}' if session_email == email else ''}
         finish_submission(sub_key, reg_id)
         return redirect('/registration/confirmed')
 

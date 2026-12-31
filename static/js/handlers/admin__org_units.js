@@ -3,10 +3,10 @@
    elements marked data-h-<event>="<key>"; `this` and `event` are as before. */
 Object.assign(window.SE_H = window.SE_H || {}, {
   "admin/org_units:1": function (event) { with (document) { with (this.form || {}) { with (this) {
-    return confirm('Apply the role and unit migration shown in the preview? Existing events will be backfilled to Central.');
+    return confirm('Make the changes listed at the top of the page? Events with no department are put under the central office.');
   } } } },
   "admin/org_units:2": function (event) { with (document) { with (this.form || {}) { with (this) {
-    return confirm('Revoke this role assignment?');
+    return confirm('Take the role ' + this.dataset.what + ' away from ' + this.dataset.who + '? Their account stays; if this gave them the role, they get their earlier one back.');
   } } } },
   "admin/org_units:3": function (event) { with (document) { with (this.form || {}) { with (this) {
     handleScopeChange()

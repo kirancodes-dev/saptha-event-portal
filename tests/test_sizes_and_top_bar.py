@@ -43,8 +43,8 @@ def portal():
     patch = pytest.MonkeyPatch()
     patch.setattr(app_module, 'db', models.db)
     app = app_module.app
-    before = {k: app.config.get(k) for k in ('TESTING', 'WTF_CSRF_ENABLED')}
-    app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
+    before = {k: app.config.get(k) for k in ('TESTING', 'WTF_CSRF_ENABLED', 'SERVER_NAME')}
+    app.config.update(TESTING=True, WTF_CSRF_ENABLED=False, SERVER_NAME=None)   # conftest's `app` names localhost:5001
     db = models.db
     people = {role: f"{_unique(role.lower())}@test.edu" for role in
               ('Student', 'ClubSPOC', 'SuperAdmin', 'EventCoordinator', 'Judge', 'Volunteer')}

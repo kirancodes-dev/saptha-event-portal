@@ -694,7 +694,7 @@ def diag_email():
         "Brevo backup": "The second Brevo account: check BREVO_BACKUP_API_KEY, and that MAIL_FROM "
                         "(or MAIL_FROM_BACKUP) is a verified sender in that account.",
     }
-    return {
+    result = {
         "provider":        provider,
         "from":            from_addr,
         "to":              to,
@@ -715,6 +715,10 @@ def diag_email():
         "smtp_fallback_set": _quota.smtp_fallback_configured(),
         "smtp_emails_sent_today": _quota.sent_today(_quota.SMTP),
     }
+    # The menu opens this in a browser, which showed the bare JSON (UPG-842); scripts still get JSON
+    if request.accept_mimetypes.best_match(['application/json', 'text/html']) == 'text/html':
+        return render_template('admin/email_test.html', r=result, tried=sends)
+    return result
 
 
 # =========================================================

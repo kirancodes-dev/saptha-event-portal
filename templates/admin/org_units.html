@@ -1,25 +1,8 @@
 {% extends "base_classic.html" %}
 {#- On the app layout and portal design system (UPG-63). -#}
-{% block title %}OrgUnits & Scoped Roles | Admin HQ{% endblock %}
-{% block page_title %}Org units &amp; scoped roles{% endblock %}
-{% block page_sub %}Manage university departments, clubs, scoped permissions, and approval workflows.{% endblock %}
-{% block page_actions %}
-<form action="/admin/migrate_roles" method="POST" class="d-inline">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn btn-outline-primary">
-                        <i class="fas fa-sync-alt me-1"></i> Preview role migration
-                    </button>
-                </form>
-                {% if request.args.get('migration_preview') %}
-                <form action="/admin/migrate_roles" method="POST" class="d-inline">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <input type="hidden" name="confirm" value="1">
-                    <button type="submit" class="btn btn-primary" data-h-click="admin/org_units:1">
-                        <i class="fas fa-check me-1"></i> Confirm migration
-                    </button>
-                </form>
-                {% endif %}
-{% endblock %}
+{% block title %}Departments and clubs | Admin HQ{% endblock %}
+{% block page_title %}Departments and clubs{% endblock %}
+{% block page_sub %}The departments and clubs that run events, and who is in charge of each.{% endblock %}
 {% block extra_css %}
 <style>
 .table-dark th { background-color: var(--brand-navy); border-bottom: 2px solid var(--brand-gold); color: #ffffff; }
@@ -42,18 +25,18 @@
         <div class="card p-4 mb-5 border-warning shadow-sm">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h5 class="fw-bold text-warning mb-0">
-                    <i class="fas fa-clipboard-check me-2"></i> Events Awaiting Publication Approval ({{ pending_events|length }})
+                    <i class="fas fa-clipboard-check me-2"></i> Events waiting for approval ({{ pending_events|length }})
                 </h5>
-                <span class="badge bg-warning text-dark">Institutional Gatekeeper</span>
+                <a class="btn btn-sm btn-outline-primary" href="/approvals">Open approvals</a>
             </div>
-            <p class="text-muted small">Unit-created events must be verified by a University Administrator before becoming publicly visible.</p>
+            <p class="text-muted small">Nobody can see or join these until they are approved. To read one first, or send it back with a reason, open approvals.</p>
             <div class="table-responsive">
                 <table class="table table-hover align-middle table-cards">
                     <thead class="table-light">
                         <tr>
-                            <th>Event Title</th>
-                            <th>Org Unit</th>
-                            <th>Created By</th>
+                            <th>Event</th>
+                            <th>Department or club</th>
+                            <th>Sent by</th>
                             <th>Date</th>
                             <th>Status</th>
                             <th>Action</th>
@@ -63,15 +46,15 @@
                         {% for pe in pending_events %}
                         <tr>
                             <td class="fw-bold tc-main">{{ pe.title }}</td>
-                            <td><span class="badge bg-secondary">{{ pe.org_unit_id or pe.orgUnitId or 'Unassigned' }}</span></td>
+                            <td><span class="badge bg-secondary">{{ names[pe.org_unit_id or pe.orgUnitId] or pe.org_unit_id or pe.orgUnitId or 'Not set' }}</span></td>
                             <td class="small">{{ pe.created_by_email or pe.created_by or pe.spoc_id }}</td>
-                            <td>{{ (pe.date or 'TBD')|day }}</td>
-                            <td><span class="badge bg-warning text-dark">pending_approval</span></td>
+                            <td>{{ (pe.date or 'Not set')|day }}</td>
+                            <td><span class="badge bg-warning text-dark">Waiting</span></td>
                             <td class="tc-act">
                                 <form action="/admin/events/approve/{{ pe.id }}" method="POST" class="d-inline">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <button type="submit" class="btn btn-sm btn-success">
-                                        <i class="fas fa-check me-1"></i> Approve & Publish
+                                        <i class="fas fa-check me-1"></i> Approve and publish
                                     </button>
                                 </form>
                             </td>
@@ -87,36 +70,36 @@
         <div class="row g-4 mb-5">
             <div class="col-lg-7">
                 <div class="card p-4 shadow-sm h-100">
-                    <h5 class="fw-bold text-dark mb-3"><i class="fas fa-building me-2"></i> Configured OrgUnits</h5>
+                    <h5 class="fw-bold text-dark mb-3"><i class="fas fa-building me-2" aria-hidden="true"></i> Your departments and clubs</h5>
                     <div class="table-responsive">
-                        <table class="table table-hover align-middle">
+                        <table class="table table-hover align-middle table-cards">
                             <thead class="table-dark">
                                 <tr>
-                                    <th>Unit Name</th>
+                                    <th>Name</th>
                                     <th>Type</th>
-                                    <th>Slug / ID</th>
-                                    <th>Parent Unit</th>
+                                    <th>Short name</th>
+                                    <th>Part of</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for u in units %}
                                 <tr>
-                                    <td class="fw-bold">{{ u.name }}</td>
+                                    <td class="fw-bold tc-main">{{ u.name }}</td>
                                     <td>
                                         {% if u.type == 'department' %}
                                             <span class="badge badge-dept">Department</span>
                                         {% elif u.type == 'club' %}
                                             <span class="badge badge-club">Club</span>
                                         {% else %}
-                                            <span class="badge badge-central">Central</span>
+                                            <span class="badge badge-central">Central office</span>
                                         {% endif %}
                                     </td>
                                     <td><code>{{ u.id }}</code></td>
-                                    <td class="text-muted small">{{ u.parent_id or '—' }}</td>
+                                    <td class="text-muted small">{{ names[u.parent_id] or ('Central office' if u.parent_id == 'central' else u.parent_id) or '—' }}</td>
                                 </tr>
                                 {% else %}
                                 <tr>
-                                    <td colspan="4" class="text-center text-muted py-4">No OrgUnits registered yet. Run migration above to seed defaults.</td>
+                                    <td colspan="4" class="text-center text-muted py-4">No departments or clubs yet. Add the first one with the form on this page.</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -127,40 +110,40 @@
 
             <div class="col-lg-5">
                 <div class="card p-4 shadow-sm h-100">
-                    <h5 class="fw-bold text-primary mb-3"><i class="fas fa-plus-circle me-2"></i> Add New Department or Club</h5>
+                    <h5 class="fw-bold text-primary mb-3"><i class="fas fa-plus-circle me-2"></i> Add a department or club</h5>
                     <form action="/admin/org_units/create" method="POST">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="mb-3">
-                            <label class="form-label small fw-bold">Unit Name</label>
-                            <input aria-label="Unit Name" type="text" name="name" class="form-control" placeholder="e.g. Mechanical Engineering or Coding Club" required>
+                            <label class="form-label small fw-bold">Name</label>
+                            <input aria-label="Name of the department or club" type="text" name="name" class="form-control" placeholder="e.g. Mechanical Engineering or Coding Club" required>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label small fw-bold">Unit Type</label>
-                            <select aria-label="Unit Type" name="type" class="form-select" required>
+                            <label class="form-label small fw-bold">Type</label>
+                            <select aria-label="Type" name="type" class="form-select" required>
                                 <option value="department">Department</option>
-                                <option value="club">Club / Society</option>
-                                <option value="central">Central Office</option>
+                                <option value="club">Club or society</option>
+                                <option value="central">Central office</option>
                             </select>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label small fw-bold">Slug (Identifier)</label>
-                            <input aria-label="Slug (Identifier)" type="text" name="slug" class="form-control" placeholder="e.g. mech-dept or coding-club (optional)">
-                            <div class="form-text">Leave blank to auto-generate from name.</div>
+                            <label class="form-label small fw-bold">Short name for web addresses (optional)</label>
+                            <input aria-label="Short name for web addresses (optional)" type="text" name="slug" class="form-control" placeholder="e.g. mech-dept or coding-club">
+                            <div class="form-text">Made from the name if you leave it empty.</div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label small fw-bold">Parent Unit</label>
-                            <select aria-label="Parent Unit" name="parent_id" class="form-select">
-                                <option value="central">central (Central Administration)</option>
+                            <label class="form-label small fw-bold">Part of</label>
+                            <select aria-label="Part of" name="parent_id" class="form-select">
+                                <option value="central">Central office</option>
                                 {% for u in units %}
                                     {% if u.id != 'central' %}
-                                    <option value="{{ u.id }}">{{ u.name }} ({{ u.id }})</option>
+                                    <option value="{{ u.id }}">{{ u.name }}</option>
                                     {% endif %}
                                 {% endfor %}
-                                <option value="none">None (Root Unit)</option>
+                                <option value="none">Nothing, it stands on its own</option>
                             </select>
                         </div>
                         <button type="submit" class="btn btn-primary w-100 fw-bold">
-                            <i class="fas fa-save me-1"></i> Register OrgUnit
+                            <i class="fas fa-save me-1" aria-hidden="true"></i> Add it
                         </button>
                     </form>
                 </div>
@@ -171,15 +154,15 @@
         <div class="row g-4 mb-4">
             <div class="col-lg-8">
                 <div class="card p-4 shadow-sm h-100">
-                    <h5 class="fw-bold text-dark mb-3"><i class="fas fa-user-shield me-2"></i> Active Role Assignments</h5>
+                    <h5 class="fw-bold text-dark mb-3"><i class="fas fa-user-shield me-2"></i> Who is in charge of what</h5>
                     <div class="table-responsive">
                         <table class="table table-hover align-middle table-cards">
                             <thead class="table-dark">
                                 <tr>
                                     <th>User</th>
                                     <th>Role</th>
-                                    <th>Scope</th>
-                                    <th>Target Scope ID</th>
+                                    <th>Where</th>
+                                    <th>Which</th>
                                     <th>Action</th>
                                 </tr>
                             </thead>
@@ -187,31 +170,31 @@
                                 {% for ra in role_assignments %}
                                 <tr>
                                     <td class="fw-bold tc-main">{{ ra.user_id }}</td>
-                                    <td><span class="badge bg-dark">{{ ra.role }}</span></td>
+                                    <td><span class="badge bg-dark">{{ ra.role_label }}</span></td>
                                     <td>
                                         {% if ra.scope_type == 'university' %}
-                                            <span class="badge bg-success">University</span>
+                                            <span class="badge bg-success">Whole university</span>
                                         {% elif ra.scope_type == 'unit' %}
-                                            <span class="badge bg-info text-dark">Unit</span>
+                                            <span class="badge bg-info text-dark">Department or club</span>
                                         {% elif ra.scope_type == 'event' %}
                                             <span class="badge bg-secondary">Event</span>
                                         {% else %}
                                             <span class="badge bg-light text-dark">{{ ra.scope_type }}</span>
                                         {% endif %}
                                     </td>
-                                    <td><code>{{ ra.scope_id }}</code></td>
+                                    <td>{{ 'Everything' if ra.scope_type == 'university' else (names[ra.scope_id] or ra.scope_id) }}</td>
                                     <td class="tc-one">
                                         <form action="/admin/roles/revoke/{{ ra.id }}" method="POST" class="d-inline">
                                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger" data-h-click="admin/org_units:2">
-                                                <i class="fas fa-trash-alt"></i>
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" data-h-click="admin/org_units:2" data-who="{{ ra.user_id }}" data-what="{{ ra.role_label }}">
+                                                Take away<span class="visually-hidden"> this role from {{ ra.user_id }}</span>
                                             </button>
                                         </form>
                                     </td>
                                 </tr>
                                 {% else %}
                                 <tr>
-                                    <td colspan="5" class="text-center text-muted py-4">No explicit scoped role assignments recorded. Run migration to auto-map existing users.</td>
+                                    <td colspan="5" class="text-center text-muted py-4">Nobody has been put in charge of one department, club or event yet. Use the form on this page.</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -222,53 +205,80 @@
 
             <div class="col-lg-4">
                 <div class="card p-4 shadow-sm h-100">
-                    <h5 class="fw-bold text-primary mb-3"><i class="fas fa-user-tag me-2"></i> Assign Scoped Role</h5>
+                    <h5 class="fw-bold text-primary mb-3"><i class="fas fa-user-tag me-2"></i> Put someone in charge</h5>
+                    <p class="small text-muted">They need an account first (<a href="/admin/users">Users</a>). The role you choose also becomes the role of their account.</p>
                     <form action="/admin/roles/assign" method="POST">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="mb-3">
-                            <label class="form-label small fw-bold">User Email</label>
-                            <input aria-label="User Email" type="email" name="user_id" class="form-control" placeholder="staff@college.edu" required list="user_list">
+                            <label class="form-label small fw-bold">Their email</label>
+                            <input aria-label="Their email" type="email" name="user_id" class="form-control" placeholder="staff@college.edu" required list="user_list">
                             <datalist id="user_list">
                                 {% for u in users %}
-                                <option value="{{ u.email or u.id }}">{{ u.name }} ({{ u.role }})</option>
+                                <option value="{{ u.email or u.id }}">{{ u.name }} ({{ u.role_label }})</option>
                                 {% endfor %}
                             </datalist>
                         </div>
                         <div class="mb-3">
                             <label class="form-label small fw-bold">Role</label>
                             <select aria-label="Role" name="role" class="form-select fw-bold" required>
+                                {#- It started on Super Admin for the whole university (UPG-842) -#}
+                                <option selected disabled value="">Choose a role</option>
                                 {% for value, label in roles|reverse %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
                             </select>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label small fw-bold">Scope Type</label>
-                            <select aria-label="Scope Type" name="scope_type" id="scope_type_select" class="form-select" required data-h-change="admin/org_units:3">
-                                <option value="university">University-Wide</option>
-                                <option value="unit">Specific OrgUnit (Department/Club)</option>
-                                <option value="event">Specific Event</option>
+                            <label class="form-label small fw-bold" for="scope_type_select">In charge of</label>
+                            <select name="scope_type" id="scope_type_select" class="form-select" required data-h-change="admin/org_units:3">
+                                <option value="" selected disabled>Choose what they look after</option>
+                                <option value="unit">One department or club</option>
+                                <option value="event">One event</option>
+                                <option value="university">The whole university</option>
                             </select>
                         </div>
-                        <div class="mb-3">
-                            <label class="form-label small fw-bold">Scope Identifier</label>
-                            <input aria-label="Scope Identifier" type="text" name="scope_id" id="scope_id_input" class="form-control" placeholder="default / unit id / event id" value="default" required list="scope_list">
-                            <datalist id="scope_list">
-                                <option value="default">Default University</option>
-                                {% for u in units %}
-                                <option value="{{ u.id }}">{{ u.name }} (Unit)</option>
-                                {% endfor %}
-                                {% for e in events %}
-                                <option value="{{ e.id }}">{{ e.title }} (Event)</option>
-                                {% endfor %}
-                            </datalist>
-                            <div class="form-text small" id="scope_help_text">Use 'default' for university scope, unit slug for unit scope, or event ID for event scope.</div>
+                        {#- Chosen by name; before, its id had to be typed. The one that shows is sent (UPG-842) -#}
+                        <div class="mb-3" data-scope="unit" hidden>
+                            <label class="form-label small fw-bold" for="scope_unit">Which department or club</label>
+                            <select name="scope_id" id="scope_unit" class="form-select" required disabled>
+                                <option value="">{{ 'Choose it' if units else 'Add a department or club first' }}</option>
+                                {% for u in units %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-3" data-scope="event" hidden>
+                            <label class="form-label small fw-bold" for="scope_event">Which event</label>
+                            <select name="scope_id" id="scope_event" class="form-select" required disabled>
+                                <option value="">Choose the event</option>
+                                {% for e in events %}<option value="{{ e.id }}">{{ e.title or 'Untitled event' }}{% if e.date %} ({{ e.date|day }}){% endif %}</option>{% endfor %}
+                            </select>
                         </div>
                         <button type="submit" class="btn btn-success w-100 fw-bold">
-                            <i class="fas fa-check-circle me-1"></i> Save Role Assignment
+                            <i class="fas fa-check-circle me-1" aria-hidden="true"></i> Save
                         </button>
                     </form>
                 </div>
             </div>
         </div>
+
+        {#- For whoever upgraded the portal, so it is last and closed; opens itself for its second step (UPG-842) -#}
+        {% set step2 = request.args.get('migration_preview') %}
+        <details class="card p-4 shadow-sm" data-upgrade{{ ' open' if step2 }}>
+            <summary class="fw-bold">After an upgrade from an older version</summary>
+            <p class="small text-muted mt-3">Older versions kept no record of who is in charge of which department. This fills it in from the accounts and events you have. You only need it once, and it shows you first what it would change.</p>
+            <div class="d-flex flex-wrap gap-2">
+                <form action="/admin/migrate_roles" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-outline-primary">Show what would change</button>
+                </form>
+                {% if step2 %}
+                <form action="/admin/migrate_roles" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="confirm" value="1">
+                    <button type="submit" class="btn btn-primary" data-h-click="admin/org_units:1">
+                        <i class="fas fa-check me-1" aria-hidden="true"></i> Confirm migration
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </details>
 
     </div>
 

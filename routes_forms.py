@@ -25,7 +25,7 @@ import re
 
 logger = logging.getLogger(__name__)
 
-from flask import (Blueprint, Response, abort, current_app, flash, jsonify,
+from flask import (Blueprint, Response, abort, current_app, flash, g, jsonify,
                    redirect, render_template, request, session)
 try:
     from google.cloud import firestore
@@ -446,6 +446,10 @@ def registration_schema(event_id: str, event: dict) -> dict:
                       member_fields=member_settings({'member_fields': event.get('form_member_fields')}))
     schema['fields'] = schema['fields'] + team_fields(event, {f['id'] for f in schema['fields']},
                                                       member_settings(schema))
+    if team_limits(event)[1] > 1:   # a team is always named (submit_form), so the form says so first (UPG-827)
+        schema['fields'] = [dict(f, required=True, placeholder='e.g. ByteCraft'
+                                 if f.get('placeholder') in ('', None, NAME_IF_SOLO) else f['placeholder'])
+                            if f.get('id') == 'team_name' else f for f in schema['fields']]
     return schema
 
 
@@ -462,17 +466,20 @@ def _email_new_account(email: str, name: str, reason: str = '', registration=Non
 
 
 def submitted_members(form, lead_email: str, hi: int):
-    """(members, error) from the member_N_* fields a browser sent."""
-    numbers = sorted({int(m.group(1)) for key in form.keys()
-                      for m in [re.fullmatch(r'member_(\d+)_name', key)]
-                      if m and str(form.get(key) or '').strip()})
+    """(members, error, the field to fix) from the member_N_* fields a browser sent."""
+    given = {(int(m.group(1)), m.group(2)) for key in form.keys()
+             for m in [re.fullmatch(r'member_(\d+)_(name|email)', key)]
+             if m and str(form.get(key) or '').strip()}
+    numbers = sorted({n for n, _ in given})
     if numbers and numbers[-1] >= hi:
-        return [], f"A team can have at most {hi} people."
+        return [], f"A team can have at most {hi} people.", ''
     members, seen = [], {lead_email}
     for i in numbers:
+        if (i, 'name') not in given:   # an email on its own used to be dropped without a word (UPG-827)
+            return [], f"Give member {i + 1}'s name, or clear their email.", f'member_{i}_name'
         email = str(form.get(f'member_{i}_email') or '').strip().lower()
         if email and email in seen:
-            return [], f"{email} is listed twice; each team member needs their own email."
+            return [], f"{email} is listed twice; each team member needs their own email.", f'member_{i}_email'
         if email:
             seen.add(email)
         member = {'role': 'Member', 'name': str(form.get(f'member_{i}_name')).strip(), 'email': email,
@@ -486,7 +493,7 @@ def submitted_members(form, lead_email: str, hi: int):
             if value:
                 member[key] = value
         members.append(member)
-    return members, ''
+    return members, '', ''
 
 
 def _cancelled(reg: dict) -> bool:
@@ -644,7 +651,7 @@ CORE_IDS = {
 }
 
 
-def _own_answers(event: dict, fields) -> dict:
+def _own_answers(event: dict, fields, account: dict) -> dict:
     """What the portal already knows about the signed-in person, as answers to
     the questions that ask it (UPG-777): their account's details, else those of
     their latest registration. {} for a visitor."""
@@ -654,8 +661,6 @@ def _own_answers(event: dict, fields) -> dict:
     email = str(session.get('user_id') or '').strip().lower()
     if not email:
         return {}
-    doc = db.collection('users').document(email).get()
-    account = (doc.to_dict() or {}) if doc.exists else {}
     known = {'email': email, 'full_name': account.get('name') or session.get('name'),
              'phone': account.get('phone'), 'usn': account.get('usn')}
     if not (known['phone'] and known['usn']):
@@ -689,6 +694,10 @@ def _extract_core(answers: dict) -> dict:
     return core
 
 
+# The team name's hint until UPG-827, still in forms saved before it: the name was never optional
+NAME_IF_SOLO = 'Leave blank if solo'
+
+
 def _simple_schema_fallback(is_team: bool = False) -> dict:
     """Used only when event_forms doc is truly missing (should not happen post-wizard)."""
     fields = [
@@ -707,8 +716,8 @@ def _simple_schema_fallback(is_team: bool = False) -> dict:
     ]
     if is_team:
         fields.append({'id': 'team_name', 'type': 'text',
-                        'label': 'Team Name', 'placeholder': 'Leave blank if solo',
-                        'required': False, 'options': [], 'help_text': ''})
+                        'label': 'Team Name', 'placeholder': 'e.g. ByteCraft',
+                        'required': True, 'options': [], 'help_text': ''})
     return {
         'form_type': 'simple', 'form_title': 'Event Registration',
         'form_desc': 'Fill in your details to register.', 'fields': fields
@@ -942,6 +951,30 @@ def _form_email() -> str:
     return str(typed).strip().lower()
 
 
+def _counts_for_the_email(_response) -> bool:
+    """A form sent back to be corrected isn't a registration, so it isn't one
+    of the few a minute an email address gets (D-24, UPG-827). Every other
+    answer counts, "already registered" included."""
+    return not g.get('form_sent_back')
+
+
+# What the page asks beside the event's own questions
+PAGE_ANSWERS = ('privacy_consent', 'whatsapp_opt_in', 'stay_needed', 'stay_gender', 'stay_note', 'payment_mode')
+
+
+def _send_back(event_id: str, form_url: str, answers: dict, errors: dict, messages=None, counts=False):
+    """The form again, with everything typed or ticked in it and each message
+    beside its field: a mistake never costs what was typed (UPG-26, UPG-827).
+    counts: this try is still one of the email's few a minute."""
+    for message in messages if messages is not None else errors.values():
+        flash(message, 'danger')
+    typed = {key: request.form.get(key, '').strip()[:300] for key in PAGE_ANSWERS if request.form.get(key)}
+    session['form_state'] = {'event_id': event_id, 'values': dict(answers, **typed),
+                             'errors': {key: message for key, message in errors.items() if key}}
+    g.form_sent_back = not counts
+    return redirect(form_url)
+
+
 def _organiser_for(event_id: str, event: dict) -> str:
     """ADD_TEAM when the hosting SPOC adds a team by hand, ADD_DESK when the
     walk-in desk registers someone on the day (whoever may manage the event's
@@ -1034,7 +1067,19 @@ def registration_page(event_id):
 
     # A signed-in person doesn't type again what the portal knows (UPG-777); a
     # form sent back keeps what they typed, and adding someone else starts empty
-    own = {} if organiser or is_registered else _own_answers(event, schema.get('fields'))
+    account = {}
+    if session.get('user_id') and not organiser and not is_registered:
+        doc = db.collection('users').document(str(session['user_id']).strip().lower()).get()
+        account = (doc.to_dict() or {}) if doc.exists else {}
+    own = {} if organiser or is_registered else _own_answers(event, schema.get('fields'), account)
+
+    # Until their emailed link is open the form can be read but not sent, so it
+    # says so before anything is typed, not after (UPG-522, UPG-828)
+    import services_email_check
+    confirm_first = None
+    if services_email_check.pending(account):
+        confirm_first = {'email': session['user_id'], 'not_sent': services_email_check.not_sent(account)}
+        session['after_email_check'] = f'/forms/register/{event_id}'
 
     import uuid
     return render_template(
@@ -1055,6 +1100,7 @@ def registration_page(event_id):
         organiser=organiser,   # UPG-244
         organiser_paid=bool(organiser) and _paid_event(event),
         desk=organiser == ADD_DESK, desk_full=desk_full,   # UPG-221
+        confirm_first=confirm_first,
     )
 
 
@@ -1096,10 +1142,11 @@ def _ticket_types_offered(event, event_id):
 # =========================================================
 @forms_bp.route('/submit/<event_id>', methods=['POST'])
 @limiter.limit(address_limit, exempt_when=_adding_by_hand)   # a SPOC adding many teams is exempt (UPG-244)
-@limiter.limit(email_limit, key_func=_form_email, exempt_when=_adding_by_hand)
+@limiter.limit(email_limit, key_func=_form_email, exempt_when=_adding_by_hand, deduct_when=_counts_for_the_email)
 def submit_form(event_id):
     sub_key = ''
     organiser = ''
+    answers: dict = {}
     form_url = f'/forms/register/{event_id}'
     try:
         event_doc = db.collection('events').document(event_id).get()
@@ -1118,7 +1165,6 @@ def submit_form(event_id):
             schema = logo_optional(schema)
 
         # Collect all answers — values are str for most fields, list[str] for checkbox_group
-        answers: dict = {}
         for field in schema.get('fields', []):
             fid = field.get('id') or field.get('field_name', '')
             if not fid or field.get('type') in ('heading', 'paragraph', 'divider'):
@@ -1185,11 +1231,7 @@ def submit_form(event_id):
         if ticket_error:
             field_errors.append(('ticket_type', ticket_error))
         if field_errors:
-            for _, err in field_errors:
-                flash(err, 'danger')
-            session['form_state'] = {'event_id': event_id, 'values': answers,
-                                     'errors': {fid: msg for fid, msg in field_errors}}
-            return redirect(form_url)
+            return _send_back(event_id, form_url, answers, dict(field_errors), [msg for _, msg in field_errors])
 
         # Extract core fields. BLK-02: registration never logs anyone in.
         core = _extract_core(answers)
@@ -1204,8 +1246,7 @@ def submit_form(event_id):
         team_name = core['team_name']
 
         if not email or not full_name:
-            flash("Name and email are required.", "warning")
-            return redirect(form_url)
+            return _send_back(event_id, form_url, answers, {}, ["Name and email are required."])
 
         if registration_closed(event_data) and not organiser:
             flash("Registration is closed for this event.", "warning")
@@ -1213,30 +1254,26 @@ def submit_form(event_id):
 
         # Team size is checked here, whatever the browser sent (UPG-08)
         team_min, team_max = team_limits(event_data)
-        team_members, team_error = submitted_members(request.form, email, team_max)
+        team_members, team_error, to_fix = submitted_members(request.form, email, team_max)
         if team_max > 1 and not team_error and not (team_min <= 1 + len(team_members) <= team_max):
             team_error = f"A team needs {team_min}–{team_max} people, you included."
         if team_max > 1 and not team_error and team_name in ('', 'Individual'):
-            team_error = "Please give your team a name."
+            team_error, to_fix = "Please give your team a name.", 'team_name'
         if team_error:
-            flash(team_error, 'danger')
-            return redirect(form_url)
+            return _send_back(event_id, form_url, answers, {to_fix: team_error})
         # A sports team: every player's jersey number (UPG-405; a number may repeat, UPG-460); the form keeps what was typed
         jersey_error = jersey_problem(event_data, answers.get('lead_jersey'), team_members)
         if jersey_error:
-            flash(jersey_error, 'danger')
-            session['form_state'] = {'event_id': event_id, 'values': answers, 'errors': {}}
-            return redirect(form_url)
+            return _send_back(event_id, form_url, answers, {}, [jersey_error])
         fee_by_hand = _registration_fee_of(event_data, ptype, ticket_id, 1 + len(team_members)) if organiser else 0
         payment_mode = (request.form.get('payment_mode') or '').strip()
         if organiser == ADD_DESK:   # the walk-in desk: a free seat, and the fee taken there (UPG-221)
             import services_desk
             no_seat = services_desk.full(db, event_id, event_data)
             if no_seat or (fee_by_hand > 0 and payment_mode not in services_desk.PAYMENT_MODES):
-                flash(no_seat or services_desk.CHOOSE_PAYMENT, 'danger')
-                session['form_state'] = {'event_id': event_id, 'values': answers, 'errors':
-                                         {} if no_seat else {'payment_mode': services_desk.CHOOSE_PAYMENT}}
-                return redirect(form_url)
+                return _send_back(event_id, form_url, answers,
+                                  {} if no_seat else {'payment_mode': services_desk.CHOOSE_PAYMENT},
+                                  [no_seat or services_desk.CHOOSE_PAYMENT])
         elif organiser and fee_by_hand > 0:
             flash("This event has a fee, so a team can't be added by hand: the team registers and pays online.",
                   'warning')
@@ -1248,8 +1285,7 @@ def submit_form(event_id):
             prof = db.collection('users').document(email).get()
             ok, reason = eligibility(event_data, (prof.to_dict() or {}) if prof.exists else None)
             if not ok:
-                flash(reason, 'danger')
-                return redirect(form_url)
+                return _send_back(event_id, form_url, answers, {}, [reason])
 
         # Duplicate check
         existing = [d for d in
@@ -1272,17 +1308,20 @@ def submit_form(event_id):
                 flash("🚫 You're already registered for this event, on your own or on a team, "
                       "so you can't register another one.", "warning")
                 return redirect('/')
-            flash(f"{taken} is already on a team for this event; each person can be on one team only.", "danger")
-            return redirect(form_url)
+            # It says who is registered, so it counts: not one to ask again and again
+            where = next((f'member_{i}_email' for i in range(1, team_max)
+                          if str(answers.get(f'member_{i}_email') or '').strip().lower() == taken), 'email')
+            return _send_back(event_id, form_url, answers, {
+                where: f"{taken} is already on a team for this event; each person can be on one team only."},
+                counts=True)
 
         # DPDP: nobody is registered, and no account is created, without
         # agreeing to the privacy notice (UPG-22)
         from services_privacy import consent_given, consent_record, record_consent
         if not consent_given(request.form):
-            flash("Please tick the box to agree to the privacy notice; we can't register you without it.", 'danger')
-            session['form_state'] = {'event_id': event_id, 'values': answers,
-                                     'errors': {'privacy_consent': "Tick this box to register."}}
-            return redirect(form_url)
+            return _send_back(event_id, form_url, answers, {'privacy_consent': "Tick this box to register."},
+                              ["Please tick the box to agree to the privacy notice; "
+                               "we can't register you without it."])
 
         # A sports team's logo (UPG-405): checked and saved before anything else is
         team_logo = ''
@@ -1293,9 +1332,7 @@ def submit_form(event_id):
                 team_logo = services_sports.store_logo(
                     event_id, upload.read(services_sports.LOGO_MAX_BYTES + 1), LOGO_MIN_SIDE)
             except services_sports.TournamentError as exc:
-                flash(str(exc), 'danger')
-                session['form_state'] = {'event_id': event_id, 'values': answers, 'errors': {'team_logo': str(exc)}}
-                return redirect(form_url)
+                return _send_back(event_id, form_url, answers, {'team_logo': str(exc)})
             answers['team_logo'] = team_logo
 
         # One registration per form, however many times it's sent (UPG-26)
@@ -1477,10 +1514,8 @@ def submit_form(event_id):
             release_submission(sub_key)
             if is_new_user:   # the account exists now; its link mustn't be lost
                 _email_new_account(email, full_name)
-            flash(f"{ticket['name']} sold out just now; please choose another ticket.", 'warning')
-            session['form_state'] = {'event_id': event_id, 'values': answers,
-                                     'errors': {'ticket_type': f"{ticket['name']} is sold out."}}
-            return redirect(form_url)
+            return _send_back(event_id, form_url, answers, {'ticket_type': f"{ticket['name']} is sold out."},
+                              [f"{ticket['name']} sold out just now; please choose another ticket."], counts=True)
         try:
             create_registration(db, reg_id, reg_data)   # never over another (UPG-95)
         except AlreadyRegistered:
@@ -1530,7 +1565,7 @@ def submit_form(event_id):
         instructions = services_hackathon.registration_instructions(event_data, event_id)
         from services_event_contact import support_email   # "Questions? Write to ..." (UPG-242)
         from services_registration_state import later_last_day, ticket_note
-        login_email = ''
+        login_email, confirmation_failed = '', False
         if organiser == ADD_DESK:   # the ticket, and a link to set a password for a new account (UPG-33)
             if is_new_user:
                 login_email = _email_new_account(
@@ -1544,7 +1579,7 @@ def submit_form(event_id):
                 'reg_id': reg_id, 'instructions': instructions,
                 'support_email': support_email(event_data)})
         else:
-            send_registration_confirmed_email(
+            confirmation_failed = send_registration_confirmed_email(
                 email, full_name, event_data.get('title', ''),
                 event_date=event_data.get('date', ''),
                 venue=event_data.get('venue', ''),
@@ -1552,7 +1587,7 @@ def submit_form(event_id):
                 instructions=instructions,
                 support_email=support_email(event_data), ticket=ticket_note(event_data),
                 last_day=later_last_day(event_data),
-            )
+            ) is False
         # Each team member the lead listed hears they were added (UPG-48),
         # only when team members get emails (NOTIFY_TEAM_MEMBERS, UPG-152)
         # and the event isn't portal-only (UPG-195)
@@ -1613,7 +1648,9 @@ def submit_form(event_id):
             'reg_id':      reg_id,
             'event_title': event_data.get('title', ''),
             'event_date':  event_data.get('date', ''),
+            'event_time':  event_data.get('time') or '',
             'venue':       event_data.get('venue', ''),
+            'confirmation_failed': confirmation_failed,   # never "sent" when it wasn't (UPG-828)
             'is_new_user': is_new_user,
             'user_email':  email,
             'login_email': login_email,   # 'sent', 'limit' or 'failed' for a new account (UPG-152)
@@ -1642,8 +1679,9 @@ def submit_form(event_id):
             from services_idempotency import release_submission
             release_submission(sub_key)
         logger.error("Form submission error for event %s: %s", event_id, exc, exc_info=True)
-        flash(f"Submission failed: {exc}", "danger")
-        return redirect(form_url)
+        return _send_back(event_id, form_url, answers, {}, [
+            "Something went wrong on our side and you weren't registered. "
+            "Your answers are still here: please send the form again."], counts=True)
 
 
 # =========================================================

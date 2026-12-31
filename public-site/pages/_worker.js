@@ -42,6 +42,10 @@ function homePage(html, here) {
     .replace(/<script[^>]*\/includes__(?:pwa_head|csrf_fetch)\.js"[^>]*><\/script>/g, '')
     .replace(/(<meta (?:property|name)="(?:og|twitter):image" content=")\/(?!\/)/g, (all, start) => `${start}${PORTAL}/`)
     .replace(/ nonce="[^"]*"/g, '');
+  // The portal's own copies of Bootstrap and the icons (UPG-826) open only at its own
+  // address, so here the same files come from where they were published
+  html = html.replace(/\/static\/vendor\/bootstrap@/g, 'https://cdn.jsdelivr.net/npm/bootstrap@')
+    .replace(/\/static\/vendor\/font-awesome@/g, 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/');
   // A browser only takes letters from the page's own address, so these are the website's
   html = toPortal(html).replace(/<link[^>]*\/static\/css\/fonts\.css"[^>]*>/g, () => `<link rel="stylesheet" href="${LETTERS}">`);
   const look = html.includes('/static/css/refresh.css') ? '' : `<link rel="stylesheet" href="${LOOK}">`;

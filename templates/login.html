@@ -81,7 +81,7 @@
                     <!-- Form -->
                     <form action="/login" method="POST" id="main-content" role="main" aria-label="Login form">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+                        <input type="hidden" name="next" value="{{ request.values.get('next', '') }}">
 
                         <div class="form-group mb-3">
                             <label class="form-label" for="roleSelect">
@@ -112,7 +112,7 @@
                             </label>
                             <div class="input-icon-wrap">
                                 <i class="fas fa-envelope inp-icon" aria-hidden="true"></i>
-                                <input type="email" id="emailInput" name="email" class="form-control" required aria-required="true" aria-describedby="emailHint" placeholder="you@snpsu.edu.in" autocomplete="email">
+                                <input type="email" id="emailInput" name="email" class="form-control" required aria-required="true" aria-describedby="emailHint" placeholder="you@snpsu.edu.in" autocomplete="email" value="{{ email or request.form.get('email', '') }}">
                             </div>
                             <span id="emailHint" class="visually-hidden">Enter your registered email address</span>
                         </div>
@@ -173,7 +173,7 @@
                         {% endif %}
 
                         <div class="text-center mt-4 pt-3 border-top text-muted small">
-                            New student? <a href="/register" class="fw-semibold">Create an account</a>
+                            New student? <a href="/register{% if request.values.get('next') %}?next={{ request.values.get('next')|urlencode }}{% endif %}" class="fw-semibold">Create an account</a>
                         </div>
                     </form>
 

@@ -33,7 +33,7 @@ KEEP_FOREVER = 'public, max-age=31536000, immutable'
 KEEP = {'.woff2': 'public, max-age=604800', '.png': 'public, max-age=3600', '.jpg': 'public, max-age=3600',
         '.webp': 'public, max-age=3600', '.svg': 'public, max-age=3600', '.ico': 'public, max-age=3600'}
 _LINK = re.compile(r'(?<![\w-])((?:href|src|srcset)=")([^"]*/static/[^"]*)(")')
-_FILE = re.compile(r'(?:(?<=[\s,])|^)/static/([\w./-]+\.(?:css|js|png|jpg|webp|svg|ico|webmanifest))(?=[\s,]|$)')
+_FILE = re.compile(r'(?:(?<=[\s,])|^)/static/([\w./@-]+\.(?:css|js|png|jpg|webp|svg|ico|webmanifest))(?=[\s,]|$)')
 
 
 def direct_address() -> str:

@@ -10,13 +10,28 @@ logger = logging.getLogger(__name__)
 # AUTH DECORATORS
 # =========================================================
 
+def sign_in_first():
+    """To the sign-in page, and on to the page they asked for after it (UPG-828).
+    Said the same way to somebody who never signed in and to somebody whose
+    session ended. Only a page being opened is remembered, never a form being
+    sent; a role's own dashboard is where signing in leads anyway."""
+    from urllib.parse import quote
+    from services_accounts import is_safe_next
+    opening = request.method in ('GET', 'HEAD')
+    flash('🔒 Sign in to see this page.' if opening else
+          '🔒 You were signed out before this was saved. Sign in and send it again.', 'warning')
+    target = request.full_path.rstrip('?')
+    if not opening or request.path in ROLE_REDIRECTS.values() or not is_safe_next(target):
+        return redirect('/login')
+    return redirect('/login?next=' + quote(target, safe='/'))
+
+
 def login_required(f):
     """Redirect to login if no active session."""
     @wraps(f)
     def decorated(*args, **kwargs):
         if 'user_id' not in session:
-            flash('🔒 Session expired. Please log in again.', 'danger')
-            return redirect('/login')
+            return sign_in_first()
         return f(*args, **kwargs)
     return decorated
 

@@ -53,6 +53,16 @@ def _safe_next():
     return target if is_safe_next(target) else ''
 
 
+def _to_login(email: str = ''):
+    """The sign-in page, still holding the email they typed (never the
+    password) and the page they were on their way to (UPG-827)."""
+    from urllib.parse import quote
+    if email:
+        session['login_email'] = email[:254]
+    target = _safe_next()
+    return redirect('/login?next=' + quote(target, safe='/') if target else '/login')
+
+
 def _throttled(template, wait):
     """429 with the page and a "try again in N seconds" message (BLK-13)."""
     flash(throttle.message(wait), 'danger')
@@ -93,11 +103,11 @@ def login():
             throttle.record_failure(throttle.LOGIN, request.remote_addr, email)
             flash('🔒 Invalid Master Security Key. Access denied.', 'danger')
             log_action("LOGIN_FAILED", f"Bad master key attempt for {email}")
-            return redirect('/login')
+            return _to_login(email)
 
         if not email or not password:
             flash('Please enter both email and password.', 'warning')
-            return redirect('/login')
+            return _to_login(email)
 
         try:
             user_doc = db.collection('users').document(email).get()
@@ -127,7 +137,7 @@ def login():
 
                 throttle.record_failure(throttle.LOGIN, request.remote_addr, email)
                 flash(LOGIN_FAILED_MESSAGE, 'danger')  # same as a wrong password (UPG-35)
-                return redirect('/login')
+                return _to_login(email)
 
             db_role = _login_role(user.get('role', 'Participant'))
             # An older role isn't on the menu (UPG-618): whichever role such an
@@ -164,7 +174,7 @@ def login():
                 flash(LOGIN_FAILED_MESSAGE if not valid else
                       'Wrong role selected for this account. Choose your role and try again.', 'danger')
                 log_action("LOGIN_FAILED", f"Bad credentials for {email} (role={role})")
-                return redirect('/login')
+                return _to_login(email)
 
             # A Super Admin can deactivate an account (UPG-75)
             if user.get('is_active') is False:
@@ -198,10 +208,11 @@ def login():
             return _redirect_by_role(home)
 
         except Exception as exc:
-            flash(f"Login error: {exc}", "danger")
+            flash("Something went wrong on our side, so you're not signed in. Please try again.", "danger")
             current_app.logger.error("Login exception: %s", exc)
+            return _to_login(email)
 
-    return render_template('login.html')
+    return render_template('login.html', email=session.pop('login_email', ''))
 
 
 # =========================================================
@@ -305,26 +316,35 @@ def register():
         phone    = request.form.get('phone', '').strip()
         password = request.form.get('password', '')
 
+        def again(message, field='', category='warning'):
+            """The form again with everything but the password in it, and
+            the message beside the field to correct (UPG-827)."""
+            from urllib.parse import quote
+            flash(message, category)
+            session['signup_form'] = {
+                'name': name[:150], 'usn': usn[:50], 'email': email[:254], 'phone': phone[:20],
+                'privacy_consent': request.form.get('privacy_consent') == 'yes', 'wrong': field, 'message': message}
+            target = _safe_next()
+            return redirect('/register?next=' + quote(target, safe='/') if target else '/register')
+
         if not name or not email or not password:
-            flash('Name, email, and password are required.', 'warning')
-            return redirect('/register')
+            return again('Name, email, and password are required.',
+                         'name' if not name else 'email' if not email else 'password')
 
         ok, pw_err = validate_password_strength(password)
         if not ok:
-            flash(pw_err, 'warning')
-            return redirect('/register')
+            return again(pw_err, 'password')
 
         try:
             existing_doc = db.collection('users').document(email).get()
             if existing_doc.exists:
                 flash('An account with this email already exists. Please log in.', 'warning')
-                return redirect('/login')
+                return _to_login(email)
 
             from services_privacy import consent_given, consent_record, record_consent
             if not consent_given(request.form):
-                flash("Please tick the box to agree to the privacy notice; we can't create your account "
-                      "without it.", 'warning')
-                return redirect('/register')
+                return again("Please tick the box to agree to the privacy notice; we can't create your account "
+                             "without it.", 'privacy_consent')
 
             db.collection('users').document(email).set({
                 'name':                name,
@@ -345,19 +365,26 @@ def register():
             _set_session(email, name, 'Student', 'General')
             log_action("USER_REGISTERED", f"New student self-registered: {email}")
             import services_email_check
-            status = services_email_check.send(db, email, name)
+            # Confirming the email leads back to the page they signed up for (UPG-828)
+            session['after_email_check'] = _safe_next()
+            status = services_email_check.send(db, email, name, session['after_email_check'])
             log_action("EMAIL_CHECK_SENT" if status == 'sent' else "EMAIL_CHECK_NOT_SENT",
                        f"Email check for {email}: {status}")
-            flash(f"🎉 Welcome, {name}! We've emailed a link to {email}: open it to confirm "
-                  "your email, then you can register for events.", "success")
-            return redirect('/participant/dashboard')
+            if status == 'sent':
+                flash(f"🎉 Welcome, {name}! We've emailed a link to {email}: open it to confirm "
+                      "your email, then you can register for events.", "success")
+            else:   # never "we've emailed" when nothing went (UPG-828)
+                flash(f"Welcome, {name}! Your account is ready, but the email with your link couldn't be sent.",
+                      "warning")
+            # Reloaded once the link is open, this page goes on to the page they signed up for
+            return redirect('/verify_email' if session['after_email_check'] else '/participant/dashboard')
 
         except Exception as exc:
             current_app.logger.error("Registration exception: %s", exc)
-            flash(f"Could not create account: {exc}", "danger")
-            return redirect('/register')
+            return again("Something went wrong on our side, so your account wasn't made. Please try again.",
+                         category='danger')
 
-    return render_template('register.html')
+    return render_template('register.html', typed=session.pop('signup_form', None) or {})
 
 
 # =========================================================
@@ -371,9 +398,10 @@ def verify_email_page():
     if not email:
         return redirect('/login')
     doc = db.collection('users').document(email).get()
-    if not services_email_check.pending(doc.to_dict() if doc.exists else {}):
-        return _redirect_by_role(session.get('role', ''))
-    return render_template('auth/check_email.html', email=email)
+    user = (doc.to_dict() or {}) if doc.exists else {}
+    if not services_email_check.pending(user):
+        return redirect(session.pop('after_email_check', '') or ROLE_REDIRECTS.get(session.get('role', ''), '/'))
+    return render_template('auth/check_email.html', email=email, not_sent=services_email_check.not_sent(user))
 
 
 @auth_bp.route('/verify_email/resend', methods=['POST'])
@@ -387,7 +415,7 @@ def verify_email_resend():
     user = doc.to_dict() if doc.exists else {}
     if not services_email_check.pending(user):
         return _redirect_by_role(session.get('role', ''))
-    status = services_email_check.send(db, email, user.get('name', ''))
+    status = services_email_check.send(db, email, user.get('name', ''), session.get('after_email_check', ''))
     log_action("EMAIL_CHECK_SENT" if status == 'sent' else "EMAIL_CHECK_NOT_SENT", f"Email check for {email}: {status}")
     if status == 'sent':
         flash(f"Sent a new link to {email}. Only the newest link works.", 'success')
@@ -412,9 +440,15 @@ def verify_email_link(token):
     services_email_check.confirm(db, email)
     log_action("EMAIL_CHECKED", f"{email} confirmed their email")
     flash("✅ Email confirmed. You can register for events now.", 'success')
+    from services_accounts import is_safe_next
+    onward = services_email_check.page_after(token)
     if session.get('user_id') == email:
-        return _redirect_by_role(session.get('role', ''))
-    return redirect('/login')
+        session.pop('after_email_check', None)
+        return redirect(onward) if is_safe_next(onward) else _redirect_by_role(session.get('role', ''))
+    # Opened on another device or in the mail app's own browser: sign in there, then onward
+    from urllib.parse import quote
+    session['login_email'] = email
+    return redirect('/login?next=' + quote(onward, safe='/') if is_safe_next(onward) else '/login')
 
 
 # =========================================================

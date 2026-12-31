@@ -34,3 +34,14 @@ document.querySelectorAll('.choice-item input').forEach(function(inp) {
     this.closest('.choice-item').style.borderColor = 'var(--brand-navy)';
   });
 });
+
+// A form sent back opens at the first answer to correct, not at the top of a long page (UPG-827)
+(function () {
+  const wrong = document.querySelector('#reg-form [aria-invalid="true"], #reg-form .field-error');
+  if (!wrong) return;
+  const group = wrong.closest('.form-group, .form-check, fieldset') || wrong;
+  const field = wrong.matches('input, select, textarea') ? wrong
+    : group.querySelector('input:not([type="hidden"]), select, textarea');
+  group.scrollIntoView({ block: 'center' });
+  if (field) field.focus({ preventScroll: true });
+})();

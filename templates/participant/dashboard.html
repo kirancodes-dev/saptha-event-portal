@@ -209,7 +209,7 @@
             <h3 class="ticket-title-lms">{{ reg.event_title }}</h3>
             <div class="ticket-meta-lms">
               {% if reg.kind_name %}<span data-event-kind>{{ reg.kind_name }}</span> &nbsp;·&nbsp;{% endif %}
-              <i class="fas fa-calendar-alt me-1"></i> {{ (reg.event_date or 'TBD')|day }}
+              <i class="fas fa-calendar-alt me-1"></i> {{ (reg.event_date or 'TBD')|day }}{% if reg.event_time %} · {{ reg.event_time }}{% endif %}
               &nbsp;·&nbsp;
               <i class="fas fa-map-marker-alt me-1"></i> {{ reg.event_venue or 'Venue to be announced' }}
             </div>
@@ -439,7 +439,7 @@
           <div>
             <div class="d-flex justify-content-between align-items-center mb-1">
               <span class="se-badge se-badge--brand se-badge--plain">{{ evt.category or 'General' }}</span>
-              <span class="small text-subtle"><i class="far fa-calendar-alt me-1" aria-hidden="true"></i>{{ evt.date|day }}</span>
+              <span class="small text-subtle"><i class="far fa-calendar-alt me-1" aria-hidden="true"></i>{{ evt.date|day }}{% if evt.time %} · {{ evt.time }}{% endif %}</span>
             </div>
             <h3 class="discover-card-lms__title">{{ evt.title }}</h3>
             <div class="small text-subtle mb-3"><i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i>{{ venue_label(evt) }}</div>
@@ -455,7 +455,9 @@
         </div>
         {% endfor %}
       </div>
-      {% if more_upcoming %}<button type="button" class="btn btn-secondary w-100 mt-3 fold-btn" data-h-click="base_classic:fold" aria-expanded="false" aria-controls="discover"><span class="fold__more">Show all {{ upcoming_events|length }} upcoming events</span><span class="fold__less">Show fewer events</span></button>{% endif %}
+      {% if more_upcoming %}<button type="button" class="btn btn-secondary w-100 mt-3 fold-btn" data-h-click="base_classic:fold" aria-expanded="false" aria-controls="discover"><span class="fold__more">Show {{ upcoming_events|length - 3 }} more</span><span class="fold__less">Show fewer events</span></button>{% endif %}
+      {#- UPG-829: these are the next few; the whole list is the events page -#}
+      <a href="/events" class="btn btn-link w-100 mt-2" data-all-events>See all events</a>
     </div>
     {% endif %}
 

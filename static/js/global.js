@@ -151,6 +151,10 @@
      Only real flash messages (includes/flash_messages.html marks them with
      data-flash). Static .alert boxes are page content and stay put (UPG-63). */
   function processFlashMessages() {
+    // Something to correct, or the only message of a sign-in page, stays on the
+    // page until the next one: six seconds is too short to read and act on (UPG-830)
+    const besideField = document.querySelector('.field-error');
+    const eyesBelow = document.querySelector('.scorer__pad');   // a scorer looks at the pad
     document.querySelectorAll('[data-flash], .flash').forEach(function (el) {
       const text = el.textContent.trim();
       if (!text) return;
@@ -159,6 +163,16 @@
       if (/success/.test(raw)) type = 'success';
       else if (/danger|error/.test(raw)) type = 'danger';
       else if (/warning/.test(raw)) type = 'warning';
+      const inCard = el.closest('.auth-card, .login-card');
+      if (inCard || type === 'danger' || type === 'warning') {
+        const again = el.cloneNode(true);
+        el.replaceWith(again);                // put in again, so a screen reader says it
+        const top = again.getBoundingClientRect().top;
+        const seen = !location.hash && top >= 0 && top < window.innerHeight;
+        if (inCard || besideField || (seen && !eyesBelow)) return;
+        showToast(text, type, 6000);          // out of sight up there: said here as well
+        return;
+      }
       showToast(text, type, 6000);
       el.remove();
     });

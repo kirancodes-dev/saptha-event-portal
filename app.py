@@ -230,13 +230,12 @@ else:
 _csp = {
     'default-src': ["'self'"],
     'img-src':     ["'self'", 'data:', 'https:'],
-    # Fonts are self-hosted (static/fonts, UPG-24); Font Awesome's come from cdnjs
-    'style-src':   ["'self'", "'unsafe-inline'", 'https://cdnjs.cloudflare.com', 'https://cdn.jsdelivr.net'],
-    'font-src':    ["'self'", 'https://cdnjs.cloudflare.com', 'data:'],
+    # Fonts, Bootstrap and the icons are the portal's own files (UPG-24, UPG-826)
+    'style-src':   ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net'],
+    'font-src':    ["'self'", 'data:'],
     # No 'unsafe-inline': page scripts live in static/js, and the few inline
     # scripts that carry template values have a per-request nonce (UPG-25)
-    'script-src':  ["'self'", 'https://cdnjs.cloudflare.com',
-                    'https://cdn.jsdelivr.net', 'https://www.gstatic.com',
+    'script-src':  ["'self'", 'https://cdn.jsdelivr.net', 'https://www.gstatic.com',
                     'https://checkout.razorpay.com'],
     'connect-src': ["'self'", 'https://api.razorpay.com',
                     'https://lumberjack.razorpay.com'],
@@ -1039,12 +1038,13 @@ def events_catalog():
     try:
         if db is not None:
             stream = db.collection('events').stream()
+            viewer_dept, is_admin = _viewer_department(), _viewer_is_admin()   # once, not for each event (UPG-825)
             for doc in stream:
                 ev = doc.to_dict()
                 ev['id'] = doc.id
                 # Only published, publicly visible events (drafts and private ones never; UPG-73)
                 from services_event_types import is_listed
-                if not is_listed(ev, viewer_dept=_viewer_department(), is_admin=_viewer_is_admin()):
+                if not is_listed(ev, viewer_dept=viewer_dept, is_admin=is_admin):
                     continue
                 cat = ev.get('category')
                 if cat:
@@ -1528,6 +1528,7 @@ from utils import venue_label  # noqa: E402
 app.jinja_env.globals.update(venue_label=venue_label)  # never an invented place (UPG-111)
 from utils_links import page_back, role_home  # noqa: E402
 app.jinja_env.globals.update(page_back=page_back, role_home=role_home)  # Back on every page (UPG-103)
+app.jinja_env.globals.update(team_limits=lambda ev: __import__('routes_forms').team_limits(ev))   # UPG-829
 
 
 @app.route('/calendar/feed/rotate', methods=['POST'])
@@ -1683,7 +1684,7 @@ def wait_for_email_check():
                         'message': 'Confirm your email with the link we sent first.'}), 403
     if request.method in ('GET', 'HEAD'):
         # Shown in place of the page (the dashboard after signing up included)
-        return render_template('auth/check_email.html', email=email)
+        return render_template('auth/check_email.html', email=email, not_sent=services_email_check.not_sent(user))
     flash("Confirm your email with the link we sent you first; then try again.", 'warning')
     return redirect('/verify_email')
 

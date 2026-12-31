@@ -80,8 +80,14 @@
 .builder-row.field.fixed { grid-template-columns: 2fr 3fr; padding: 8px 12px; border-radius: 8px; background: var(--surface-2, #f4f5f8); font-weight: 600; }
 .builder-row.stage { grid-template-columns: 3fr 170px 130px 40px 40px 40px; }
 .builder-row .is-unused { visibility: hidden; }
-@media (max-width: 767.98px) { .builder-row, .builder-row.sponsor, .builder-row.field { grid-template-columns: 1fr; padding-bottom: 10px; border-bottom: 1px solid var(--divider); } .builder-row.field { grid-template-columns: 1fr 44px 44px 44px; } .builder-row.stage { grid-template-columns: 1fr 1fr 44px 44px 44px; } .builder-row.stage input:first-child { grid-column: 1 / -1; } .builder-row.field > .form-control, .builder-row.field > .form-select { grid-column: 1 / -1; } .builder-row.field.fixed { grid-template-columns: 1fr; } .builder-row .is-unused { display: none; } }
+@media (max-width: 767.98px) { .builder-row, .builder-row.sponsor, .builder-row.field { grid-template-columns: 1fr; padding-bottom: 10px; border-bottom: 1px solid var(--divider); } .builder-row.field { grid-template-columns: 1fr 44px 44px 44px; } .builder-row.field > .form-control, .builder-row.field > .form-select { grid-column: 1 / -1; } .builder-row.field.fixed { grid-template-columns: 1fr; } .builder-row .is-unused { display: none; } }
+/* A stage on a phone: its name, then date and time, then its buttons, all within the screen (UPG-831) */
+@media (max-width: 767.98px) { .builder-row.stage { grid-template-columns: repeat(6, minmax(0, 1fr)); } .builder-row.stage > * { grid-column: span 2; min-width: 0; } .builder-row.stage > input { grid-column: span 3; } .builder-row.stage > input:first-child { grid-column: 1 / -1; } }
 .wz-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 18px; }
+/* Back and Next stay in reach at the bottom of the screen, however long the step is (UPG-831) */
+body:has(#wz-pager) { overflow-x: clip; }   /* 'hidden' on the body stops anything below from sticking */
+#wz-pager:not([hidden]) { position: sticky; bottom: 0; z-index: 20; padding: 10px 0; background: var(--surface-page, var(--surface-sunken)); border-top: 1px solid var(--divider); }
+@media (max-width: 767.98px) { body:has(.mobile-nav-bar) #wz-pager:not([hidden]) { bottom: calc(62px + env(safe-area-inset-bottom, 0px)); } }
 .wz-summary dl { display: grid; grid-template-columns: 200px 1fr; gap: 6px 16px; margin: 0; font-size: var(--fs-sm); }
 .wz-summary dt { color: var(--text-muted); font-weight: 600; }
 .wz-summary dd { margin: 0; color: var(--text-strong); }
@@ -260,14 +266,14 @@
         <h2 id="st3">When and where</h2>
         <p class="wz-lead">Multi-day events: set an end date. Times are in IST.</p>
         <div class="wz-row">
-          <div><label class="form-label" for="f-date">Starts on</label><input class="form-control" type="date" id="f-date" name="date" required value="{{ val('date') }}" {% if parent %}min="{{ parent.date }}" max="{{ parent.end_date or parent.date }}"{% endif %}></div>
+          <div><label class="form-label" for="f-date">Starts on <span class="req" aria-hidden="true">*</span></label><input class="form-control" type="date" id="f-date" name="date" required value="{{ val('date') }}" {% if parent %}min="{{ parent.date }}" max="{{ parent.end_date or parent.date }}"{% endif %}></div>
           <div><label class="form-label" for="f-time">Start time</label><input class="form-control" type="time" id="f-time" name="time" value="{{ val('time') }}"></div>
           <div><label class="form-label" for="f-end-date">Ends on</label><input class="form-control" type="date" id="f-end-date" name="end_date" value="{{ val('end_date') }}" {% if parent %}min="{{ parent.date }}" max="{{ parent.end_date or parent.date }}"{% endif %}><div class="wz-hint">Leave empty for a one-day event.</div></div>
           <div><label class="form-label" for="f-end-time">End time</label><input class="form-control" type="time" id="f-end-time" name="end_time" value="{{ val('end_time') }}"></div>
         </div>
         <div class="wz-row" data-hide-for-fest>
           <div><label class="form-label" for="f-reg-opens">Registration opens <span class="text-muted fw-normal">(optional)</span></label><input class="form-control" type="date" id="f-reg-opens" name="reg_opens" value="{{ val('reg_opens') }}"></div>
-          <div><label class="form-label" for="f-deadline">Last date to register</label><input class="form-control" type="date" id="f-deadline" name="reg_deadline" value="{{ val('reg_deadline') }}"></div>
+          <div><label class="form-label" for="f-deadline">Last date to register <span class="req" aria-hidden="true">*</span></label><input class="form-control" type="date" id="f-deadline" name="reg_deadline" aria-required="true" value="{{ val('reg_deadline') }}"></div>
         </div>
         <div class="wz-sub">
           <fieldset>

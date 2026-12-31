@@ -162,15 +162,17 @@ def finale_round(event: dict) -> bool:
     return bool(sl) and round_info(event)['current'] == int(sl.get('to_round') or 0)
 
 
-def judge_teams(event_id: str, event: dict, judge_email: str) -> list:
-    """The registrations this judge scores now, as (id, data) pairs.
+def judge_teams(event_id: str, event: dict, judge_email: str, usn=None) -> list:
+    """The registrations this judge scores now, as (id, data) pairs. `usn`: the
+    judge's, when the caller has it already for many events (UPG-825).
     Usually: checked in, still in, the current round and (unless open hall)
     assigned to this judge. In a submission round scored by judges: after
     the deadline, every team still in that submitted; a team assigned to a
     judge is that judge's only."""
     import services_judge_conflicts   # nor one they said they know (UPG-166)
     import services_own_entry   # nobody marks their own entry (UPG-633)
-    usn = services_own_entry.usn_of(db, judge_email)
+    if usn is None:
+        usn = services_own_entry.usn_of(db, judge_email)
 
     def not_theirs(entry):
         return bool(services_judge_conflicts.why_not(entry, judge_email, usn))
@@ -294,15 +296,20 @@ def dashboard():
     my_events = []
 
     from services_workflow import LIVE_STATUSES as JUDGING_STATUSES   # a kind's own stages too (BLK-21)
+    # Who the judge is, asked once for the page and not for each event (UPG-825)
+    import services_batch
+    from services_own_entry import usn_of
+    roles_once = services_batch.remembering(db, 'role_assignments')
+    usn = usn_of(db, email)
 
     for e in db.collection('events').stream():
         data  = e.to_dict() or {}
         data['id'] = e.id
         status = str(data.get('status') or '').lower()
-        if status in JUDGING_STATUSES and _judged(data) and can(session, 'score', data, db=db):
+        if status in JUDGING_STATUSES and _judged(data) and can(session, 'score', data, db=roles_once):
             # Count scored / total teams for progress bar: the teams this judge
             # scores now, as on the event's own page (UPG-298, UPG-680)
-            present = [d for _, d in judge_teams(e.id, data, email)]
+            present = [d for _, d in judge_teams(e.id, data, email, usn=usn)]
             scored_by_me = sum(1 for d in present if email in (d.get('scores') or {}))
             data['teams_total']    = len(present)
             data['teams_scored']   = scored_by_me

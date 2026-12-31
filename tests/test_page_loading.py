@@ -283,7 +283,8 @@ def _count(client, url):
 def busy(real_app):
     """(clients by role, first event id, grow(events, teams)); removed at the end."""
     flask_app, db = real_app
-    who = {role: f"{_unique('busy')}@test.edu" for role in ('Student', 'ClubSPOC', 'EventCoordinator', 'SuperAdmin')}
+    who = {role: f"{_unique('busy')}@test.edu"
+           for role in ('Student', 'ClubSPOC', 'EventCoordinator', 'Judge', 'SuperAdmin')}
     for role, email in who.items():
         _user(db, email, role)
     made = {'events': [], 'registrations': [], 'users': list(who.values())}
@@ -315,17 +316,150 @@ def busy(real_app):
             db.collection(collection).document(i).delete()
 
 
-def test_the_busiest_pages_ask_the_same_number_of_questions_as_the_portal_grows(busy):
+def _pages_ask_the_same(busy):
     clients, event_id, grow = busy
-    pages = [('', '/', 12), ('', f'/event/{event_id}', 12),
+    pages = [('', '/', 12), ('', f'/event/{event_id}', 12), ('', '/events', 12), ('Student', '/events', 14),
              ('Student', '/participant/dashboard', 24), ('Student', '/participant/my_events', 24),
              ('ClubSPOC', '/spoc/dashboard', 20), ('ClubSPOC', f'/coordinator/registrations/{event_id}', 24),
-             ('EventCoordinator', '/coordinator/dashboard', 20), ('SuperAdmin', '/admin/dashboard', 20)]
-    before = {url: _questions(clients[role], url) for role, url, _ in pages}
+             ('EventCoordinator', '/coordinator/dashboard', 20), ('Judge', '/judge/dashboard', 20),
+             ('SuperAdmin', '/admin/dashboard', 20)]
+    before = {(role, url): _questions(clients[role], url) for role, url, _ in pages}
     grow(12, 40)
-    after = {url: _questions(clients[role], url) for role, url, _ in pages}
+    after = {(role, url): _questions(clients[role], url) for role, url, _ in pages}
     assert after == before
-    assert not [(url, after[url]) for _, url, most in pages if after[url] > most], after
+    assert not [(role, url, after[role, url]) for role, url, most in pages if after[role, url] > most], after
+
+
+@pytest.fixture
+def whole_lists(monkeypatch):
+    """Long lists are read `services_batch.CHUNK` ids at a time. How many batches
+    that takes depends on what other tests left in the database, so a list is one
+    question here however long it is (UPG-675)."""
+    import services_batch
+    monkeypatch.setattr(services_batch, 'CHUNK', 20000)
+
+
+def test_the_busiest_pages_ask_the_same_number_of_questions_as_the_portal_grows(busy, whole_lists):
+    _pages_ask_the_same(busy)
+
+
+@pytest.fixture
+def left_behind(real_app):
+    """leave(events, registrations, tournaments): what other tests may have left; removed at the end."""
+    _, db = real_app
+    made = {'events': [], 'registrations': []}
+
+    def add(collection, data):
+        _, ref = db.collection(collection).add(data)
+        made[collection].append(ref.id)
+        return ref.id
+
+    def leave(events=0, registrations=0, tournaments=0):
+        for i in range(events + tournaments):
+            sheet = {'tournament': {'matches': [{'id': 'm1', 'status': 'scheduled', 'home': 'a', 'away': 'b'}]}}
+            add('events', {'title': _unique('Left Behind'), 'status': 'registration_open', 'category': 'Sports',
+                           'date': (date.today() + timedelta(days=40)).isoformat(), **(sheet if i < tournaments else {})})
+        for _ in range(registrations):
+            add('registrations', {'event_id': made['events'][0], 'lead_email': f"{_unique('left')}@test.edu",
+                                  'lead_name': 'Left', 'status': 'Confirmed'})
+        return made
+    yield leave
+    for collection, ids in made.items():
+        for i in ids:
+            db.collection(collection).document(i).delete()
+
+
+@pytest.mark.parametrize('left', [{'events': 490, 'registrations': 480}, {'events': 600}, {'tournaments': 100}],
+                         ids=['490 events and 480 registrations', '600 events', '100 unfinished tournaments'])
+def test_what_other_tests_left_behind_does_not_change_the_count(left_behind, left, busy, whole_lists):
+    """UPG-675: the count is about the page, not about what was in the database before."""
+    left_behind(**left)
+    _pages_ask_the_same(busy)
+
+
+def test_the_home_page_reads_all_tournaments_together_on_the_first_visit_too(real_app, left_behind):
+    """UPG-675: one question for the live matches, however many tournaments there are."""
+    import services_live_match
+    flask_app, db = real_app
+    visitor = flask_app.test_client()
+
+    def first_visit():
+        visitor.get('/')                       # settings and the like are read
+        services_live_match._cache.clear()     # but no live match is remembered
+        from db_pg import get_engine
+        sent = []
+
+        def record(conn, cursor, statement, params, context, executemany):
+            sent.append(statement)
+        sa_event.listen(get_engine(), 'before_cursor_execute', record)
+        try:
+            page = visitor.get('/')
+        finally:
+            sa_event.remove(get_engine(), 'before_cursor_execute', record)
+        assert page.status_code == 200
+        return len(sent)
+    left_behind(tournaments=1)
+    one = min(first_visit(), first_visit())
+    left_behind(tournaments=19)
+    assert min(first_visit(), first_visit()) == one
+
+
+def test_tournaments_read_together_say_the_same_as_one_by_one(real_app, left_behind):
+    """UPG-675: the grouped read keeps what the single one keeps: being played, the toss, just finished."""
+    import services_live_match as live
+    _, db = real_app
+    made = left_behind(tournaments=3)['events']
+    now = live._now()
+    live_docs = {
+        f'{made[0]}__m1': {'event_id': made[0], 'match_id': 'm1', 'phase': live.IN_PLAY[0]
+                           if isinstance(live.IN_PLAY, (list, tuple)) else sorted(live.IN_PLAY)[0]},
+        f'{made[1]}__m1': {'event_id': made[1], 'match_id': 'm1', 'phase': 'full_time', 'result': {'ts': now}},
+        f'{made[1]}__m2': {'event_id': made[1], 'match_id': 'm2', 'phase': 'not_started', 'home': 'a', 'away': 'b',
+                           'toss': {'ts': now, 'winner': 'a'}}}
+    kept = [(what, i) for i in made for what in ('live', 'toss', 'done')]
+    try:
+        for doc_id, data in live_docs.items():
+            db.collection(live.COLLECTION).document(doc_id).set(data)
+        live._cache.clear()
+        alone = {i: live.live_matches(db, i) for i in made}
+        remembered = {k: live._cache[k][1] for k in kept}
+        live._cache.clear()
+        assert live._live_together(db, made) == alone
+        assert {k: live._cache[k][1] for k in kept} == remembered
+        assert alone[made[0]] and remembered['done', made[1]] and remembered['toss', made[1]] and alone[made[2]] == {}
+    finally:
+        for doc_id in live_docs:
+            db.collection(live.COLLECTION).document(doc_id).delete()
+        live._cache.clear()
+
+
+def test_a_member_of_many_teams_waits_no_longer_than_a_member_of_one(real_app, left_behind, whole_lists):
+    """UPG-825: the teams somebody is in without leading them are read together, and all of them show."""
+    flask_app, db = real_app
+    me = f"{_unique('mate')}@test.edu"
+    _user(db, me, 'Student')
+    events = left_behind(events=8)['events']
+    teams = []
+
+    def join(event_ids):
+        for event_id in event_ids:
+            _, ref = db.collection('registrations').add({
+                'event_id': event_id, 'lead_email': f"{_unique('lead')}@test.edu", 'lead_name': 'Lead',
+                'status': 'Confirmed', 'team_name': _unique('Team'), 'members': [{'name': 'Me', 'email': me}]})
+            teams.append(ref.id)
+    try:
+        client = _login(flask_app, me, 'Student')
+        join(events[:1])
+        pages = ('/participant/dashboard', '/participant/my_events')
+        one = {url: _questions(client, url) for url in pages}
+        join(events[1:])
+        assert {url: _questions(client, url) for url in pages} == one
+        from routes_participant import member_registrations
+        assert sorted(i for i, _ in member_registrations(me)) == sorted(teams)
+    finally:
+        for i in teams:
+            db.collection('registrations').document(i).delete()
+        db.collection('users').document(me).delete()
 
 
 def test_reading_together_gives_the_same_records_as_one_by_one(real_app, busy):

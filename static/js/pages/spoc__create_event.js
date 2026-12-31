@@ -56,6 +56,9 @@
       if (i === current) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
       b.classList.toggle('is-done', i < current);
     });
+    var tab = $('[aria-current="step"]', nav);   // the step you're on, in view on a phone too (UPG-831)
+    if (tab) nav.scrollLeft += tab.getBoundingClientRect().left - nav.getBoundingClientRect().left
+      - (nav.clientWidth - tab.offsetWidth) / 2;
     back.disabled = current === 1;
     next.hidden = current === steps.length;
     if (current === steps.length) buildSummary();

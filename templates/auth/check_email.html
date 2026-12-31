@@ -21,10 +21,16 @@
             <div class="auth-brand"><img loading="eager" src="/static/img/snpsu-logo-reversed.png" alt="Sapthagiri NPS University"></div>
             <h1 class="auth-card-title text-center">Confirm your email</h1>
             {% include 'includes/flash_messages.html' %}
+            {% if not_sent %}
+            {#- UPG-828: the email never left, so nobody is told to look for it -#}
+            <p class="text-center small" role="alert" data-not-sent>We couldn't send the email to <strong>{{ email }}</strong>.
+               Your account is safe. Press <strong>Send a new link</strong> in a minute, and open the link to confirm this address is yours.</p>
+            {% else %}
             <p class="text-muted text-center small">We sent a link to <strong>{{ email }}</strong>.
                Open it to confirm this address is yours. Then you can register for events and see your certificates.</p>
             <p class="text-muted text-center small">Can't find it? Check your spam folder, or send a new link.
                The link works for 48 hours, and only the newest one works.</p>
+            {% endif %}
             <form action="/verify_email/resend" method="POST" class="mb-3">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn btn-primary w-100"><i class="fas fa-paper-plane me-2" aria-hidden="true"></i> Send a new link</button>

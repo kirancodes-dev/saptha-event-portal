@@ -20,7 +20,7 @@
   {% if event_date %}
   <div class="detail-row">
     <div class="detail-icon" aria-hidden="true"><i class="fas fa-calendar-alt"></i></div>
-    <div><div class="detail-label">Event date</div><div class="detail-val" data-event-days>{{ ticket.days or event_date|day }}</div></div>
+    <div><div class="detail-label">Event date</div><div class="detail-val" data-event-days>{{ ticket.days or event_date|day }}{% if event_time %} · {{ event_time }}{% endif %}</div></div>
   </div>
   {% endif %}
   {% if venue %}
@@ -32,7 +32,7 @@
   {#- QA Q-45: never "sent" when the email could not go -#}
   <div class="detail-row">
     <div class="detail-icon" aria-hidden="true"><i class="fas fa-envelope"></i></div>
-    <div><div class="detail-label">Confirmation email</div><div class="detail-val" data-confirmation-email>{% if login_email in ('limit', 'failed') %}Not sent, see below{% else %}Sent to your inbox{% endif %}</div></div>
+    <div><div class="detail-label">Confirmation email</div><div class="detail-val" data-confirmation-email>{% if login_email in ('limit', 'failed') %}Not sent, see below{% elif confirmation_failed %}Not sent. You are registered all the same: your ticket is in your dashboard{% else %}Sent to your inbox{% endif %}</div></div>
   </div>
 
   <div class="callout callout--brand text-start mt-3 mb-0">

@@ -131,8 +131,10 @@ def test_only_the_super_admin_can_open_the_page_or_resend(real_app, mail, role):
     else:
         client = flask_app.test_client()
 
-    for resp in (client.get('/admin/users'), _resend(client, waiting)):
-        assert resp.status_code == 403 or (resp.status_code == 302 and resp.headers['Location'] == '/login'), \
+    # A visitor gets the page they opened after signing in (UPG-828); a form being sent isn't sent then
+    opened = '/login' if role else '/login?next=/admin/users'
+    for resp, sign_in in ((client.get('/admin/users'), opened), (_resend(client, waiting), '/login')):
+        assert resp.status_code == 403 or (resp.status_code == 302 and resp.headers['Location'] == sign_in), \
             (resp.status_code, resp.headers.get('Location'))
     assert mail == []
     assert db.collection('users').document(waiting).get().to_dict()['needs_password_reset'] is True

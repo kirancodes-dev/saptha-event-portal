@@ -46,9 +46,24 @@ def _serializer():
     return URLSafeTimedSerializer(current_app.config['SECRET_KEY'], salt=SALT)
 
 
-def make_token(email: str, sent_at: str) -> str:
-    """Bound to the moment it was sent, so only the newest link works."""
-    return _serializer().dumps({'e': email, 's': sent_at})
+def make_token(email: str, sent_at: str, onward: str = '') -> str:
+    """Bound to the moment it was sent, so only the newest link works. `onward`
+    is the page they signed up for, opened after it (UPG-828)."""
+    return _serializer().dumps(dict({'e': email, 's': sent_at}, **({'n': onward} if onward else {})))
+
+
+def page_after(token: str) -> str:
+    """The page a good link leads on to, or ''. Signed, so nobody else can set it;
+    the caller still opens only this site's own pages."""
+    try:
+        return str((_serializer().loads(token, max_age=MAX_AGE) or {}).get('n') or '')
+    except BadSignature:
+        return ''
+
+
+def not_sent(user) -> bool:
+    """Whether the last link never left the portal, so no page says it was sent (UPG-828)."""
+    return bool(isinstance(user, dict) and user.get('email_check_not_sent'))
 
 
 def read_token(token: str, db):
@@ -71,7 +86,7 @@ def read_token(token: str, db):
     return email, ''
 
 
-def send(db, email: str, name: str = '') -> str:
+def send(db, email: str, name: str = '', onward: str = '') -> str:
     """Email a fresh link. Returns 'sent', 'wait' (one a minute), 'limit' or 'failed'."""
     import services_email_quota as quota
     from utils_email import _base_url, _e, _html_wrapper, _log_link_without_mail, _send
@@ -85,10 +100,11 @@ def send(db, email: str, name: str = '') -> str:
     except ValueError:
         pass
     if not quota.available():
+        ref.update({'email_check_not_sent': True})
         return 'limit'
     sent_at = now.isoformat()
-    ref.update({'email_check_sent_at': sent_at})
-    url = f"{_base_url()}/verify_email/{make_token(email, sent_at)}"
+    ref.update({'email_check_sent_at': sent_at, 'email_check_not_sent': False})
+    url = f"{_base_url()}/verify_email/{make_token(email, sent_at, onward)}"
     html = _html_wrapper(f"""
         <p style="color:#475569;">Hi <strong>{_e(name or user.get('name') or 'there')}</strong>,</p>
         <p style="color:#475569;">Please confirm that this is your email address, so you can register for
@@ -107,6 +123,8 @@ def send(db, email: str, name: str = '') -> str:
     except Exception as exc:   # never fail a sign-up because mail is down
         logger.warning("Email check to %s failed: %s", email, exc)
         ok = False
+    if not ok:
+        ref.update({'email_check_not_sent': True})
     return 'sent' if ok else ('limit' if not quota.available() else 'failed')
 
 

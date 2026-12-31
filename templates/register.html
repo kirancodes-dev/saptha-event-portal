@@ -43,22 +43,27 @@
             {% include 'includes/flash_messages.html' %}
 
             <!-- Registration Form -->
+            {% set typed = typed or {} %}
+            {% macro wrong(field) %}{% if typed.wrong == field %} aria-invalid="true"{% endif %}{% endmacro %}
+            {% macro why(field) %}{% if typed.wrong == field %}<div class="field-error" id="{{ field }}-error" role="alert">{{ typed.message }}</div>{% endif %}{% endmacro %}
             <form action="/register" method="POST" class="needs-validation" id="main-content" role="main" aria-label="Student registration form" novalidate>
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
                 
                 <div class="row g-3 mb-3">
                     <div class="col-12 col-md-6">
                         <label class="form-label" for="nameInput">Full Name</label>
                         <div class="input-icon-wrap">
                             <i class="fas fa-user inp-icon" aria-hidden="true"></i>
-                            <input type="text" id="nameInput" name="name" class="form-control" required placeholder="John Doe">
+                            <input type="text" id="nameInput" name="name" class="form-control" required placeholder="John Doe" autocomplete="name" value="{{ typed.name or '' }}"{{ wrong('name') }}>
                         </div>
+                        {{ why('name') }}
                     </div>
                     <div class="col-12 col-md-6">
                         <label class="form-label" for="usnInput">USN / ID</label>
                         <div class="input-icon-wrap">
                             <i class="fas fa-id-card inp-icon" aria-hidden="true"></i>
-                            <input type="text" id="usnInput" name="usn" class="form-control" required placeholder="1SG22CS000">
+                            <input type="text" id="usnInput" name="usn" class="form-control" required placeholder="1SG22CS000" autocomplete="off" autocapitalize="characters" value="{{ typed.usn or '' }}">
                         </div>
                     </div>
                 </div>
@@ -68,14 +73,15 @@
                         <label class="form-label" for="emailInput">Email Address</label>
                         <div class="input-icon-wrap">
                             <i class="fas fa-envelope inp-icon" aria-hidden="true"></i>
-                            <input type="email" id="emailInput" name="email" class="form-control" required placeholder="your.email@university.edu">
+                            <input type="email" id="emailInput" name="email" class="form-control" required placeholder="your.email@university.edu" autocomplete="email" value="{{ typed.email or '' }}"{{ wrong('email') }}>
                         </div>
+                        {{ why('email') }}
                     </div>
                     <div class="col-12 col-md-6">
                         <label class="form-label" for="phoneInput">Phone Number</label>
                         <div class="input-icon-wrap">
                             <i class="fas fa-phone inp-icon" aria-hidden="true"></i>
-                            <input type="tel" id="phoneInput" name="phone" class="form-control" required placeholder="9876543210">
+                            <input type="tel" id="phoneInput" name="phone" class="form-control" required placeholder="9876543210" autocomplete="tel" inputmode="tel" value="{{ typed.phone or '' }}">
                         </div>
                     </div>
                 </div>
@@ -84,19 +90,22 @@
                     <label class="form-label" for="passwordInput">Create Password</label>
                     <div class="pw-wrap input-icon-wrap">
                         <i class="fas fa-lock inp-icon" aria-hidden="true"></i>
-                        <input type="password" id="passwordInput" name="password" class="form-control" required minlength="6" placeholder="••••••••">
+                        <input type="password" id="passwordInput" name="password" class="form-control" required minlength="8" placeholder="••••••••" autocomplete="new-password" aria-describedby="passwordRule"{{ wrong('password') }}>
                         <button type="button" class="pw-toggle" data-h-click="register:1" tabindex="-1" aria-label="Toggle password visibility">
                             <i class="fas fa-eye"></i>
                         </button>
                     </div>
+                    <div class="form-text" id="passwordRule">At least 8 characters, with at least one number.</div>
+                    {{ why('password') }}
                 </div>
 
                 <div class="form-check mb-3">
-                    <input class="form-check-input" type="checkbox" id="privacy_consent" name="privacy_consent" value="yes" required>
+                    <input class="form-check-input" type="checkbox" id="privacy_consent" name="privacy_consent" value="yes" required{% if typed.privacy_consent %} checked{% endif %}{{ wrong('privacy_consent') }}>
                     <label class="form-check-label" for="privacy_consent">
                         I have read the <a href="/privacy" target="_blank" rel="noopener">privacy notice</a> and agree
                         that SapthaEvent uses my details to run events I register for.
                     </label>
+                    {{ why('privacy_consent') }}
                 </div>
 
                 <button type="submit" class="btn btn-primary btn-lg w-100 mb-3">
@@ -104,7 +113,7 @@
                 </button>
 
                 <div class="text-center mt-3 small text-muted">
-                    Already have an account? <a href="/login" class="fw-semibold">Login Here</a>
+                    Already have an account? <a href="/login{% if request.args.get('next') %}?next={{ request.args.get('next')|urlencode }}{% endif %}" class="fw-semibold">Login Here</a>
                 </div>
             </form>
         </div>

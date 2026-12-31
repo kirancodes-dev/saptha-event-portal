@@ -2,6 +2,24 @@
   "_about": "Every version of the portal, newest first (UPG-373). The top entry is the version of this code; shown at /whats-new and in the footer. A new entry starts after each deploy; until then every finished item goes into the top entry. 'revision' is the Cloud Run revision it went live as, or 'Amazon' and the date since 1.28 ('' until deployed).",
   "releases": [
     {
+      "version": "1.32",
+      "date": "2026-12-31",
+      "commit": "",
+      "revision": "",
+      "title": "Easier when you are new",
+      "notes": [
+        "A mistake in a form no longer empties it: everything you typed stays, and the page opens at the field to correct",
+        "Open a page that needs an account and you are asked to sign in, then taken to that page",
+        "Confirming your email brings you back to the event you came for, also when you open the link on your phone",
+        "When an email couldn't be sent, the portal says so",
+        "Your ticket, dashboard and confirmation show the start time beside the date, and an event page says how many people a team needs",
+        "Messages about something to correct stay on the page instead of vanishing after a few seconds",
+        "Creating an event on a phone: Next is always in reach and you can see which step you are on",
+        "Pages look right even where other websites are blocked, and the lists of events ask the database for much less"
+      ],
+      "items": ["UPG-675", "UPG-825", "UPG-826", "UPG-827", "UPG-828", "UPG-829", "UPG-830", "UPG-831"]
+    },
+    {
       "version": "1.31",
       "date": "2026-12-25",
       "commit": "a23de67",

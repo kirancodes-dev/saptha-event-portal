@@ -118,21 +118,20 @@ def member_registrations(email):
         with Session(get_engine()) as s:
             ids = {str(row[0]) for row in s.query(TeamMember.registration_id)
                    .filter(func.lower(func.trim(TeamMember.email)) == email).distinct()}
-        docs = [store.collection('registrations').document(i).get() for i in sorted(ids)]
+        import services_batch   # all of them in one read, not one each (UPG-825)
+        docs = list(services_batch.documents(store, 'registrations', sorted(ids)).items())
     else:
         try:
-            docs = list(store.collection('registrations').stream())
+            docs = [(d.id, d.to_dict() or {}) for d in store.collection('registrations').stream()
+                    if getattr(d, 'exists', True)]
         except Exception:
             docs = []
     found = []
-    for doc in docs:
-        if not getattr(doc, 'exists', True):
-            continue
-        data = doc.to_dict() or {}
+    for reg_id, data in docs:
         if str(data.get('lead_email') or '').strip().lower() == email:
             continue   # the lead's own, found by lead_email
         if any(_mine(m, email) for m in data.get('members') or []):
-            found.append((doc.id, data))
+            found.append((reg_id, data))
     return found
 
 
@@ -164,6 +163,7 @@ def dashboard():
         # Enrich registration with event info
         r['event_banner'] = evt.get('banner_url', '')
         r['event_date']   = evt.get('date', '')
+        r['event_time']   = evt.get('time') or ''
         r['event_title']  = evt.get('title', r.get('event_title', ''))
         r['leaderboard_public'] = evt.get('leaderboard_public') is True   # the button shows once it's public (UPG-300)
         r['event_venue']  = venue_label(evt)   # UPG-111
@@ -887,6 +887,7 @@ def my_events():
             r['event_title'] = evt.get('title') or r.get('event_title', 'Campus Event')
             r['event_venue'] = venue_label(evt)   # UPG-111
             r['event_date'] = evt.get('date') or ''
+            r['event_time'] = evt.get('time') or ''
             r['event_start'] = evt.get('start_datetime') or evt.get('date') or ''
             r['event_category'] = evt.get('category') or 'General'
             r['event_status'] = evt.get('status') or 'active'

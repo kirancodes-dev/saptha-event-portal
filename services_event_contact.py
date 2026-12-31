@@ -15,7 +15,8 @@ _EMAIL = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 
 # True of any event, not only one in a laboratory (UPG-713)
 DEFAULT_GUIDELINES = [
-    "Report to the venue 15 minutes before the start time.",
+    # No number of minutes: it could go against the one the event's own page gives (UPG-829)
+    "Be at the venue before the start time. If the event page asks you to come earlier, follow that.",
     "Carry your college ID card for physical verification.",
     "Set mobile screen brightness to maximum for QR scanning.",
 ]

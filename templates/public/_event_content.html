@@ -13,7 +13,9 @@
         <div class="ev-hero__chips">
             {% if spec and shown_kind(event) %}<span class="ev-hero__chip" data-event-kind><i class="fas {{ spec.icon }}" aria-hidden="true"></i> {{ shown_kind(event) }}</span>{% endif %}
             <span class="ev-hero__chip"><i class="fas fa-tag" aria-hidden="true"></i> {{ event.category }}</span>
-            {% if not event.is_fest %}<span class="ev-hero__chip"><i class="fas fa-users" aria-hidden="true"></i> {{ {'Team': 'Teams', 'Both': 'Individuals or teams'}.get(event.participation_type, 'Individuals') }}</span>{% endif %}
+            {#- UPG-829: how many people a team needs, before the form asks for them -#}
+            {% if not event.is_fest %}{% set size = team_limits(event) %}{% set of = ('' if size[1] <= 1 else ' of ' ~ size[1] if size[0] == size[1] else ' of up to ' ~ size[1] if size[0] <= 1 or event.participation_type == 'Both' else ' of ' ~ size[0] ~ '–' ~ size[1]) %}
+            <span class="ev-hero__chip" data-team-size><i class="fas fa-users" aria-hidden="true"></i> {{ {'Team': 'Teams' ~ of, 'Both': 'Individuals or teams' ~ of}.get(event.participation_type, 'Individuals') }}</span>{% endif %}
             {% if event.event_mode in ('online', 'hybrid') %}<span class="ev-hero__chip"><i class="fas fa-video" aria-hidden="true"></i> {{ 'Online' if event.event_mode == 'online' else 'In person and online' }}</span>{% endif %}
             {% if parent_fest %}<a class="ev-hero__chip" href="/event/{{ parent_fest.id }}"><i class="fas fa-flag" aria-hidden="true"></i> Part of {{ parent_fest.title }}</a>{% endif %}
             {% if event.fees and event.fees.regular and event.fees.regular|int > 0 %}

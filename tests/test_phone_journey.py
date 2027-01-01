@@ -88,6 +88,9 @@ def _login_in_browser(page, base, email, role):
     page.select_option('#roleSelect', role)
     page.fill('#emailInput', email)
     page.fill('#passwordInput', PASSWORD)
+    if role == 'SuperAdmin':   # asked for the master key as well, when the portal has one (UPG-233)
+        from app import app
+        page.fill('#secretKeyInput', app.config.get('MASTER_SECRET_KEY') or '')
     page.click('button[type=submit]')
     page.wait_for_load_state('load')
     assert '/login' not in page.url, page.url

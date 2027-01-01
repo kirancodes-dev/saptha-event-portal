@@ -20,10 +20,11 @@
         "The scanner says in green, yellow or red what happened to a ticket, reads it from further away, and finds people by name when there is no QR code",
         "Organisers are led from publishing an event to sharing it, and from the results to the certificates",
         "Judges can't lose marks by a tap beside the window, and are told when everybody is marked",
+        "On the event's day the organiser is told when the judges have nobody to mark yet, one tap from putting it right",
         "An email to many people says who gets it and how many, and is never sent while a choice is open",
         "On a phone every button is big enough for a finger, and the menu stays at the top"
       ],
-      "items": ["UPG-675", "UPG-825", "UPG-826", "UPG-827", "UPG-828", "UPG-829", "UPG-830", "UPG-831", "UPG-798", "UPG-799", "UPG-813", "UPG-835", "UPG-837", "UPG-840", "UPG-841", "UPG-842", "UPG-843", "UPG-844", "UPG-845"]
+      "items": ["UPG-675", "UPG-825", "UPG-826", "UPG-827", "UPG-828", "UPG-829", "UPG-830", "UPG-831", "UPG-798", "UPG-799", "UPG-813", "UPG-835", "UPG-837", "UPG-840", "UPG-841", "UPG-842", "UPG-843", "UPG-844", "UPG-845", "UPG-846", "UPG-848"]
     },
     {
       "version": "1.31",

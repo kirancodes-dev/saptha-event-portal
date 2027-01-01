@@ -191,6 +191,9 @@
   #eventsTable tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; padding: 12px; border-bottom: 1px solid var(--ink-200); }
   #eventsTable td { display: block; padding: 0; border: 0; }
   #eventsTable td:first-child, #eventsTable td:last-child { flex: 1 0 100%; }
+  /* Date, category and registered on one line, then status, fee and staff: two lines whatever the date */
+  #eventsTable td:nth-child(4) { order: 1; }
+  #eventsTable td:nth-child(n+6) { order: 2; }
   #eventsTable td[data-label]::before { content: attr(data-label) ": "; font-size: 12px; color: var(--ink-500); }
 }
 .status-pill {

@@ -160,7 +160,21 @@ def test_an_unpaid_place_leads_to_the_payment(site):
 
 
 def test_who_cancelled_can_register_again(site):
-    event = site.event(team=False, date=(datetime.date.today() + datetime.timedelta(days=1)).isoformat())   # among the first few
+    tomorrow = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+    event = site.event(team=False, date=tomorrow)
+    # The dashboard offers the first six: events other tests left for today or tomorrow step aside meanwhile
+    others = [(d.reference, d.to_dict().get('date')) for d in site.db.collection('events').where('date', '<=', tomorrow).stream()
+              if d.id != event and str(d.to_dict().get('date')) >= datetime.date.today().isoformat()]
+    try:
+        for ref, _ in others:
+            ref.update({'date': '2000-01-01'})
+        _offered_again(site, event)
+    finally:
+        for ref, date in others:
+            ref.update({'date': date})
+
+
+def _offered_again(site, event):
     _, lead, rid, _ = site.team(event)
     title = site.db.collection('events').document(event).get().to_dict()['title']
     assert f'/forms/register/{event}' not in _html(lead, '/participant/dashboard')

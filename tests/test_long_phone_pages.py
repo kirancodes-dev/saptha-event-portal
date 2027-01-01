@@ -89,6 +89,10 @@ def test_an_events_buttons_are_under_it_on_a_phone(busy):
     boxes = page.evaluate("""[...document.querySelectorAll('#eventsTable tbody tr')].filter(r => r.offsetParent)
         .map(r => ({h: r.offsetHeight, right: Math.max(...[...r.querySelectorAll('.action-btn, .se-badge')].map(b => b.getBoundingClientRect().right))}))""")
     assert len(boxes) == 5 and all(b['h'] <= 230 and b['right'] <= 360 for b in boxes), boxes
+    wide = page.evaluate("""[...document.querySelectorAll('#eventsTable tbody tr')].filter(r => r.offsetParent).map(r => {
+        const put = (n, text) => { r.querySelector(`td:nth-child(${n}) ${n === 2 ? '' : ':first-child'}`.trim()).textContent = text; };
+        put(2, '28 Nov 2027'); put(3, 'Management'); put(5, '240'); put(6, '₹1,500'); return r.offsetHeight; })""")
+    assert all(h <= 230 for h in wide), wide                 # not only on a day with one digit, as it once was
     said = page.evaluate("""[...document.querySelectorAll('#eventsTable tbody tr:first-child td[data-label]')]
         .map(c => getComputedStyle(c, '::before').content.replaceAll('"', ''))""")          # the headings are gone, so each number is named
     assert said == ['Registered: ', 'Fee: ', 'Staff: '], said

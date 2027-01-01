@@ -393,8 +393,8 @@ def test_one_switch_from_the_first_step_gives_the_judges_everybody(site, phone, 
         switch.wait_for(state='visible')
         page.locator(f'{here} .tab-btn[data-tab="overview"]').click()
     step.click()
-    switch.click()
-    page.wait_for_load_state('load')
+    with page.expect_navigation():
+        switch.click()
     assert 'Every judge now scores every entry.' in page.inner_text('body')
     assert 'Give the judges their entries' not in page.locator(f'{here} [data-next-steps]').inner_text()
     assert judged.sees() and phone.errors == []
@@ -409,8 +409,8 @@ def test_the_rooms_are_one_tap_from_the_same_place(site, phone, judged):
     assert 'already has a room gets the new one' in window.inner_text()   # it replaces the SPOC's own room plan (UPG-307)
     window.locator('[name="room_name[]"]').fill('Hall A')
     window.locator('[name="capacity[]"]').fill('20')
-    window.locator('[type=submit]').click()
-    page.wait_for_load_state('load')
+    with page.expect_navigation():
+        window.locator('[type=submit]').click()
     assert judged.sees() and phone.errors == []
     assert 'Give the judges their entries' not in _panel(site.page('/spoc/dashboard'), judged.id)
     yesterday = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()

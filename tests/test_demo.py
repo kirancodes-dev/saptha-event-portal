@@ -131,6 +131,28 @@ def test_only_this_computer_can_open_it(running):
     assert '0.0.0.0' not in running.log.read_text()
 
 
+def test_the_volunteer_signs_in_to_something_to_do(running):
+    """UPG-860: that account had no event and no shift, so its first page was empty. Before the
+    presentation below, which ends the event."""
+    import http.cookiejar
+    import urllib.parse
+    import urllib.request
+    event = next(e for e in running.made['events'] if e['date'] == running.made['today'])
+    who = next(a for a in running.made['accounts'] if a['role'] == 'Volunteer')
+    web = urllib.request.build_opener(urllib.request.ProxyHandler({}),
+                                      urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+    def page(path, **form):
+        data = urllib.parse.urlencode(form).encode() if form else None
+        return web.open(f'http://127.0.0.1:{running.port}{path}', data, timeout=30).read().decode()
+    token = re.search(r'name="csrf_token" value="([^"]+)"', page('/login')).group(1)
+    page('/login', csrf_token=token, role='Volunteer', email=who['email'], password=who['password'])
+    scanner = page('/coordinator/scanner')
+    assert event['title'] in scanner and 'You have no event to scan for yet' not in scanner
+    mine = page('/volunteer').split('id="my-shifts"')[1].split('Open shifts')[0]
+    assert 'Registration desk' in mine and event['title'] in mine and 'today' in mine.lower()
+
+
 def test_every_role_signs_in_side_by_side_and_the_event_day_works(running):
     """The presentation itself: six roles in one browser, a student registers,
     the coordinator's camera reads the ticket, and the judge has people to mark."""

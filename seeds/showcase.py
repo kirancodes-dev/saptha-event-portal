@@ -647,6 +647,24 @@ def start_today(client, event_id):
             print(f"   ! not checked in: {answer.get_json(silent=True) or answer.status_code}")
 
 
+def on_shift(client, event_id):
+    """The volunteer signs in to something to do (UPG-860): a shift at the desk for
+    as long as the event lasts, applied for and confirmed as people do it."""
+    import services_volunteer
+    ev = db.collection('events').document(event_id).get().to_dict() or {}
+    end = ev['end_time'] if datetime.datetime.now().strftime('%H:%M') < ev['end_time'] else '23:59'   # made late at night
+    client.post(f'/spoc/event/{event_id}/volunteers/shift', data={
+        'role': 'Registration desk', 'place': ev.get('venue') or '', 'slots': '2',
+        'start': f"{ev['date']}T{ev['time']}", 'end': f"{ev['date']}T{end}"})
+    helper = login(VOLUNTEER['email'], 'Volunteer')
+    for shift in services_volunteer.shifts_for(db, event_id):
+        helper.post(f"/volunteer/apply/{shift['id']}")
+    for asked in services_volunteer.applications_for(db, event_id):
+        client.post(f"/spoc/event/{event_id}/volunteers/app/{asked['id']}/approve")
+    if not services_volunteer.rota_entry(db.collection('events').document(event_id).get().to_dict(), VOLUNTEER['email']):
+        print('   ! the volunteer has no shift')
+
+
 def main():
     parser = argparse.ArgumentParser(description='Seed a clean demo of SapthaEvent.')
     parser.add_argument('--summary', help='write the accounts and events created to this JSON file')
@@ -704,6 +722,7 @@ def main():
                     student_clients, students if ev['day'] else students[1:], ev['id'], doc, n, fee)   # the first can still register today
                 if ev['day'] == 0:
                     start_today(spoc_clients[ev['owner']], ev['id'])
+                    on_shift(spoc_clients[ev['owner']], ev['id'])
             else:
                 date = TODAY + datetime.timedelta(days=ev['day'])
                 n = random.randint(5, 8) if team else random.randint(22, 40)

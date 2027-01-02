@@ -823,3 +823,17 @@ def test_a_certificate_taken_back_isnt_shown_at_the_registrations_address(real_a
     page, preview, pdf = _checks(flask_app, reg_id)
     assert page.status_code == 302 and page.headers['Location'].endswith(f"/verify/{cert['number']}")
     assert (preview.status_code, pdf.status_code) == (404, 404)
+
+
+def test_nothing_is_sent_to_an_assistant_that_isnt_set_up(monkeypatch):
+    import types
+    import zoho_zia
+    sent = []
+    answer = types.SimpleNamespace(status_code=200, json=lambda: {'response': 'Hello'})
+    monkeypatch.setattr(zoho_zia, 'requests', types.SimpleNamespace(post=lambda *a, **k: sent.append(k) or answer))
+    monkeypatch.setattr(zoho_zia, 'ZOHO_AUTH_TOKEN', '')
+    for name in ('ZOHO_AUTH_TOKEN', 'CATALYST_AUTH_TOKEN'):
+        monkeypatch.delenv(name, raising=False)
+    assert zoho_zia.ask_zia_chatbot('When is my event?', 'my registrations') == '' and sent == []
+    monkeypatch.setenv('ZOHO_AUTH_TOKEN', 'set-for-this-test')
+    assert zoho_zia.ask_zia_chatbot('When is my event?') == 'Hello' and len(sent) == 1

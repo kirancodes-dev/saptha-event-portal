@@ -28,13 +28,17 @@ ZOHO_AUTH_TOKEN = os.environ.get('ZOHO_AUTH_TOKEN', os.environ.get('CATALYST_AUT
 DEFAULT_MODEL = os.environ.get('ZOHO_QUICKML_MODEL', 'VL-Qwen3.6-35B-A3B')
 
 
+def _token() -> str:
+    return os.environ.get('ZOHO_AUTH_TOKEN') or os.environ.get('CATALYST_AUTH_TOKEN') or ZOHO_AUTH_TOKEN
+
+
 def _get_headers() -> Dict[str, str]:
     org_id = os.environ.get('ZOHO_CATALYST_ORG') or CATALYST_ORG_ID
     headers = {
         'Content-Type': 'application/json',
         'CATALYST-ORG': org_id,
     }
-    token = os.environ.get('ZOHO_AUTH_TOKEN') or os.environ.get('CATALYST_AUTH_TOKEN') or ZOHO_AUTH_TOKEN
+    token = _token()
     if token:
         if token.startswith('Bearer ') or token.startswith('Zoho-oauthtoken '):
             headers['Authorization'] = token
@@ -52,7 +56,10 @@ def call_quickml_llm(
 ) -> Optional[str]:
     """
     Calls the Zoho QuickML LLM Serving API (VL-Qwen3.6-35B-A3B or GLM-4.7-Flash).
+    Nothing is sent when the portal has no token for it (UPG-851).
     """
+    if not _token():
+        return None
     payload = {
         "prompt": prompt,
         "model": DEFAULT_MODEL,

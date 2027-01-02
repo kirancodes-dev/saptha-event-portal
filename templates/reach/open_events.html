@@ -22,18 +22,19 @@
 {% if page.items %}
 <div class="row g-3">
 {% for e in page.items %}
-    <div class="col-12 col-md-6 col-lg-4"><div class="card h-100"><div class="card-body">
+    <div class="col-12 col-md-6 col-lg-4"{#- follows a change while the page is open (UPG-279) #} data-live-event="{{ e.id }}" data-reg-state="{{ reg_state_of(e).key }}"><div class="card h-100"><div class="card-body">
         <h2 class="h6"><a href="/event/{{ e.id }}">{{ e.title }}</a></h2>
         <p class="small text-muted mb-1">{{ e.date|day }} · {{ venue_label(e) }}</p>
         {% if e.category %}<p class="small mb-2">{{ e.category }}{% if e.event_type %} · {{ e.event_type }}{% endif %}</p>{% endif %}
         <p class="small mb-2" data-eligibility="{{ eligibility(e).mode }}">{{ eligibility(e).line }}</p>{#- UPG-270 -#}
         {% set rs = reg_state_of(e) %}{#- UPG-266 -#}
-        <p class="small mb-2"><span class="se-badge se-badge--{{ rs.tone }}" data-reg-state="{{ rs.key }}">{{ rs.label }}</span></p>
-        <a class="btn btn-sm btn-outline-primary" href="/event/{{ e.id }}">{{ 'Details and registration' if rs.action == 'register' else ('Details and waitlist' if rs.action == 'waitlist' else 'Details') }}</a>
-        {% if not rs.registerable %}<p class="small text-muted mt-2 mb-0" data-reg-explanation>{{ rs.explanation }}</p>{% endif %}
+        <p class="small mb-2"><span class="se-badge se-badge--{{ rs.tone }}" data-reg-state="{{ rs.key }}" data-live-label data-live-tone>{{ rs.label }}</span></p>
+        <a class="btn btn-sm btn-outline-primary" href="/event/{{ e.id }}" data-live-action-text>{{ 'Details & register' if rs.action == 'register' else ('Details & waitlist' if rs.action == 'waitlist' else 'Details') }}</a>
+        <p class="small text-muted mt-2 mb-0" data-reg-explanation data-live-explanation data-live-only-refused {% if rs.registerable %}hidden{% endif %}>{{ '' if rs.registerable else rs.explanation }}</p>
     </div></div></div>
 {% endfor %}
 </div>
 {% else %}<div class="card"><div class="card-body text-muted">No open events match right now.</div></div>{% endif %}
 {% include "includes/pagination.html" %}
 {% endblock %}
+{% block handler_scripts %}{{ super() }}<script src="/static/js/live-refresh.js"></script>{% endblock %}

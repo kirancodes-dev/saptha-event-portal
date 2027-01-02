@@ -451,8 +451,11 @@
               {% if evt.get('entry_fee') and evt.entry_fee|int > 0 %}{{ evt.entry_fee|rupees }}{% else %}Free{% endif %}
             </span>
             {% set rs = evt.reg_state or reg_state_of(evt) %}{#- UPG-266 -#}
-            {% if rs.action %}<a href="{{ rs.action_url }}" class="btn btn-sm btn-primary" data-reg-action="{{ rs.action }}"><i class="fas {{ 'fa-user-clock' if rs.action == 'waitlist' else 'fa-plus' }}" aria-hidden="true"></i> {{ rs.action_label }}</a>
-            {% else %}<a href="/event/{{ evt.id }}" class="btn btn-sm btn-outline-secondary" data-reg-action="details" title="{{ rs.explanation }}">{{ rs.label }}</a>{% endif %}
+            {#- Follows a change while the page is open (UPG-279) -#}
+            <span data-live-event="{{ evt.id }}" data-reg-state="{{ rs.key }}">
+              <a {% if rs.action %}href="{{ rs.action_url }}"{% else %}hidden{% endif %} class="btn btn-sm btn-primary" data-reg-action="{{ rs.action }}" data-live-action><i class="fas fa-plus" aria-hidden="true"></i> <span data-live-action-label>{{ rs.action_label or 'Register' }}</span></a>
+              <a href="/event/{{ evt.id }}" class="btn btn-sm btn-outline-secondary" data-reg-action="details" title="{{ rs.explanation }}" data-live-locked {% if rs.action %}hidden{% endif %}><span data-live-label>{{ rs.label }}</span></a>
+            </span>
           </div>
         </div>
         {% endfor %}
@@ -640,4 +643,4 @@ document.querySelectorAll('.portal-filter-pills .seg__btn').forEach(function(btn
 });
 </script>
 {% endblock %}
-{% block handler_scripts %}{{ super() }}<script src="/static/js/handlers/participant__dashboard.js"></script>{% endblock %}
+{% block handler_scripts %}{{ super() }}<script src="/static/js/live-refresh.js"></script><script src="/static/js/handlers/participant__dashboard.js"></script>{% endblock %}

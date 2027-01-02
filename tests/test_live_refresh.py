@@ -202,3 +202,69 @@ def test_an_open_event_page_follows_a_change_and_says_when_it_is_stale(site):
     finally:
         browser.close()
         p.stop()
+
+
+# ── UPG-279: the popup, the open-events page and the student's page follow too ─
+
+@pytest.fixture(scope='module')
+def browser():
+    from tests.headless import chromium
+    p, made = chromium()
+    yield made
+    made.close()
+    p.stop()
+
+
+@pytest.mark.parametrize('where', ['popup', 'open events', 'student'])
+def test_the_other_pages_follow_a_change_without_a_reload(site, browser, where):
+    import datetime
+
+    from tests.headless import live_server
+    from tests.test_phone_journey import _login_in_browser
+    from tests.test_integration_flow import _unique, _user
+    d = site
+    soon = (datetime.date.today() + datetime.timedelta(days=2)).isoformat()
+    event_id, title = d['event'](date=soon, end_date=soon, audience='open')
+    ref = d['db'].collection('events').document(event_id)
+    with live_server(d['app']) as server:
+        context = browser.new_context()
+        context.route('**/*', lambda r: r.continue_() if r.request.url.startswith(server.url) else r.abort())
+        page = context.new_page()
+        try:
+            if where == 'student':
+                student = f"{_unique('livestudent')}@test.edu"
+                _user(d['db'], student, 'Student', name='Asha Rao')
+                _login_in_browser(page, server.url, student, 'Student')
+                page.goto(f'{server.url}/participant/dashboard', wait_until='load')
+            elif where == 'popup':
+                page.goto(f'{server.url}/?event={event_id}', wait_until='load')
+                page.wait_for_selector('#eventModalBody .ev-fragment')
+            else:
+                page.goto(f'{server.url}/open-events?q={title}', wait_until='load')
+            around = '#eventModalBody ' if where == 'popup' else ''
+            region = f'{around}[data-live-event="{event_id}"]'
+            assert page.get_attribute(region, 'data-reg-state') == 'open'
+            page.evaluate('window.stayed = true')
+
+            ref.update({'capacity': 1, 'limits': {'max_participants': 1}, 'registration_count': 1})
+            page.evaluate('window.SELive.refresh()')
+            page.wait_for_selector(f'{region}[data-reg-state="waitlist"]', state='attached')
+            if where == 'open events':
+                assert page.inner_text(f'{region} [data-live-action-text]') == 'Details & waitlist'
+                assert 'se-badge--success' not in page.get_attribute(f'{region} [data-live-tone]', 'class')
+            else:
+                link = page.locator(f'{region} [data-live-action]')
+                assert link.locator('[data-live-action-label]').text_content() == 'Join the waitlist'
+                back = f'?next=/%3Fevent%3D{event_id}' if where == 'popup' else ''
+                assert link.get_attribute('href') == f'/forms/register/{event_id}{back}'
+            if where == 'popup':
+                assert 'seat' in page.inner_text(f'{region} [data-live-explanation]')
+
+            ref.update({'status': 'registration_closed'})
+            page.evaluate('window.SELive.refresh()')
+            page.wait_for_selector(f'{region}[data-reg-state="closed"]', state='attached')
+            assert page.locator(f'{region} [data-live-label]').text_content() == 'Registration closed'
+            assert page.locator(f'{region} [data-live-action]:visible').count() == 0
+            assert page.evaluate('window.stayed') is True                    # never reloaded
+        finally:
+            context.close()

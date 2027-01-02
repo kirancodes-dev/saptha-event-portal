@@ -16,15 +16,14 @@
           <i class="fas {{ 'fa-credit-card' if entry.state == 'pay' else 'fa-qrcode' }}" aria-hidden="true"></i> {{ _t({'in': 'ev_open_ticket', 'pay': 'ev_pay_now'}.get(entry.state, 'reg_view_tickets')) }}</a>
       <div class="small mt-1">{% if entry.state == 'in' %}<i class="fas fa-check-circle text-success" aria-hidden="true"></i> {{ _t('reg_already_title') }}{% else %}{{ entry.note or _t('reg_already_title') }}{% endif %}</div>
   </div>
-  {% elif not reg_state.action %}
-  <div class="text-end" data-reg-state="{{ reg_state.key }}">
-    <span class="btn btn-lg btn-outline-secondary disabled" aria-disabled="true"><i class="fas fa-lock" aria-hidden="true"></i> {{ reg_state.label }}</span>
-    <div class="small mt-1" data-reg-explanation>{{ reg_state.explanation }}</div>
-  </div>
   {% else %}
-  <div class="text-end" data-reg-state="{{ reg_state.key }}">
-    <a class="btn btn-lg btn-gold" href="{{ reg_state.action_url }}?next={{ ('/?event=' ~ event.id)|urlencode }}" data-reg-action="{{ reg_state.action }}">{{ 'Register now' if reg_state.action == 'register' else reg_state.action_label }} <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
-    {% if reg_state.action == 'waitlist' %}<div class="small mt-1" data-reg-explanation>{{ reg_state.explanation }}</div>{% endif %}
+  {#- Follows a change while the popup is open (UPG-279) -#}
+  {% set say = reg_state.action != 'register' %}
+  {% set back = '?next=' ~ (('/?event=' ~ event.id)|urlencode) %}
+  <div class="text-end" data-live-event="{{ event.id }}" data-reg-state="{{ reg_state.key }}">
+    <a class="btn btn-lg btn-gold" {% if reg_state.action %}href="{{ reg_state.action_url }}{{ back }}"{% else %}hidden{% endif %} data-live-action data-live-back="{{ back }}" data-live-register="Register now" data-reg-action="{{ reg_state.action }}"><span data-live-action-label>{{ 'Register now' if reg_state.action == 'register' else reg_state.action_label }}</span> <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+    <span class="btn btn-lg btn-outline-secondary disabled" aria-disabled="true" data-live-locked {% if reg_state.action %}hidden{% endif %}><i class="fas fa-lock" aria-hidden="true"></i> <span data-live-label>{{ reg_state.label }}</span></span>
+    <div class="small mt-1" data-reg-explanation data-live-explanation data-live-only-closed aria-live="polite" {% if not say %}hidden{% endif %}>{{ reg_state.explanation if say else '' }}</div>
   </div>
   {% endif %}
 </div>

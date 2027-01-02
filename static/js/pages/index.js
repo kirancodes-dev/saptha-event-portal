@@ -79,6 +79,7 @@ function openEventPopup(eventId){
       var frag = body.querySelector('.ev-fragment');
       if(titleEl && frag && frag.dataset.eventTitle) titleEl.textContent = frag.dataset.eventTitle;
       body.scrollTop = 0;
+      if(window.SELive) window.SELive.refresh();     // from now on it follows changes (UPG-279)
     })
     .catch(function(){
       body.innerHTML = '<div class="text-center py-5"><p class="mb-3">The event couldn\'t be loaded.</p>'

@@ -267,18 +267,6 @@
   $$('input[name="event_mode"]').forEach(function (r) { r.addEventListener('change', applyMode); });
   $('#f-participation').addEventListener('change', applyParticipation);
 
-  // ── Banner preview (https only) ────────────────────────────────────────
-  var banner = $('#f-banner');
-  var preview = document.getElementById('banner-preview');
-  function previewBanner() {
-    var u = banner.value.trim();
-    var ok = /^https:\/\//i.test(u);
-    preview.hidden = !ok;
-    if (ok) preview.src = u; else preview.removeAttribute('src');
-  }
-  banner.addEventListener('change', previewBanner);
-  preview.addEventListener('error', function () { preview.hidden = true; });
-
   // ── AI writer (description and rules) ──────────────────────────────────
   var aiBox = document.getElementById('ai-box');
   document.getElementById('ai-toggle').addEventListener('click', function () { aiBox.hidden = !aiBox.hidden; });
@@ -616,7 +604,7 @@
   });
 
   // ── Start ──────────────────────────────────────────────────────────────
-  drawCrit(); drawSponsors(); drawFields(); drawStages(); previewBanner();
+  drawCrit(); drawSponsors(); drawFields(); drawStages();
   applyType(true);
   if (!hadErrors && !$('#f-team-min').value) applyType(false);
   var firstStep = hadErrors ? 2 : (selectedType() && selectedType() !== 'custom' && /[?&]type=/.test(location.search) ? 2 : 1);

@@ -20,6 +20,7 @@ import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+from services_event_picture import ADDRESS_WORDS, address_ok
 from services_workflow import EVENT_DAY_STATUSES, acts_as
 
 # ── Groups and types ────────────────────────────────────────────────────────
@@ -712,8 +713,8 @@ def parse_form(form, *, today: Optional[datetime.date] = None, parent: Optional[
         sponsors.append({'name': _clean(sp.get('name'), 120), 'tier': _clean(sp.get('tier'), 40),
                          'logo_url': logo if _url_ok(logo) else '', 'website': site if _url_ok(site) else ''})
     banner = _clean(form.get('banner_url'), 500)
-    if banner and not (_url_ok(banner) or banner.startswith('/static/')):
-        errors.append('The banner must be an https:// image address.')
+    if banner and not address_ok(banner):
+        errors.append(ADDRESS_WORDS)
         banner = ''
     group_link = _clean(form.get('group_link'), 500)
     if group_link and not _url_ok(group_link):

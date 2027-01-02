@@ -2957,3 +2957,6 @@ form.list-search.is-live .list-search__go { display: none; }
   .fold-btn { display: inline-flex; }
   .fold:not(.fold--open) .fold__part { display: none !important; }
 }
+
+/* The event's picture on the create and edit forms (UPG-867) */
+.banner-preview { width: 100%; max-width: 360px; aspect-ratio: 2 / 1; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); display: block; margin-top: 8px; }

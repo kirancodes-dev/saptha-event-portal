@@ -170,6 +170,8 @@ def test_a_finger_drags_a_layer_by_its_grip_and_chooses_several(site):  # noqa: 
         e.until(f'{NAMES}[0] !== {a!r}')
         assert e.js(NAMES)[:4] == [b, c, a, d]
 
+        # Chromium makes no click of a tap within an instant of a drag; no hand is that quick (UPG-839)
+        e.tab.wait_for_timeout(500)
         e.tab.get_by_role('button', name='Choose several').tap()
         e.js('CertStudio.state.pick([])')
         for name in (b, d):

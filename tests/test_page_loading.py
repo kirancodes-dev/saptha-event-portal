@@ -149,9 +149,24 @@ def test_the_shape_leaves_on_escape_and_when_the_page_never_comes(signed_in):
 
 # ── Criterion 2 ─────────────────────────────────────────────────────────────
 
-def test_files_new_tabs_and_links_within_the_page_never_show_it(signed_in):
+def _seen_after(page, seconds):
+    """What was shown in this time. The next page may be arriving just now: then it is asked again (UPG-770)."""
+    from playwright.sync_api import Error
+    page.wait_for_timeout(seconds * 1000)
+    for _ in range(20):
+        try:
+            return _seen(page)
+        except Error as exc:
+            if 'context was destroyed' not in str(exc):
+                raise
+            page.wait_for_load_state('load')
+    raise AssertionError('the page never settled')
+
+
+@pytest.mark.parametrize('late', [1.0, 2.0])
+def test_files_new_tabs_and_links_within_the_page_never_show_it(signed_in, late):
     page, held, url = signed_in('Student')
-    held.late.update({'/export': 1.0, '/calendar.ics': 1.0, '/about': 1.0, '/download': 1.0, '/od': 1.0})
+    held.late.update(dict.fromkeys(('/export', '/calendar.ics', '/about', '/download', '/od', '/my_events'), late))
     here = page.evaluate('location.pathname + location.search')
     for href, extra in [
             ('/events/nothing/calendar.ics', {}), ('/coordinator/export_registrations/x', {}),
@@ -160,8 +175,10 @@ def test_files_new_tabs_and_links_within_the_page_never_show_it(signed_in):
             ('#main-content', {}), (here + '#main-content', {})]:
         page.goto(url + here)
         _tap(page, href, **extra)
-        page.wait_for_timeout(1200)
-        assert _seen(page) is None, (href, extra)
+        assert _seen_after(page, late) is None, (href, extra)
+    page.goto(url + here)
+    _tap(page, '/participant/my_events')                     # an ordinary link, looked at in the same way, does
+    assert _seen_after(page, late)
 
 
 def test_it_stands_still_for_people_who_ask_for_less_motion(signed_in):

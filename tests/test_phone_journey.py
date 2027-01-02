@@ -91,8 +91,8 @@ def _login_in_browser(page, base, email, role):
     if role == 'SuperAdmin':   # asked for the master key as well, when the portal has one (UPG-233)
         from app import app
         page.fill('#secretKeyInput', app.config.get('MASTER_SECRET_KEY') or '')
-    page.click('button[type=submit]')
-    page.wait_for_load_state('load')
+    with page.expect_navigation():
+        page.click('button[type=submit]')
     assert '/login' not in page.url, page.url
 
 
@@ -185,8 +185,8 @@ def test_the_student_journey_and_the_scanner_fit_a_phone(journey):
             page.goto(f"{base}/forms/register/{d['free']}")
             _check(page, d, '4-register', problems)
             _fill_registration(page, d)
-            page.click('form button[type=submit]')
-            page.wait_for_load_state('load')
+            with page.expect_navigation():
+                page.click('form button[type=submit]')
             _check(page, d, '5-registered', problems)
             regs = [r for r in d['db'].collection('registrations').where('event_id', '==', d['free']).stream()
                     if r.to_dict().get('lead_email') == d['student']]
@@ -200,8 +200,8 @@ def test_the_student_journey_and_the_scanner_fit_a_phone(journey):
             # Pay (a paid event's form leads to the payment page)
             page.goto(f"{base}/forms/register/{d['paid']}")
             _fill_registration(page, d)
-            page.click('form button[type=submit]')
-            page.wait_for_load_state('load')
+            with page.expect_navigation():
+                page.click('form button[type=submit]')
             assert f"/payment/checkout/{d['paid']}" in page.url, page.url
             _check(page, d, '7-pay', problems)
 

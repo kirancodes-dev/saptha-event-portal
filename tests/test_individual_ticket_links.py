@@ -85,8 +85,8 @@ def test_on_a_phone_the_button_opens_a_page_that_fits(player, kind, size):
             page = context.new_page()
             _login_in_browser(page, server.url, d['email'], 'Student')
             assert page.evaluate('document.documentElement.scrollWidth') <= size[0]
-            page.click('[data-ticket-actions] [data-tournament-page]')
-            page.wait_for_load_state('load')
+            with page.expect_navigation():
+                page.click('[data-ticket-actions] [data-tournament-page]')
             assert page.url.endswith(CASES[kind][1].format(d['event_id']))
             assert page.evaluate('document.documentElement.scrollWidth') <= size[0]
     finally:

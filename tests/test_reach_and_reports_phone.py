@@ -58,8 +58,8 @@ def test_reports_impact_open_events_and_an_external_registration_fit_both_widths
             page.fill('#f-summary', 'Two expert talks and a hands-on session.')
             page.fill('#f-outcomes', 'Students built a small classifier.')
             page.fill('#f-resource_name', 'Dr. R. Rao')
-            page.click('button[name=action][value=submit]')
-            page.wait_for_load_state('load')
+            with page.expect_navigation():
+                page.click('button[name=action][value=submit]')
             assert 'Report submitted' in page.content()
 
             # The IQAC coordinator sees no missing report for it and runs the builder
@@ -82,8 +82,8 @@ def test_reports_impact_open_events_and_an_external_registration_fit_both_widths
             apage.fill('#emailInput', d['people']['admin'])
             apage.fill('#passwordInput', PASSWORD)
             apage.fill('#secretKeyInput', d['app'].config.get('MASTER_SECRET_KEY', ''))
-            apage.click('button[type=submit]')
-            apage.wait_for_load_state('load')
+            with apage.expect_navigation():
+                apage.click('button[type=submit]')
             apage.goto(f'{base}/impact/dashboard')
             assert 'Per year' in apage.content()
             _check(apage, d, 'impact-1-dashboard', problems)
@@ -106,8 +106,8 @@ def test_reports_impact_open_events_and_an_external_registration_fit_both_widths
                 if field.count():
                     field.first.fill(value)
             gpage.check('[name="privacy_consent"]')
-            gpage.click('form button[type=submit]')
-            gpage.wait_for_load_state('load')
+            with gpage.expect_navigation():
+                gpage.click('form button[type=submit]')
             _check(gpage, d, 'open-3-registered', problems)
     finally:
         browser.close()

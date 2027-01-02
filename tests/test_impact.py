@@ -135,7 +135,9 @@ def test_testimonials_are_asked_once_and_only_quotable_ones_can_be_approved(worl
 
     links = [re.search(r'(/impact/testimonial/[^\s"<]+)', m['html']).group(1) for m in asked]
     visitor = d['app'].test_client()
-    assert visitor.get(links[0][:-2] + 'xx').status_code == 404                           # altered
+    for at in (len(links[0]) - 10, len(links[0]) - 20):       # one letter of the signature; the last ones can mean the same (UPG-820)
+        other = 'A' if links[0][at] != 'A' else 'B'
+        assert visitor.get(links[0][:at] + other + links[0][at + 1:]).status_code == 404  # altered
     visitor.post(links[0], data={'rating': '5', 'comment': 'Check-in took seconds.', 'may_quote': 'on'})
     visitor.post(links[1], data={'rating': '4', 'comment': 'Keep this private please.'})
     rows = {r['comment']: r for r in impact.testimonials(d['db'])}

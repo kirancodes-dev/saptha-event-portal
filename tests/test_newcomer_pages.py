@@ -176,16 +176,16 @@ def test_an_error_stays_on_the_page_and_good_news_goes_by_itself(site, browser):
         page.select_option('#roleSelect', 'Student')
         page.fill('#emailInput', site.student)
         page.fill('#passwordInput', 'wrong')
-        page.click('button[type=submit]')
-        page.wait_for_load_state('load')
+        with page.expect_navigation():
+            page.click('button[type=submit]')
         page.clock.fast_forward(60_000)
         assert page.is_visible('text=Email or password is incorrect.') and not page.locator('.se-toast').count()
         assert page.input_value('#emailInput') == site.student
         # The reset request's answer
         page.goto(f'{server.url}/forgot_password')
         page.fill('#emailInput', site.student)
-        page.click('button[type=submit]')
-        page.wait_for_load_state('load')
+        with page.expect_navigation():
+            page.click('button[type=submit]')
         page.clock.fast_forward(60_000)
         assert page.locator('.flash-stack .alert').count() == 1
         # Good news still goes by itself

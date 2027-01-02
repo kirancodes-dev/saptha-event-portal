@@ -96,7 +96,7 @@ def test_the_confirmation_page_shows_every_day_of_the_event(real_app):
 # ── UPG-736: the profile ─────────────────────────────────────────────────────
 
 def test_a_students_profile_shows_places_and_no_score(event):  # noqa: F811
-    db, email = event['db'], f"{_unique('prof')}@test.edu"
+    db, email = event['db'], f"{_unique('prof87')}@test.edu"       # an 87 in the address is no score (UPG-820)
     _user(db, email, 'Student')
     reg = next(d.id for d in db.collection('registrations').where('event_id', '==', event['id']).stream())
     ref = db.collection('registrations').document(reg)
@@ -105,7 +105,7 @@ def test_a_students_profile_shows_places_and_no_score(event):  # noqa: F811
     page = _text(client.get('/profile/'))                    # still being judged
     assert '1 Attended' in page and 'Best Rank' not in page
     for leak in ('Avg Score', 'High Scorer', '87'):
-        assert leak not in page, leak
+        assert leak not in page.replace(email, ''), leak
     ref.update({'final_rank': 2})                            # a place is set, the results aren't out (UPG-851)
     assert 'Best Rank' not in _text(client.get('/profile/'))
     db.collection('events').document(event['id']).update({'results_published': True})    # its place is out

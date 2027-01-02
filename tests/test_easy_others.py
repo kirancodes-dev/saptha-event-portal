@@ -204,8 +204,8 @@ def test_a_volunteer_reads_whom_to_take_them_to(gate):  # noqa: F811
 def test_the_scanner_that_works_offline_is_linked_and_fits_a_phone(phone, gate):  # noqa: F811
     _registration(gate, attendance='Present')
     page = phone(gate['staff'], f"/coordinator/scan/{gate['event_id']}")
-    page.click('[data-offline-scanner]')
-    page.wait_for_load_state('load')
+    with page.expect_navigation():
+        page.click('[data-offline-scanner]')
     assert '/coordinator/scan-hud/' in page.url
     assert page.evaluate('document.documentElement.scrollWidth') <= PHONE['width']
     assert not page.locator('#entry-hud').is_visible()               # there is no entry list

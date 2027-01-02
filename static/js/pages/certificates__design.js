@@ -23,6 +23,36 @@
     function clamp(v, lo, hi) { return Math.min(Math.max(v, lo), hi); }
     function round(v) { return Math.round(v * 10) / 10; }
 
+    // The print makes a long name smaller until it fits its box, then sets it on two
+    // lines (certificate_pdf.fit_box). The same steps here, so nobody widens a box
+    // that was right (UPG-811). Sizes and widths in points.
+    var pen = document.createElement('canvas').getContext('2d');
+    function fitted(words, width, size, font) {
+        pen.font = font;                                         // at 100 px: a width grows with its size
+        function wide(text, at) { return pen.measureText(text).width * at / 100; }
+        function down(from, floor) {
+            while (from > floor && wide(words, from) > width) { from -= 1; }
+            return from;
+        }
+        function wrapped(at) {
+            return words.split(/\s+/).reduce(function (lines, word) {
+                var last = lines[lines.length - 1];
+                if (last && wide(last + ' ' + word, at) > width) { lines.push(word); }
+                else { lines[lines.length - 1] = last ? last + ' ' + word : word; }
+                return lines;
+            }, ['']);
+        }
+        var floor = Math.max(6, size * 0.6), one = down(size, floor);
+        if (wide(words, one) <= width) { return { size: one, lines: [words] }; }
+        for (var two = one; two >= 6; two -= 1) {
+            var lines = wrapped(two);
+            if (lines.length <= 2 && lines.every(function (line) { return wide(line, two) <= width; })) {
+                return { size: two, lines: lines };
+            }
+        }
+        return { size: down(floor, 3), lines: [words] };
+    }
+
     function place(box) {
         var field = box.getAttribute('data-field');
         var on = input(field, 'on');
@@ -30,14 +60,10 @@
         var w = stage.clientWidth;
         var scale = w / pageW;                                   // px per point
         var size = num(field, 'size', 20);
-        var height = size * 1.3 * scale;
         var x = num(field, 'x', 20), y = num(field, 'y', 50), width = num(field, 'w', 60);
         box.style.left = x + '%';
         box.style.width = width + '%';
-        box.style.height = height + 'px';
-        box.style.top = (y / 100 * stage.clientHeight - height / 2) + 'px';
         var text = box.querySelector('[data-text]');
-        text.style.fontSize = (size * scale) + 'px';
         // The font picked for the box (UPG-330); one with no bold file prints regular, so show it so
         var font = input(field, 'font');
         var option = font && font.selectedIndex >= 0 ? font.options[font.selectedIndex] : null;
@@ -47,6 +73,15 @@
         text.style.color = input(field, 'color') ? input(field, 'color').value : '#1a1a1a';
         var align = input(field, 'align') ? input(field, 'align').value : 'center';
         text.style.textAlign = align === 'center' ? 'center' : align;
+        if (!text.hasAttribute('data-words')) { text.setAttribute('data-words', text.textContent.trim()); }
+        var look = getComputedStyle(text);
+        var fit = fitted(text.getAttribute('data-words'), width / 100 * pageW, size,
+            look.fontWeight + ' 100px ' + look.fontFamily);
+        text.textContent = fit.lines.join('\n');
+        text.style.fontSize = (fit.size * scale) + 'px';
+        var height = Math.max(size * 1.3, fit.size * (1.15 * fit.lines.length + 0.15)) * scale;
+        box.style.height = height + 'px';
+        box.style.top = (y / 100 * stage.clientHeight - height / 2) + 'px';
     }
 
     function qrNum(name, fallback) {

@@ -12,6 +12,8 @@ def _db():
     from app import db
     return db
 import services_gemini
+from extensions import limiter
+from services_event_types import is_listed
 from utils import login_required, role_required
 
 logger = logging.getLogger(__name__)
@@ -82,20 +84,23 @@ Return ONLY the raw JSON string — no markdown tags, no backticks."""
 
 
 @ai_features_bp.route('/chatbot_advanced', methods=['POST'])
+@limiter.limit("20 per minute")   # as /chatbot/ask: each answer costs money (UPG-851)
 def chatbot_advanced():
     """POST /ai/chatbot_advanced — Dynamic context-aware chatbot query endpoint."""
-    data = request.json or {}
-    message = data.get('message', '').strip()
+    data = request.json if isinstance(request.json, dict) else {}
+    message = str(data.get('message') or '').strip()[:500]
 
     if not message:
         return jsonify({'error': 'Message is required'}), 400
 
     try:
-        # Load all events from Firestore to construct fresh local context
+        # The events anyone may see: no drafts, private or members-only ones (UPG-851)
         events_ref = _db().collection('events').stream()
         events_list = []
         for e in events_ref:
-            d = e.to_dict()
+            d = e.to_dict() or {}
+            if not is_listed(d, viewer_clubs=()):
+                continue
             events_list.append({
                 'id': e.id,
                 'title': d.get('title', 'Unknown'),
@@ -110,7 +115,7 @@ def chatbot_advanced():
         context_str = json.dumps(events_list, indent=2)
 
         prompt = f"""You are the official campus event concierge assistant at Sapthagiri NPS University.
-Below is the database of all registered events in our university portal:
+Below is the list of the public events in our university portal:
 {context_str}
 
 Use this database to answer the student's question accurately.
@@ -128,4 +133,4 @@ Student's question: {message}"""
         })
     except Exception as e:
         logger.error("Chatbot advanced response failed: %s", e)
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': "The assistant can't answer right now. Please try again in a moment."}), 503

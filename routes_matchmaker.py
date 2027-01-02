@@ -105,9 +105,9 @@ def _get_student_candidates(current_user_email):
                 skills = d.get('skills') or ['Python', 'Figma']
                 interests = d.get('interests') or ['AI Hackathon']
                 bio = d.get('bio') or 'Ready to collaborate and build!'
-                avatar = d.get('avatar') or f"https://images.unsplash.com/photo-{1500000000000 + (hash(email) % 999999)}?auto=format&fit=crop&w=150&q=80"
+                avatar = d.get('avatar') or f"https://images.unsplash.com/photo-{1500000000000 + (len(candidates) * 7919 % 999999)}?auto=format&fit=crop&w=150&q=80"
                 candidates.append({
-                    'id': u.id,
+                    'id': f'p{len(candidates) + 1}',   # the account's own id is an email address (UPG-851)
                     'name': d.get('name', 'Solo Student'),
                     'college': d.get('college', 'Sapthagiri College'),
                     'skills': skills,
@@ -171,7 +171,6 @@ def get_matches():
         candidates_block = ""
         for idx, c in enumerate(candidates):
             candidates_block += f"Candidate {idx+1} (ID: {c['id']}):\n"
-            candidates_block += f"  - Name: {c['name']}\n"
             candidates_block += f"  - Skills: {', '.join(c['skills'])}\n"
             candidates_block += f"  - Interests: {', '.join(c['interests'])}\n"
             candidates_block += f"  - Bio: {c['bio']}\n\n"

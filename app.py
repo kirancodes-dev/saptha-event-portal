@@ -1634,6 +1634,7 @@ def end_sessions_of_deactivated_accounts():
     # QA Q-14 (UPG-509): a deleted account, or one whose role was changed,
     # also loses its open session, not only a deactivated one.
     from routes_auth import _login_role
+    from services_accounts import password_mark
     import auth_jwt
     # A deleted account leaves a record (auth_jwt.revoke_subject); sessions
     # made in tests without an account document stay as they were.
@@ -1647,6 +1648,10 @@ def end_sessions_of_deactivated_accounts():
           and _login_role(user.get('role')) and _login_role(session.get('role')) != _login_role(user.get('role'))):
         reason, code, message = ("SESSION_ENDED_ROLE_CHANGED", 'role_changed',
                                  'Your role on this account was changed. Please log in again.')
+    elif password_mark(user) and session.setdefault('pw_mark', password_mark(user)) != password_mark(user):
+        # Whoever else was signed in is out once the password changes (UPG-851)
+        reason, code, message = ("SESSION_ENDED_PASSWORD_CHANGED", 'password_changed',
+                                 'The password of this account was changed. Please log in again.')
     else:
         if isinstance(user, dict) and user:   # their roles on events' staff (UPG-630, UPG-632)
             import services_staff

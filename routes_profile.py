@@ -4,7 +4,7 @@
 from flask import Blueprint, flash, redirect, render_template, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 from models import db
-from utils import login_required, log_action
+from utils import login_required, log_action, validate_password_strength
 
 profile_bp = Blueprint('profile', __name__, url_prefix='/profile')
 
@@ -92,10 +92,16 @@ def change_password():
     new_pw     = request.form.get('new_password', '')
     confirm_pw = request.form.get('confirm_password', '')
 
+    import services_login_throttle as throttle   # a borrowed open session can't guess it (UPG-851)
+    wait = throttle.retry_after(throttle.LOGIN, request.remote_addr, session['user_id'])
+    if wait:
+        flash(throttle.message(wait), "danger")
+        return redirect('/profile/')
     user_doc = db.collection('users').document(session['user_id']).get()
     user     = user_doc.to_dict() or {}
 
-    if not check_password_hash(user.get('password', ''), current_pw):
+    if not check_password_hash(user.get('password') or user.get('password_hash') or '', current_pw):
+        throttle.record_failure(throttle.LOGIN, request.remote_addr, session['user_id'])
         flash("❌ Current password is incorrect.", "danger")
         return redirect('/profile/')
 
@@ -103,13 +109,15 @@ def change_password():
         flash("❌ New passwords do not match.", "danger")
         return redirect('/profile/')
 
-    if len(new_pw) < 8:
-        flash("❌ Password must be at least 8 characters.", "danger")
+    ok, problem = validate_password_strength(new_pw)   # the rule every other page has (UPG-851)
+    if not ok:
+        flash(f"❌ {problem}", "danger")
         return redirect('/profile/')
 
     db.collection('users').document(session['user_id']).update({
         'password': generate_password_hash(new_pw)
     })
+    session.pop('pw_mark', None)   # this browser stays signed in; the others don't (UPG-851)
     log_action(db, "PASSWORD_CHANGED", f"{session['user_id']} changed password")
     flash("🔒 Password changed successfully!", "success")
     return redirect('/profile/')

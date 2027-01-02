@@ -43,6 +43,13 @@ def _serializer(salt: str = SET_PASSWORD_SALT) -> URLSafeTimedSerializer:
     return URLSafeTimedSerializer(current_app.config['SECRET_KEY'], salt=salt)
 
 
+def password_mark(user) -> str:
+    """Changes when the account's password does; '' without one (UPG-851)."""
+    user = user if isinstance(user, dict) else {}
+    stored = user.get('password') or user.get('password_hash') or ''
+    return _fingerprint(stored) if isinstance(stored, str) and stored else ''
+
+
 def _fingerprint(password_hash: str) -> str:
     # Binds the token to the current password hash, so it works only once.
     return hashlib.sha256((password_hash or '').encode()).hexdigest()[:16]

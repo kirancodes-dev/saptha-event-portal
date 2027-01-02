@@ -86,6 +86,15 @@ def api_login():
             or not check_password_hash(stored_hash, password)):
         throttle.record_failure(throttle.LOGIN, request.remote_addr, email)
         return api_error("invalid_credentials", LOGIN_FAILED_MESSAGE, status=401)
+    # Two-factor on: the same request carries the app's code (UPG-851). An
+    # admin's second step is the emailed code below.
+    import services_api_code
+    from routes_auth import needs_2fa
+    if needs_2fa(user) and not services_api_code.needed(getattr(user.get("role"), "value", user.get("role"))):
+        from auth_2fa import check_code
+        if not check_code(db, email, user, data.get("totp")):
+            throttle.record_failure(throttle.LOGIN, request.remote_addr, email)
+            return api_error("totp_required", "Send the code your authenticator app shows as \"totp\"", status=401)
     throttle.clear_account(throttle.LOGIN, email)
 
     # Verify role
@@ -109,7 +118,6 @@ def api_login():
         return api_error("email_check_pending",
                          "Confirm your email first: open the link we emailed you.", status=403)
     # UPG-512 (D-22): an admin account gets an emailed code, then the tokens
-    import services_api_code
     if services_api_code.needed(user_role):
         challenge, status = services_api_code.start(db, email, user.get("name", ""))
         if status != "sent":
@@ -125,11 +133,12 @@ def api_login():
 
 def _login_result(email, user, user_role):
     import services_staff
+    from services_accounts import password_mark
     tokens = create_tokens(
         user_email=email,
         role=user_role,
         org_id=user.get("org_id", ""),
-        extra={"name": user.get("name", "")},
+        extra={"name": user.get("name", ""), "pwm": password_mark(user)},
     )
 
     return {
@@ -519,7 +528,7 @@ def api_update_event(event_id):
 def _only_on_its_page(db, event_id, ev):
     """(code, message) when this event's sign-up needs its own form, else None.
     The short sign-up below takes no payment, checks no seats and asks none of
-    the event's questions, so it used to give a free place at a paid event (UPG-851)."""
+    the event's questions, so only a free, open event without a form uses it (UPG-851)."""
     import services_registration_state as reg_state
     from routes_forms import _paid_event, team_limits
     from services_placement import is_placement

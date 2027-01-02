@@ -89,8 +89,9 @@ def init_i18n(app: Any) -> None:
     @app.route('/lang/<code>')
     def pick_language(code: str):
         """Remember the visitor's language and go back to the page (UPG-173)."""
+        from services_accounts import is_safe_next
         nxt = request.args.get('next') or '/'
-        if not nxt.startswith('/') or nxt.startswith('//') or '\\' in nxt:
+        if not is_safe_next(nxt):   # UPG-851
             nxt = '/'   # only a page on this site
         resp = redirect(nxt)
         if code in SUPPORTED_LOCALES:

@@ -66,10 +66,9 @@ def admin_budgets():
         buf = io.StringIO()
         w = csv.writer(buf)
         w.writerow(['Event', 'Date', 'Budget', 'Spent', 'Money in', 'Balance', 'Expenses without a bill'])
-        for r in rows:
-            s = r['s']
-            w.writerow([r['ev'].get('title'), r['ev'].get('date'), s['budget'], s['actual'], s['money_in'],
-                        s['balance'], s['missing_bills']])
+        from services_export import safe_rows
+        w.writerows(safe_rows([r['ev'].get('title'), r['ev'].get('date'), r['s']['budget'], r['s']['actual'],
+                               r['s']['money_in'], r['s']['balance'], r['s']['missing_bills']] for r in rows))
         return Response(buf.getvalue(), mimetype='text/csv',
                         headers={'Content-Disposition': 'attachment; filename=budgets.csv'})
     return render_template('budget/list.html', rows=rows, admin=True)

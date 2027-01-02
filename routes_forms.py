@@ -759,6 +759,7 @@ def _builder_back_url(event_id: str) -> str:
     this machine, the local network or an ngrok tunnel), never any other Host a
     client could forge (BLK-16, UPG-91); only the path is kept."""
     from urllib.parse import urlparse
+    from services_accounts import is_safe_next
     from utils_email import _configured_base_url
     from utils_links import is_trusted_host
     production = str(current_app.config.get('FLASK_ENV') or '').lower() == 'production'
@@ -770,9 +771,10 @@ def _builder_back_url(event_id: str) -> str:
             continue
         if url.netloc and not is_trusted_host(url.netloc, _configured_base_url(), production):
             continue
-        if not url.path.startswith('/') or url.path.startswith('//') or url.path.startswith('/forms/builder/'):
+        whole = url.path + (f'?{url.query}' if url.query else '')
+        if not is_safe_next(whole) or url.path.startswith('/forms/builder/'):   # UPG-851
             continue
-        return url.path + (f'?{url.query}' if url.query else '')
+        return whole
     role = session.get('role')
     if role in ('SuperAdmin', 'Super Admin'):
         return '/admin/events'
@@ -1769,7 +1771,7 @@ def export_responses(event_id):
     import services_export
     header, rows = services_export.pick_columns(header, rows)   # the columns ticked (UPG-325)
     writer.writerow(header)
-    writer.writerows(rows)
+    writer.writerows(services_export.safe_rows(rows))
 
     title = event.get('title', 'Event').replace(' ', '_')
     return Response(

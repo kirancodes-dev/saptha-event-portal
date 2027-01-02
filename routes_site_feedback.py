@@ -20,8 +20,9 @@ ENDED = ('completed', 'certified', 'archived', 'cancelled')
 
 
 def _safe_next(value: str) -> str:
+    from services_accounts import is_safe_next
     value = (value or '').strip()
-    if not value.startswith('/') or value.startswith('//') or '\\' in value or value.startswith('/website-feedback'):
+    if not is_safe_next(value) or value.startswith('/website-feedback'):   # UPG-851
         return '/participant/dashboard'
     return value[:500]
 

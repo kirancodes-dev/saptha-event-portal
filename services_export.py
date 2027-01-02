@@ -456,6 +456,11 @@ def _cell(value):
     return value
 
 
+def safe_rows(rows) -> list:
+    """Rows for a spreadsheet, whoever typed them: no cell runs as a formula (UPG-851)."""
+    return [[_cell(v) for v in row] for row in rows]
+
+
 def to_xlsx(sheets, keep=()):
     """sheets: [(title, columns, rows)] → .xlsx bytes. The column choice
     (UPG-325) applies to the first sheet, the data; the others are notes."""

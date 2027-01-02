@@ -90,7 +90,8 @@ def mark(event_id, reg_id, action):
 def export(event_id):
     _event(event_id)
     out = io.StringIO()
-    csv.writer(out).writerows(st.csv_rows(db, event_id))
+    from services_export import safe_rows
+    csv.writer(out).writerows(safe_rows(st.csv_rows(db, event_id)))
     log_action(db, 'STAY_EXPORTED', f"Accommodation list for {event_id} exported by {session.get('user_id')}")
     return Response(out.getvalue(), mimetype='text/csv',
                     headers={'Content-Disposition': f'attachment; filename=stays-{event_id}.csv'})

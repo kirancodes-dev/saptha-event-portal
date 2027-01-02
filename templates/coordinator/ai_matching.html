@@ -26,9 +26,9 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 .judge-avatar{width:38px;height:38px;border-radius:50%;background:var(--purple);display:flex;align-items:center;justify-content:center;font-family: var(--font-heading);font-weight:700;font-size:13px;color:#fff;flex-shrink:0;}
 .judge-name{font-size:13.5px;font-weight:600;color: var(--brand-ink);margin:0 0 2px;}
 .judge-email{font-size:12px;color:var(--text-muted);margin:0 0 6px;}
-.expertise-input{width:100%;border:1.5px solid var(--border);border-radius:8px;padding:6px 10px;font-size:12.5px;color:var(--text);resize:none;transition:.15s;font-family:'Inter',sans-serif;}
+.expertise-input{width:100%;background:var(--surface-card);border:1.5px solid var(--border);border-radius:8px;padding:6px 10px;font-size:12.5px;color:var(--text);resize:none;transition:.15s;font-family:'Inter',sans-serif;}
 .expertise-input:focus{border-color:var(--purple);outline:none;}
-.save-exp-btn{font-size:12px;padding:3px 10px;border-radius:6px;border:1px solid var(--purple);background:transparent;color:var(--purple);cursor:pointer;margin-top:4px;transition:.15s;}
+.save-exp-btn{font-size:12px;padding:3px 10px;border-radius:6px;border:1px solid var(--brand-ink);background:transparent;color:var(--brand-ink);cursor:pointer;margin-top:4px;transition:.15s;}
 .save-exp-btn:hover{background:var(--purple);color:#fff;}
 .saved-tick{color:var(--green);font-size:12px;margin-left:6px;display:none;}
 /* ── TEAM LIST ── */
@@ -37,7 +37,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 .team-num{width:22px;height:22px;border-radius:50%;background:var(--surface-muted);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--text-subtle);flex-shrink:0;margin-top:1px;}
 .team-name-t{font-weight:600;color: var(--brand-ink);margin:0 0 1px;}
 .team-title-t{color:var(--text-subtle);margin:0 0 2px;font-size:12px;}
-.domain-pill{display:inline-block;background:var(--info-soft);color:#1e40af;font-size:12px;font-weight:600;padding:1px 8px;border-radius:100px;}
+.domain-pill{display:inline-block;background:var(--info-soft);color:var(--info-text);font-size:12px;font-weight:600;padding:1px 8px;border-radius:100px;}
 /* ── RUN BUTTON ── */
 .btn-ai{background:var(--purple);color:#fff;font-family: var(--font-heading);font-weight:700;font-size:14px;padding:12px 28px;border-radius:11px;border:none;cursor:pointer;display:flex;align-items:center;gap:8px;transition:.15s;width:100%;justify-content:center;}
 .btn-ai:hover{background:var(--brand-navy-900);}
@@ -48,10 +48,10 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 /* ── RESULTS AREA ── */
 #results{display:none;}
 .status-banner{border-radius:10px;padding:12px 16px;font-size:13.5px;margin-bottom:16px;display:flex;align-items:flex-start;gap:10px;}
-.status-banner.loading{background:var(--info-soft);color:#1e40af;}
+.status-banner.loading{background:var(--info-soft);color:var(--info-text);}
 .status-banner.success{background:var(--success-soft);color:var(--success-text);}
 .status-banner.error{background:var(--danger-soft);color:var(--danger-text);}
-.status-banner.info{background:var(--info-soft);color:#1e3a8a;border:1px solid #bfdbfe;}
+.status-banner.info{background:var(--info-soft);color:var(--info-text);border:1px solid #bfdbfe;}
 .status-banner.applied{background:var(--success-soft);border:1.5px solid #86efac;color:var(--success-text);}
 /* ── MATCH CARDS ── */
 .match-group{background:var(--surface-card);border-radius:12px;border:1px solid var(--border);margin-bottom:14px;overflow:hidden;}
@@ -110,7 +110,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
             <div style="flex:1;min-width:0;">
               <p class="judge-name">{{ j.name }}</p>
               <p class="judge-email">{{ j.email }}</p>
-              <textarea aria-label="Exp" class="expertise-input"
+              <textarea aria-label="What {{ j.name }} knows about" class="expertise-input"
                         id="exp-{{ loop.index }}"
                         data-email="{{ j.email }}"
                         rows="2"

@@ -39,6 +39,7 @@ def test_a_volunteer_signs_in_with_the_menu_option_and_reaches_their_dashboard(r
     assert resp.status_code == 200
     assert resp.request.path == '/coordinator/scanner'
     assert 'Wrong role selected' not in resp.get_data(as_text=True)
+    assert 'This account signs in as' not in resp.get_data(as_text=True)      # the words since UPG-852
 
 
 def test_a_volunteer_logs_in_and_lands_on_the_scanner(real_app):

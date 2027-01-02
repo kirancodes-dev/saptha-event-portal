@@ -9,7 +9,7 @@
 import logging
 import os
 
-from flask import Blueprint, render_template
+from flask import Blueprint, redirect, render_template
 
 from extensions import limiter
 
@@ -101,6 +101,15 @@ def _took_part(reg) -> bool:
     return reg.get('attendance') == 'Present' and taking_part(reg)
 
 
+def _taken_back(reg, reg_id) -> str:
+    """The number of this person's certificate for the event when each one they
+    were given was taken back, else ''. Its own page says so (UPG-851)."""
+    import services_certificates as certs
+    key = certs.person_key(reg.get('lead_email'), reg.get('lead_usn'), reg.get('lead_name'), reg_id)
+    theirs = [c for c in certs.for_event(str(reg.get('event_id') or '')) if c['person_key'] == key]
+    return theirs[0]['number'] if theirs and all(c['status'] == 'revoked' for c in theirs) else ''
+
+
 @verification_bp.route('/verify/<cert_hash>')
 @verify_rate
 def verify_certificate(cert_hash):
@@ -128,6 +137,8 @@ def verify_certificate(cert_hash):
             if not _took_part(data):
                 return render_template('public/verify_fail.html',
                                        reg_id=cert_hash, reason='Absent'), 400
+            if number := _taken_back(data, cert_hash):
+                return redirect(f'/verify/{number}')
 
             student_usn = None
             lead_email = data.get('lead_email')
@@ -182,7 +193,7 @@ def verify_certificate_preview(cert_hash):
 
         # Otherwise find in registrations (legacy verification by ID)
         data, event = _registration(db_conn, cert_hash)
-        if data is not None and _took_part(data):
+        if data is not None and _took_part(data) and not _taken_back(data, cert_hash):
             student_name = data.get('lead_name', 'Participant')
             cert_type = 'winner' if data.get('final_rank') else 'participation'
             rank = data.get('final_rank') or 0
@@ -220,7 +231,7 @@ def verify_certificate_download(cert_hash):
             college = kept.get('college_name', '')
         else:
             data, event = _registration(db_conn, cert_hash)
-            if data is None or not _took_part(data):
+            if data is None or not _took_part(data) or _taken_back(data, cert_hash):
                 return "Certificate not found", 404
             name, title = data.get('lead_name') or 'Participant', event.get('title') or 'Event'
             kind, rank = 'winner' if data.get('final_rank') else 'participation', data.get('final_rank') or 0

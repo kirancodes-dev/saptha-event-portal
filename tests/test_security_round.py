@@ -808,3 +808,18 @@ def test_a_projects_links_are_web_addresses(real_app):
         answer = client.get(path)
         assert answer.status_code == 200 and 'Links' in answer.get_data(as_text=True), path
         assert 'javascript:alert' not in answer.get_data(as_text=True), path
+
+
+def test_a_certificate_taken_back_isnt_shown_at_the_registrations_address(real_app):
+    import services_certificate_changes as changes
+    import services_certificates as certs
+    flask_app, db = real_app
+    event_id, lead = an_event(db, status='completed', results_published=True), person(db)
+    reg_id = a_registration(db, event_id, lead, lead_name='Taken Back', attendance='Present')
+    cert = certs.claim(event_id, {'person_key': certs.person_key(lead), 'email': lead, 'name': 'Taken Back', 'reg_id': reg_id,
+                                  'cert_type': 'participation'}, {'event_title': 'Round'})
+    assert [a.status_code for a in _checks(flask_app, reg_id)] == [200, 200, 200]
+    changes.revoke(db, cert['number'], 'owner@round.test', 'Issued by mistake')
+    page, preview, pdf = _checks(flask_app, reg_id)
+    assert page.status_code == 302 and page.headers['Location'].endswith(f"/verify/{cert['number']}")
+    assert (preview.status_code, pdf.status_code) == (404, 404)

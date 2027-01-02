@@ -118,12 +118,14 @@ def ask_zia_chatbot(message: str, context: str = "") -> str:
 def match_teams_zia(judges: List[Dict[str, Any]], teams: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
     Uses Zoho QuickML LLM Serving to match judges to hackathon teams based on domain expertise.
+    The caller gives codes ("J1", "Team-1") with expertise and projects, no names or addresses (UPG-873).
     """
     prompt = (
         f"Match these judges to teams based on domain expertise:\n"
         f"Judges: {json.dumps(judges)}\n"
         f"Teams: {json.dumps(teams)}\n"
-        "Return structured JSON matches."
+        'Call them only by these codes. Return only JSON: {"matches": [{"judge": "J1", "team": "Team-1", '
+        '"reasoning": "why", "confidence_score": 0.8}], "reasoning": "a summary"}'
     )
     system_prompt = "You are a hackathon judge allocator. Return factual judge-to-team assignments."
 

@@ -116,7 +116,7 @@ def check(db, text: str) -> dict:
     for doc in db.collection('users').stream():
         data = doc.to_dict() or {}
         accounts[str(doc.id).lower()] = data
-        if data.get('usn'):
+        if data.get('usn') and not data.get('email_check_pending'):   # an unproved sign-up holds none (UPG-871)
             by_usn.setdefault(str(data['usn']).strip().upper(), str(doc.id).lower())
 
     rows, seen_email, seen_usn = [], {}, {}

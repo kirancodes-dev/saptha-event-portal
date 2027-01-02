@@ -2,14 +2,17 @@
 init_zoho_db.py — Automated Database Schema Creation & Seeding for Zoho Catalyst
 ================================================================================
 Automatically creates all database tables (users, events, registrations, forms,
-scores, audit logs) and seeds the initial SuperAdmin account.
+scores, audit logs) and seeds the initial SuperAdmin account, with the email and
+the password given in SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASS. Without a strong
+password it stops before it touches the database (UPG-872).
 """
 
 # BLK-10: refuse production-looking databases before anything connects
-from seed_safety import guard, seed_password  # noqa: E402
+from seed_safety import guard, production_reasons, seed_password  # noqa: E402
 guard()
 
 
+import json
 import os
 import sys
 import logging
@@ -18,15 +21,33 @@ try:
 except Exception:
     sqlalchemy = None
 from models_pg import Base, User
+from utils import validate_password_strength
 from werkzeug.security import generate_password_hash
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+def _account(email, name, role, password, **details):
+    """An account; what has no column of its own is kept with it."""
+    return User(id=email, email=email, name=name, role=role, department=details.get('department'),
+                password_hash=generate_password_hash(password, method='pbkdf2:sha256'), extra_json=json.dumps(details))
+
+
 def create_all_tables(db_url: str = None):
     url = db_url or os.environ.get('DATABASE_URL')
     if not url:
         logger.error("DATABASE_URL is not set. Pass db_url or set DATABASE_URL environment variable.")
+        sys.exit(1)
+    reasons = production_reasons({'DATABASE_URL': url}) if db_url else []   # the guard read only the environment
+    if reasons:
+        logger.error("Refusing to run: %s. Set it as DATABASE_URL to use the guard's own flag.", reasons[0])
+        sys.exit(3)
+    admin_email = os.environ.get('SUPER_ADMIN_EMAIL', 'admin@snpsu.edu.in').strip().lower()
+    admin_password = os.environ.get('SUPER_ADMIN_PASS', '')
+    strong, problem = validate_password_strength(admin_password)
+    if not strong:
+        logger.error("Nothing was done. Set SUPER_ADMIN_PASS to the Super Admin's password first: %s",
+                     problem if admin_password else "it is missing.")
         sys.exit(1)
 
     logger.info("Connecting to database: %s", url.split('@')[-1] if '@' in url else url)
@@ -43,16 +64,9 @@ def create_all_tables(db_url: str = None):
         sqlalchemy = None
     SessionLocal = sessionmaker(bind=engine)
     with SessionLocal() as session:
-        admin_email = os.environ.get('SUPER_ADMIN_EMAIL', 'admin@snpsu.edu.in')
         existing = session.query(User).filter_by(email=admin_email).first()
         if not existing:
-            admin_user = User(
-                email=admin_email,
-                name="System SuperAdmin",
-                role="SuperAdmin",
-                password=generate_password_hash(os.environ.get('SUPER_ADMIN_PASS', 'Saptha@Admin2026')),
-                usn="ADMIN001"
-            )
+            admin_user = _account(admin_email, "System SuperAdmin", "SuperAdmin", admin_password)
             session.add(admin_user)
             session.commit()
             logger.info("✅ Initial SuperAdmin user seeded: %s", admin_email)
@@ -85,17 +99,7 @@ def create_all_tables(db_url: str = None):
                 }
             ]
             for sp in sample_participants:
-                user = User(
-                    email=sp["email"],
-                    name=sp["name"],
-                    role=sp["role"],
-                    usn=sp["usn"],
-                    department=sp["department"],
-                    skills=sp["skills"],
-                    interests=sp["interests"],
-                    bio=sp["bio"],
-                    password=generate_password_hash(seed_password('DEMO'))
-                )
+                user = _account(password=seed_password('DEMO'), **sp)
                 session.add(user)
             session.commit()
             logger.info("✅ Sample matchmaker participants seeded successfully!")

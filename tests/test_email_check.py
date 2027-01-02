@@ -17,10 +17,15 @@ def outbox(monkeypatch):
     return sent
 
 
+def _usn(email):
+    """Everybody has a USN of their own (UPG-871)."""
+    return '1sn24cs' + email.split('@')[0].rsplit('-', 1)[-1]
+
+
 def _sign_up(flask_app, email):
     c = flask_app.test_client()
     r = c.post('/register', data={'name': 'Asha K', 'email': email, 'password': PASSWORD,
-                                  'privacy_consent': 'yes', 'usn': '1sn24cs010', 'phone': '9876500010'})
+                                  'privacy_consent': 'yes', 'usn': _usn(email), 'phone': '9876500010'})
     assert r.headers['Location'] == '/participant/dashboard'
     return c
 
@@ -51,7 +56,7 @@ def test_sign_up_sends_a_link_and_waits_for_it(real_app, outbox):
     # The public pages and their own profile still work
     assert c.get('/events').status_code == 200
     assert c.post('/profile/update', data={'name': 'Asha K', 'phone': '9876500011',
-                                           'usn': '1sn24cs010'}).status_code == 302
+                                           'usn': _usn(email)}).status_code == 302
     # The API refuses too
     assert c.get('/api/v1/users/me', headers={'Accept': 'application/json'}).status_code in (401, 403)
 

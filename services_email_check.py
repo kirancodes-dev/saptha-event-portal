@@ -87,7 +87,14 @@ def read_token(token: str, db):
 
 
 def send(db, email: str, name: str = '', onward: str = '') -> str:
-    """Email a fresh link. Returns 'sent', 'wait' (one a minute), 'limit' or 'failed'."""
+    """Email a fresh link. Returns 'sent', 'wait' (one a minute), 'limit' or 'failed'.
+    Sign-ups can't use up the emails kept for tickets and passwords (UPG-869)."""
+    import services_email_quota as quota
+    with quota.for_a_signup():
+        return _send_link(db, email, name, onward)
+
+
+def _send_link(db, email: str, name: str, onward: str) -> str:
     import services_email_quota as quota
     from utils_email import _base_url, _e, _html_wrapper, _log_link_without_mail, _send
     ref = db.collection('users').document(email)
@@ -128,8 +135,13 @@ def send(db, email: str, name: str = '', onward: str = '') -> str:
     return 'sent' if ok else ('limit' if not quota.available() else 'failed')
 
 
-def confirm(db, email: str) -> None:
+def confirm(db, email: str) -> bool:
+    """The address is proved. False when the account's USN went off it, because
+    somebody else holds it by now (UPG-871)."""
+    from services_accounts import usn_given_up
+    gone = usn_given_up(db, email)
     db.collection('users').document(email).update({
         'email_check_pending': False, 'email_verified': True,
-        'email_checked_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        'email_checked_at': datetime.datetime.now(datetime.timezone.utc).isoformat(), **gone,
     })
+    return not gone

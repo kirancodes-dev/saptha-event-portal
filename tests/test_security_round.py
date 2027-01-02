@@ -717,7 +717,6 @@ def test_an_upload_cant_pick_the_picture_decoder(place, monkeypatch):
 
 def test_the_assistant_isnt_told_who_is_asking(real_app, monkeypatch):
     flask_app, db = real_app
-    import chatbot_routes
     import zoho_zia
     me, event_id = person(db), an_event(db)
     a_registration(db, event_id, me, event_title='My Event 851')
@@ -725,3 +724,26 @@ def test_the_assistant_isnt_told_who_is_asking(real_app, monkeypatch):
     monkeypatch.setattr(zoho_zia, 'ask_zia_chatbot', lambda question, prompt: asked.append(prompt) or 'Hello')
     signed_in(flask_app, me).post('/chatbot/ask', json={'message': 'Am I registered?'})
     assert 'My Event 851' in asked[0] and me not in asked[0]
+
+
+# ── The API takes only what makes sense ────────────────────────────────────
+
+def test_the_api_profile_follows_the_profile_pages_rules(real_app):
+    flask_app, db = real_app
+    me = person(db, name='Before')
+    headers = bearer(me)
+    send = lambda **body: flask_app.test_client().put('/api/v1/users/me', json=body, headers=headers).status_code
+    for wrong in ({'name': ' '}, {'name': {'a': 1}}, {'college': 'x' * 201}, {'phone': '12'}, {'phone': ['9876543210']}):
+        assert send(**wrong) == 400, wrong
+    assert db.collection('users').document(me).get().to_dict()['name'] == 'Before'
+    assert send(name=' After ', phone='9876543210') == 200
+    assert db.collection('users').document(me).get().to_dict()['name'] == 'After'
+
+
+@pytest.mark.parametrize('path, body', [
+    ('/api/v1/finance/checkout-preview', {'unit_price': 'ten'}),
+    ('/api/v1/finance/checkout-preview', {'unit_price': 10, 'tax_percentage': 'nan'}),
+    ('/api/v1/finance/convert', {'amount': [1]})])
+def test_the_public_calculators_say_what_is_wrong(real_app, path, body):
+    flask_app, _ = real_app
+    assert flask_app.test_client().post(path, json=body).status_code == 400

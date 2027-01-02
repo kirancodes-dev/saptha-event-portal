@@ -146,6 +146,21 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 # =========================================================
 mail = Mail(app)
 
+# ── How much one request may send (UPG-851) ───────────────
+# Without a limit, a few huge requests fill the server's memory or disk. A page
+# that takes less says so itself. Set before the CSRF check, which reads the form.
+MB = 1024 * 1024
+MOST_TEXT = 8 * MB          # JSON and plain forms; the largest is a list of 2,000 certificates, 6 MB
+MOST_FILES_GUEST = 12 * MB  # a team's logo, a certificate to check
+MOST_FILES = 100 * MB       # a hackathon submission, a gallery; Cloudflare passes no more either
+
+
+@app.before_request
+def limit_what_is_sent():
+    files = (request.mimetype or '') == 'multipart/form-data'
+    request.max_content_length = (MOST_FILES if session.get('user_id') else MOST_FILES_GUEST) if files else MOST_TEXT
+
+
 # ── CSRF ─────────────────────────────────────────────────
 csrf = CSRFProtect(app)
 

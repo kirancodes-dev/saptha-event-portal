@@ -196,8 +196,10 @@ def api_register():
     if not email or not password or not name:
         return api_error("missing_fields", "Email, password, and name are required")
 
-    if len(password) < 8:
-        return api_error("weak_password", "Password must be at least 8 characters")
+    from utils import validate_password_strength
+    strong, problem = validate_password_strength(password)   # the sign-up page's rule (UPG-851)
+    if not strong:
+        return api_error("weak_password", problem)
 
     db = _db()
     if db is None:

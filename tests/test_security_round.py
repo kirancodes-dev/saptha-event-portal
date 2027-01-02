@@ -568,3 +568,84 @@ def test_a_coupon_question_with_odd_values_is_answered(real_app):
     client = signed_in(flask_app, person(db), 'Student')
     for body in ({'code': 5, 'event_id': event_id, 'original_amount': 'many'}, {'code': ['x'], 'event_id': event_id}):
         assert client.post('/coupons/validate', json=body).status_code in (200, 400)
+
+
+# ── How much one request may send ──────────────────────────────────────────
+
+MB = 1024 * 1024
+
+
+def send_file_of(client, size, path='/login'):
+    import io
+    return client.post(path, data={'email': 'x@round.test', 'f': (io.BytesIO(b'0' * size), 'f.bin')},
+                       content_type='multipart/form-data').status_code
+
+
+def test_nobody_can_send_more_than_the_server_can_hold(real_app, monkeypatch):
+    flask_app, db = real_app
+    stranger = flask_app.test_client()
+    text = stranger.post('/api/v1/auth/login', data=b'{"email":"' + b'a' * (9 * MB) + b'"}', content_type='application/json')
+    assert text.status_code == 413 and 'too big' in text.get_data(as_text=True)
+    assert send_file_of(stranger, 13 * MB) == 413
+    import app as portal
+    monkeypatch.setattr(portal, 'MOST_FILES', 14 * MB)     # 100 MB live
+    student = signed_in(flask_app, person(db), 'Student')
+    assert send_file_of(student, 15 * MB, '/website-feedback') == 413
+    assert send_file_of(student, 13 * MB, '/website-feedback') != 413
+
+
+def test_everyday_uploads_still_fit(real_app):
+    flask_app, db = real_app
+    assert send_file_of(flask_app.test_client(), 5 * MB) != 413
+    people = b'{"message":"' + b'a' * (6 * MB) + b'"}'
+    assert flask_app.test_client().post('/api/v1/auth/login', data=people, content_type='application/json').status_code == 400
+
+
+def test_no_link_that_opens_something_is_written_to_the_log(real_app):
+    from log_redact import redact
+    flask_app, _ = real_app
+    for rule in flask_app.url_map.iter_rules():
+        if '<token>' in rule.rule or '<ticket_code_or_id>' in rule.rule:
+            path = rule.rule.replace('<token>', 'SeCrEt.42').replace('<ticket_code_or_id>', 'SeCrEt.42')
+            assert 'SeCrEt' not in redact(f'GET {path} HTTP/1.1'), rule.rule
+    assert redact('GET /calendar/feed.ics?token=SeCrEt&x=1 HTTP/1.1') == 'GET /calendar/feed.ics?token=[redacted]&x=1 HTTP/1.1'
+    assert redact('token=SeCrEt') == 'token=[redacted]'      # gunicorn logs the part after "?" alone
+    for plain in ('/verify/SNPSU-2026-000001', '/events?q=token', '/ticket/abc', '/spoc/dashboard?page=2'):
+        assert redact(plain) == plain
+
+
+def test_the_api_sign_up_has_the_pages_password_rule(real_app):
+    flask_app, db = real_app
+    email = f'{uuid.uuid4().hex[:8]}@round.test'
+    answer = flask_app.test_client().post('/api/v1/auth/register', json={
+        'email': email, 'password': 'onlyletters', 'name': 'A'})
+    assert answer.status_code == 400 and answer.get_json()['error'] == 'weak_password'
+    assert not db.collection('users').document(email).get().exists
+
+
+# ── Names typed by students, on the staff's pages ──────────────────────────
+
+def test_a_teams_name_is_only_text_in_the_events_report(real_app, monkeypatch):
+    flask_app, db = real_app
+    import routes_spoc
+    owner = person(db, 'ClubSPOC')
+    event_id = an_event(db, created_by=owner, spoc_id=owner)
+    a_registration(db, event_id, person(db), team_name='<form action=//evil.example>Log in</form>',
+                   attendance='Present', scores={'j@round.test': {'total': 8, 'scores': {}}})
+    client = signed_in(flask_app, owner, 'ClubSPOC')
+    page = client.get(f'/spoc/ai_report/{event_id}')
+    assert page.status_code == 200 and 'evil.example' in page.get_data(as_text=True)
+    assert '<form action=//evil.example>' not in page.get_data(as_text=True)
+    clean = routes_spoc._paragraphs_only('<p>Well <strong>done</strong></p><img src=//evil.example/x><p onclick="x()">a</p>')
+    assert clean.startswith('<p>Well <strong>done</strong></p>&lt;img') and '<p onclick' not in clean
+
+
+def test_a_form_label_cant_end_the_builders_script(real_app):
+    flask_app, db = real_app
+    owner = person(db, 'ClubSPOC')
+    event_id = an_event(db, created_by=owner, spoc_email=owner)
+    db.collection('event_forms').document(event_id).set({'event_id': event_id, 'title': 'F', 'fields': [
+        {'id': 'q', 'type': 'text', 'label': '</script><b id=evil851>', 'required': False}]})
+    page = signed_in(flask_app, owner, 'ClubSPOC').get(f'/forms/builder/{event_id}')
+    text = page.get_data(as_text=True)
+    assert page.status_code == 200 and 'evil851' in text and '</script><b id=evil851>' not in text

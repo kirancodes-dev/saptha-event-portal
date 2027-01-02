@@ -10,9 +10,11 @@ try:
 except ImportError:
     FieldFilter = None
 
+import services_event_visibility
 import services_registration_state as registration_state
 import services_workflow
 from models import db
+from services_event_types import is_listed
 from utils import venue_label  # never an invented place (UPG-111)
 
 portfolio_bp = Blueprint('portfolio', __name__)
@@ -62,6 +64,13 @@ def public_portfolio(usn):
         d['event_venue']  = venue_label(evt)   # UPG-111
         d['event_status'] = evt.get('status', 'active')
         d['event_end']    = str(evt.get('end_date') or evt.get('date') or '')[:10]
+        # Anyone can open this page: no event that isn't in the public lists, no
+        # cancelled sign-up, and no place or score before the results (UPG-851)
+        if (not is_listed(dict(evt, status='active'), viewer_clubs=()) or services_event_visibility.is_hidden(evt)
+                or str(d.get('status') or '').lower() in ('cancelled', 'refunded')):
+            continue
+        if not evt.get('results_published'):
+            d['final_rank'] = d['final_score'] = None
         regs.append(d)
 
     # Sort: most recent first by event_date

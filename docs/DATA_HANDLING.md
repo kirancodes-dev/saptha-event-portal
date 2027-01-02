@@ -129,8 +129,13 @@ Signed in, at Privacy & data (`/compliance/settings`):
 the profile (without the password hash or two-factor secrets), every
 registration they lead or are a member of (other team members' details
 removed), form submissions, feedback, certificates issued to them (what each
-says and its counts, not the PDF), notifications, consent, and which website feedback rounds
-they answered (not the answers, which are not linked to them). The download is recorded in the
+says and its counts, not the PDF), tickets, waiting list entries,
+assessments, their team's project (without its marks), the sessions they
+starred or attended, live votes and questions, which services send notices to
+their devices and the notice choices, notifications, consent, and which
+website feedback rounds they answered (not the answers, which are not linked
+to them). Codes that open something (an entry QR's text, a device's push
+address) are left out of the file. The download is recorded in the
 audit log.
 
 **Delete my account** (`POST /compliance/delete-request`) schedules deletion
@@ -140,18 +145,21 @@ in 30 days; it can be cancelled until then. When it is carried out:
 |---|---|
 | The account and consent record are deleted | Certificates already issued, with the name printed on them, so a certificate that was handed out can still be verified |
 | On registrations: name → "Deleted user", email → a placeholder, phone, USN and form answers cleared | Payment records |
-| Form submissions: name, email, phone and answers cleared | The audit log |
+| Form submissions: name, email, phone and answers cleared; also what somebody else's form says about them as a team member | The audit log |
+| Tickets, waiting list entries and assessments: name, email, phone, answers and the QR's text cleared; a place still waited for is given up | The rows themselves, so an event's numbers stay as they were |
+| Live votes, questions asked and a transferred ticket's history: no longer linked to the person | The votes and the questions' text |
+| Starred sessions, devices that get notices and notice choices deleted | A note that ends their open sign-ins, which holds the email |
 | Feedback: name, email and comment removed; the rating and tags stay, with no link to the person | Attendance and result rows, without the person's name |
 | Notifications deleted | |
 | The note of which website feedback rounds they answered is deleted | Their website feedback answers, which never held their name or email |
 
-**Not reached by the download or the deletion today** (logged as an open item
-in FEATURE_REVIEW.md): session stars and session attendance, live poll votes
-and questions asked, push subscriptions, project submissions, exam attempts,
-waitlist entries, the separate ticket and check-in rows, and files the
-person uploaded (profile picture, hackathon submissions). An administrator
-who must remove these for a person has to do it in the database and the
-bucket.
+**Not reached by the download or the deletion today** (UPG-286 in
+FEATURE_REVIEW.md, which waits for the answers in "Questions for human
+review"): files the person uploaded (profile picture, hackathon submissions,
+the files of a team's project) and, for somebody who was a judge, their name
+and email on the marks they gave. A deletion also leaves a team's project,
+which belongs to the whole team. An administrator who must remove these for a
+person has to do it in the database and the bucket.
 
 ## What organisers and administrators can do with other people's data
 

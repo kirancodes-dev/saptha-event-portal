@@ -233,6 +233,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         'footer_about_page': 'About',
         'footer_whats_new': "What's new",
         'footer_privacy': 'Privacy notice',
+        'footer_accessibility': 'Accessibility',
         'footer_terms': 'Terms',
     },
 
@@ -346,6 +347,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         'footer_about_page': 'परिचय',
         'footer_whats_new': 'नया क्या है',
         'footer_privacy': 'गोपनीयता सूचना',
+        'footer_accessibility': 'सुलभता',
         'footer_terms': 'नियम',
     },
 
@@ -459,6 +461,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         'footer_about_page': 'ಪರಿಚಯ',
         'footer_whats_new': 'ಹೊಸತೇನು',
         'footer_privacy': 'ಗೌಪ್ಯತಾ ಸೂಚನೆ',
+        'footer_accessibility': 'ಪ್ರವೇಶಿಸುವಿಕೆ',
         'footer_terms': 'ನಿಯಮಗಳು',
     },
 }

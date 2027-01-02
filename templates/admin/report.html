@@ -79,9 +79,9 @@
     tbody td{padding:8px 10px;border-bottom:1px solid #f1f5f9;color:#334155;vertical-align:top;}
     .pill{display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;
       border-radius:100px;white-space:nowrap;}
-    .pill-active{background:rgba(22,163,74,.12);color:#16a34a;}
+    .pill-active{background:rgba(22,163,74,.12);color:#166534;}
     .pill-done{background:rgba(0,24,94,.08);color:#00185e;}
-    .pill-free{background:rgba(22,163,74,.1);color:#16a34a;}
+    .pill-free{background:rgba(22,163,74,.1);color:#166534;}
     .pill-paid{background:rgba(201,162,39,.15);color:#92400e;}
     .text-right{text-align:right;}
     .text-center{text-align:center;}
@@ -223,7 +223,7 @@
             {% if fee %}<span class="pill pill-paid">{{ fee|rupees }}</span>
             {% else %}<span class="pill pill-free">Free</span>{% endif %}
           </td>
-          <td class="text-right fw-bold" style="color:#16a34a;">
+          <td class="text-right fw-bold" style="color:#166534;">
             {% if fee %}{{ (fee * rc)|rupees }}{% else %}—{% endif %}
           </td>
           <td class="text-center">{{ event.staff | default([]) | length }}</td>
@@ -239,7 +239,7 @@
           <td colspan="5" class="fw-bold text-blue" style="padding:8px 10px;font-size:11px;text-transform:uppercase;">Total</td>
           <td class="text-right fw-bold" style="padding:8px 10px;color:#00185e;">{{ total_regs }}</td>
           <td></td>
-          <td class="text-right fw-bold" style="padding:8px 10px;color:#16a34a;">{{ total_revenue|rupees }}</td>
+          <td class="text-right fw-bold" style="padding:8px 10px;color:#166534;">{{ total_revenue|rupees }}</td>
           <td colspan="2"></td>
         </tr>
       </tfoot>

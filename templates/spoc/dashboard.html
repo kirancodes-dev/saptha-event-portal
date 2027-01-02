@@ -79,7 +79,7 @@ h1, h2, h3, h4, h5, h6 {
   left: 12px;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--ink-400);
+  color: var(--ink-500);
   pointer-events: none;
 }
 .search-input-field {
@@ -427,9 +427,9 @@ h1, h2, h3, h4, h5, h6 {
 .ev-table-header { background: var(--brand-navy); padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; }
 .ev-table-header h6 { color: #fff; font-family: var(--font-heading); font-weight: 700; margin: 0; font-size: 14px; }
 /* Status badges */
-.badge-active { background: rgba(16, 185, 129, 0.15); color: var(--success); font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: var(--radius-pill); }
+.badge-active { background: rgba(16, 185, 129, 0.15); color: var(--success-text); font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: var(--radius-pill); }
 .badge-completed { background: rgba(59, 130, 246, 0.15); color: var(--info); font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: var(--radius-pill); }
-.status-active { display: inline-flex; align-items: center; background: rgba(16, 185, 129, 0.12); color: var(--success); font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: var(--radius-pill); white-space: nowrap; }
+.status-active { display: inline-flex; align-items: center; background: rgba(16, 185, 129, 0.12); color: var(--success-text); font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: var(--radius-pill); white-space: nowrap; }
 .status-completed { display: inline-flex; align-items: center; background: rgba(100, 116, 139, 0.12); color: var(--ink-600); font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: var(--radius-pill); white-space: nowrap; }
 /* Action Buttons */
 .action-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -541,7 +541,7 @@ h1, h2, h3, h4, h5, h6 {
 .modal-btn-secondary { background: var(--bg-soft) !important; color: var(--ink-700) !important; border: 1px solid var(--ink-300) !important; border-radius: var(--radius-sm) !important; padding: 10px 18px !important; font-weight: 600 !important; font-size: 13.5px !important; cursor: pointer !important; transition: var(--t-fast) !important; }
 .modal-btn-secondary:hover { background: var(--bg-muted) !important; }
 /* Coordinator chip */
-.coord-chip { display: inline-flex; align-items: center; gap: 5px; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.3); color: var(--info); font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: var(--radius-pill); }
+.coord-chip { display: inline-flex; align-items: center; gap: 5px; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.3); color: var(--info-text); font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: var(--radius-pill); }
 /* Danger Zone */
 .danger-zone { background: var(--danger-soft); padding: 18px; border: 1px solid rgba(239, 68, 68, 0.2) !important; border-radius: var(--radius); }
 /* Guided tour styles */
@@ -660,7 +660,7 @@ body.tour-on .app-bar:has(.tour-highlight) { z-index: 1051; }   /* the header co
 .panel-top-numbers { display: flex; flex-wrap: wrap; gap: 8px 20px; min-width: 0; }
 .panel-num { display: flex; flex-direction: column; min-width: 64px; }
 .panel-num-val { font-family: var(--font-heading); font-size: 20px; font-weight: 800; color: var(--ink-900); line-height: 1.1; }
-.panel-num-val small { font-size: 12px; font-weight: 500; color: var(--ink-400); }
+.panel-num-val small { font-size: 12px; font-weight: 500; color: var(--ink-500); }
 .panel-num-label { font-size: 12px; color: var(--ink-500); }
 .panel-top-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .next-steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px; }
@@ -1125,7 +1125,7 @@ body.tour-on .app-bar:has(.tour-highlight) { z-index: 1051; }   /* the header co
     font-family: monospace;
     font-size: 12px;
     font-weight: bold;
-    color: var(--ink-400);
+    color: var(--ink-500);
     background: rgba(0,0,0,0.04);
     padding: 1px 5px;
     border-radius: 4px;
@@ -1661,7 +1661,7 @@ body.tour-on .app-bar:has(.tour-highlight) { z-index: 1051; }   /* the header co
         <textarea aria-label="Message" name="body" id="blast-body-input" required rows="6" maxlength="5000"
                   placeholder="Write your message here…"
                   class="form-control" style="resize:vertical;"></textarea>
-        <div style="font-size:12px;color:var(--ink-400);margin-top:4px;">
+        <div style="font-size:12px;color:var(--ink-500);margin-top:4px;">
           Each registrant receives a personalised email with their name.
         </div>
       </div>

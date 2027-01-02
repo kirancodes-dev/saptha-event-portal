@@ -97,7 +97,7 @@
           {#- UPG-563: where the event is, on one line: earlier stages ticked, this one marked -#}
           {% if pn.line %}
           <nav class="stage-line mb-3" data-stage-line aria-label="Where this event is">
-            <ol>
+            <ol data-scrolls>
               {% for st in pn.line %}
               <li class="stage-{{ st.state }}" data-stage-step="{{ st.key }}"{% if st.state == 'now' %} aria-current="step"{% endif %}>
                 <span class="stage-dot" aria-hidden="true">{% if st.state == 'done' %}<i class="fas fa-check"></i>{% else %}{{ loop.index }}{% endif %}</span>
@@ -643,7 +643,7 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div style="margin-bottom:14px;">
                   <label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:6px;">
-                    Coordinator Name <span style="color:var(--ink-400);font-weight:400;">(for new accounts)</span>
+                    Coordinator Name <span style="color:var(--ink-500);font-weight:400;">(for new accounts)</span>
                   </label>
                   <input aria-label="Coordinator Name (for new accounts)" type="text" name="coordinator_name" id="coordName-{{ event.id }}" class="form-control"
                          placeholder="Full name">
@@ -685,7 +685,7 @@
               <ul style="list-style:none;padding:0;margin:0 0 16px;">
                 {% for judge in judges %}
                 <li style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-subtle,#e2e8f0);font-size:13px;">
-                  <span>{{ judge.name or judge.email }} <span style="color:var(--ink-400);">{{ judge.email }}</span></span>
+                  <span>{{ judge.name or judge.email }} <span style="color:var(--ink-500);">{{ judge.email }}</span></span>
                   <form method="POST" action="/spoc/remove_staff/{{ event.id }}" style="margin:0;">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="email" value="{{ judge.email }}">
@@ -735,7 +735,7 @@
             </div>
             <div style="padding:24px;">
               <p style="font-size:13px;color:var(--ink-600);margin-bottom:4px;">Room no. or name and its capacity in people (a team of 4 takes 4 seats). Auto-fill makes a draft only you see; teams see their room after you check it and press Allocate final.</p>
-              <p style="font-size:12px;color:var(--ink-400);margin-bottom:16px;">Registered: <strong style="color:var(--success);">{{ event.registration_count }}</strong></p>
+              <p style="font-size:12px;color:var(--ink-500);margin-bottom:16px;">Registered: <strong style="color:var(--success-text);">{{ event.registration_count }}</strong></p>
               <form method="POST" action="/spoc/setup_rooms/{{ event.id }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div id="roomRows-{{ event.id }}">

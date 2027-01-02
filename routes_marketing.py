@@ -34,6 +34,12 @@ def help_page():
     return render_template('public/help.html', mine=mine, signed_in=bool(role))
 
 
+@marketing_bp.route('/accessibility')
+def accessibility():
+    """What works without a mouse or with words read aloud, what doesn't yet, and whom to tell (UPG-184)."""
+    return render_template('public/accessibility.html')
+
+
 # /platform and /features used to invent tenants, prices, single sign-on and
 # compliance. They stay behind the switch and now show the About page.
 @marketing_bp.route('/platform')

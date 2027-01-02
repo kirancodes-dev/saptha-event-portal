@@ -90,19 +90,12 @@ function openEventPopup(eventId){
 document.addEventListener('click', function(e){
   if(e.target.closest('.btn-reg')) return;            // the card's own Register / Ticket button
   var opener = e.target.closest('[data-open-event]');
+  if(opener && (e.ctrlKey || e.metaKey || e.shiftKey)) return;   // a new tab, as for any link
   if(opener){ e.preventDefault(); openEventPopup(opener.getAttribute('data-open-event')); return; }
   var card = e.target.closest('.ev-card-clickable');
   if(!card) return;
   var col = card.closest('.ev-col');
   if(col) openEventPopup(col.dataset.id);
-});
-document.addEventListener('keydown', function(e){
-  if(e.key !== 'Enter' && e.key !== ' ') return;
-  if(e.target.closest('.btn-reg')) return;
-  var card = e.target.closest('.ev-card-clickable');
-  if(!card) return;
-  var col = card.closest('.ev-col');
-  if(col){ e.preventDefault(); openEventPopup(col.dataset.id); }
 });
 // Coming back from the registration page: reopen that event's popup
 document.addEventListener('DOMContentLoaded', function(){

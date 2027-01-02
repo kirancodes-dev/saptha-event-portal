@@ -628,10 +628,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
         <div class="ev-card border-0 bg-transparent w-100 p-0 text-start d-flex flex-column h-100 ev-card-clickable" 
              style="cursor: pointer;"
              data-ev-id="{{ event.id }}"
-             {% if not (registered_event_ids and event.id in registered_event_ids) %}data-live-event="{{ event.id }}" data-reg-state="{{ event.reg_state.key }}"{% endif %}
-             role="button"
-             tabindex="0"
-             aria-label="Event: {{ event.title }}, {% if event.get('date') %}{{ event.date|day }}{% endif %}, Category: {{ event.get('category','General') }}">
+             {% if not (registered_event_ids and event.id in registered_event_ids) %}data-live-event="{{ event.id }}" data-reg-state="{{ event.reg_state.key }}"{% endif %}>
           <div class="ev-banner" aria-hidden="true">
             {% if event.get('banner_url') %}
               <img src="{{ event.banner_url }}" alt="" loading="lazy"
@@ -665,7 +662,8 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
             {% endif %}
           </div>
           <div class="ev-body">
-            <h5 class="ev-title">{{ event.title }}</h5>
+            {#- The whole card takes a tap; the title is what the keyboard and a screen reader open (UPG-184) -#}
+            <h5 class="ev-title"><a href="/event/{{ event.id }}" data-open-event="{{ event.id }}">{{ event.title }}</a></h5>
             <p class="ev-desc">{{ event.get('description', 'An exciting event hosted by Sapthagiri NPS University. Click to register.') }}</p>
             <div class="ev-meta">
               {% if event.get('date') %}
@@ -862,6 +860,8 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
         <a href="/privacy">Privacy policy</a>
         &nbsp;·&nbsp;
         <a href="/terms">Terms of service</a>
+        &nbsp;·&nbsp;
+        <a href="/accessibility">Accessibility</a>
         &nbsp;·&nbsp;
         <a href="/compliance/settings">DPDP rights</a>
       </span>

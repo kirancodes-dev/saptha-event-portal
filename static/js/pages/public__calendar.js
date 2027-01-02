@@ -39,7 +39,16 @@ var cal = new FullCalendar.Calendar(document.getElementById('calendar'), {
   // (the tooltip follows the mouse through the document listener below; FullCalendar
   // has no `mousemove` option, UPG-60)
 });
+// The arrows on the buttons are pictures without a name; each button has one of its own (UPG-184)
+function quietArrows() {
+  document.querySelectorAll('.fc-icon[role="img"]').forEach(function (icon) {
+    icon.removeAttribute('role');
+    icon.setAttribute('aria-hidden', 'true');
+  });
+}
+cal.on('datesSet', quietArrows);
 cal.render();
+quietArrows();
 
 document.addEventListener('mousemove', function(e) {
   if (tooltip.style.display !== 'none') {

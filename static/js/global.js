@@ -516,6 +516,37 @@
     }
   };
 
+  /* ── 15b. WHAT SCROLLS SIDEWAYS CAN BE REACHED BY KEYBOARD (UPG-184) ──────
+     A wide table with nothing to press in it could only be moved with a finger
+     or a mouse. While it is wider than its place, Tab stops at it and the arrow
+     keys move it. */
+  const PRESSABLE = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [tabindex]';
+  const watched = new WeakSet();          // watching one twice would report it for ever
+  const sizes = window.ResizeObserver ? new ResizeObserver(reachScrollers) : null;
+  function reachScrollers() {
+    document.querySelectorAll('.table-responsive, .table-wrap, [data-scrolls]').forEach(function (box) {
+      const inside = box.firstElementChild;
+      if (sizes && inside && !watched.has(inside)) { watched.add(inside); sizes.observe(inside); }
+      const scrolls = box.scrollWidth > box.clientWidth + 1;
+      if (scrolls && !box.hasAttribute('tabindex') && !box.querySelector(PRESSABLE)) {
+        box.tabIndex = 0;
+        box.dataset.reached = '';
+        if (box.tagName === 'DIV') {
+          const named = box.querySelector('caption') || (box.closest('.card, section') || box).querySelector('h1, h2, h3, h4, h5, h6');
+          box.setAttribute('role', 'region');
+          box.setAttribute('aria-label', (named ? named.textContent.trim().replace(/\s+/g, ' ') + ', ' : '') + 'table that scrolls sideways');
+        }
+      } else if (!scrolls && 'reached' in box.dataset) {
+        ['tabindex', 'role', 'aria-label', 'data-reached'].forEach(function (name) { box.removeAttribute(name); });
+      }
+    });
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    reachScrollers();
+    // again when a panel opens, a list grows or the phone is turned
+    if (sizes) sizes.observe(document.body);
+  });
+
   /* ── 16. FORM ENHANCEMENT (VALIDATION STATES) ────────────────────────── */
   document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('form.needs-validation').forEach(function (form) {

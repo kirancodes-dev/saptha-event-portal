@@ -277,6 +277,68 @@ class NotificationAutomationEngine:
             "dispatched_at": _utcnow_iso(),
         }
 
+    # What a request may add to a notice: details of the message. Who gets it, the
+    # event, the venue, the time and the ticket come from the portal (UPG-667).
+    DETAILS = ("gate_assignment", "round_num", "ticket_type", "certificate_title")
+    LINKS = ("link", "certificate_url")
+
+    @classmethod
+    def from_request(cls, context: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        """The part of a request's `context` a notice may carry: short plain
+        details, and links that stay on this site."""
+        from services_accounts import is_safe_next
+        given = context if isinstance(context, dict) else {}
+        out = {k: " ".join(str(given[k]).split())[:80] for k in cls.DETAILS if given.get(k) not in (None, "")}
+        for key in cls.LINKS:
+            if given.get(key):
+                if not is_safe_next(str(given[key])):
+                    raise ValueError(f"{key} must be a page of this site, such as /events")
+                out[key] = str(given[key])
+        return out
+
+    @staticmethod
+    def participant_context(event_id: str, event: Dict[str, Any], reg_id: str, reg: Dict[str, Any]) -> Dict[str, Any]:
+        """What the portal itself knows about one registration, for a notice."""
+        from services_registration_state import event_when
+        venue = event.get("venue")
+        return {
+            "event_id": event_id,
+            "event_title": event.get("title", ""),
+            "venue_name": venue.get("name") if isinstance(venue, dict) else str(venue or ""),
+            "start_time": event_when(event),
+            "recipient_name": reg.get("lead_name") or reg.get("name") or "Participant",
+            "recipient_email": reg.get("lead_email") or reg.get("email"),
+            "ticket_code": reg.get("ticket_code") or f"REG-{reg_id[:8]}",
+            "ticket_url": f"/tickets/{reg.get('ticket_id') or reg_id}/pass",
+            "rank": reg.get("rank", "N/A"),
+        }
+
+    @classmethod
+    def context_for(cls, db, event_id: str, event: Dict[str, Any], email: str) -> Optional[Dict[str, Any]]:
+        """The notice's facts for somebody registered for the event (a team's
+        lead or member, not cancelled) or on its staff; None for anybody else."""
+        import services_entry
+        email = str(email or "").strip().lower()
+        if not email:
+            return None
+        for doc in db.collection("registrations").where("event_id", "==", event_id).stream():
+            reg = doc.to_dict() or {}
+            if services_entry.inactive(reg):
+                continue
+            facts = cls.participant_context(event_id, event, doc.id, reg)
+            if str(facts["recipient_email"] or "").strip().lower() == email:
+                return dict(facts, recipient_email=email)
+            for member in reg.get("members") or []:
+                if isinstance(member, dict) and str(member.get("email") or "").strip().lower() == email:
+                    return dict(facts, recipient_email=email, recipient_name=member.get("name") or "Participant")
+        for person in event.get("staff") or []:
+            if isinstance(person, dict) and str(person.get("email") or "").strip().lower() == email:
+                facts = cls.participant_context(event_id, event, "", {})
+                return {**{k: facts[k] for k in ("event_id", "event_title", "venue_name", "start_time")},
+                        "recipient_email": email, "recipient_name": person.get("name") or "Colleague",
+                        "link": f"/event/{event_id}"}
+        return None
+
     @classmethod
     def broadcast_event_trigger(
         cls,
@@ -305,25 +367,13 @@ class NotificationAutomationEngine:
             docs = db.collection("registrations").where("event_id", "==", event_id).stream()
 
         import services_entry
-        from services_registration_state import event_when
+        extra = cls.from_request(extra_context)
         results = []
         for d in docs:
             r = d.to_dict()
-            if services_entry.left_out(event_data, r or {}):   # not on the SPOC's entry list (UPG-214)
+            if services_entry.inactive(r) or services_entry.left_out(event_data, r or {}):   # cancelled, or not on the SPOC's entry list (UPG-214)
                 continue
-            ctx = {
-                "event_id": event_id,
-                "event_title": event_data.get("title", ""),
-                "venue_name": event_data.get("venue", {}).get("name") if isinstance(event_data.get("venue"), dict) else str(event_data.get("venue", "")),
-                "start_time": event_when(event_data),
-                "recipient_name": r.get("lead_name") or r.get("name") or "Participant",
-                "recipient_email": r.get("lead_email") or r.get("email"),
-                "ticket_code": r.get("ticket_code") or f"REG-{d.id[:8]}",
-                "ticket_url": f"/tickets/{r.get('ticket_id') or d.id}/pass",
-                "rank": r.get("rank", "N/A"),
-            }
-            if extra_context:
-                ctx.update(extra_context)
+            ctx = {**extra, **cls.participant_context(event_id, event_data, d.id, r)}
 
             # Unique key per attendee per broadcast
             dedup = f"broadcast:{event_id}:{trigger_name}:{d.id}"

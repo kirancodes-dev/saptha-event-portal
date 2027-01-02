@@ -115,7 +115,7 @@ The web scanner does not use `checkin-batch`; it sends each kept scan to
 | Method | Path | Who | Tested | What it does |
 |---|---|---|---|---|
 | POST | `/api/v1/events/<event_id>/broadcast` | SuperAdmin, Admin, SPOC, Organizer | yes | Send a notice to an event's participants |
-| POST | `/api/v1/notifications/trigger` | SuperAdmin, Admin, SPOC, Organizer, EventCoordinator | yes | Send a notice to one participant |
+| POST | `/api/v1/notifications/trigger` | SuperAdmin, Admin, EventCoordinator | yes | Send a notice to one person registered for, or on the staff of, an event the caller manages (`event_id`) |
 | POST | `/api/v1/webhooks/email` | the email provider | no | Incoming delivery reports from the email provider (see "Webhooks") |
 
 ### Reports

@@ -1358,6 +1358,10 @@ def api_broadcast_event_trigger(event_id):
         return api_error("missing_fields", "trigger_name is required", status=400)
 
     try:
+        NotificationAutomationEngine.from_request(data.get("context"))   # a link that leaves the site is refused
+    except ValueError as e:
+        return api_error("invalid_context", str(e), status=400)
+    try:
         results = NotificationAutomationEngine.broadcast_event_trigger(
             db,
             event_id=event_id,
@@ -1378,11 +1382,12 @@ def api_broadcast_event_trigger(event_id):
 
 
 @api_v1_bp.route("/notifications/trigger", methods=["POST"])
-# Not for a SPOC: it names no event, so whose participant it writes to can't be
-# checked. Theirs is /events/<event_id>/broadcast (UPG-284).
+# Not for a SPOC: theirs is /events/<event_id>/broadcast (UPG-284).
 @jwt_roles_required(["SuperAdmin", "Admin", "EventCoordinator"])
 def api_dispatch_single_trigger():
-    """Dispatch an automated trigger to a specific participant."""
+    """One notice to one person of an event the caller manages. Who gets it must
+    be registered for it or on its staff, and the facts in it are the portal's,
+    not the request's: it was a way to write to anybody in its name (UPG-667)."""
     from services_automation import NotificationAutomationEngine
     db = _db()
     if db is None:
@@ -1391,19 +1396,30 @@ def api_dispatch_single_trigger():
     data = request.get_json(silent=True) or {}
     trigger_name = data.get("trigger_name")
     context = data.get("context") or {}
+    if not isinstance(context, dict):
+        context = {}
+    event_id = str(data.get("event_id") or context.get("event_id") or "")
     idempotency_key = data.get("idempotency_key")
 
-    if not trigger_name or not context.get("recipient_email"):
-        return api_error("missing_fields", "trigger_name and context.recipient_email are required", status=400)
+    if not trigger_name or not context.get("recipient_email") or not event_id:
+        return api_error("missing_fields", "trigger_name, event_id and context.recipient_email are required", status=400)
+    event, denied = _event_gate(db, event_id, 'manage_registrations')
+    if denied:
+        return denied
+    facts = NotificationAutomationEngine.context_for(db, event_id, event, context["recipient_email"])
+    if not facts:
+        return api_error("not_a_participant", "Nobody with this address is registered for this event or on its staff", status=403)
 
     try:
         res = NotificationAutomationEngine.dispatch_trigger(
             db,
             trigger_name=trigger_name,
-            context=context,
-            idempotency_key=idempotency_key,
+            context={**NotificationAutomationEngine.from_request(context), **facts},
+            idempotency_key=f"single:{event_id}:{idempotency_key}" if idempotency_key else None,
         )
         return api_success(res)
+    except ValueError as e:
+        return api_error("invalid_context", str(e), status=400)
     except Exception as e:
         logger.error("Error dispatching notification trigger: %s", e)
         return api_error("internal_error", str(e), status=500)

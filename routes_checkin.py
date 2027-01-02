@@ -310,18 +310,33 @@ def kiosk_search():
     results = []
     seen_ids = set()
 
+    from routes_ticket import _ist_today
+    today = _ist_today()
+    no_usn = {}     # {the lead's email: their result}, only to look up the department
+
     def add_to_results(doc_id, reg_data):
         if doc_id in seen_ids or len(results) >= 20:
             return
-        # ONLY return reg id, name, team name, attendance status, event_title.
+        # ONLY return reg id, name, USN or department, team name, attendance
+        # status, whether they are in today, event_title.
         # NEVER return lead_email, member emails, or phone numbers.
+        lead = str(reg_data.get('lead_email') or '').strip().lower()
+        people = [m for m in reg_data.get('members') or [] if isinstance(m, dict)]
+        usn = str(reg_data.get('usn') or next((m.get('usn') for m in people if m.get('usn') and (
+            m.get('role') == 'Lead' or str(m.get('email') or '').strip().lower() == lead)), '') or '').strip().upper()
+        days = reg_data.get('attendance_days') or []
         results.append({
             'reg_id': str(doc_id),
             'event_title': event_title,
             'lead_name': reg_data.get('lead_name', ''),
             'team_name': own_team(reg_data.get('team_name')),
-            'attendance': reg_data.get('attendance', 'Pending')
+            'attendance': reg_data.get('attendance', 'Pending'),
+            # Two people share a name; and who came yesterday still checks in today (UPG-863)
+            'told_apart': usn,
+            'in_today': str(reg_data.get('attendance') or '').strip().lower() == 'present' and (not days or today in days),
         })
+        if lead and not usn:
+            no_usn[lead] = results[-1]
         seen_ids.add(doc_id)
 
     # 1. Exact Reg ID Lookup (within this event only)
@@ -358,6 +373,10 @@ def kiosk_search():
                     break
     except Exception as exc:
         logger.error("Error searching registrations in kiosk: %s", exc)
+
+    import services_batch
+    for email, person in services_batch.documents(_db(), 'users', no_usn).items():
+        no_usn[email]['told_apart'] = str(person.get('usn') or person.get('department') or '').strip()
 
     return jsonify({'success': True, 'results': results})
 

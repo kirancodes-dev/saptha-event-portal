@@ -40,3 +40,58 @@ def test_the_profile_and_the_activity_page_count_the_same_events(site, made):  #
     assert said == [3, 2] == [int(registered), int(attended)]
     assert all(f'Team number {n}' in profile for n in range(5))      # the list has the teams they joined too
     assert page.count('>Cancelled<') == 2
+
+
+# ── UPG-863: whom the door has in front of it ────────────────────────────────
+
+@pytest.fixture
+def door(site, made):  # noqa: F811
+    from routes_ticket import _ist_today
+    event = site.event(date=_ist_today())
+    site.db.collection('events').document(event).update({'end_date': '2031-01-01'})
+    site.today = _ist_today()
+
+    def came(name, usn='', email='', **more):
+        email = email or f"{_unique('door')}@test.edu"
+        return made('registrations', **dict({
+            'event_id': event, 'event_title': 'Door', 'lead_name': name, 'lead_email': email, 'phone': '9876501234',
+            'status': 'Confirmed', 'payment_status': 'Free', 'attendance': 'Pending',
+            'members': [{'name': name, 'email': email, 'role': 'Lead', 'usn': usn, 'phone': '9876501234'}]}, **more))
+    return event, came
+
+
+def test_two_people_with_one_name_are_told_apart_at_the_door(site, door, screen):  # noqa: F811
+    event, came = door
+    civil = f"{_unique('civil')}@test.edu"
+    _user(site.db, civil, 'Student', name='Kiran Rao')
+    site.db.collection('users').document(civil).update({'department': 'Civil Engineering', 'usn': ''})
+    came('Kiran Rao', '1sn22cs007')
+    came('Kiran Rao', email=civil)
+    came('Kiran Rao', '1SN22CS009', attendance='Present', attendance_days=[site.today])
+    came('Kiran Rao', '1SN22CS010', attendance='Present', attendance_days=['2026-01-01'])      # came on the first day
+    answer = site.client.post('/checkin/kiosk/search', json={'event_id': event, 'query': 'kiran'})
+    found = answer.get_json()['results']
+    assert {r['told_apart']: r['in_today'] for r in found} == {
+        '1SN22CS007': False, 'Civil Engineering': False, '1SN22CS009': True, '1SN22CS010': False}
+    sent = answer.get_data(as_text=True)
+    assert '@' not in sent and '9876501234' not in sent         # the door needs neither
+
+    helper = f"{_unique('helper')}@test.edu"
+    _user(site.db, helper, 'EventCoordinator')
+    site.db.collection('events').document(event).update({'staff': [{'name': 'Helper', 'email': helper, 'role': 'EventCoordinator'}]})
+    page = screen(helper, 'EventCoordinator')
+    page.goto(f'{page.home}/coordinator/scan/{event}')
+    page.locator('[data-by-name] summary').click()
+    page.fill('#name_q', 'kiran')
+    page.get_by_role('button', name='Find', exact=True).click()
+    page.locator('#name-results .found').nth(3).wait_for()
+    rows = {re.search(r'1SN\w+|Civil \w+', r.inner_text()).group(0): r for r in page.locator('#name-results .found').all()}
+    assert rows['1SN22CS009'].locator('button').count() == 0 and 'Checked in' in rows['1SN22CS009'].inner_text()
+    for who in ('1SN22CS007', 'Civil Engineering', '1SN22CS010'):
+        assert rows[who].get_by_role('button', name='Check in').count() == 1, who
+
+    page.goto(f'{page.home}/checkin/kiosk?event_id={event}')     # the kiosk asks the same question
+    page.evaluate('found => renderSearchResults(found)', found)
+    items = {re.search(r'1SN\w+|Civil \w+', r.text_content()).group(0): r for r in page.locator('.result-item').all()}
+    assert {who: r.locator('button').count() for who, r in items.items()} == {
+        '1SN22CS007': 1, 'Civil Engineering': 1, '1SN22CS009': 0, '1SN22CS010': 1}

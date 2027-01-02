@@ -398,9 +398,17 @@
                 name.className = 'd-block';
                 name.textContent = person.lead_name || 'No name given';
                 const team = document.createElement('small');
-                team.textContent = [person.team_name && person.team_name !== 'Individual' ? person.team_name : '',
-                                    person.attendance === 'Present' ? 'Already checked in' : ''].filter(Boolean).join(' · ');
+                team.textContent = [person.told_apart, person.team_name && person.team_name !== 'Individual' ? person.team_name : '']
+                    .filter(Boolean).join(' · ');      // two people share a name (UPG-863)
                 who.append(name, team);
+                if (person.in_today) {
+                    const done = document.createElement('span');
+                    done.className = 'se-badge se-badge--success';
+                    done.textContent = 'Checked in';
+                    row.append(who, done);
+                    box.append(row);
+                    return;
+                }
                 const go = document.createElement('button');
                 go.type = 'button';
                 go.className = 'btn btn-success';

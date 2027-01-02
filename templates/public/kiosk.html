@@ -334,17 +334,20 @@
                 var info = document.createElement('div');
                 // Registrants typed the name and team: escape them (BLK-19)
                 var teamHtml = item.team_name ? ' // Team: ' + escapeHtml(item.team_name) : '';
+                var whoHtml = item.told_apart ? ' &bull; <i class="fas fa-id-card me-1"></i>' + escapeHtml(item.told_apart) : '';   // UPG-863
                 info.innerHTML = `
                     <div class="info-title">${escapeHtml(item.lead_name)}${teamHtml}</div>
-                    <div class="info-sub"><i class="fas fa-award me-1"></i>${escapeHtml(item.event_title)} &bull; <i class="fas fa-fingerprint me-1"></i>${escapeHtml(item.reg_id)}</div>
+                    <div class="info-sub"><i class="fas fa-award me-1"></i>${escapeHtml(item.event_title)} ${whoHtml}</div>
                 `;
 
                 var actionWrapper = document.createElement('div');
                 actionWrapper.className = 'd-flex align-items-center gap-3';
 
                 var statusBadge = document.createElement('span');
-                statusBadge.className = 'badge-status ' + item.attendance.toLowerCase();
-                statusBadge.textContent = item.attendance === 'Present' ? 'Checked in' : item.attendance === 'Pending' ? 'Not checked in' : item.attendance;
+                // Today, not ever: who came on the first day checks in on the second too (UPG-863)
+                var said = item.in_today ? 'Present' : item.attendance === 'Present' ? 'Pending' : item.attendance;
+                statusBadge.className = 'badge-status ' + said.toLowerCase();
+                statusBadge.textContent = said === 'Present' ? 'Checked in' : said === 'Pending' ? 'Not checked in' : said;
 
                 var checkInBtn = document.createElement('button');
                 checkInBtn.className = 'btn btn-gold';
@@ -354,7 +357,7 @@
                 };
 
                 actionWrapper.appendChild(statusBadge);
-                if (item.attendance !== 'Present') {
+                if (!item.in_today) {
                     actionWrapper.appendChild(checkInBtn);
                 }
 

@@ -153,3 +153,78 @@ def test_an_unproved_sign_up_keeps_no_usn_from_its_owner(low):  # noqa: F811
     assert 'taken off your profile' in _confirm(flask_app, db, stranger)
     assert _user(db, stranger)['usn'] == '' and _user(db, stranger)['email_verified'] is True
     assert _user(db, student)['usn'] == usn
+
+
+# ── UPG-873: judge matching tells the AI no names and addresses ────────────
+
+def _a_match(db):
+    spoc = person(db, role='ClubSPOC')
+    judges = [{'name': 'Judith Jacob', 'email': person(db, role='Judge', expertise='Robotics'), 'role': 'Judge'},
+              {'name': 'Jonas Jain', 'email': person(db, role='Judge', expertise='Biology'), 'role': 'Judge'}]
+    event = an_event(db, created_by=spoc, spoc_email=spoc, status='registration_open', staff=judges)
+    entries = [
+        {'team_name': 'The Rangers', 'lead_name': 'Lena Lead', 'form_answers': {
+            'project_title': 'Rover by Lena Lead', 'domain': 'Robots',
+            'abstract': 'Write to lena.private@round.test or +91 98765 43210 about T5 models'}},
+        {'team_name': 'Individual', 'lead_name': 'Solo Sam'},
+        {'team_name': 'Cell Savers', 'lead_name': 'Cara Cell', 'form_answers': {'project_title': 'Cells'}}]
+    for entry in entries:
+        a_registration(db, event, _address('lead'), status='confirmed', **entry)
+    kept = {d.to_dict()['lead_name']: d.id for d in db.collection('registrations').where('event_id', '==', event).stream()}
+    return spoc, event, judges, [kept[e['lead_name']] for e in entries]
+
+
+def _people_in(text, judges):
+    return [w for w in ('Judith', 'Jonas', 'Lena', 'Solo', 'Cara', 'Rangers', 'Savers', '@', '98765',
+                        *(j['email'] for j in judges)) if w in text]
+
+
+def test_judge_matching_sends_the_ai_codes_and_no_people(real_app, monkeypatch):
+    import json
+
+    import routes_ai_matching as matching
+    import services_gemini
+    import zoho_zia
+    flask_app, db = real_app
+    spoc, event, judges, regs = _a_match(db)
+    asked = []
+
+    def gemini(client, prompt, **_):
+        asked.append(prompt)
+        answer = {'matches': [
+            {'judge': 'J1', 'assigned_teams': [{'team': 'Team-1', 'match_reason': 'J1 knows robots, as Team-1 needs', 'confidence': 90},
+                                               {'team': 'Team-1', 'confidence': 90}, {'team': 'Team-99', 'confidence': 90}]},
+            {'judge': 'J9', 'assigned_teams': [{'team': 'Team-2', 'confidence': 99}]}],
+            'overall_reasoning': 'J1 got Team-1, which uses T5'}
+        return type('Answer', (), {'text': '```json\n' + json.dumps(answer) + '\n```'})()
+    monkeypatch.setattr(matching, '_ai_configured', lambda: True)
+    monkeypatch.setattr(matching, '_gemini_client', lambda: None)
+    monkeypatch.setattr(services_gemini, 'ask', gemini)
+    monkeypatch.setattr(zoho_zia, 'call_quickml_llm', lambda **k: asked.append(k['prompt']))
+    browser = signed_in(flask_app, spoc, 'ClubSPOC')
+    answer = browser.post(f'/ai/match_judges/{event}')
+    assert answer.status_code == 200, answer.get_json()
+    plan = answer.get_json()['plan']
+    assert len(asked) == 2 and [_people_in(text, judges) for text in asked] == [[], []]
+    assert 'Robotics' in asked[1] and 'about T5 models' in asked[1] and not any(r in t for r in regs for t in asked)
+    # the plan is as before: the judges' and teams' own names, each entry once
+    first = next(t for m in plan['matches'] for t in m['assigned_teams'] if t['confidence'] == 90)
+    names = dict(zip(regs, ('The Rangers', 'Solo Sam', 'Cell Savers')))
+    assert all(names[t['reg_id']] == t['team_name'] for m in plan['matches'] for t in m['assigned_teams'])
+    assert first['team_name'] in first['match_reason']
+    assert plan['overall_reasoning'].endswith('which uses T5') and 'Judith Jacob' in first['match_reason']
+    assert sorted(t['reg_id'] for m in plan['matches'] for t in m['assigned_teams']) == sorted(regs)
+    assert {m['judge_email']: m['judge_name'] for m in plan['matches']} == {j['email']: j['name'] for j in judges}
+    assert plan['unmatched_count'] == 2 and plan['avg_confidence'] == 90
+    assert db.collection('events').document(event).get().to_dict()['ai_match_plan']['matches'] == plan['matches']
+    # Zoho's answer, when it gives one, is read the same way, and Gemini isn't asked
+    del asked[:]
+    monkeypatch.setattr(zoho_zia, 'call_quickml_llm', lambda **k: json.dumps({'matches': [
+        {'judge': 'J2', 'team': f'Team-{n}', 'reasoning': 'fits', 'confidence_score': 0.8} for n in (1, 2, 3)]}))
+    plan = browser.post(f'/ai/match_judges/{event}').get_json()['plan']
+    assert asked == [] and plan['avg_confidence'] == 80 and [m['judge_name'] for m in plan['matches']] == ['Jonas Jain']
+    # nothing usable: said so, and the plan that is there stays
+    monkeypatch.setattr(zoho_zia, 'call_quickml_llm', lambda **k: None)
+    monkeypatch.setattr(services_gemini, 'ask', lambda *a, **k: type('Answer', (), {'text': '{"matches": []}'})())
+    assert 'unreadable' in browser.post(f'/ai/match_judges/{event}').get_json()['message']
+    assert db.collection('events').document(event).get().to_dict()['ai_match_plan']['avg_confidence'] == 80

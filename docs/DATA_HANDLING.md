@@ -40,7 +40,7 @@ Only the services a deployment has configured receive anything.
 | Razorpay | What the payment page needs for a paid registration | Paid events only |
 | Meta (WhatsApp Cloud API) or Twilio | The phone number and the message | Only when WhatsApp is configured and the person opted in |
 | Google (Sign in with Google) | The sign-in itself | Only when a person chooses it |
-| Google (Gemini) | The text a person or organiser gives an AI feature (the chatbot, drafting and matching helpers). What each feature sends has not been reviewed feature by feature | Only when an AI key is configured and the feature is used |
+| Google (Gemini) | The text a person or organiser gives an AI feature (the chatbot, drafting and matching helpers). Judge matching sends the judges' expertise and the projects' titles, domains and abstracts under codes (J1, Team-1), without names, addresses or phone numbers (UPG-873). What each other feature sends has not been reviewed feature by feature | Only when an AI key is configured and the feature is used |
 | Web push services (the browser vendor's) | The notification's content | Only for people who allowed notifications |
 
 No data is sold, and nothing is sent to advertising or analytics services by

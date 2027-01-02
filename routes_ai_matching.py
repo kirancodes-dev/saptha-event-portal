@@ -52,6 +52,7 @@ import datetime
 import json
 import logging
 import os
+import re
 
 from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request, session
 try:
@@ -134,7 +135,7 @@ def _project_info(reg: dict) -> dict:
         answers.get('project_title') or answers.get('Project Title') or
         answers.get('title') or answers.get('project_name') or
         answers.get('Project Name') or
-        entrant(reg, 'Unnamed Project')
+        'Unnamed Project'            # never the name of somebody who entered alone: this goes to the AI (UPG-873)
     )
     desc = (
         reg.get('project_desc') or reg.get('abstract') or
@@ -150,6 +151,106 @@ def _project_info(reg: dict) -> dict:
         answers.get('category') or ''
     )
     return {'title': str(title)[:120], 'desc': str(desc)[:300], 'domain': str(domain)[:60]}
+
+
+def _without_people(text: str, reg: dict) -> str:
+    """A project's text without the addresses, phone numbers and names of its own people."""
+    text = re.sub(r'[^\s@<>]+@[^\s@<>]+', '…', str(text))
+    text = re.sub(r'\+?\d[\d\s-]{8,}\d', '…', text)
+    for person in [{'name': reg.get('lead_name')}, *(m for m in reg.get('members') or [] if isinstance(m, dict))]:
+        name = str(person.get('name') or '').strip()
+        if len(name) > 2:
+            text = re.sub(r'(?<!\w)' + re.escape(name) + r'(?!\w)', '…', text, flags=re.I)
+    return text
+
+
+def _match_prompt(event_title: str, given: dict) -> str:
+    judges, teams = given['judges'], given['teams']
+    share = len(teams) // max(len(judges), 1)
+    judges_block = '\n'.join(f'  {j["judge"]}: expertise: {j["expertise"]}' for j in judges)
+    teams_block = '\n'.join(f'  {t["team"]}: Title: {t["title"]} | Domain: {t["domain"]} | Abstract: {t["abstract"]}'
+                            for t in teams)
+    return f"""You are an expert academic event coordinator for {event_title}.
+
+Your task: assign each judge to a group of teams, matching judge expertise to team project domains as closely as possible. Each judge must be assigned AT LEAST one team. Distribute teams as evenly as possible.
+
+JUDGES ({len(judges)} total):
+{judges_block}
+
+TEAMS ({len(teams)} total):
+{teams_block}
+
+Rules:
+- Every team must be assigned to exactly one judge.
+- Distribute teams evenly (aim for {share}–{share + 2} teams per judge).
+- Prefer domain/expertise match over even distribution if a strong match exists.
+- If a judge's expertise is "General evaluation", assign them teams where no other judge is a better fit.
+- Call judges and teams only by the codes given above.
+
+Return ONLY valid JSON in this exact schema — no prose, no markdown fences:
+{{
+  "matches": [
+    {{
+      "judge": "J1",
+      "assigned_teams": [
+        {{
+          "team": "Team-1",
+          "match_reason": "<one sentence why this judge fits this team>",
+          "confidence": <integer 60-100>
+        }}
+      ]
+    }}
+  ],
+  "overall_reasoning": "<2-3 sentence summary of the matching strategy used>"
+}}"""
+
+
+def _plan_of(answer, judges: list, regs: list) -> dict | None:
+    """The AI's answer, which knows only codes, as the plan this portal keeps: with the
+    judges' and teams' own names, every entry with one judge. What names no judge or
+    team of this event is left out; None when nothing usable is left (UPG-873)."""
+    by_judge = {f'j{i}': j for i, j in enumerate(judges, 1)}
+    by_team = {f'team-{i}': r for i, r in enumerate(regs, 1)}
+
+    def code(value):
+        return str(value or '').strip().lower()
+
+    def named(text):
+        text = re.sub(r'\bTeam-\d+\b', lambda m: by_team.get(code(m[0]), {}).get('team_name', m[0]), str(text or ''), flags=re.I)
+        return re.sub(r'\bJ\d+\b', lambda m: by_judge.get(code(m[0]), {}).get('name', m[0]), text)
+
+    def percent(value):
+        try:
+            value = float(value)
+            return max(0, min(100, round(value * 100 if 0 < value <= 1 else value)))
+        except (TypeError, ValueError, OverflowError):
+            return 0
+
+    answer = answer if isinstance(answer, dict) else {}
+    rows = [m for m in answer.get('matches') or [] if isinstance(m, dict)]
+    given: dict = {j['email']: [] for j in judges}
+    left = dict(by_team)
+    for row in rows:
+        judge = by_judge.get(code(row.get('judge')))
+        teams = row.get('assigned_teams') if isinstance(row.get('assigned_teams'), list) else [row]   # Gemini's rows, Zoho's rows
+        for item in teams if judge else []:
+            team = left.pop(code(item.get('team')), None) if isinstance(item, dict) else None
+            if team:
+                given[judge['email']].append({
+                    'reg_id': team['reg_id'], 'team_name': team['team_name'],
+                    'match_reason': named(item.get('match_reason') or item.get('reasoning')),
+                    'confidence': percent(item.get('confidence') or item.get('confidence_score'))})
+    scores = [t['confidence'] for teams in given.values() for t in teams]
+    if not scores:
+        return None
+    for team in left.values():   # what the AI left out goes to the judge with the fewest teams
+        min(given.values(), key=len).append({'reg_id': team['reg_id'], 'team_name': team['team_name'],
+                                             'match_reason': 'Auto-assigned (fallback)', 'confidence': 60})
+    names = {j['email']: j['name'] for j in judges}
+    return {'matches': [{'judge_email': email, 'judge_name': names[email], 'assigned_teams': teams}
+                        for email, teams in given.items() if teams],
+            'overall_reasoning': named(answer.get('overall_reasoning') or answer.get('reasoning')),
+            'avg_confidence': round(sum(scores) / len(scores)), 'unmatched_count': len(left)}
 
 
 # =========================================================
@@ -201,7 +302,7 @@ def match_judges(event_id):
             d = r.to_dict()
             if d.get('is_eliminated'):
                 continue
-            proj = _project_info(d)
+            proj = {k: _without_people(v, d) for k, v in _project_info(d).items()}
             regs.append({
                 'reg_id':    r.id,
                 'team_name': entrant(d, r.id),
@@ -213,125 +314,30 @@ def match_judges(event_id):
         if not regs:
             return jsonify({'status': 'error', 'message': 'No confirmed registrations yet.'}), 400
 
-        # ── 3. Build Gemini prompt ────────────────────────────
-        judges_block = '\n'.join(
-            f'  J{i+1}. {j["name"]} <{j["email"]}> — expertise: {j["expertise"]}'
-            for i, j in enumerate(judges)
-        )
-        teams_block = '\n'.join(
-            f'  T{i+1}. Team: {r["team_name"]} | Title: {r["title"]} | Domain: {r["domain"]} | Abstract: {r["desc"]}'
-            for i, r in enumerate(regs)
-        )
-
-        prompt = f"""You are an expert academic event coordinator for {event_title} at Sapthagiri NPS University.
-
-Your task: assign each judge to a group of teams, matching judge expertise to team project domains as closely as possible. Each judge must be assigned AT LEAST one team. Distribute teams as evenly as possible.
-
-JUDGES ({len(judges)} total):
-{judges_block}
-
-TEAMS ({len(regs)} total):
-{teams_block}
-
-Rules:
-- Every team must be assigned to exactly one judge.
-- Distribute teams evenly (aim for {len(regs) // max(len(judges),1)}–{(len(regs) // max(len(judges),1)) + 2} teams per judge).
-- Prefer domain/expertise match over even distribution if a strong match exists.
-- If a judge's expertise is "General evaluation", assign them teams where no other judge is a better fit.
-
-Return ONLY valid JSON in this exact schema — no prose, no markdown fences:
-{{
-  "matches": [
-    {{
-      "judge_email": "<email>",
-      "judge_name": "<name>",
-      "assigned_teams": [
-        {{
-          "reg_id": "<reg_id>",
-          "team_name": "<name>",
-          "match_reason": "<one sentence why this judge fits this team>",
-          "confidence": <integer 60-100>
-        }}
-      ]
-    }}
-  ],
-  "overall_reasoning": "<2-3 sentence summary of the matching strategy used>",
-  "avg_confidence": <integer>
-}}"""
-
-        # ── 4. Call Zoho Zia AI / QuickML ────────────────────
+        # ── 3. Ask, by code and not by name (UPG-873) ─────────
+        given = {
+            'judges': [{'judge': f'J{i}', 'expertise': j['expertise']} for i, j in enumerate(judges, 1)],
+            'teams': [{'team': f'Team-{i}', 'title': r['title'], 'domain': r['domain'], 'abstract': r['desc']}
+                      for i, r in enumerate(regs, 1)],
+        }
+        plan = None
         try:
             from zoho_zia import match_teams_zia
-            zia_res = match_teams_zia(judges, regs)
-            if not (zia_res and zia_res.get('status') == 'success'):
+            plan = _plan_of(match_teams_zia(given['judges'], given['teams']), judges, regs)
+            if not plan:
                 raise RuntimeError('Zoho QuickML gave no usable match plan')   # try Gemini (UPG-65)
-            if zia_res and zia_res.get('status') == 'success':
-                # Convert to standard match plan structure
-                matches_by_judge = {}
-                for m in zia_res.get('matches', []):
-                    j_email = m.get('judge_email') or (judges[0]['email'] if judges else 'unassigned@snpsu.edu')
-                    j_name = m.get('judge_name') or (judges[0]['name'] if judges else 'Unassigned')
-                    if j_email not in matches_by_judge:
-                        matches_by_judge[j_email] = {
-                            "judge_email": j_email,
-                            "judge_name": j_name,
-                            "assigned_teams": []
-                        }
-                    matches_by_judge[j_email]["assigned_teams"].append({
-                        "reg_id": m.get('registration_id'),
-                        "team_name": m.get('team_name'),
-                        "match_reason": m.get('reasoning'),
-                        "confidence": int(m.get('confidence_score', 0.94) * 100)
-                    })
-                plan = {
-                    "matches": list(matches_by_judge.values()),
-                    "overall_reasoning": zia_res.get('reasoning', 'Matched using Zoho Zia QuickML Engine.'),
-                }
-                scores = [t['confidence'] for m in plan['matches'] for t in m['assigned_teams']]
-                plan["avg_confidence"] = round(sum(scores) / len(scores)) if scores else 0   # not a fixed 94 (UPG-65)
-                raw = json.dumps(plan)
         except Exception as z_err:
             logger.warning("Zoho Zia match engine skipped: %s. Falling back to Gemini Client.", z_err)
-            client   = _gemini_client()
-            response = services_gemini.ask(client, prompt)
-            raw = response.text.strip()
-
-            # Strip markdown fences if present
-            if raw.startswith('```'):
+            raw = services_gemini.ask(_gemini_client(), _match_prompt(event_title, given)).text.strip()
+            if raw.startswith('```'):   # markdown fences
                 raw = raw.split('\n', 1)[1] if '\n' in raw else raw[3:]
                 raw = raw.rsplit('```', 1)[0].strip()
-
-            plan = json.loads(raw)
-
-
-        # ── 5. Validate all reg_ids are present ───────────────
-        assigned_reg_ids = {
-            t['reg_id']
-            for m in plan.get('matches', [])
-            for t in m.get('assigned_teams', [])
-        }
-        known_ids = {r['reg_id'] for r in regs}
-        unmatched = list(known_ids - assigned_reg_ids)
-
-        # Auto-assign any unmatched to the judge with fewest teams
-        if unmatched:
-            match_list = plan['matches']
-            for rid in unmatched:
-                team = next((r for r in regs if r['reg_id'] == rid), None)
-                if not team:
-                    continue
-                # Find judge with fewest assigned teams
-                lightest = min(match_list, key=lambda m: len(m['assigned_teams']))
-                lightest['assigned_teams'].append({
-                    'reg_id':       rid,
-                    'team_name':    team['team_name'],
-                    'match_reason': 'Auto-assigned (fallback)',
-                    'confidence':   60,
-                })
+            plan = _plan_of(json.loads(raw), judges, regs)
+            if not plan:
+                raise json.JSONDecodeError('no judge and team in the answer', raw[:80], 0)
 
         plan['generated_at']  = datetime.datetime.now(datetime.timezone.utc).isoformat()
         plan['event_id']      = event_id
-        plan['unmatched_count'] = len(unmatched)
 
         # ── 6. Save plan to Firestore ─────────────────────────
         db.collection('events').document(event_id).update({

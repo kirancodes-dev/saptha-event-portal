@@ -28,8 +28,11 @@ _DISCOVER = {'title': 'Discover', 'items': [
     _i('/clubs', 'fa-people-group', 'Clubs', 'Club pages, members and how to join'),
 ]}
 
+_HELP = _i('/help', 'fa-circle-question', 'Help', 'Short answers, and who to ask')   # UPG-852
+
 _ACCOUNT = {'title': 'Account', 'items': [
     _i('/profile/', 'fa-user-circle', 'Profile', 'Your name, photo and password'),
+    _HELP,
     _i('/logout', 'fa-sign-out-alt', 'Log out', 'Sign out on this device'),
 ]}
 
@@ -48,6 +51,7 @@ def _guest():
         ]},
         {'title': 'Account', 'items': [
             _i('/login', 'fa-sign-in-alt', 'Log in', 'Students, organisers and staff'),
+            _HELP,
         ]},
     ]
 
@@ -326,6 +330,8 @@ MENU_TEXT = {
     'Your name, photo and password': {'kn': 'ನಿಮ್ಮ ಹೆಸರು, ಫೋಟೋ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್', 'hi': 'आपका नाम, फ़ोटो और पासवर्ड'},
     'Log out': {'kn': 'ಲಾಗ್ ಔಟ್', 'hi': 'लॉग आउट'},
     'Sign out on this device': {'kn': 'ಈ ಸಾಧನದಲ್ಲಿ ಸೈನ್ ಔಟ್ ಮಾಡಿ', 'hi': 'इस डिवाइस पर साइन आउट करें'},
+    'Help': {'kn': 'ಸಹಾಯ', 'hi': 'सहायता'},
+    'Short answers, and who to ask': {'kn': 'ಚಿಕ್ಕ ಉತ್ತರಗಳು, ಮತ್ತು ಯಾರನ್ನು ಕೇಳಬೇಕು', 'hi': 'छोटे उत्तर, और किससे पूछें'},
     'Log in': {'kn': 'ಲಾಗ್ ಇನ್', 'hi': 'लॉग इन'},
     'Students, organisers and staff': {'kn': 'ವಿದ್ಯಾರ್ಥಿಗಳು, ಸಂಘಟಕರು ಮತ್ತು ಸಿಬ್ಬಂದಿ', 'hi': 'छात्र, आयोजक और स्टाफ़'},
 }

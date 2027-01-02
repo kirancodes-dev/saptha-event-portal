@@ -422,7 +422,7 @@ def test_a_volunteers_page_starts_with_todays_event_and_has_the_helpdesk_once(re
     page = lambda: _login(flask_app, email, 'Volunteer').get('/coordinator/scanner').get_data(as_text=True)      # noqa: E731
     empty = page()
     empty = empty[empty.index('<main'):empty.index('</main>')]
-    assert 'No active events assigned' in empty and 'class="stat-tile"' not in empty      # not three zeros
+    assert 'You have no event to scan for yet' in empty and 'class="stat-tile"' not in empty      # not three zeros
     assert empty.count('Walk-in helpdesk') == 1 and empty.count('href="/coordinator/on_spot"') == 1
 
     _event_for(db, email, 'Volunteer', 'Quiz today', 0)

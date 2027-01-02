@@ -320,3 +320,52 @@ def test_the_form_builder_speaks_plainly(site):
     for jargon in ('canvas to edit', 'Gemini', 'schema.', 'submissions database', 'Field ID', 'Placeholder Text',
                    'on the left', 'Registration Type'):
         assert jargon not in page, jargon
+
+
+# ── Somewhere to ask ─────────────────────────────────────────────────────────
+
+def _help(html):
+    """{part: whether it is open} on the Help page, in order."""
+    return {key: bool(opened) for key, opened in re.findall(r'data-help="(\w+)"( open)?', html)}
+
+
+def test_help_is_one_press_away_and_starts_with_your_own_role(site):
+    visitor = site.app.test_client()
+    for path in ('/', '/login', '/events'):
+        assert 'href="/help"' in _html(visitor, path), path
+    assert list(_help(_html(visitor, '/help')).items())[0] == ('student', True)
+    for role, parts in (('Student', ['student']), ('ClubSPOC', ['spoc', 'door', 'student']), ('Judge', ['judge', 'student']),
+                        ('Volunteer', ['door', 'student']), ('SuperAdmin', ['admin', 'spoc', 'student'])):
+        email = f"{_unique('asks')}@test.edu"
+        _user(site.db, email, role)
+        client = _login(site.app, email, role)
+        page = _html(client, '/help')
+        assert list(_help(page)) == parts and _help(page)[parts[0]], role
+        assert 'href="/help"' in page[page.index('id="side-menu"'):page.index('</aside>')], role
+        # Every page it sends them to opens for them
+        own = page[page.index(f'data-help="{parts[0]}"'):page.index(f'data-help="{parts[1]}"') if parts[1:] else None]
+        for href in set(re.findall(r'href="(/[^"]*)"', own.split('<section')[0].split('<footer')[0])):
+            if href not in ('/login', '/register', '/forgot_password'):       # for who isn't signed in
+                assert client.get(href, follow_redirects=True).status_code == 200, (role, href)
+
+
+def test_help_says_who_to_ask(site, monkeypatch):
+    client = site.app.test_client()
+    import services_institution
+    profile = services_institution.profile
+    for address, said in (('help@college.test', 'mailto:help@college.test'), ('', 'the person who gave you your account')):
+        monkeypatch.setattr(services_institution, 'profile', lambda db, a=address: dict(profile(db), support_email=a))
+        assert said in _part(_html(client, '/help'), 'data-who-to-ask')
+
+
+def test_a_volunteer_without_an_event_is_shown_the_open_shifts(site):
+    email = f"{_unique('helper')}@test.edu"
+    _user(site.db, email, 'Volunteer')
+    page = _html(_login(site.app, email, 'Volunteer'), '/coordinator/scanner')
+    assert 'You have no event to scan for yet' in page and 'See open volunteer shifts' in page
+
+
+def test_the_menu_names_a_role_as_people_say_it(site):
+    page = _html(site.client, '/spoc/profile')
+    assert '<span>Club SPOC</span>' in page[page.index('side-menu__who'):page.index('side-menu__nav')]
+    assert not re.search(r'>\s*ClubSPOC\s*<', page)

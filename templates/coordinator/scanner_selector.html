@@ -124,7 +124,10 @@
 {% endif %}
 
 {% if not today_events and not tomorrow_events and not upcoming_events %}
-{{ ui.empty_state('fa-calendar-xmark', 'No active events assigned', 'Ask your SPOC to assign you to an event.') }}
+{#- It named a rule and led nowhere (UPG-852) -#}
+{% call ui.empty_state('fa-calendar-xmark', 'You have no event to scan for yet', 'The club SPOC who runs the event adds you to it, with the email you sign in with. It then shows here.') %}
+  {% if session.get('role') == 'Volunteer' %}<a href="/volunteer" class="btn btn-primary"><i class="fas fa-hands-helping" aria-hidden="true"></i> See open volunteer shifts</a>{% endif %}
+{% endcall %}
 <div class="mt-4">{{ helpdesk() }}</div>
 {% endif %}
 {% endblock %}

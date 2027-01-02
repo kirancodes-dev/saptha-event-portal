@@ -20,7 +20,7 @@
   {%- if session.get('user_id') %}
   <div class="side-menu__who">
     <strong>{{ (session.get('name') or session.get('user_id') or '').split('(')[0] | trim }}</strong>
-    <span>{{ session.get('role', '') }}</span>
+    <span>{{ {'ClubSPOC': 'Club SPOC', 'EventCoordinator': 'Event coordinator', 'SuperAdmin': 'Super Admin'}.get(session.get('role', ''), session.get('role', '')) }}</span>
   </div>
   {%- endif %}
   <nav class="side-menu__nav" aria-label="Pages">

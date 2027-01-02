@@ -66,7 +66,7 @@ exist and answer, and were not re-checked when this page was last rewritten
 | POST | `/api/v1/auth/refresh` | anyone with a refresh token | no | New tokens |
 | POST | `/api/v1/auth/logout` | signed in | no | Invalidate the access token |
 | GET | `/api/v1/users/me` | signed in | yes | The caller's profile |
-| PUT | `/api/v1/users/me` | signed in | yes | Update the caller's profile: `name`, `phone`, `college`, `department`, `usn`, as text |
+| PUT | `/api/v1/users/me` | signed in | yes | Update the caller's profile: `name`, `phone`, `college`, `department`, `usn`, as text. A `usn` that another account holds answers 409 `usn_taken` |
 | GET | `/api/v1/achievements` | signed in | no | The caller's points and badges |
 | GET | `/api/v1/notifications` | signed in | no | The caller's notifications |
 | GET | `/api/v1/registrations` | signed in | no | The caller's registrations: their own answers, ticket and, once the results are out, their place. Never the judges' marks |

@@ -63,8 +63,9 @@
                         <label class="form-label" for="usnInput">USN / ID</label>
                         <div class="input-icon-wrap">
                             <i class="fas fa-id-card inp-icon" aria-hidden="true"></i>
-                            <input type="text" id="usnInput" name="usn" class="form-control" required placeholder="1SG22CS000" autocomplete="off" autocapitalize="characters" value="{{ typed.usn or '' }}">
+                            <input type="text" id="usnInput" name="usn" class="form-control"{% if typed.wrong != 'usn' %} required{% endif %} placeholder="1SG22CS000" autocomplete="off" autocapitalize="characters" value="{{ typed.usn or '' }}"{{ wrong('usn') }}>
                         </div>
+                        {{ why('usn') }}
                     </div>
                 </div>
 

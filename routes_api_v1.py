@@ -688,6 +688,13 @@ def api_update_profile():
     if updates.get("phone") and not validate_phone(updates["phone"]):
         return api_error("invalid_fields", "Enter a 10-digit mobile number, or leave the phone empty")
 
+    if "usn" in updates:   # somebody else's stays theirs (UPG-871)
+        from services_accounts import usn_of, usn_taken, usn_taken_message
+        updates["usn"] = usn_of(updates["usn"])
+        mine = db.collection("users").document(email).get().to_dict() or {}
+        if updates["usn"] != usn_of(mine.get("usn")) and usn_taken(db, updates["usn"], email):
+            return api_error("usn_taken", usn_taken_message(db), status=409)
+
     updates["updated_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
     db.collection("users").document(email).update(updates)
 

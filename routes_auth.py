@@ -8,6 +8,7 @@ from models import db
 from utils import log_action, ROLE_REDIRECTS, validate_password_strength
 import services_login_throttle as throttle
 import services_staff
+from services_accounts import usn_given_up, usn_of, usn_taken, usn_taken_message
 from services_roles import LOGIN_MENU_ROLES
 import utils_email
 from utils_email import send_password_reset_email
@@ -275,6 +276,7 @@ def set_password(token):
             'needs_password_reset': False,
             'email_verified':       True,
             'email_check_pending':  False,
+            **usn_given_up(db, email),
         })
         role = _login_role(user.get('role', 'Student')) or 'Student'
         category = user.get('category', 'General')
@@ -299,7 +301,7 @@ def register():
 
     if request.method == 'POST':
         name     = request.form.get('name', '').strip()
-        usn      = request.form.get('usn', '').strip().upper()
+        usn      = usn_of(request.form.get('usn'))
         email    = request.form.get('email', '').lower().strip()
         phone    = request.form.get('phone', '').strip()
         password = request.form.get('password', '')
@@ -328,6 +330,9 @@ def register():
             if existing_doc.exists:
                 flash('An account with this email already exists. Please log in.', 'warning')
                 return _to_login(email)
+            if usn_taken(db, usn, email):   # says whom to ask, not whose it is (UPG-871)
+                return again(usn_taken_message(db) + " You can sign up now: leave the USN empty and add it later "
+                             "on your profile.", 'usn')
 
             from services_privacy import consent_given, consent_record, record_consent
             if not consent_given(request.form):
@@ -424,9 +429,11 @@ def verify_email_link(token):
                'replaced': "A newer link was sent after this one. Use the newest email."}.get(
                    problem, "That link isn't valid. Sign in and send yourself a new one."), 'warning')
         return redirect('/verify_email' if session.get('user_id') else '/login')
-    services_email_check.confirm(db, email)
+    kept = services_email_check.confirm(db, email)
     log_action("EMAIL_CHECKED", f"{email} confirmed their email")
     flash("✅ Email confirmed. You can register for events now.", 'success')
+    if not kept:
+        flash("Your USN was taken off your profile. " + usn_taken_message(db), 'warning')
     from services_accounts import is_safe_next
     onward = services_email_check.page_after(token)
     if session.get('user_id') == email:
@@ -572,6 +579,7 @@ def reset_token(token):
                     'password': generate_password_hash(new_pw, method='pbkdf2:sha256'),
                     'needs_password_reset': False,
                     'email_check_pending': False,   # the emailed link proves the address (UPG-522)
+                    **usn_given_up(db, email),
                 })
                 log_action("PASSWORD_RESET_EMAIL",
                            f"{email} reset password via email token")

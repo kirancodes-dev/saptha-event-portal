@@ -31,9 +31,11 @@ def _find_user_by_usn(usn: str):
         return None
     docs = (db.collection('users')
               .where(filter=_ff('usn', '==', usn_norm))
-              .limit(1).stream())
+              .stream())
     for d in docs:
         data = d.to_dict() or {}
+        if data.get('email_check_pending'):   # a sign-up that hasn't proved its email holds no USN (UPG-871)
+            continue
         data['_id'] = d.id  # email is doc id
         return data
     return None

@@ -135,8 +135,13 @@ def _send_link(db, email: str, name: str, onward: str) -> str:
     return 'sent' if ok else ('limit' if not quota.available() else 'failed')
 
 
-def confirm(db, email: str) -> None:
+def confirm(db, email: str) -> bool:
+    """The address is proved. False when the account's USN went off it, because
+    somebody else holds it by now (UPG-871)."""
+    from services_accounts import usn_given_up
+    gone = usn_given_up(db, email)
     db.collection('users').document(email).update({
         'email_check_pending': False, 'email_verified': True,
-        'email_checked_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        'email_checked_at': datetime.datetime.now(datetime.timezone.utc).isoformat(), **gone,
     })
+    return not gone

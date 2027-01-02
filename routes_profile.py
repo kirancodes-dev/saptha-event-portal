@@ -4,6 +4,7 @@
 from flask import Blueprint, flash, redirect, render_template, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 from models import db
+from services_accounts import usn_of, usn_taken, usn_taken_message
 from utils import login_required, log_action, validate_password_strength
 
 profile_bp = Blueprint('profile', __name__, url_prefix='/profile')
@@ -61,7 +62,7 @@ def update_profile():
     try:
         name  = request.form.get('name', '').strip()
         phone = request.form.get('phone', '').strip()
-        usn   = request.form.get('usn', '').strip().upper()
+        usn   = usn_of(request.form.get('usn'))
 
         # A name is required and a phone must be a phone number (QA Q-34, UPG-513)
         from utils_validation import validate_phone
@@ -73,6 +74,10 @@ def update_profile():
             return redirect('/profile/')
 
         update_data = {'name': name, 'phone': phone}
+        mine = db.collection('users').document(session['user_id']).get().to_dict() or {}
+        if usn != usn_of(mine.get('usn')) and usn_taken(db, usn, session['user_id']):   # UPG-871
+            flash("Nothing was saved. " + usn_taken_message(db), "warning")
+            return redirect('/profile/')
         if usn:
             update_data['usn'] = usn
 

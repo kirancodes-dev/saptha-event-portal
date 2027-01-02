@@ -88,3 +88,68 @@ def test_no_password_setting_falls_back_to_one_in_the_code():
                     and isinstance(given, ast.Constant) and isinstance(given.value, str) and given.value):
                 found.append(f'{path}:{call.lineno} {name.value}')
     assert found == []
+
+
+# ── UPG-871: a USN somebody else holds can't be taken ──────────────────────
+
+def _usn():
+    return f'1SN{uuid.uuid4().int % 90 + 10}CS{uuid.uuid4().hex[:6]}'.upper()
+
+
+def _user(db, email):
+    return db.collection('users').document(email).get().to_dict() or {}
+
+
+def _confirm(flask_app, db, email):
+    import services_email_check as check
+    with flask_app.app_context():
+        token = check.make_token(email, _user(db, email)['email_check_sent_at'])
+    return flask_app.test_client().get(f'/verify_email/{token}', follow_redirects=True).get_data(as_text=True)
+
+
+def test_a_usn_somebody_else_holds_can_not_be_taken(low):  # noqa: F811
+    flask_app, db, usn = low['app'], low['db'], _usn()
+    owner = person(db, usn=usn, name='Olivia Owner')
+    # signing up: the form says what to do, not whose it is, and goes on without a USN
+    email, browser = _sign_up(flask_app, usn=f' {usn.lower()} ')
+    assert not _user(db, email)
+    page = browser.get('/register').get_data(as_text=True)
+    assert 'already uses this USN' in page and owner not in page and 'Olivia' not in page
+    usn_box = page.split('id="usnInput"')[1].split('>')[0]
+    assert 'required' not in usn_box and 'aria-invalid' in usn_box
+    assert _user(db, _sign_up(flask_app, usn='')[0])['usn'] == ''
+    # the profile page and the app
+    other = person(db, usn=_usn(), name='Oscar Other')
+    told = signed_in(flask_app, other, 'Student').post(
+        '/profile/update', data={'name': 'New Name', 'phone': '', 'usn': usn}, follow_redirects=True).get_data(as_text=True)
+    assert 'already uses this USN' in told and owner not in told
+    with flask_app.app_context():
+        answer = flask_app.test_client().put('/api/v1/users/me', json={'usn': usn}, headers=bearer(other, 'Student'))
+    assert answer.status_code == 409 and answer.get_json()['error'] == 'usn_taken'
+    assert _user(db, other)['usn'] != usn and _user(db, other)['name'] == 'Oscar Other'
+    # one's own stays one's own, and a word that is no USN belongs to nobody
+    own = signed_in(flask_app, owner, 'Student')
+    own.post('/profile/update', data={'name': 'Olivia New', 'phone': '', 'usn': usn})
+    assert _user(db, owner)['name'] == 'Olivia New'
+    for email in (owner, other):
+        db.collection('users').document(email).update({'usn': 'NA'})
+    assert _user(db, _sign_up(flask_app, usn='na')[0])['usn'] == 'NA'
+
+
+def test_an_unproved_sign_up_keeps_no_usn_from_its_owner(low):  # noqa: F811
+    """Students may sign up before the roster is there; the roster's student has the USN in the end."""
+    import services_roster as roster
+    flask_app, db, usn, early = low['app'], low['db'], _usn(), _usn()
+    first, _ = _sign_up(flask_app, usn=early)
+    assert 'Email confirmed' in _confirm(flask_app, db, first) and _user(db, first)['usn'] == early
+    stranger, _ = _sign_up(flask_app, usn=usn)                            # not confirmed
+    assert _user(db, stranger)['usn'] == usn
+    with flask_app.app_context():
+        student = _address('roster')
+        checked = roster.check(db, f'email,name,usn\n{student},Ravi Roster,{usn}\n{first},,{early}\n')
+        assert [row['problems'] for row in checked['rows']] == [[], []]
+        roster.apply(db, checked, 'admin@round.test')
+    assert _user(db, student)['usn'] == usn
+    assert 'taken off your profile' in _confirm(flask_app, db, stranger)
+    assert _user(db, stranger)['usn'] == '' and _user(db, stranger)['email_verified'] is True
+    assert _user(db, student)['usn'] == usn

@@ -87,7 +87,14 @@ def read_token(token: str, db):
 
 
 def send(db, email: str, name: str = '', onward: str = '') -> str:
-    """Email a fresh link. Returns 'sent', 'wait' (one a minute), 'limit' or 'failed'."""
+    """Email a fresh link. Returns 'sent', 'wait' (one a minute), 'limit' or 'failed'.
+    Sign-ups can't use up the emails kept for tickets and passwords (UPG-869)."""
+    import services_email_quota as quota
+    with quota.for_a_signup():
+        return _send_link(db, email, name, onward)
+
+
+def _send_link(db, email: str, name: str, onward: str) -> str:
     import services_email_quota as quota
     from utils_email import _base_url, _e, _html_wrapper, _log_link_without_mail, _send
     ref = db.collection('users').document(email)

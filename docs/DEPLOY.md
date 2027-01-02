@@ -159,7 +159,11 @@ member (off: the lead only). `PARTICIPANT_RESET_LIMIT` (0, none, since UPG-260: 
 account that exists always gets its reset link) and `PARTICIPANT_RESET_WINDOW_HOURS`
 (48) limit a registration account's reset emails when the limit is set above 0.
 `/diag/email` shows today's count. The limit's table comes from migration
-`0010_email_quota`.
+`0010_email_quota`. The last third of every limit (`EMAIL_RESERVE_PERCENT`, default 33) is
+kept for tickets, passwords and all other emails: the links that new sign-ups get stop
+there, and those people send themselves a new one the next day. On a day when many
+students sign up by themselves, lower it, or import the roster instead: its accounts
+need no such link.
 
 **Backup email account (UPG-224).** `BREVO_BACKUP_API_KEY` (a secret), the API key of a
 second Brevo account, sends what the main account can't: once the main account reaches

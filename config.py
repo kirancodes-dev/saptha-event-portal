@@ -218,6 +218,8 @@ class Config:
     # SMTP's own daily limit when it sends what Brevo can't (UPG-255)
     EMAIL_MONTHLY_LIMIT            = int(os.environ.get('EMAIL_MONTHLY_LIMIT', 0))
     EMAIL_SMTP_DAILY_LIMIT         = int(os.environ.get('EMAIL_SMTP_DAILY_LIMIT', 450))
+    # The last part of each limit that new sign-ups' emails can't use (UPG-869)
+    EMAIL_RESERVE_PERCENT          = int(os.environ.get('EMAIL_RESERVE_PERCENT', 33))
     NOTIFY_TEAM_MEMBERS            = os.environ.get('NOTIFY_TEAM_MEMBERS', 'false').strip().lower() in ('1', 'true', 'yes')
     PARTICIPANT_RESET_WINDOW_HOURS = int(os.environ.get('PARTICIPANT_RESET_WINDOW_HOURS', 48))
     PARTICIPANT_RESET_LIMIT        = int(os.environ.get('PARTICIPANT_RESET_LIMIT', 0))

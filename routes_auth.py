@@ -395,7 +395,6 @@ def verify_email_page():
 @auth_bp.route('/verify_email/resend', methods=['POST'])
 def verify_email_resend():
     import services_email_check
-    from services_accounts import ORGANIZER_MESSAGE
     email = session.get('user_id')
     if not email:
         return redirect('/login')
@@ -410,7 +409,7 @@ def verify_email_resend():
     elif status == 'wait':
         flash("A link went out less than a minute ago. Check your inbox and spam folder, then try again.", 'info')
     elif status == 'limit':
-        flash(ORGANIZER_MESSAGE, 'danger')
+        flash("We can't send more sign-up links today. Your account is safe: send yourself a new link tomorrow.", 'warning')
     else:
         flash("The email couldn't be sent just now. Please try again in a few minutes.", 'warning')
     return redirect('/verify_email')

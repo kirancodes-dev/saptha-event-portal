@@ -37,3 +37,23 @@ def test_sensitive_answers_are_ciphertext_at_rest_and_plain_when_read(host):  # 
     [streamed] = [d.to_dict() for d in db.collection('registrations').where('event_id', '==', event_id).stream()
                   if d.id == reg_id]
     assert streamed['form_answers']['allergies_medical_notes'] == 'Peanut allergy'
+
+
+def test_a_waiting_list_entry_keeps_them_encrypted_too(host):  # noqa: F811
+    """UPG-855: the entry holds the whole registration one level deeper."""
+    from sqlalchemy import text
+
+    from db_pg import get_session
+    db, event_id = host['db'], host['event'](title='Full Camp')
+    answers = {'allergies_medical_notes': 'Cashew allergy', 'date_of_birth': '2004-05-06', 'college': 'SNPSU'}
+    db.collection('waitlists').document('WL-ENC-1').set({
+        'event_id': event_id, 'email': 'w@test.edu', 'name': 'W', 'status': 'waiting',
+        'reg_data': {'lead_name': 'W', 'form_answers': answers}})
+    with get_session() as session:
+        raw = session.execute(text("SELECT data_json FROM native_document_store WHERE doc_id = 'WL-ENC-1'")).scalar()
+    raw = raw if isinstance(raw, str) else json.dumps(raw)
+    assert 'Cashew' not in raw and '2004-05-06' not in raw and 'enc:v1:' in raw and 'SNPSU' in raw
+    # read back as written, alone and in a list, so a promoted person's answers arrive
+    assert db.collection('waitlists').document('WL-ENC-1').get().to_dict()['reg_data']['form_answers'] == answers
+    [listed] = [d.to_dict() for d in db.collection('waitlists').where('event_id', '==', event_id).stream()]
+    assert listed['reg_data']['form_answers'] == answers

@@ -134,3 +134,8 @@ def test_the_deploy_guide_shows_the_migration_step_and_the_stamp():
     with open(os.path.join(ROOT, 'docs', 'DEPLOY.md'), encoding='utf-8') as fh:
         guide = fh.read()
     assert 'alembic upgrade head' in guide and 'alembic stamp 0001_baseline' in guide
+
+
+def test_a_database_password_with_a_percent_sign_reaches_the_migrations(tmp_path):
+    """UPG-856: an encoded character in the address (%40) stopped every migration."""
+    _alembic(f'sqlite:///{tmp_path}/p%40ss.db', 'current')

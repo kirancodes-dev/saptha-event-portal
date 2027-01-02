@@ -106,7 +106,9 @@ def test_a_students_profile_shows_places_and_no_score(event):  # noqa: F811
     assert '1 Attended' in page and 'Best Rank' not in page
     for leak in ('Avg Score', 'High Scorer', '87'):
         assert leak not in page, leak
-    ref.update({'final_rank': 2})                            # its place is out
+    ref.update({'final_rank': 2})                            # a place is set, the results aren't out (UPG-851)
+    assert 'Best Rank' not in _text(client.get('/profile/'))
+    db.collection('events').document(event['id']).update({'results_published': True})    # its place is out
     page = _text(client.get('/profile/'))
     assert '#2 Best Rank' in page and 'Podium Finish' in page and 'Score' not in page
 

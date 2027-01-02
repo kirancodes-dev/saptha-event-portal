@@ -481,7 +481,8 @@ def answers_for(event_id, ev, lead):
         elif kind == 'number':
             out[fid] = str(f.get('min') or 1)
         elif kind == 'date':
-            out[fid] = ev.get('date') or TODAY.isoformat()
+            out[fid] = (f'{TODAY.year - 20}-{random.randint(1, 12):02}-{random.randint(1, 28):02}' if 'birth' in label
+                        else ev.get('date') or TODAY.isoformat())
         elif kind == 'textarea':
             out[fid] = 'Looking forward to taking part and learning from the session.'
         elif 'department' in label or 'branch' in label:
@@ -493,6 +494,18 @@ def answers_for(event_id, ev, lead):
         else:
             out[fid] = 'Yes'
     return out
+
+
+def team_logo(name):
+    """A plain logo for a sample sports team: its first letter and its number on a colour."""
+    import io
+    from PIL import Image, ImageDraw, ImageFont
+    word, _, number = name.partition(' ')
+    picture = Image.new('RGB', (256, 256), random.choice(['#0d2d62', '#7a1f2b', '#14532d', '#4a2c82', '#8a4b08', '#0f5c6e']))
+    ImageDraw.Draw(picture).text((128, 128), word[:1] + number, fill='white', anchor='mm', font=ImageFont.load_default(120))
+    out = io.BytesIO()
+    picture.save(out, 'PNG')
+    return io.BytesIO(out.getvalue()), 'logo.png'
 
 
 def register_live(student_clients, students, event_id, ev, n_slots, fee):
@@ -525,9 +538,14 @@ def register_live(student_clients, students, event_id, ev, n_slots, fee):
         if team:
             form['team_name'] = random.choice(['Byte', 'Code', 'Phoenix', 'Titan', 'Nova', 'Spark', 'Falcon',
                                                'Vortex', 'Eagle', 'Orbit', 'Pixel', 'Rhythm']) + f' {i + 1}'
+            # A sports team's jersey numbers and logo; other events don't ask and ignore them (UPG-847)
+            shirts = random.sample(range(1, 100), size)
+            form['lead_jersey'] = str(shirts[0])
             for j, m in enumerate(members, 1):
                 form.update({f'member_{j}_name': m['name'], f'member_{j}_email': m['email'],
-                             f'member_{j}_usn': m['usn']})
+                             f'member_{j}_usn': m['usn'], f'member_{j}_jersey': str(shirts[j])})
+            if 'team_logo' in form:
+                form['team_logo'] = team_logo(form['team_name'])
         resp = student_clients[lead['email']].post(f'/forms/submit/{event_id}', data=form)
         where = resp.headers.get('Location', '')
         if f'/forms/register/{event_id}' in where or resp.status_code >= 400:

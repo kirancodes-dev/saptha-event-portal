@@ -11,7 +11,7 @@ import os
 import logging
 import datetime
 
-from flask import Blueprint, request, g
+from flask import Blueprint, current_app, request, g
 from werkzeug.security import generate_password_hash, check_password_hash
 try:
     from google.cloud.firestore_v1.base_query import FieldFilter
@@ -678,6 +678,15 @@ def api_update_profile():
     updates = {k: v for k, v in data.items() if k in allowed}
     if not updates:
         return api_error("no_changes", "No valid fields to update")
+    # What the profile page asks of them (UPG-851)
+    from utils_validation import validate_phone
+    if any(not isinstance(v, str) or len(v) > 200 for v in updates.values()):
+        return api_error("invalid_fields", "Every field is text of at most 200 characters")
+    updates = {k: v.strip() for k, v in updates.items()}
+    if updates.get("name") == "":
+        return api_error("invalid_fields", "Your name can't be empty")
+    if updates.get("phone") and not validate_phone(updates["phone"]):
+        return api_error("invalid_fields", "Enter a 10-digit mobile number, or leave the phone empty")
 
     updates["updated_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
     db.collection("users").document(email).update(updates)
@@ -1512,25 +1521,31 @@ def api_dispatch_single_trigger():
 # FINANCIAL MANAGEMENT & MULTI-CURRENCY (Phase 8)
 # ═══════════════════════════════════════════════════════════════════════════
 
+def _numbers(data, **defaults):
+    """The named values as finite numbers, or None when one isn't a number (UPG-851)."""
+    import math
+    try:
+        found = {k: float(data[k] if data.get(k) is not None else v) for k, v in defaults.items()}
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return found if all(math.isfinite(v) for v in found.values()) else None
+
+
 @api_v1_bp.route("/finance/checkout-preview", methods=["POST"])
 def api_checkout_preview():
     """Calculate itemized pricing breakdown with discounts, taxes, and fees."""
     from services_finance import FinanceEngine
     data = request.get_json(silent=True) or {}
-    unit_price = float(data.get("unit_price", 0.0))
-    quantity = safe_int(data.get("quantity"), 1)
-    currency = data.get("currency", "INR")
-    coupon_data = data.get("coupon")
-    tax_pct = float(data.get("tax_percentage", 18.0))
-    fee_pct = float(data.get("convenience_fee_percentage", 2.0))
+    given = _numbers(data, unit_price=0.0, tax_percentage=18.0, convenience_fee_percentage=2.0)
+    if given is None:
+        return api_error("invalid_fields", "Prices and percentages are numbers")
+    coupon_data = data.get("coupon") if isinstance(data.get("coupon"), dict) else None
 
     breakdown = FinanceEngine.calculate_checkout(
-        unit_price=unit_price,
-        quantity=quantity,
-        currency=currency,
+        quantity=safe_int(data.get("quantity"), 1),
+        currency=str(data.get("currency") or "INR"),
         coupon_data=coupon_data,
-        tax_percentage=tax_pct,
-        convenience_fee_percentage=fee_pct,
+        **given,
     )
     return api_success(breakdown)
 
@@ -1540,9 +1555,12 @@ def api_currency_convert():
     """Convert amount between supported currencies."""
     from services_finance import FinanceEngine
     data = request.get_json(silent=True) or {}
-    amount = float(data.get("amount", 0.0))
-    from_curr = data.get("from_currency", "INR")
-    to_curr = data.get("to_currency", "USD")
+    given = _numbers(data, amount=0.0)
+    if given is None:
+        return api_error("invalid_fields", "The amount is a number")
+    amount = given["amount"]
+    from_curr = str(data.get("from_currency") or "INR")
+    to_curr = str(data.get("to_currency") or "USD")
 
     converted = FinanceEngine.convert_currency(amount, from_curr, to_curr)
     return api_success({
@@ -1693,7 +1711,7 @@ def api_verify_security_nonce():
     data = request.get_json(silent=True) or {}
     nonce = data.get("nonce")
     subject = data.get("subject")
-    secret = os.environ.get("SECRET_KEY", "default-salt-key-2026")
+    secret = current_app.config["SECRET_KEY"]   # never a key written in the code (UPG-851)
 
     if not nonce or not subject:
         return api_error("missing_fields", "nonce and subject are required", status=400)

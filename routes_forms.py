@@ -1771,7 +1771,7 @@ def export_responses(event_id):
     import services_export
     header, rows = services_export.pick_columns(header, rows)   # the columns ticked (UPG-325)
     writer.writerow(header)
-    writer.writerows(rows)
+    writer.writerows(services_export.safe_rows(rows))
 
     title = event.get('title', 'Event').replace(' ', '_')
     return Response(

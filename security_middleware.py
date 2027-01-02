@@ -8,7 +8,7 @@ blocking and login tracking here were never called and went in UPG-112.
 import logging
 from functools import wraps
 
-from flask import request, jsonify
+from flask import jsonify, request, session
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +31,11 @@ def apply_security_headers(response):
     if "text/html" in response.content_type:
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response.headers["Pragma"] = "no-cache"
+    # A signed-in person's lists, files and data are kept nowhere (UPG-851);
+    # what sets its own rule keeps it
+    elif ("Cache-Control" not in response.headers and request.endpoint != "static"
+            and (request.headers.get("Authorization") or session.get("user_id"))):
+        response.headers["Cache-Control"] = "private, no-store"
     return response
 
 

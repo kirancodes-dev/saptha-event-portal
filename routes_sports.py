@@ -630,7 +630,8 @@ def schedule_file(event_id):
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(services_sports.SCHEDULE_COLUMNS)
-    writer.writerows(services_sports.schedule_rows(event.get('tournament') or {}))
+    from services_export import safe_rows
+    writer.writerows(safe_rows(services_sports.schedule_rows(event.get('tournament') or {})))
     return Response('\ufeff' + out.getvalue(), mimetype='text/csv',   # the BOM: Excel reads the names right
                     headers={'Content-Disposition': f'attachment; filename="schedule-{event_id}.csv"'})
 
@@ -652,7 +653,8 @@ def schedule_excel(event_id):
     sheet = book.active
     sheet.title = 'Fixtures'
     sheet.append(list(services_sports.SCHEDULE_COLUMNS))
-    for row in services_sports.schedule_rows(event.get('tournament') or {}):
+    from services_export import safe_rows
+    for row in safe_rows(services_sports.schedule_rows(event.get('tournament') or {})):
         sheet.append(row)
     for col, width in zip('ABCDEFG', (8, 22, 24, 24, 12, 8, 20)):
         sheet.column_dimensions[col].width = width

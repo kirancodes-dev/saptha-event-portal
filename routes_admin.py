@@ -178,7 +178,7 @@ def _write_picked(writer, header, rows):
     import services_export
     header, rows = services_export.pick_columns(header, rows)
     writer.writerow(header)
-    writer.writerows(rows)
+    writer.writerows(services_export.safe_rows(rows))
 
 
 @admin_bp.route('/analytics/export/<kind>')

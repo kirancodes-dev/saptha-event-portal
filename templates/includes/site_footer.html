@@ -11,7 +11,7 @@
     <a href="/whats-new" data-app-version>{{ _t('footer_whats_new')|safe }} · {{ app_version() }}</a>{% endif %}{% if powered_by() %} ·
     <span class="site-footer__powered">Powered by SapthaEvent</span>{% endif %}
     {# The language switch (UPG-173) #}
-    <nav class="site-footer__langs" aria-label="{{ _t('lang_label') }}">
+    <nav class="site-footer__langs" aria-label="{{ _t_plain('lang_label') }}">
     {%- for code, loc in supported_locales.items() %}
       {% if code == current_locale %}<strong lang="{{ code }}">{{ loc.native }}</strong>{% else %}<a href="/lang/{{ code }}?next={{ (request.full_path if request.query_string else request.path)|urlencode }}" lang="{{ code }}" hreflang="{{ code }}">{{ loc.native }}</a>{% endif %}
     {%- endfor %}

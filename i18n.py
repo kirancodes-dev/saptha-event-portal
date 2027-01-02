@@ -3,6 +3,7 @@
 
 from typing import Optional, Dict, Any
 from flask import request, session, g
+from markupsafe import Markup
 
 
 # ---------------------------------------------------------------------------
@@ -82,6 +83,22 @@ def field_label(field: Dict[str, Any], locale: Optional[str] = None) -> str:
     return t(key, locale) if key else label
 
 
+def spoken(key: str, locale: str):
+    """A translated word for a page: with its language around it, so that a phone
+    reading the page aloud says it in that language's voice and the organiser's own
+    words in English (UPG-778). In English, and for a word not translated, just the word."""
+    text = t(key, locale)
+    if locale == DEFAULT_LOCALE or key not in TRANSLATIONS.get(locale, {}):
+        return text
+    return Markup('<span lang="{}">{}</span>').format(locale, text)
+
+
+def spoken_label(field: Dict[str, Any], locale: str):
+    """`field_label` for a page: a translated one with its language around it (UPG-778)."""
+    key = CORE_FIELD_KEYS.get((str((field or {}).get('id') or ''), str((field or {}).get('label') or '')))
+    return spoken(key, locale) if key else field_label(field, locale)
+
+
 def init_i18n(app: Any) -> None:
     """Register i18n helpers on a Flask app."""
     from flask import redirect
@@ -112,8 +129,9 @@ def init_i18n(app: Any) -> None:
             'current_locale': getattr(g, 'locale', DEFAULT_LOCALE),
             'locale_dir': getattr(g, 'locale_dir', 'ltr'),
             'supported_locales': SUPPORTED_LOCALES,
-            '_t': lambda key: t(key, getattr(g, 'locale', DEFAULT_LOCALE)),
-            '_label': lambda field: field_label(field, getattr(g, 'locale', DEFAULT_LOCALE)),
+            '_t': lambda key: spoken(key, getattr(g, 'locale', DEFAULT_LOCALE)),
+            '_t_plain': lambda key: t(key, getattr(g, 'locale', DEFAULT_LOCALE)),      # inside an attribute
+            '_label': lambda field: spoken_label(field, getattr(g, 'locale', DEFAULT_LOCALE)),
             'translations': getattr(g, 'translations', TRANSLATIONS[DEFAULT_LOCALE]),
         }
 

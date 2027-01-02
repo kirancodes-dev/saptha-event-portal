@@ -102,7 +102,7 @@
     var els = document.querySelectorAll('[data-i18n]');
     for (var i = 0; i < els.length; i++) {
       var key = els[i].getAttribute('data-i18n');
-      if (dict[key]) els[i].textContent = dict[key];
+      if (dict[key]) { els[i].textContent = dict[key]; els[i].lang = _current; }   // read aloud in its own language (UPG-778)
     }
 
     // data-i18n-placeholder  → placeholder attr

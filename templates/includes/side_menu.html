@@ -5,6 +5,7 @@
     links out (the home page leaves out the calendar, UPG-87). Script: static/js/side-menu.js. -#}
 {%- set _sections = side_menu(session.get('role', ''), session.get('user_id'), request.path) -%}
 {%- set _current = side_menu_current(_sections, request.path) -%}
+{%- macro said_in(words, name) %}{% if (words.spoken or {})[name] %} lang="{{ words.spoken[name] }}"{% endif %}{% endmacro -%}
 <div class="side-menu-backdrop" id="side-menu-backdrop" data-h-click="menu:close" hidden></div>
 <aside class="side-menu" id="side-menu" aria-label="Menu" aria-hidden="true">
   <div class="side-menu__head">
@@ -26,15 +27,15 @@
   <nav class="side-menu__nav" aria-label="Pages">
     {%- for section in _sections %}
     <section class="side-menu__section">
-      <h2 class="side-menu__heading">{{ section.title }}</h2>
+      <h2 class="side-menu__heading"{{ said_in(section, 'title') }}>{{ section.title }}</h2>
       <ul>
         {%- for item in section['items'] if item.href not in (hide_menu_items or []) %}
         <li>
           <a href="{{ item.href }}" class="side-menu__item{% if item.href == _current %} is-current{% endif %}"{% if item.href == _current %} aria-current="page"{% endif %}>
             <i class="fas {{ item.icon }}" aria-hidden="true"></i>
             <span class="side-menu__text">
-              <span class="side-menu__label">{{ item.label }}</span>
-              <span class="side-menu__detail">{{ item.detail }}</span>
+              <span class="side-menu__label"{{ said_in(item, 'label') }}>{{ item.label }}</span>
+              <span class="side-menu__detail"{{ said_in(item, 'detail') }}>{{ item.detail }}</span>
             </span>
           </a>
         </li>

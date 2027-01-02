@@ -338,12 +338,17 @@ MENU_TEXT = {
 
 
 def localised(sections, locale):
-    """The menu with its words in `locale` where MENU_TEXT has them."""
+    """The menu with its words in `locale` where MENU_TEXT has them. `spoken` names the
+    words that are, so that they are read aloud in that language (UPG-778)."""
     if locale not in ('kn', 'hi'):
         return sections
 
     def tr(text):
         return MENU_TEXT.get(text, {}).get(locale, text)
-    return [dict(sec, title=tr(sec['title']),
-                 items=[dict(it, label=tr(it['label']), detail=tr(it['detail'])) for it in sec['items']])
+
+    def spoken(words, *names):
+        return {name: locale for name in names if locale in MENU_TEXT.get(words[name], {})}
+    return [dict(sec, title=tr(sec['title']), spoken=spoken(sec, 'title'),
+                 items=[dict(it, label=tr(it['label']), detail=tr(it['detail']), spoken=spoken(it, 'label', 'detail'))
+                        for it in sec['items']])
             for sec in sections]

@@ -58,7 +58,10 @@
         el.setAttribute('href', view.action_url + (el.getAttribute('data-live-back') || ''));
         el.setAttribute('data-reg-action', view.action);
         each(el, '[data-live-action-label]', function (label) {
-          text(label, el.getAttribute('data-live-' + view.action) || view.action_label);
+          var own = el.getAttribute('data-live-' + view.action);       // the page's own word, in its language (UPG-778)
+          text(label, own || view.action_label);
+          var lang = own && el.getAttribute('data-live-lang') || 'en';
+          if (label.lang !== lang) label.lang = lang;
         });
       } else {
         el.removeAttribute('href');

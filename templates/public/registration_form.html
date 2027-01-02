@@ -522,7 +522,7 @@
             <label class="form-check-label" for="privacy_consent">
               {% if desk %}They have read the <a href="/privacy" target="_blank" rel="noopener">privacy notice</a> and agreed that
               SapthaEvent uses their details to run this event.{% elif organiser %}The team has read the <a href="/privacy" target="_blank" rel="noopener">privacy notice</a> and agreed that
-              SapthaEvent uses their details to run this event.{% else %}{{ _t('reg_consent')|replace('{link}', '<a href="/privacy" target="_blank" rel="noopener">' ~ _t('reg_privacy_notice') ~ '</a>')|safe }}{% endif %}<span class="req">*</span>
+              SapthaEvent uses their details to run this event.{% else %}{% set link %}<a href="/privacy" target="_blank" rel="noopener">{{ _t('reg_privacy_notice') }}</a>{% endset %}{{ _t('reg_consent')|replace('{link}', link) }}{% endif %}<span class="req">*</span>
             </label>
             {% if field_errors.get('privacy_consent') %}<div class="field-error" id="privacy_consent-error" role="alert">{{ field_errors['privacy_consent'] }}</div>{% endif %}
           </div>

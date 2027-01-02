@@ -83,7 +83,7 @@ def test_the_main_pages_have_no_serious_finding(site, role, theme):
             for path in _pages(site, role):
                 answer = page.goto(server.url + path, wait_until='load')
                 assert answer.status == 200 and page.url.split('?')[0] == server.url + path.split('?')[0], (path, page.url)
-                if path != '/':                                # the public home page has one look
+                if path != '/' and '/coordinator/scan/' not in path:      # the home page and the scanner have one look
                     assert page.evaluate("document.documentElement.getAttribute('data-theme')") == theme, path
                 page.wait_for_timeout(200)
                 page.evaluate(AXE)

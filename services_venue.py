@@ -523,11 +523,29 @@ def get_google_calendar_url(event_data: Dict[str, Any]) -> str:
     return f"https://calendar.google.com/calendar/render?{urllib.parse.urlencode(params)}"
 
 
+def _ics_text(value: Any) -> str:
+    """Typed words as calendar apps read them: a comma, a semicolon or a line break is
+    text, never the start of another line of the file (RFC 5545, UPG-292)."""
+    text = str(value or "").replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
+    return " ".join("".join(c if c >= " " and c != "\x7f" else " " for c in text).split())
+
+
+def _ics_line(line: str) -> str:
+    """A line of at most 75 bytes; what is longer goes on in the next, after a space."""
+    parts, now = [], ""
+    for c in line:
+        if len((now + c).encode("utf-8")) > (75 if not parts else 74):
+            parts.append(now)
+            now = ""
+        now += c
+    return "\r\n ".join(parts + [now])
+
+
 def generate_event_ics(event_data: Dict[str, Any]) -> str:
     """Generate RFC 5545 iCalendar format for a single event."""
-    title = (event_data.get("title") or event_data.get("name") or "Campus Event").replace("\n", " ")
-    desc = (event_data.get("description") or "").replace("\n", " ")
-    venue = (event_data.get("room_name") or event_data.get("venue") or "Sapthagiri NPS University").replace("\n", " ")
+    title = _ics_text(event_data.get("title") or event_data.get("name") or "Campus Event")
+    desc = _ics_text(event_data.get("description"))
+    venue = _ics_text(event_data.get("room_name") or event_data.get("venue") or "Sapthagiri NPS University")
     ev_id = event_data.get("id") or "event"
 
     start_dt, end_dt = calendar_times(event_data)
@@ -548,9 +566,9 @@ def generate_event_ics(event_data: Dict[str, Any]) -> str:
         f"DTSTAMP:{dt_stamp}\r\n"
         f"DTSTART:{dt_start}\r\n"
         f"DTEND:{dt_end}\r\n"
-        f"SUMMARY:{title}\r\n"
-        f"DESCRIPTION:{desc}\r\n"
-        f"LOCATION:{venue}\r\n"
+        f"{_ics_line('SUMMARY:' + title)}\r\n"
+        f"{_ics_line('DESCRIPTION:' + desc)}\r\n"
+        f"{_ics_line('LOCATION:' + venue)}\r\n"
         "STATUS:CONFIRMED\r\n"
         "END:VEVENT\r\n"
         "END:VCALENDAR\r\n"
@@ -558,23 +576,23 @@ def generate_event_ics(event_data: Dict[str, Any]) -> str:
     return ics
 
 
-def generate_calendar_feed_ics(events_list: List[Dict[str, Any]], calendar_name: str = "My Campus Events") -> str:
-    """Generate an RFC 5545 personal calendar feed for multiple events."""
+def generate_calendar_feed_ics(events_list: List[Dict[str, Any]], calendar_name: str = "My Campus Events", link_to=None) -> str:
+    """Generate an RFC 5545 calendar feed of several events; `link_to(event)` is the address of its page."""
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
         "PRODID:-//SapthaEvent//Personal Feed//EN",
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
-        f"X-WR-CALNAME:{calendar_name}",
+        f"X-WR-CALNAME:{_ics_text(calendar_name)}",
         "X-WR-TIMEZONE:Asia/Kolkata",
     ]
     dt_stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
     for ev in events_list:
-        title = (ev.get("title") or ev.get("name") or "Event").replace("\n", " ")
-        desc = (ev.get("description") or "").replace("\n", " ")
-        venue = (ev.get("room_name") or ev.get("venue") or "Sapthagiri NPS University").replace("\n", " ")
+        title = _ics_text(ev.get("title") or ev.get("name") or "Event")
+        desc = _ics_text(ev.get("description"))
+        venue = _ics_text(ev.get("room_name") or ev.get("venue") or "Sapthagiri NPS University")
         ev_id = ev.get("id") or uuid.uuid4().hex[:8]
 
         start_dt, end_dt = calendar_times(ev)
@@ -589,9 +607,10 @@ def generate_calendar_feed_ics(events_list: List[Dict[str, Any]], calendar_name:
             f"DTSTAMP:{dt_stamp}",
             f"DTSTART:{dt_start}",
             f"DTEND:{dt_end}",
-            f"SUMMARY:{title}",
-            f"DESCRIPTION:{desc}",
-            f"LOCATION:{venue}",
+            _ics_line(f"SUMMARY:{title}"),
+            _ics_line(f"DESCRIPTION:{desc}"),
+            _ics_line(f"LOCATION:{venue}"),
+            *([_ics_line(f"URL:{link_to(ev)}")] if link_to else []),
             "STATUS:CONFIRMED",
             "END:VEVENT",
         ])

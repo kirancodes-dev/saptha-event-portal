@@ -5,6 +5,7 @@
     and checked on the review page. -#}
 {% set app_active = 'dashboard' %}
 {% from "spoc/_tool_ticks.html" import tool_ticks %}
+{% from "includes/event_picture.html" import event_picture %}
 {% from "spoc/_event_templates.html" import template_list with context %}
 {% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
 {% block title %}{% if editing %}Edit {{ editing.title }}{% elif parent %}Add an event to {{ parent.title }}{% else %}Create an event{% endif %}{% endblock %}
@@ -98,7 +99,6 @@ body:has(#wz-pager) { overflow-x: clip; }   /* 'hidden' on the body stops anythi
 .wz-summary dt { color: var(--text-muted); font-weight: 600; }
 .wz-summary dd { margin: 0; color: var(--text-strong); }
 @media (max-width: 575.98px) { .wz-summary dl { grid-template-columns: 1fr; } .wz-summary dd { margin-bottom: 6px; } }
-.banner-preview { max-width: 360px; aspect-ratio: 2 / 1; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); display: block; margin-top: 8px; }
 .only-when-hidden { display: none !important; }
 /* Start from a template (UPG-586) */
 .tpl-panel { margin-bottom: 20px; }
@@ -259,10 +259,7 @@ body:has(#wz-pager) { overflow-x: clip; }   /* 'hidden' on the body stops anythi
           <textarea class="form-control" id="f-rules" name="rules" rows="5" placeholder="One rule per line: eligibility, what's allowed, timings, disqualification.">{{ val('rules') }}</textarea>
         </div>
         <div>
-          <label class="form-label" for="f-banner">Banner image address <span class="text-muted fw-normal">(optional)</span></label>
-          <input class="form-control" id="f-banner" name="banner_url" type="url" value="{{ val('banner_url') }}" placeholder="https://…/poster.jpg">
-          <div class="wz-hint">A wide image (2:1) works best. Without one, the card shows the category icon.</div>
-          <img id="banner-preview" class="banner-preview" alt="Banner preview" hidden>
+          {{ event_picture(val('banner_url')) }}
         </div>
       </div>
     </section>
@@ -575,5 +572,6 @@ body:has(#wz-pager) { overflow-x: clip; }   /* 'hidden' on the body stops anythi
 
 <script type="application/json" id="wz-types">{{ types | tojson }}</script>
 <script type="application/json" id="wz-suggest">{{ suggestions | tojson }}</script>
+<script src="/static/js/event-picture.js"></script>
 <script src="/static/js/pages/spoc__create_event.js"></script>
 {% endblock %}

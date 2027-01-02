@@ -1,5 +1,6 @@
 {% extends "base_classic.html" %}
 {#- On the app layout and portal design system (UPG-63). -#}
+{% from "includes/event_picture.html" import event_picture %}
 {% block title %}Edit event — {{ event.title }}{% endblock %}
 {% block page_title %}Edit event{% endblock %}
 {% block page_sub %}{{ event.title }}{% endblock %}
@@ -161,10 +162,7 @@ textarea.form-control { min-height: 110px; }
       </div>
 
       <div class="mb-4">
-        <label class="form-label">Banner Image URL</label>
-        <input aria-label="Banner Image URL" type="url" name="banner_url" class="form-control"
-               value="{{ event.get('banner_url', '') }}" placeholder="https://...">
-        <div class="hint">Paste a direct image link. Leave blank to keep the current banner.</div>
+        {{ event_picture(event.get('banner_url') or '') }}
       </div>
 
       <div class="d-flex gap-3 align-items-center mt-2">
@@ -182,6 +180,7 @@ textarea.form-control { min-height: 110px; }
 
 {% include "layouts/_bootstrap_js.html" %}
 
+<script src="/static/js/event-picture.js"></script>
 <script src="/static/js/pages/spoc__edit_event.js"></script>
 {% endblock %}
 {% block handler_scripts %}{{ super() }}<script src="/static/js/handlers/spoc__edit_event.js"></script>

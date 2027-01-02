@@ -8,6 +8,7 @@ import json
 from utils import login_required, role_required, log_action
 import services_gemini
 import services_registration_state as registration_state   # check-in days (UPG-378)
+from extensions import limiter
 import services_staff
 from services_accounts import create_unverified_account, send_set_password_link
 
@@ -385,6 +386,21 @@ def _render_wizard(values=None, errors=None, parent=None, status=200, editing=No
                            prize_tools=' '.join(event_tools.COMPETING), is_fest=spec['fest'],
                            form_outline=_form_outline(editing) if editing else None,  # UPG-219
                            today=datetime.date.today().isoformat()), status
+
+
+@spoc_bp.route('/event-picture', methods=['POST'])
+@login_required
+@role_required('ClubSPOC')
+@limiter.limit("120 per hour", key_func=lambda: f"picture:{session.get('user_id')}")
+def event_picture():
+    """Keep a picture chosen for an event and say its address; the form that asked saves it (UPG-867)."""
+    import services_event_picture as pictures
+    upload = request.files.get('picture')
+    try:
+        url = pictures.store(upload.read(pictures.MAX_BYTES + 1) if upload else b'')
+    except pictures.PictureError as exc:
+        return jsonify(success=False, error=str(exc)), 400
+    return jsonify(success=True, url=url)
 
 
 @spoc_bp.route('/create_event', methods=['GET', 'POST'])
@@ -1869,6 +1885,10 @@ def toggle_openhall(event_id):
 # =========================================================
 # 16. EDIT EVENT (basic field updates)
 # =========================================================
+EDITED = ('title', 'description', 'rules', 'venue', 'room_id', 'date', 'time', 'start_datetime', 'end_datetime',
+          'reg_deadline', 'banner_url')
+
+
 @spoc_bp.route('/edit_event/<event_id>', methods=['GET', 'POST'])
 @login_required
 @role_required('ClubSPOC')
@@ -1892,7 +1912,16 @@ def edit_event(event_id):
         return render_template('spoc/edit_event.html', event=dict(event, is_placement=is_placement(event)))
 
     updates = {}
-    for field in ['title', 'description', 'rules', 'venue', 'room_id', 'date', 'time', 'start_datetime', 'end_datetime', 'reg_deadline', 'banner_url']:
+    picture = (request.form.get('banner_url') or '').strip()
+    if picture and picture != (event.get('banner_url') or ''):
+        from services_event_picture import ADDRESS_WORDS, address_ok
+        if not address_ok(picture):
+            flash(f"{ADDRESS_WORDS} Nothing was saved yet.", "danger")
+            typed = {k: v.strip() for k, v in request.form.items() if k in EDITED and k != 'banner_url' and v.strip()}
+            return render_template('spoc/edit_event.html', event=dict(event, **typed))
+    elif not picture and request.form.get('banner_sent') and event.get('banner_url'):
+        updates['banner_url'] = ''                # taken away on the form (UPG-867)
+    for field in EDITED:
         val = request.form.get(field, '').strip()
         if val:
             updates[field] = val

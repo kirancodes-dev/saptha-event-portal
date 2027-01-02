@@ -1,0 +1,20 @@
+{#- The event's picture: chosen on the phone or computer, or by its web address (UPG-867).
+    The form that holds it loads static/js/event-picture.js. -#}
+{% macro event_picture(value='') %}
+<div data-event-picture>
+  <label class="form-label" for="f-picture">Event picture <span class="text-muted fw-normal">(optional)</span></label>
+  <input class="form-control" type="file" id="f-picture" accept="image/jpeg,image/png,image/webp" aria-describedby="f-picture-help" data-picture-file>
+  <div class="form-text" id="f-picture-help">From your phone or computer: JPG, PNG or WebP. A wide picture looks best. Without one, the event's card shows an icon.</div>
+  <div class="small mt-1" role="status" data-picture-says></div>
+  <div data-picture-shown {% if not value %}hidden{% endif %}>
+    <img class="banner-preview" id="banner-preview" alt="The event's picture" {% if value %}src="{{ value }}"{% endif %}>
+    <button type="button" class="btn btn-sm btn-outline-danger mt-2" data-picture-remove><i class="fas fa-trash me-1" aria-hidden="true"></i>Remove the picture</button>
+  </div>
+  <details class="mt-2" data-picture-address>
+    <summary>Or use a picture that is on a website</summary>
+    <label class="form-label mt-2" for="f-banner">Address of the picture</label>
+    <input class="form-control" id="f-banner" name="banner_url" type="text" inputmode="url" maxlength="500" value="{{ value }}" placeholder="https://…/poster.jpg">
+  </details>
+  <input type="hidden" name="banner_sent" value="1">
+</div>
+{% endmacro %}

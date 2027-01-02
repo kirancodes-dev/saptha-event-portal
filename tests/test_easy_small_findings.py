@@ -97,6 +97,74 @@ def test_two_people_with_one_name_are_told_apart_at_the_door(site, door, screen)
         '1SN22CS007': 1, 'Civil Engineering': 1, '1SN22CS009': 0, '1SN22CS010': 1}
 
 
+# ── UPG-862: no email service, no promise of an email ────────────────────────
+
+MAIL = ('BREVO_API_KEY', 'RESEND_API_KEY', 'MAIL_USER', 'MAIL_PASS', 'MAIL_SERVER', 'BREVO_BACKUP_API_KEY', 'PRACTICE_COPY')
+
+
+@pytest.fixture
+def post(site, monkeypatch):  # noqa: F811
+    """`post(on)`: this portal has an email service, or none at all."""
+    def set_(on):
+        for name in MAIL:
+            monkeypatch.delenv(name, raising=False)
+        if on:
+            monkeypatch.setenv('MAIL_USER', 'portal@example.com')
+            monkeypatch.setenv('MAIL_PASS', _unique('made-up'))
+    return set_
+
+
+def _said(client):
+    with client.session_transaction() as sess:
+        return sess.pop('_flashes', [])
+
+
+def test_forgot_password_says_when_no_email_can_go_out_alike_for_every_address(site, post, monkeypatch):  # noqa: F811
+    import services_institution
+    from routes_auth import RESET_REQUESTED_MESSAGE
+    student, _ = site.student()
+    fresh = f"{_unique('fresh')}@test.edu"           # made by a registration, its one reset used: told something else before
+    _user(site.db, fresh, 'Student')
+    from services_accounts import REGISTERED_AT
+    site.db.collection('users').document(fresh).update({REGISTERED_AT: '2026-01-01T00:00:00+00:00'})
+    boss = f"{_unique('boss')}@test.edu"
+    _user(site.db, boss, 'SuperAdmin')
+    profile = services_institution.profile
+    monkeypatch.setattr(services_institution, 'profile', lambda db: dict(profile(db), support_email='help@test.edu'))
+
+    def asked(email):
+        client = site.app.test_client()
+        client.post('/forgot_password', data={'email': email}, environ_base={'REMOTE_ADDR': f'198.18.7.{len(seen) + 1}'})
+        return _said(client)
+    seen = []
+    post(False)
+    for email in (student, fresh, boss, f"{_unique('nobody')}@test.edu"):
+        seen.append(asked(email))
+    assert seen[0] == seen[1] == seen[2] == seen[3] and len(seen[0]) == 1
+    assert "can't be sent right now" in seen[0][0][1] and 'help@test.edu' in seen[0][0][1]
+    post(True)
+    assert asked(student) == [('info', RESET_REQUESTED_MESSAGE)]
+
+
+def test_no_page_promises_an_email_that_cannot_go_out(site, post):  # noqa: F811
+    import datetime
+    event = site.event(date=(datetime.date.today() + datetime.timedelta(days=30)).isoformat())
+    email, client = site.student()
+    client.post(f'/forms/submit/{event}', data={'privacy_consent': 'yes', 'full_name': 'Asha Rao', 'email': email,
+                                                'phone': '9876501234', 'usn': '1sn22cs555'})
+    reg = next(r.id for r in site.db.collection('registrations').where('event_id', '==', event).stream())
+    site.db.collection('events').document(event).update({'limits': {'max_participants': 1, 'team_min': 1, 'team_max': 1}})
+    for on in (False, True):
+        post(on)
+        assert ('emailed to you' in _html(client, f'/ticket/{reg}')) is on
+        assert ('and by email' in _html(client, '/help')) is on
+        late, other = site.student()
+        other.post(f'/forms/submit/{event}', data={'privacy_consent': 'yes', 'full_name': 'Late Comer', 'email': late,
+                                                   'phone': '9876501235', 'usn': '1sn22cs556'})
+        told = ' '.join(m for _, m in _said(other))
+        assert 'joined the waitlist' in told and ("We'll email you" in told) is on, told
+
+
 # ── UPG-864: the countdown goes by India's clock ─────────────────────────────
 
 def test_the_countdown_is_the_same_wherever_the_visitor_is(site, browser, screen):  # noqa: F811

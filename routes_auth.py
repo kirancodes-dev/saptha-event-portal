@@ -462,8 +462,15 @@ def forgot_password():
         throttle.record_failure(throttle.RESET, request.remote_addr, email)
 
         # Generic response in all cases — never reveal whether the email exists
-        generic_msg = RESET_REQUESTED_MESSAGE  # the same for every email (UPG-35)
+        generic_msg, tone = RESET_REQUESTED_MESSAGE, "info"  # the same for every email (UPG-35)
         from services_accounts import ORGANIZER_MESSAGE, email_login_link, note_reset_request, reset_refusal
+
+        import services_email_trouble as trouble
+        # No email service at all: every answer below says so and whom to ask, in
+        # the same words (UPG-862). In development the link is still in the log.
+        nobody = trouble.none_set_up()
+        if nobody:
+            generic_msg, tone = trouble.message(db), "danger"
 
         try:
             # Today's email limit reached (UPG-152): checked before the account,
@@ -475,7 +482,6 @@ def forgot_password():
                 return redirect('/forgot_password')
             # Every email service refuses its password or key (UPG-794): checked
             # before the account too, and nobody is promised an email
-            import services_email_trouble as trouble
             if trouble.stopped(db):
                 log_action("RESET_REQ_NO_EMAIL", f"Reset request for {email} refused: emails are not going out")
                 flash(trouble.message(db), "danger")
@@ -483,7 +489,7 @@ def forgot_password():
 
             user_doc = db.collection('users').document(email).get()
             if not user_doc.exists:
-                flash(generic_msg, "info")
+                flash(generic_msg, tone)
                 log_action("RESET_REQ_NOACCT", f"Reset requested for unknown {email}")
                 return redirect('/forgot_password')
 
@@ -492,7 +498,7 @@ def forgot_password():
 
             # SuperAdmin cannot reset via email — use master key recovery path
             if role == 'SuperAdmin':
-                flash(generic_msg, "info")
+                flash(generic_msg, tone)
                 log_action("RESET_REQ_BLOCKED_SUPER",
                            f"SuperAdmin {email} attempted email-based reset")
                 return redirect('/forgot_password')
@@ -504,7 +510,7 @@ def forgot_password():
                 note_reset_request(db, email, user, f'refused_{refusal}')
                 log_action("RESET_REQ_REFUSED", f"Reset request for {email} refused: " + (
                     "the reset was already used" if refusal == 'used' else "more than 48 hours since registering"))
-                flash(ORGANIZER_MESSAGE, "danger")
+                flash(generic_msg if nobody else ORGANIZER_MESSAGE, "danger")
                 return redirect('/forgot_password')
 
             # One-time and 15 minutes: bound to the current password (UPG-33),
@@ -517,10 +523,10 @@ def forgot_password():
             else:
                 log_action("RESET_LINK_FAIL",
                            f"Reset email to {email} not sent: {status}")
-            if status == 'limit':
+            if status == 'limit' and not nobody:
                 flash(ORGANIZER_MESSAGE, "danger")
             else:
-                flash(generic_msg, "info")
+                flash(generic_msg, tone)
             return redirect('/forgot_password')
 
         except Exception as exc:

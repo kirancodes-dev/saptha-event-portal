@@ -125,6 +125,13 @@ def after(ok: bool, db=None) -> None:
         logger.exception("Email trouble: could not be kept")
 
 
+def none_set_up() -> bool:
+    """No email service is set up at all, so no email can go out (UPG-862). A
+    practice copy shows the real portal's screens and sends nothing."""
+    from services_institution import is_practice
+    return not _services() and not is_practice()
+
+
 def stopped(db) -> bool:
     """Can nobody be sent an email just now? No longer once a mail setting was
     changed or a service has room that didn't refuse: then it is tried again."""

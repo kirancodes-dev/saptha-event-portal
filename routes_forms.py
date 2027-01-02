@@ -1500,8 +1500,11 @@ def submit_form(event_id):
                 _email_new_account(email, full_name,
                                    reason=f"when you joined the waitlist for {event_data.get('title', 'an event')}")
             from services_waitlist import place_in_line
+            import services_email_trouble   # no email is promised that can't go out (UPG-862)
             place = place_in_line(db, event_id, email) or wl_count + 1   # join order (UPG-114)
-            flash(f"This event is full! You've joined the waitlist at position #{place}. We'll email you if a spot opens.", "info")
+            flash(f"This event is full! You've joined the waitlist at position #{place}. "
+                  + ("Your dashboard says so if a spot opens." if services_email_trouble.none_set_up() else
+                     "We'll email you if a spot opens."), "info")
             return redirect('/participant/dashboard' if session_email else f'/event/{event_id}')
 
         # Free vs paid (at the walk-in desk the fee has been taken, UPG-221)

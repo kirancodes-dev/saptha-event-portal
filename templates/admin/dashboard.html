@@ -537,7 +537,7 @@
                 <div class="ev-venue"><i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i>{{ event.venue|default('TBA', true) }}</div>{#- not "ev-cat", the label on a card's picture (UPG-646) #}
               </td>
               <td style="white-space:nowrap;font-size:12.5px;">{{ event.date|default('TBA', true)|day }}</td>
-              <td><span class="status-pill" style="background:rgba(124,58,237,.08);color:var(--purple);">{{ event.category|default('General') }}</span></td>
+              <td><span class="status-pill" style="background:var(--active-bg);color:var(--brand-ink);">{{ event.category|default('General') }}</span></td>
               <td>
                 {% set os = organiser_status(event) %}{#- UPG-294: the status in plain words -#}
                 <span class="se-badge se-badge--{{ os.tone }}" title="{{ os.explanation }}" data-organiser-status="{{ os.key }}">{{ os.label }}</span>

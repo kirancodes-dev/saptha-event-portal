@@ -610,7 +610,8 @@ def review_event(event_id):
     import services_reach
     # A list the organiser typed that couldn't be saved comes back to be fixed (UPG-270)
     typed = session.pop('invited_typed', None) or {}
-    return render_template('spoc/review_event.html', ev=ev, own_stages=own_stage_labels(), spec=get_type(ev.get('event_type')),
+    from services_payments import nobody_can_pay
+    return render_template('spoc/review_event.html', ev=ev, nobody_can_pay=nobody_can_pay(ev), own_stages=own_stage_labels(), spec=get_type(ev.get('event_type')),
                            type_label=type_label, invited_text=services_reach.invited_text(ev),
                            invited_typed=typed.get('text') if typed.get('event_id') == event_id else None,
                            checklist=_review_checklist(ev, sub_events), sub_events=sub_events,

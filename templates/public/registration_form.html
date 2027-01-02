@@ -321,6 +321,15 @@
         </div>
       {% endif %}
 
+      {% if no_way_to_pay %}
+        {#- UPG-852: said before anything is typed, with whom to ask -#}
+        <div class="alert alert-warning mt-3 mb-0" data-no-way-to-pay>
+          <i class="fas fa-indian-rupee-sign" aria-hidden="true"></i>
+          <div><strong>The fee can't be paid here yet.</strong> The organiser hasn't set up how to pay for this event, so you can't finish registering today.
+            {% with contact = no_way_to_pay %}{% include 'includes/ask_the_organiser.html' %}{% endwith %}</div>
+        </div>
+      {% endif %}
+
       {% if confirm_first %}
         {#- UPG-828: said before anything is typed -#}
         <div class="alert alert-warning mt-3 mb-0" data-confirm-first>

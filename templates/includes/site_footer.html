@@ -3,6 +3,7 @@
    centres a single card. #}
 <footer class="site-footer{% if site_footer_fixed %} site-footer--fixed{% endif %}" role="contentinfo">
     © 2026 {{ institution().name }} ·
+    <a href="/help">{{ _t('footer_help') }}</a> ·
     <a href="/about">{{ _t('footer_about_page') }}</a> ·
     <a href="/privacy">{{ _t('footer_privacy') }}</a> ·
     <a href="/terms">{{ _t('footer_terms') }}</a>{% if app_version() %} ·

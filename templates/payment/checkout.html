@@ -56,7 +56,7 @@
             <!-- Price Breakdown -->
             <div id="price-breakdown">
                 <div class="d-flex justify-content-between align-items-center mb-1 small muted">
-                    <span>Base Fee</span>
+                    <span>Fee</span>
                     <span id="base-fee-display">{{ amount|rupees }}</span>
                 </div>
                 <div id="discount-row" class="d-flex justify-content-between align-items-center mb-1 small d-none" style="color:#86efac;">
@@ -66,7 +66,7 @@
             </div>
 
             <div class="d-flex justify-content-between align-items-center pt-2 rule">
-                <span>Total Amount</span>
+                <span>To pay</span>
                 <span class="fs-3 fw-bold" id="total-amount-display" style="color: var(--brand-gold-300);">{{ amount|rupees }}</span>
             </div>
         </div>
@@ -81,6 +81,15 @@
         {# Payment results, failures and retries are shown here, never in a browser alert (UPG-94) #}
         <div id="pay-status" class="callout d-none mb-3" role="alert" aria-live="polite"></div>
 
+        {% if not can_pay %}
+        {#- The button answered "not configured", and named nobody (UPG-852) -#}
+        <div class="callout callout--warning" data-no-way-to-pay>
+            <strong>The fee can't be paid here yet.</strong>
+            <p class="mb-2 mt-1">The organiser hasn't set up how to pay for this event. Nothing was charged.
+               {% include 'includes/ask_the_organiser.html' %}</p>
+            <p class="mb-0">When they have set it up, open this page again. What you typed is kept while you stay signed in on this device.</p>
+        </div>
+        {% endif %}
         {% if upi %}
         {# UPI straight to the organiser's UPI ID (UPG-533): the QR carries the exact amount #}
         <section id="upi-section" class="mb-4" data-upi data-event-id="{{ event_id }}">
@@ -110,8 +119,12 @@
         </section>
         {% if razorpay_on %}<details class="mb-3"><summary>Pay by card or net banking instead</summary>{% endif %}
         {% endif %}
-        <div id="rzp-section"{% if upi and not razorpay_on %} class="d-none"{% endif %}>
-            <p class="text-muted mb-4">Click below to open the secure Razorpay payment window. You can pay via UPI, Card, Net Banking, or Wallet.</p>
+        <div id="rzp-section"{% if not can_pay or (upi and not razorpay_on) %} class="d-none"{% endif %}>
+            {% if simulated %}
+            <div class="callout callout--warning mb-3" data-test-payment><strong>Practice payment.</strong> This copy of the portal takes no money. Press Pay to see what a participant sees next.</div>
+            {% else %}
+            <p class="text-muted mb-4">Press Pay to open the Razorpay payment window. You can pay by UPI, card, net banking or wallet.</p>
+            {% endif %}
             <div class="d-flex gap-3 mb-4 flex-wrap">
                 {# Razorpay's logo files refuse outside requests (403), so the methods are named (UPG-60) #}
                 <span class="chip">UPI</span>
@@ -121,10 +134,7 @@
             <button id="pay-btn" type="button" class="btn btn-gold btn-lg rzp-btn mb-3">
                 <i class="fas fa-shield-alt me-2"></i> <span id="pay-btn-text">Pay {{ amount|rupees }} Securely</span>
             </button>
-            <div id="sim-note" class="callout callout--warning d-none">
-                <i class="fas fa-info-circle me-2"></i>
-                <strong>Test mode:</strong> Razorpay keys not configured — payment will be simulated.
-            </div>
+            <div id="sim-note" class="callout callout--warning d-none">Practice payment: no money is taken.</div>
         </div>
 
         {% if upi and razorpay_on %}</details>{% endif %}

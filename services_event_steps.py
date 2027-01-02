@@ -206,6 +206,11 @@ def next_steps(event_id: str, event: dict, current: str, registered=()) -> List[
         set_up = [step for _, step in to_do]
         waiting = {tool for tool, _ in to_do}
 
+    from services_payments import nobody_can_pay
+    pay = [('Choose how people pay', f"/payment/upi/settings/{event_id}",
+            "It has a fee, and nobody can pay it yet. Add the club's UPI ID.")
+           ] if current in ('draft', 'open') and not ev.get('is_fest') and nobody_can_pay(ev) else []   # UPG-852
+
     if ev.get('is_fest') and current == 'after':   # its list, door, marks and certificates are its events' (UPG-709)
         return [('Events in this fest', f"/spoc/event/{event_id}/review", "Each one has its own results and certificates.")]
     if ev.get('is_fest') and current in ('draft', 'open', 'closed', 'day') and ev.get('status') in LISTED_STATUSES:
@@ -218,7 +223,7 @@ def next_steps(event_id: str, event: dict, current: str, registered=()) -> List[
         undated = 'date' in ev and not str(ev['date'] or '').strip()   # a copy or a template's event (UPG-586)
         choose = [('Choose the date and place', f"/spoc/event/{event_id}/setup#step-3",
                    "It can go live once it has a date.")] if undated else []
-        return [*choose,
+        return [*choose, *pay,
                 ('Open registration' if published else 'Review and publish',
                  f"/spoc/event/{event_id}/review", "Check every detail, then make it live."),
                 ('Edit the details', f"/spoc/event/{event_id}/setup", "Date, venue, limits, fees."),
@@ -226,7 +231,7 @@ def next_steps(event_id: str, event: dict, current: str, registered=()) -> List[
                   [('Build the registration form', f"/forms/builder/{event_id}", "The questions people answer.")]),
                 *set_up[:MOST_TOOLS]]
     if current == 'open':
-        return [('Registrations', regs, "Who has registered, and their teams."),
+        return [*pay, ('Registrations', regs, "Who has registered, and their teams."),
                 *set_up[:MOST_TOOLS],
                 ('Waitlist', f"{regs}#waitlist", "People waiting for a seat."),
                 ('Share the link', f"/spoc/event/{event_id}/share", "Links and QR codes to post.")]

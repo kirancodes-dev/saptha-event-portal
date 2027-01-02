@@ -388,14 +388,19 @@ def checkout(event_id):
         upi_link = services_upi.pay_link(upi['vpa'], upi['payee'] or event.get('title', ''), amount,
                                          f"SapthaEvent {reg_data['reg_id']}")
 
+    from services_event_contact import organiser
+    razorpay_on, simulated = bool(RAZORPAY_KEY_ID), simulation_enabled()
     return render_template('payment/checkout.html',
+                            contact=organiser(event),
+                            simulated=simulated and not razorpay_on,
+                            can_pay=bool(upi or razorpay_on or simulated),   # else it says whom to ask (UPG-852)
                             event=event,
                             event_id=event_id,
                             user=user,
                             amount=amount,
                             upi=upi,
                             upi_link=upi_link,
-                            razorpay_on=bool(RAZORPAY_KEY_ID))
+                            razorpay_on=razorpay_on)
 
 
 # =========================================================

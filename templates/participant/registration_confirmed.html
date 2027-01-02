@@ -74,7 +74,10 @@
   {% include 'includes/push_optin.html' %}
 
   <div class="status-actions">
-    <a href="/participant/dashboard" class="btn btn-primary"><i class="fas fa-tachometer-alt" aria-hidden="true"></i> Go to my dashboard</a>
+    {% if reg_id and not is_new_user %}{#- it said the ticket was ready, with no way to it (UPG-852) -#}
+    <a href="/ticket/{{ reg_id }}" class="btn btn-primary" data-open-ticket><i class="fas fa-ticket-alt" aria-hidden="true"></i> Open my ticket</a>
+    {% endif %}
+    <a href="/participant/dashboard" class="btn {{ 'btn-secondary' if reg_id and not is_new_user else 'btn-primary' }}"><i class="fas fa-tachometer-alt" aria-hidden="true"></i> Go to my dashboard</a>
     <a href="/" class="btn btn-secondary"><i class="fas fa-home" aria-hidden="true"></i> Back to home</a>
   </div>
 {% endblock %}

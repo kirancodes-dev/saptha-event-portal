@@ -7,7 +7,7 @@
 {% block page_actions %}{% if staff %}<a href="/spoc/hackathon/{{ event.id }}#ranking" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Ranking</a>{% else %}<a href="/judge/event/{{ event.id }}" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Teams to score</a>{% endif %}{% endblock %}
 {% block extra_css %}
 <style>
-.hk-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px 22px;margin-bottom:18px;}
+.hk-card{background:var(--surface-card);border:1px solid var(--border);border-radius:14px;padding:20px 22px;margin-bottom:18px;}
 .hk-card h2{font-size:14px;font-weight:700;color:var(--brand-ink,#1a2557);text-transform:uppercase;letter-spacing:.4px;margin:0 0 14px;}
 .hk-answer{white-space:pre-line;overflow-wrap:anywhere;}
 </style>

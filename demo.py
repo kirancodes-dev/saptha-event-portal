@@ -48,7 +48,8 @@ def settings(folder, port, password=None):
     env.update(DATABASE_TYPE='postgres', DATABASE_URL='sqlite:///' + database, FLASK_ENV='development',
                FORCE_HTTPS='false', CELERY_BROKER_URL='memory://', CELERY_RESULT_BACKEND='cache+memory://',
                RATELIMIT_STORAGE_URL='memory://', BASE_URL=f'http://localhost:{port}', PORT=str(port),
-               SECRET_KEY=secrets.token_hex(32), PYTHONIOENCODING='utf-8')
+               SECRET_KEY=secrets.token_hex(32), PYTHONIOENCODING='utf-8',
+               PAYMENT_SIMULATION='true')   # a fee can be paid here without money (UPG-852)
     if password:
         env.update({f'SEED_{role}_PASSWORD': password for role in SEEDED})
     return env

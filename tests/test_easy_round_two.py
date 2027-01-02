@@ -191,6 +191,63 @@ def test_back_to_top_stays_off_a_pages_own_buttons(site, screen):
     assert page.evaluate("getComputedStyle(document.getElementById('sp-btt')).display") == 'none'
 
 
+# ── The dark theme ───────────────────────────────────────────────────────────
+
+# Words whose colour can't be told from what they stand on (contrast below 3)
+FAINT = r"""() => {
+  const P = c => { const m = c.match(/[\d.]+/g).map(Number); return [m[0], m[1], m[2], m[3] === undefined ? 1 : m[3]]; };
+  const L = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
+                   return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+  const over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+  const under = e => { const all = [];
+    for (let p = e; p; p = p.parentElement) { const s = getComputedStyle(p);
+      if (s.backgroundImage !== 'none') return null;
+      const c = P(s.backgroundColor); if (c[3] > 0) { all.push(c); if (c[3] >= .99) break; } }
+    let b = [10, 16, 40, 1]; while (all.length) b = over(all.pop(), b); return b; };
+  const faint = new Set(), walk = document.createTreeWalker(document.querySelector('main') || document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) { const words = walk.currentNode.textContent.trim(), e = walk.currentNode.parentElement;
+    if (!words || /SCRIPT|STYLE|NOSCRIPT|OPTION/.test(e.tagName) || e.closest('[disabled],[aria-hidden=true]')) continue;
+    const r = e.getBoundingClientRect(), b = r.width && r.height ? under(e) : null; if (!b) continue;
+    const a = L(over(P(getComputedStyle(e).color), b)), c = L(b);
+    if ((Math.max(a, c) + .05) / (Math.min(a, c) + .05) < 3) faint.add(words.slice(0, 40)); }
+  return [...faint]; }"""
+
+
+def _register(site, event, email, **more):
+    ref = site.db.collection('registrations').document(_unique('REG'))
+    ref.set(dict({'event_id': event, 'event_title': 'Round two', 'lead_email': email, 'lead_name': 'Asha Rao',
+                  'team_name': 'Apex', 'status': 'Confirmed', 'payment_status': 'Free', 'attendance': 'Pending',
+                  'members': [{'role': 'Lead', 'name': 'Asha Rao', 'email': email}]}, **more))
+    return ref.id
+
+
+def _faint(page):
+    page.wait_for_timeout(250)      # colours fade in when the theme is set
+    return page.evaluate(FAINT)
+
+
+def test_a_student_can_read_the_dark_theme(site, screen):
+    email, _ = site.student()
+    event = site.event(team=True, event_type='hackathon', category='Technical')
+    ticket = _register(site, event, email)
+    page = screen(email, dark=True)
+    for path in (f'/ticket/{ticket}', f'/hackathon/{event}', '/gamification/leaderboard', '/about', '/privacy'):
+        page.goto(page.home + path)
+        assert page.evaluate('document.documentElement.dataset.theme') == 'dark', path
+        assert _faint(page) == [], path
+
+
+def test_an_organiser_can_read_the_dark_theme(site, screen):
+    event = site.event(team=True, event_type='hackathon', category='Technical')
+    _register(site, event, 'lead@test.edu')
+    page = screen(site.spoc, 'ClubSPOC', dark=True)
+    for path in (f'/spoc/hackathon/{event}', f'/spoc/room_allocation/{event}', f'/spoc/round_panel/{event}',
+                 f'/spoc/event/{event}/tools', f'/tech/{event}/tools', f'/tech/{event}/test/manage',
+                 f'/tech/{event}/challenges/manage', '/spoc/profile', f'/forms/builder/{event}'):
+        page.goto(page.home + path)
+        assert _faint(page) == [], path
+
+
 # ── The form builder ─────────────────────────────────────────────────────────
 
 def _kind(page, name):

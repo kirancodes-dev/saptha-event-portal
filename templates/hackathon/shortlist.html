@@ -7,10 +7,10 @@
 {% block page_actions %}<a href="/spoc/hackathon/{{ event.id }}#ranking" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back without changing anything</a>{% endblock %}
 {% block extra_css %}
 <style>
-.hk-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px 22px;margin-bottom:18px;}
+.hk-card{background:var(--surface-card);border:1px solid var(--border);border-radius:14px;padding:20px 22px;margin-bottom:18px;}
 .hk-card h2{font-size:14px;font-weight:700;color:var(--brand-ink,#1a2557);text-transform:uppercase;letter-spacing:.4px;margin:0 0 14px;}
 .hk-list{list-style:none;margin:0;padding:0;}
-.hk-list li{padding:6px 0;border-top:1px solid #f1f5f9;display:flex;justify-content:space-between;gap:12px;}
+.hk-list li{padding:6px 0;border-top:1px solid var(--divider);display:flex;justify-content:space-between;gap:12px;}
 .hk-list li:first-child{border-top:0;}
 </style>
 {% endblock %}

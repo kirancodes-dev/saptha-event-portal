@@ -8,34 +8,34 @@
 {% block extra_css %}
 <style>
 h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
-.card{background:#fff;border-radius:14px;border:1px solid #e2e8f0;padding:20px 24px;margin-bottom:20px;}
+.card{background:var(--surface-card);border-radius:14px;border:1px solid var(--border);padding:20px 24px;margin-bottom:20px;}
 .section-title{font-family: var(--font-heading);font-size:13px;font-weight:700;color: var(--brand-ink);text-transform:uppercase;letter-spacing:.5px;margin-bottom:14px;display:flex;align-items:center;gap:8px;}
 .step-no{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--brand-navy);color:#fff;font-size:12px;}
 .plan-state{border-radius:12px;padding:14px 18px;margin-bottom:20px;font-size:13.5px;border:1.5px solid;}
-.plan-draft{background:#fffbeb;border-color:#fcd34d;color:#92400e;}
-.plan-final{background:#f0fdf4;border-color:#86efac;color:#166534;}
+.plan-draft{background:var(--warning-soft);border-color:#fcd34d;color:var(--warning-text);}
+.plan-final{background:var(--success-soft);border-color:#86efac;color:var(--success-text);}
 .room-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;}
-.room-card{border:1.5px solid #e2e8f0;border-radius:12px;padding:12px 14px;background:#f8fafc;}
-.room-card.over{border-color:#fca5a5;background:#fef2f2;}
+.room-card{border:1.5px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--surface-sunken);}
+.room-card.over{border-color:#fca5a5;background:var(--danger-soft);}
 .room-card .name{font-weight:700;color:var(--brand-ink);}
-.room-card .fill{font-size:12.5px;color:#475569;margin-top:4px;}
+.room-card .fill{font-size:12.5px;color:var(--text-muted);margin-top:4px;}
 .room-row{display:grid;grid-template-columns:1fr 110px 190px;gap:8px;margin-bottom:8px;}
 @media (max-width:575px){.room-row{grid-template-columns:1fr 64px;gap:6px;}.room-row [data-room-size]{grid-column:1 / -1;}.room-row > span:last-child{display:none;}}
-.room-card .sizes{font-size:12px;color:#334155;margin-top:2px;}
+.room-card .sizes{font-size:12px;color:var(--text);margin-top:2px;}
 .room-card .sizes.mixed{color:#b45309;font-weight:600;}
 .size-chip{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:100px;background:#e0e7ff;color:#3730a3;margin-left:4px;}
 .alloc-table{width:100%;border-collapse:collapse;font-size:13px;}
 .alloc-table thead th{background:var(--brand-navy);color:#fff;font-weight:600;padding:10px 14px;white-space:nowrap;font-family: var(--font-heading);font-size:12px;letter-spacing:.3px;}
-.alloc-table tbody tr{border-bottom:1px solid #f1f5f9;}
+.alloc-table tbody tr{border-bottom:1px solid var(--divider);}
 .alloc-table td{padding:10px 14px;vertical-align:middle;}
-.room-select{font-size:12.5px;border:1.5px solid #e2e8f0;border-radius:7px;padding:5px 10px;color:#334155;background:#f8fafc;max-width:220px;}
+.room-select{font-size:12.5px;border:1.5px solid var(--border);border-radius:7px;padding:5px 10px;color:var(--text);background:var(--surface-sunken);max-width:220px;}
 .btn-action{display:inline-flex;align-items:center;gap:7px;padding:9px 18px;border-radius:9px;font-size:13px;font-weight:600;border:none;cursor:pointer;text-decoration:none;}
 .btn-blue{background:var(--brand-navy);color:#fff;}
 .btn-blue:hover{background:#141d42;color:#fff;}
 .btn-green{background:#15803d;color:#fff;}
 .btn-green:hover{background:#166534;color:#fff;}
-.btn-outline{background:#fff;border:1.5px solid #e2e8f0;color:#475569;}
-.final-chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:100px;background:#dcfce7;color:#166534;}
+.btn-outline{background:var(--surface-card);border:1.5px solid var(--border);color:var(--text-muted);}
+.final-chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:100px;background:var(--success-soft);color:var(--success-text);}
 </style>
 {% endblock %}
 {% block content %}
@@ -68,7 +68,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
   <form method="POST" action="/spoc/setup_rooms/{{ event.id }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div id="roomRows">
-      <div class="room-row" style="font-size:12px;color:#64748b;margin-bottom:2px;"><span>Room no. or name</span><span>Seats</span><span>Which teams</span></div>
+      <div class="room-row" style="font-size:12px;color:var(--text-subtle);margin-bottom:2px;"><span>Room no. or name</span><span>Seats</span><span>Which teams</span></div>
       {% for room in rooms %}
       <div class="room-row">
         <input aria-label="Room no. or name" type="text" name="room_name[]" value="{{ room.name }}" class="form-control" placeholder="Room no. or name">
@@ -100,7 +100,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
       <label class="me-3"><input type="radio" name="by_size" value="0" {% if not summary.by_size %}checked{% endif %}> Mixed: they can share a room</label>
       <label><input type="radio" name="by_size" value="1" {% if summary.by_size %}checked{% endif %}> Separate: teams of 3 in some rooms, teams of 4 in others, never together</label>
     </fieldset>
-    <p style="font-size:12px;color:#64748b;margin:4px 0 12px;">Each room follows this choice, or set it in "Which teams": <em>Mixed</em> takes any team even when sizes are separate (e.g. a room for whoever is left), <em>Only teams of 4</em> takes only 4-member teams. You can still move any team by hand below. {% if summary.per == 'team' %}Capacity counts teams: each team takes 1 seat, whatever its size.{% else %}Capacity counts people: a team of 4 takes 4 seats.{% endif %} Clear a row's name to remove the room.</p>
+    <p style="font-size:12px;color:var(--text-subtle);margin:4px 0 12px;">Each room follows this choice, or set it in "Which teams": <em>Mixed</em> takes any team even when sizes are separate (e.g. a room for whoever is left), <em>Only teams of 4</em> takes only 4-member teams. You can still move any team by hand below. {% if summary.per == 'team' %}Capacity counts teams: each team takes 1 seat, whatever its size.{% else %}Capacity counts people: a team of 4 takes 4 seats.{% endif %} Clear a row's name to remove the room.</p>
     <div class="d-flex flex-wrap gap-2">
       <button type="button" class="btn-action btn-outline" data-h-click="spoc/room_allocation:7"><i class="fas fa-plus"></i> Another room</button>
       <button type="submit" name="action" value="save" class="btn-action btn-blue"><i class="fas fa-save"></i> Save rooms</button>
@@ -116,7 +116,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit" class="btn-action btn-blue" {% if not rooms %}disabled{% endif %}><i class="fas fa-magic"></i> Auto-fill the draft</button>
     </form>
-    <span style="font-size:12.5px;color:#64748b;">{% if summary.by_size %}Sizes separate: the biggest teams first, registration order within a size{% else %}Sizes mixed, in registration order{% endif %}, each team kept together in one room{% if rooms | selectattr('team_size') | list %}; an "Only teams of" room takes only that size{% endif %}. Replaces the draft; then move any team below.</span>
+    <span style="font-size:12.5px;color:var(--text-subtle);">{% if summary.by_size %}Sizes separate: the biggest teams first, registration order within a size{% else %}Sizes mixed, in registration order{% endif %}, each team kept together in one room{% if rooms | selectattr('team_size') | list %}; an "Only teams of" room takes only that size{% endif %}. Replaces the draft; then move any team below.</span>
   </div>
 
   {% if rooms %}
@@ -134,7 +134,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
     </div>
   </div>
   {% else %}
-  <p style="color:#64748b;font-size:13px;">Add your rooms in step 1 first.</p>
+  <p style="color:var(--text-subtle);font-size:13px;">Add your rooms in step 1 first.</p>
   {% endif %}
 </div>
 
@@ -154,13 +154,13 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
         {% for reg in registrations %}
         {% set draft_room = plan.draft.get(reg.id) or '' %}
         <tr data-reg-row="{{ reg.id }}" data-search="{{ (reg.lead_name ~ ' ' ~ reg.lead_email ~ ' ' ~ (reg.team_name | own_team) ~ ' ' ~ draft_room ~ ' ' ~ (reg.assigned_room or '')) | lower }}">
-          <td class="tc-lead" style="color:#94a3b8;font-size:12px;">{{ loop.index }}</td>
+          <td class="tc-lead" style="color:var(--text-subtle);font-size:12px;">{{ loop.index }}</td>
           <td class="tc-main">
             <div style="font-weight:600;color: var(--brand-ink);">{{ reg.team_name if reg.team_name and reg.team_name != 'Individual' else (reg.lead_name or '—') }}</div>
-            <div style="font-size:12px;color:#94a3b8;">{{ reg.lead_name or '' }} · {{ reg.lead_email or '' }}{% if reg.status == 'pending_payment' %} · waiting for payment{% endif %}</div>
+            <div style="font-size:12px;color:var(--text-subtle);">{{ reg.lead_name or '' }} · {{ reg.lead_email or '' }}{% if reg.status == 'pending_payment' %} · waiting for payment{% endif %}</div>
           </td>
           <td>{{ size(reg) }}</td>
-          <td style="font-size:12px;color:#94a3b8;white-space:nowrap;">{{ (reg.registered_at or '—')|day }}</td>
+          <td style="font-size:12px;color:var(--text-subtle);white-space:nowrap;">{{ (reg.registered_at or '—')|day }}</td>
           <td>
             <select aria-label="Draft room for {{ reg | entrant }}" class="room-select" data-reg="{{ reg.id }}" data-event="{{ event.id }}"
                     data-orig="{{ draft_room }}" data-h-change="spoc/room_allocation:6">
@@ -174,13 +174,13 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
               <option value="__type__" data-room-type>+ Type a room no.…</option>
             </select>
           </td>
-          <td>{% if plan.final.get(reg.id) %}<span class="final-chip"><i class="fas fa-door-open"></i> {{ plan.final.get(reg.id) }}</span>{% else %}<span style="color:#94a3b8;font-size:12px;">—</span>{% endif %}</td>
+          <td>{% if plan.final.get(reg.id) %}<span class="final-chip"><i class="fas fa-door-open"></i> {{ plan.final.get(reg.id) }}</span>{% else %}<span style="color:var(--text-subtle);font-size:12px;">—</span>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
     {% if not registrations %}
-    <div style="padding:48px;text-align:center;color:#94a3b8;">
+    <div style="padding:48px;text-align:center;color:var(--text-subtle);">
       <i class="fas fa-users fa-2x mb-3 d-block"></i>
       <p>No registrations yet for this event.</p>
     </div>
@@ -192,7 +192,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 <div class="card d-flex flex-wrap gap-3 align-items-center justify-content-between">
   <div>
     <div class="section-title mb-1"><span class="step-no">3</span>Final check, then Allocate final</div>
-    <div style="font-size:13px;color:#475569;">See the final list room by room and what to fix, then choose email to team leads, the website, or both.</div>
+    <div style="font-size:13px;color:var(--text-muted);">See the final list room by room and what to fix, then choose email to team leads, the website, or both.</div>
   </div>
   <a href="/spoc/room_allocation/{{ event.id }}/review" class="btn-action btn-green" data-room-review><i class="fas fa-clipboard-check"></i> Final check &amp; allocate</a>
 </div>

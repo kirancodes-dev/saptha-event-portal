@@ -7,12 +7,12 @@
 {% block extra_css %}
 <style>
 .te-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;}
-.te-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;}
+.te-card{background:var(--surface-card);border:1px solid var(--border);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;}
 .te-kind{font-size:12px;font-weight:700;color:#4338ca;text-transform:uppercase;letter-spacing:.4px;display:flex;align-items:center;gap:6px;}
 .te-title{font-size:17px;font-weight:700;color:var(--brand-ink,#1a2557);margin:0;}
-.te-meta{font-size:13px;color:#475569;}
+.te-meta{font-size:13px;color:var(--text-muted);}
 .te-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;}
-.te-empty{background:#fff;border:1px dashed #cbd5e1;border-radius:14px;padding:28px;text-align:center;color:#64748b;}
+.te-empty{background:var(--surface-card);border:1px dashed var(--border-strong);border-radius:14px;padding:28px;text-align:center;color:var(--text-subtle);}
 </style>
 {% endblock %}
 {% block content %}

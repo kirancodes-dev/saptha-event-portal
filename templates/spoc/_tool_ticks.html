@@ -10,9 +10,9 @@
 .tool-tick > label i { width: 18px; margin-top: 3px; text-align: center; color: var(--text-muted); }
 .tool-tick > label strong { display: block; font-size: var(--fs-sm); color: var(--text-strong); }
 .tool-tick > label small { display: block; color: var(--text-muted); line-height: 1.35; }
-.tool-tick > input:checked + label { border-color: var(--brand, #1a2557); background: var(--surface-2, #f4f5f8); }
-.tool-tick > input:checked + label i { color: var(--brand, #1a2557); }
-.tool-tick > input:focus-visible + label { outline: 2px solid var(--brand, #1a2557); outline-offset: 2px; }
+.tool-tick > input:checked + label { border-color: var(--brand-ink); background: var(--brand-navy-50); }
+.tool-tick > input:checked + label i { color: var(--brand-ink); }
+.tool-tick > input:focus-visible + label { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
 </style>
 <div class="tool-ticks">
   {% for key, label, hint, icon in tools %}

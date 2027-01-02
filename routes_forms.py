@@ -453,12 +453,17 @@ def registration_schema(event_id: str, event: dict) -> dict:
     return schema
 
 
-def _email_new_account(email: str, name: str, reason: str = '', registration=None) -> str:
+def _email_new_account(email: str, name: str, reason: str = '', registration=None, by_desk=False) -> str:
     """A new account's one email: the one-time set-password link, with the
     registration's confirmation when given (UPG-152). Returns 'sent', 'limit'
-    or 'failed', and tells the visitor what happened."""
+    or 'failed', and tells the visitor what happened; at the walk-in desk the reader
+    is the helper, who was told "You're registered" (UPG-852)."""
     status = email_login_link(db, email, name, 'set_password', reason, registration)
-    if status == 'sent':
+    if by_desk:
+        flash(f"{name} has been emailed a link to set a password. It works once, for 48 hours." if status == 'sent' else
+              f"{name} is registered, but the email with their password link could not be sent. "
+              "They don't need it today. An admin can send it again, under Users.", 'info' if status == 'sent' else 'warning')
+    elif status == 'sent':
         flash("🆕 We've emailed you a link to set your password. It works once, for 48 hours.", "info")
     else:   # today's email limit is reached, or the mail provider failed
         flash(REGISTRATION_EMAIL_NOT_SENT, "warning")
@@ -1577,7 +1582,7 @@ def submit_form(event_id):
         if organiser == ADD_DESK:   # the ticket, and a link to set a password for a new account (UPG-33)
             if is_new_user:
                 login_email = _email_new_account(
-                    email, full_name, f"when you registered at the desk for {event_data.get('title', 'an event')}")
+                    email, full_name, f"when you registered at the desk for {event_data.get('title', 'an event')}", by_desk=True)
             services_desk.email_ticket(event_data, reg_id, email, full_name)
         elif is_new_user:
             login_email = _email_new_account(email, full_name, registration={

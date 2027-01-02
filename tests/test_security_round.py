@@ -717,7 +717,6 @@ def test_an_upload_cant_pick_the_picture_decoder(place, monkeypatch):
 
 def test_the_assistant_isnt_told_who_is_asking(real_app, monkeypatch):
     flask_app, db = real_app
-    import chatbot_routes
     import zoho_zia
     me, event_id = person(db), an_event(db)
     a_registration(db, event_id, me, event_title='My Event 851')

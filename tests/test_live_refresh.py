@@ -230,10 +230,18 @@ def test_the_other_pages_follow_a_change_without_a_reload(site, browser, where):
         context = browser.new_context()
         context.route('**/*', lambda r: r.continue_() if r.request.url.startswith(server.url) else r.abort())
         page = context.new_page()
+        aside = []
         try:
             if where == 'student':
                 student = f"{_unique('livestudent')}@test.edu"
                 _user(d['db'], student, 'Student', name='Asha Rao')
+                # The dashboard offers the first six: events other tests left for these days step aside meanwhile
+                today = rs.today().isoformat()
+                for doc in list(d['db'].collection('events').where('date', '<=', soon).stream()):
+                    date = str(doc.to_dict().get('date'))
+                    if doc.id != event_id and date >= today:
+                        aside.append((doc.reference, date))
+                        doc.reference.update({'date': '2000-01-01'})
                 _login_in_browser(page, server.url, student, 'Student')
                 page.goto(f'{server.url}/participant/dashboard', wait_until='load')
             elif where == 'popup':
@@ -267,4 +275,41 @@ def test_the_other_pages_follow_a_change_without_a_reload(site, browser, where):
             assert page.locator(f'{region} [data-live-action]:visible').count() == 0
             assert page.evaluate('window.stayed') is True                    # never reloaded
         finally:
+            for other, date in aside:
+                other.update({'date': date})
             context.close()
+
+
+# ── UPG-859: a long list, and the event in an open window ───────────────────
+
+def test_the_open_window_comes_first_and_a_long_list_takes_turns(site, browser):
+    """The server answers for 60 events at a time; before, the ones after that were never asked about."""
+    from routes_live import _LIVE_MAX_EVENTS
+    from tests.headless import live_server, until
+    event_id, _ = site['event']()
+    with live_server(site['app']) as server:
+        page = browser.new_page(service_workers='block')
+        try:
+            page.goto(f'{server.url}/?event={event_id}', wait_until='load')
+            page.wait_for_selector('#eventModalBody .ev-fragment')
+            until(page, "document.querySelector('#eventModalBody [data-live-event]')")
+            page.evaluate("""() => { document.querySelectorAll('[data-live-event]').forEach(el => {
+                    if (!el.closest('.modal')) el.removeAttribute('data-live-event'); });
+                for (let i = 0; i < 130; i++) { const el = document.createElement('i'); el.dataset.liveEvent = 'more-' + i;
+                    document.body.prepend(el); }
+                window.asked = []; const real = window.fetch;
+                window.fetch = (url, how) => { if (String(url).includes('/live/state.json'))
+                    asked.push(decodeURIComponent(String(url).split('events=')[1]).split(',')); return real(url, how); } }""")
+            for turn in range(1, 4):
+                page.evaluate('window.SELive.refresh()')
+                until(page, f'asked.length >= {turn}')
+                page.wait_for_timeout(300)
+            asked = page.evaluate('asked')
+            assert all(part[0] == event_id and len(part) <= _LIVE_MAX_EVENTS for part in asked)
+            assert {i for part in asked for i in part} == {event_id} | {f'more-{i}' for i in range(130)}
+            # a refresh while another is on its way is kept, not lost
+            count = len(asked)
+            page.evaluate('window.SELive.refresh(); window.SELive.refresh()')
+            until(page, f'asked.length === {count + 2}')
+        finally:
+            page.close()

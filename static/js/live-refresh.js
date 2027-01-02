@@ -23,7 +23,8 @@
 (function () {
   'use strict';
   var BASE = 30, MAX = 300;
-  var wait = BASE, timer = null, busy = false, lastOk = '', lastTry = 0, stopped = {};
+  var PER_ROUND = 60;            // what the server answers in one go (routes_live.py)
+  var wait = BASE, timer = null, busy = false, lastOk = '', lastTry = 0, stopped = {}, turn = {}, again = false;
 
   function regions(scope) {
     return Array.prototype.filter.call(document.querySelectorAll('[data-live-event]'), function (el) {
@@ -95,11 +96,18 @@
   function ask(scope) {
     var found = regions(scope);
     if (!found.length) return Promise.resolve(null);
-    var ids = [];
+    // The event somebody has open in a window comes first. Of a list longer than one
+    // answer, each round asks for the next part (UPG-859)
+    var ids = [], list = [];
     found.forEach(function (el) {
-      var id = el.getAttribute('data-live-event');
-      if (id && ids.indexOf(id) === -1) ids.push(id);
+      var id = el.getAttribute('data-live-event'), into = el.closest('.modal, dialog') ? ids : list;
+      if (id && into.indexOf(id) === -1) into.push(id);
     });
+    ids = ids.slice(0, PER_ROUND);
+    list = list.filter(function (id) { return ids.indexOf(id) === -1; });
+    var room = PER_ROUND - ids.length, from = (turn[scope] || 0) < list.length ? turn[scope] || 0 : 0;
+    ids = ids.concat(list.slice(from, from + room));
+    turn[scope] = from + room;
     var url = (scope === 'ops' ? '/live/ops.json' : '/live/state.json') + '?events=' + ids.map(encodeURIComponent).join(',');
     // what everybody may see comes from the server itself behind the public website (UPG-795)
     var get = scope === 'public' && window.SEDirect ? window.SEDirect.fetch : window.fetch.bind(window);
@@ -123,7 +131,8 @@
   }
 
   function round() {
-    if (busy || document.hidden) return;
+    if (document.hidden) return;
+    if (busy) { again = true; return; }     // a window opened meanwhile isn't left out until the next round (UPG-859)
     busy = true;
     lastTry = Date.now();
     Promise.all([ask('public'), ask('ops')]).then(function (answers) {
@@ -141,7 +150,7 @@
         : "Can't reach the server; trying again.", true);
     }).then(function () {
       busy = false;
-      schedule();
+      if (again) { again = false; round(); } else schedule();
     });
   }
 

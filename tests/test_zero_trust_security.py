@@ -122,9 +122,8 @@ class TestSecurityAPIEndpoints:
     """Verify REST API v1 security endpoints."""
 
     def test_verify_nonce_endpoint(self, client):
-        # The key the running app has: config.py reads it once, so it can differ from the
-        # environment's when another test file started the app first
-        secret = client.application.config["SECRET_KEY"]
+        import os
+        secret = os.environ.get("SECRET_KEY", "default-salt-key-2026")
         subject = "payment_checkout:order_123"
         nonce = SecurityGuard.generate_time_bound_nonce(subject, secret, ttl_seconds=120)
 

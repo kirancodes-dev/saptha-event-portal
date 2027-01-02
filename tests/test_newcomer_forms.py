@@ -161,7 +161,7 @@ def test_forms_sent_back_do_not_use_up_the_emails_few_a_minute(event):
 ])
 def test_sign_up_keeps_what_was_typed_but_never_the_password(real_app, change, beside, says):
     flask_app, db = real_app
-    form = {'name': 'Asha K', 'usn': '1SN24CS010', 'email': f"{_unique('asha')}@test.edu", 'phone': '9876500010',
+    form = {'name': 'Asha K', 'usn': _unique('1SN24CS').upper(), 'email': f"{_unique('asha')}@test.edu", 'phone': '9876500010',
             'password': GOOD, 'privacy_consent': 'yes'}
     form = {k: v for k, v in {**form, **change}.items() if v is not None}
     visitor = flask_app.test_client()
@@ -233,7 +233,7 @@ def test_only_this_sites_pages_and_only_pages_being_opened_are_remembered(real_a
 def _sign_up(flask_app, email, **more):
     visitor = flask_app.test_client()
     resp = visitor.post('/register', data={'name': 'Asha K', 'email': email, 'password': GOOD, 'phone': '9876500010',
-                                           'usn': '1SN24CS010', 'privacy_consent': 'yes', **more})
+                                           'usn': _unique('1SN24CS').upper(), 'privacy_consent': 'yes', **more})
     return visitor, resp
 
 

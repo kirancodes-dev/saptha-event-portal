@@ -21,6 +21,13 @@ try:
 except ImportError:
     to_uuid = lambda x: str(x)
 
+LINKS = ('github_url', 'demo_url', 'video_url', 'slide_deck_url')
+
+
+def _web_link(value) -> str:
+    """The link when it is a web address, else ''. Staff open these (UPG-851)."""
+    return str(value or '') if services_hackathon._URL.match(str(value or '')) else ''
+
 
 @hackathon_bp.route('/hackathon/submit/<event_id>', methods=['GET', 'POST'])
 @login_required
@@ -86,6 +93,9 @@ def submit_project(event_id):
         if not project_title or not solution_overview:
             flash("Project title and solution overview are required.", "danger")
             return redirect(url_for('hackathon.submit_project', event_id=event_id))
+        if any(link and not _web_link(link) for link in (github_url, demo_url, video_url, slide_deck_url)):
+            flash("Enter each link in full, starting with https://", "danger")
+            return redirect(url_for('hackathon.submit_project', event_id=event_id))
 
         submission_data = {
             'event_id': str(event_id),
@@ -142,7 +152,8 @@ def kanban_pipeline(event_id):
     all_subs = services_hackathon.submissions(db, event_id)
     staff = services_leaderboard.is_staff(event_data, session, db=db)
     everyone = staff or bool(event_data.get('results_published'))
-    event_subs = all_subs if everyone else [s for s in all_subs if _own_project(s)]
+    event_subs = [dict(s, **{k: _web_link(s.get(k)) for k in LINKS})
+                  for s in all_subs if everyone or _own_project(s)]
 
     # Group submissions by milestone stages
     pipeline = {
@@ -204,6 +215,7 @@ def project_detail(submission_id):
 
     sub_data = sub_doc.to_dict()
     sub_data['id'] = sub_doc.id
+    sub_data.update({k: _web_link(sub_data.get(k)) for k in LINKS})
 
     # Fetch event title
     event = _event_of(sub_data)

@@ -14,82 +14,80 @@ body{background:var(--bg);font-family:var(--font-body);color:var(--text);}
 h1,h2,h3,h4,h5{font-family: var(--font-heading);}
 
 /* Layout */
-.builder-wrap{display:grid;grid-template-columns:260px 1fr 320px;gap:0;min-height:100vh;}
-.panel{background:#fff;border:0;border-right:1px solid var(--border);border-radius:0;box-shadow:none;padding:0;overflow-y:auto;}
+.builder-wrap{display:grid;grid-template-columns:260px minmax(0,1fr) 320px;gap:0;min-height:100vh;}
+.panel{background:var(--surface-card);border:0;border-right:1px solid var(--border);border-radius:0;box-shadow:none;padding:0;overflow-y:auto;}
 .panel-header{background:var(--surface-card);color:var(--text-strong);border-bottom:2px solid var(--brand-gold);padding:14px 20px;position:sticky;top:0;z-index:10;}
-.panel-header h6{margin:0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color: var(--brand-ink);}
+.panel-header h2{margin:0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color: var(--brand-ink);}
 
 /* Left — Field palette */
 .field-btn{display:flex;align-items:center;gap:10px;width:100%;padding:10px 16px;
   border:none;background:none;text-align:left;font-size:13px;font-weight:500;
-  color:#334155;border-bottom:1px solid #f1f5f9;cursor:pointer;transition:.15s;}
-.field-btn:hover{background:#f8fafc;color:var(--blue);}
-.field-btn .icon{width:28px;height:28px;border-radius:6px;background:#e8f0fe;
+  color:var(--text);border-bottom:1px solid var(--divider);cursor:pointer;transition:.15s;}
+.field-btn:hover{background:var(--surface-sunken);color:var(--brand-ink);}
+.field-btn .icon{width:28px;height:28px;border-radius:6px;background:var(--active-bg);
   display:flex;align-items:center;justify-content:center;
-  font-size:13px;color:var(--blue);flex-shrink:0;}
+  font-size:13px;color:var(--brand-ink);flex-shrink:0;}
 
 /* Centre — Canvas */
 .canvas-wrap{padding:24px;background:var(--bg);}
-.form-meta-card{background:#fff;border-radius:12px;padding:20px 24px;
-  border:1px solid #e2e8f0;margin-bottom:20px;}
-.canvas-drop{min-height:300px;border:2px dashed #cbd5e1;border-radius:12px;
-  padding:16px;background:#fff;transition:.2s;}
+.form-meta-card{background:var(--surface-card);border-radius:12px;padding:20px 24px;
+  border:1px solid var(--border);margin-bottom:20px;}
+.canvas-drop{min-height:300px;border:2px dashed var(--border-strong);border-radius:12px;
+  padding:16px;background:var(--surface-card);transition:.2s;}
 .canvas-drop.drag-over{border-color:var(--orange);background:var(--brand-gold-100);}
-.canvas-empty{text-align:center;padding:60px 24px;color:#94a3b8;}
+.canvas-empty{text-align:center;padding:60px 24px;color:var(--text-subtle);}
 .canvas-empty i{font-size:3rem;margin-bottom:12px;display:block;opacity:.3;}
 
 /* Field card on canvas */
-.field-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;
+.field-card{background:var(--surface-card);border:1px solid var(--border);border-radius:10px;
   padding:14px 16px;margin-bottom:10px;cursor:grab;display:flex;
   align-items:flex-start;gap:12px;transition:.15s;position:relative;}
-.field-card:hover{border-color:var(--blue);box-shadow:0 2px 8px rgba(0,24,94,.08);}
+.field-card:hover{border-color:var(--brand-ink);box-shadow:0 2px 8px rgba(0,24,94,.08);}
 .field-card.selected{border-color:var(--orange);box-shadow:0 0 0 3px rgba(198,157,103,.15);}
 .field-card.dragging{opacity:.4;}
-.field-card .drag-handle{color:#cbd5e1;padding-top:2px;cursor:grab;flex-shrink:0;}
-.field-card .field-meta{flex:1;min-width:0;}
-.field-card .field-label{font-weight:600;font-size:14px;color:#1e293b;
+.field-card .drag-handle{color:var(--text-subtle);padding-top:2px;cursor:grab;flex-shrink:0;}
+.field-card .field-meta{flex:1;min-width:0;padding:0;border:0;background:none;text-align:left;cursor:pointer;color:inherit;}
+.field-card .field-label{font-weight:600;font-size:14px;color:var(--text-strong);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.field-card .field-type-badge{font-size:12px;color:#94a3b8;margin-top:2px;}
-.field-card .required-dot{width:6px;height:6px;border-radius:50%;
-  background:#ef4444;position:absolute;top:10px;right:10px;}
+.field-card .field-type-badge{font-size:12px;color:var(--text-subtle);margin-top:2px;}
 .field-actions{display:flex;gap:6px;margin-top:0;flex-shrink:0;}
 .field-actions button{border:none;background:none;padding:4px 6px;
-  border-radius:4px;cursor:pointer;color:#94a3b8;font-size:13px;transition:.15s;}
-.field-actions button:hover{color:var(--blue);background:#f1f5f9;}
-.field-actions .del:hover{color:#ef4444;background:#fef2f2;}
+  border-radius:4px;cursor:pointer;color:var(--text-subtle);font-size:13px;transition:.15s;}
+.field-actions button:hover{color:var(--brand-ink);background:var(--surface-muted);}
+.field-actions .del:hover{color:var(--danger-text);background:var(--danger-soft);}
 
 /* Right — Properties panel */
-.props-panel{padding:0;background:#fff;}
+.props-panel{padding:0;background:var(--surface-card);}
 .props-body{padding:20px;}
-.props-empty{text-align:center;padding:80px 24px;color:#94a3b8;}
+.props-empty{text-align:center;padding:80px 24px;color:var(--text-subtle);}
 .props-empty i{font-size:2.5rem;display:block;margin-bottom:10px;opacity:.3;}
 .prop-group{margin-bottom:18px;}
-.prop-label{font-size:12px;font-weight:600;color:#64748b;
+.prop-label{font-size:12px;font-weight:600;color:var(--text-subtle);
   text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
-.prop-input{width:100%;padding:8px 12px;border:1px solid #e2e8f0;
+.prop-input{width:100%;color:var(--text-strong);padding:8px 12px;border:1px solid var(--border);
   border-radius:8px;font-size:13px;font-family:var(--font-body);
-  background:#f8fafc;transition:.15s;}
-.prop-input:focus{outline:none;border-color:var(--blue);
-  box-shadow:0 0 0 3px rgba(0,24,94,.1);background:#fff;}
+  background:var(--surface-sunken);transition:.15s;}
+.prop-input:focus{outline:none;border-color:var(--brand-ink);
+  box-shadow:0 0 0 3px rgba(0,24,94,.1);background:var(--surface-card);}
 .prop-toggle{display:flex;align-items:center;gap:10px;
-  font-size:13px;color:#334155;cursor:pointer;}
-.prop-toggle input[type=checkbox]{width:16px;height:16px;accent-color:var(--blue);}
+  font-size:13px;color:var(--text);cursor:pointer;}
+.prop-toggle input[type=checkbox]{width:16px;height:16px;accent-color:var(--brand-ink);}
 
 /* Options list */
-.option-list{border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;}
+.option-list{border:1px solid var(--border);border-radius:8px;overflow:hidden;}
 .option-item{display:flex;align-items:center;gap:8px;padding:8px 10px;
-  border-bottom:1px solid #f1f5f9;}
+  border-bottom:1px solid var(--divider);}
 .option-item:last-child{border-bottom:none;}
 .option-item input{flex:1;border:none;font-size:13px;background:transparent;
   font-family:var(--font-body);}
 .option-item input:focus{outline:none;}
-.option-item button{border:none;background:none;color:#94a3b8;cursor:pointer;
+.option-item button{border:none;background:none;color:var(--text-subtle);cursor:pointer;
   font-size:12px;padding:2px 4px;}
-.option-item button:hover{color:#ef4444;}
-.btn-add-option{width:100%;padding:8px;border:1px dashed #cbd5e1;
-  border-radius:8px;background:none;font-size:12px;color:#64748b;
+.option-item button:hover{color:var(--danger-text);}
+.btn-add-option{width:100%;padding:8px;border:1px dashed var(--border-strong);
+  border-radius:8px;background:none;font-size:12px;color:var(--text-subtle);
   cursor:pointer;margin-top:6px;transition:.15s;}
-.btn-add-option:hover{border-color:var(--blue);color:var(--blue);}
+.btn-add-option:hover{border-color:var(--brand-ink);color:var(--brand-ink);}
 
 /* Top bar */
 .topbar{background:var(--blue);color:white;padding:12px 24px;gap:16px;flex-wrap:wrap;border-bottom:3px solid var(--brand-gold);
@@ -102,18 +100,8 @@ h1,h2,h3,h4,h5{font-family: var(--font-heading);}
   padding:9px 22px;border-radius:var(--radius-sm);font-weight:700;font-size:13px;
   cursor:pointer;transition:.2s;display:flex;align-items:center;gap:6px;}
 .btn-save:hover{background:var(--brand-gold-300,#d8b98c);}
-.btn-save:focus-visible,.field-btn:focus-visible,.type-card:focus-visible{outline:2px solid var(--brand-gold);outline-offset:2px;}
-.btn-save:disabled{background:#94a3b8;cursor:not-allowed;transform:none;}
-
-/* Form type switcher */
-.type-switcher{display:flex;gap:10px;margin-bottom:0;}
-.type-card{flex:1;padding:16px;border:2px solid #e2e8f0;border-radius:12px;
-  cursor:pointer;transition:.2s;text-align:center;background:#fff;}
-.type-card:hover{border-color:var(--blue);}
-.type-card.active{border-color:var(--orange);background:var(--brand-gold-100);}
-.type-card .type-icon{font-size:26px;margin-bottom:8px;display:block;color: var(--brand-ink);}
-.type-card h6{margin:0;font-size:13px;font-weight:700;}
-.type-card p{margin:4px 0 0;font-size:12px;color:#64748b;}
+.btn-save:focus-visible,.field-btn:focus-visible,.field-card .field-meta:focus-visible,.field-actions button:focus-visible,.option-item button:focus-visible{outline:2px solid var(--brand-gold);outline-offset:2px;}
+.btn-save:disabled{background:var(--disabled-bg);color:var(--text-subtle);cursor:not-allowed;transform:none;}
 
 /* Toast */
 .toast-wrap{position:fixed;bottom:24px;right:24px;z-index:9999;}
@@ -128,18 +116,49 @@ h1,h2,h3,h4,h5{font-family: var(--font-heading);}
 .fb-note{font-size:12.5px;color:var(--text-muted);background:var(--surface-sunken);border-radius:var(--radius-sm);padding:8px 12px;}
 /* Preview modal */
 .preview-form input,.preview-form select,.preview-form textarea{
-  width:100%;padding:8px 12px;border:1px solid #e2e8f0;border-radius:8px;
+  width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;
   font-size:13px;font-family:var(--font-body);margin-top:4px;}
-.preview-form label{font-size:13px;font-weight:600;color:#334155;}
-.preview-form .required-star{color:#ef4444;}
+.preview-form label{font-size:13px;font-weight:600;color:var(--text);}
+.preview-form .required-star{color:var(--danger-text);}
+
+.palette-title{padding:14px 16px 8px;font-size:12px;color:var(--text-subtle);font-weight:600;text-transform:uppercase;letter-spacing:.5px;}
+.props-done{display:none;}
 
 /* Responsive collapse for tablet */
 @media(max-width:1100px){
-  .builder-wrap{grid-template-columns:220px 1fr 280px;}
+  .builder-wrap{grid-template-columns:220px minmax(0,1fr) 280px;}
 }
+/* A phone (UPG-852): the form first, the kinds of question under it, and the
+   chosen question's settings on a sheet at the bottom of the screen */
 @media(max-width:768px){
-  .builder-wrap{grid-template-columns:1fr;}
-  .panel{border-right:none;border-bottom:1px solid #e2e8f0;}
+  .builder-wrap{grid-template-columns:minmax(0,1fr);}
+  .panel{border-right:none;border-bottom:1px solid var(--border);}
+  .topbar{padding:10px 16px;gap:10px;}
+  .topbar .event-sub{overflow-wrap:anywhere;}
+  .topbar-actions{width:100%;gap:8px !important;}
+  .topbar-actions > *{flex:1;min-height:44px;justify-content:center;display:flex;align-items:center;}
+  .btn-save{padding:9px 10px;white-space:nowrap;}
+  .canvas-wrap{order:1;padding:16px;}
+  .form-meta-card{padding:16px;}
+  .canvas-drop{padding:10px;min-height:0;}
+  .canvas-empty{padding:28px 12px;}
+  .palette{order:2;scroll-margin-top:130px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+  .palette > :not(.field-btn){grid-column:1/-1;}
+  .palette .panel-header{position:static;}
+  .field-btn{min-height:48px;padding:8px 12px;}
+  .prop-input,.option-item input{font-size:16px;min-height:44px;}   /* under 16px an iPhone zooms in */
+  .field-card{flex-wrap:wrap;gap:6px;cursor:default;scroll-margin-top:140px;}
+  .field-card .drag-handle{display:none;}
+  .field-card .field-meta{flex:1 1 100%;min-height:44px;}
+  .field-card .field-label{white-space:normal;}
+  .field-actions button,.option-item button{min-width:44px;min-height:44px;font-size:15px;}
+  .props-panel{position:fixed;left:0;right:0;bottom:0;z-index:95;max-height:62vh;border-top:3px solid var(--brand-gold);
+    border-radius:16px 16px 0 0;box-shadow:0 -12px 32px rgba(0,10,46,.25);visibility:hidden;transform:translateY(100%);transition:transform .2s;}
+  .has-question .props-panel{visibility:visible;transform:none;}
+  .has-question .builder-wrap{padding-bottom:64vh;}
+  .props-panel .panel-header{display:flex;align-items:center;justify-content:space-between;padding:8px 16px;}
+  .props-done{display:inline-flex;min-height:44px;align-items:center;}
+  .toast-wrap{top:12px;bottom:auto;right:12px;left:12px;}
 }
 </style>
 <script src="/static/js/escape.js"></script>
@@ -155,7 +174,7 @@ h1,h2,h3,h4,h5{font-family: var(--font-heading);}
     <div class="event-sub">{{ event.title }} &nbsp;·&nbsp; {{ event.get('date','')|day }}</div>
     </div>
   </div>
-  <div class="d-flex align-items-center gap-3">
+  <div class="d-flex align-items-center gap-3 topbar-actions">
     <button type="button" class="btn btn-outline-light btn-sm"
             data-h-click="coordinator/form_builder:1">
       <i class="fas fa-eye me-1" aria-hidden="true"></i> Preview
@@ -172,91 +191,71 @@ h1,h2,h3,h4,h5{font-family: var(--font-heading);}
 <div class="builder-wrap">
 
   <!-- ── LEFT: FIELD PALETTE ───────────────────────── -->
-  <div class="panel">
-    <div class="panel-header"><h6><i class="fas fa-plus me-2"></i>Add Field</h6></div>
+  <div class="panel palette" id="palette">
+    <div class="panel-header"><h2 class="h6"><i class="fas fa-plus me-2" aria-hidden="true"></i>Add a question</h2></div>
 
     {#- UPG-223: with the ids the ticket, the certificate and the check-in search read -#}
-    <div style="padding:12px 16px 8px;">
-      <div style="font-size:12px;color:#94a3b8;font-weight:600;
-                  text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">
-        Ready questions
-      </div>
-    </div>
-    <button class="field-btn" data-h-click="se:call" data-call="addReady" data-args='["usn"]' data-ready="usn">
+    <div class="palette-title">Ready to use</div>
+    <button type="button" class="field-btn" data-h-click="se:call" data-call="addReady" data-args='["usn"]' data-ready="usn">
       <span class="icon"><i class="fas fa-id-card"></i></span> Their USN
     </button>
-    <button class="field-btn" data-h-click="se:call" data-call="addReady" data-args='["phone"]' data-ready="phone">
+    <button type="button" class="field-btn" data-h-click="se:call" data-call="addReady" data-args='["phone"]' data-ready="phone">
       <span class="icon"><i class="fas fa-mobile-screen"></i></span> Their phone number
     </button>
 
-    <div style="padding:12px 16px 8px;">
-      <div style="font-size:12px;color:#94a3b8;font-weight:600;
-                  text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">
-        Basic
-      </div>
-    </div>
-    <button class="field-btn" data-h-click="coordinator/form_builder:3">
-      <span class="icon"><i class="fas fa-font"></i></span> Short Text
+    <div class="palette-title">They type</div>
+    <button type="button" class="field-btn" data-h-click="coordinator/form_builder:3">
+      <span class="icon"><i class="fas fa-font"></i></span> Short answer
     </button>
-    <button class="field-btn" data-h-click="coordinator/form_builder:4">
-      <span class="icon"><i class="fas fa-align-left"></i></span> Long Text
+    <button type="button" class="field-btn" data-h-click="coordinator/form_builder:4">
+      <span class="icon"><i class="fas fa-align-left"></i></span> Long answer
     </button>
-    <button class="field-btn" data-h-click="coordinator/form_builder:5">
+    <button type="button" class="field-btn" data-h-click="coordinator/form_builder:5">
       <span class="icon"><i class="fas fa-envelope"></i></span> Email
     </button>
-    <button class="field-btn" data-h-click="coordinator/form_builder:6">
+    <button type="button" class="field-btn" data-h-click="coordinator/form_builder:6">
       <span class="icon"><i class="fas fa-phone"></i></span> Phone
     </button>
-    <button class="field-btn" data-h-click="coordinator/form_builder:7">
+    <button type="button" class="field-btn" data-h-click="coordinator/form_builder:7">
       <span class="icon"><i class="fas fa-hashtag"></i></span> Number
     </button>
-    <button class="field-btn" data-h-click="coordinator/form_builder:8">
+    <button type="button" class="field-btn" data-h-click="coordinator/form_builder:8">
       <span class="icon"><i class="fas fa-calendar"></i></span> Date
     </button>
-    <button class="field-btn" data-h-click="coordinator/form_builder:9">
-      <span class="icon"><i class="fas fa-link"></i></span> URL / Link
+    <button type="button" class="field-btn" data-h-click="coordinator/form_builder:9">
+      <span class="icon"><i class="fas fa-link"></i></span> Web link
     </button>
 
-    <div style="padding:12px 16px 8px;">
-      <div style="font-size:12px;color:#94a3b8;font-weight:600;
-                  text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">
-        Choice
-      </div>
-    </div>
-    <button class="field-btn" data-h-click="coordinator/form_builder:10">
-      <span class="icon"><i class="fas fa-caret-square-down"></i></span> Dropdown
+    <div class="palette-title">They choose</div>
+    <button type="button" class="field-btn" data-h-click="coordinator/form_builder:10">
+      <span class="icon"><i class="fas fa-caret-square-down"></i></span> One, from a drop-down
     </button>
-    <button class="field-btn" data-h-click="coordinator/form_builder:11">
-      <span class="icon"><i class="fas fa-dot-circle"></i></span> Multiple Choice
+    <button type="button" class="field-btn" data-h-click="coordinator/form_builder:11">
+      <span class="icon"><i class="fas fa-dot-circle"></i></span> One, from a list
     </button>
-    <button class="field-btn" data-h-click="coordinator/form_builder:12">
-      <span class="icon"><i class="fas fa-check-square"></i></span> Checkboxes
+    <button type="button" class="field-btn" data-h-click="coordinator/form_builder:12">
+      <span class="icon"><i class="fas fa-check-square"></i></span> Several, from a list
     </button>
-    <button class="field-btn" data-h-click="coordinator/form_builder:13">
-      <span class="icon"><i class="fas fa-toggle-on"></i></span> Single Checkbox
+    <button type="button" class="field-btn" data-h-click="coordinator/form_builder:13">
+      <span class="icon"><i class="fas fa-toggle-on"></i></span> A box to tick
     </button>
 
-    <div style="padding:12px 16px 8px;">
-      <div style="font-size:12px;color:#94a3b8;font-weight:600;
-                  text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">
-        Layout
-      </div>
-    </div>
-    <button class="field-btn" data-h-click="coordinator/form_builder:14">
-      <span class="icon"><i class="fas fa-heading"></i></span> Section Heading
+    <div class="palette-title">To arrange the form</div>
+    <button type="button" class="field-btn" data-h-click="coordinator/form_builder:14">
+      <span class="icon"><i class="fas fa-heading"></i></span> Heading
     </button>
-    <button class="field-btn" data-h-click="coordinator/form_builder:15">
-      <span class="icon"><i class="fas fa-info-circle"></i></span> Info Text
+    <button type="button" class="field-btn" data-h-click="coordinator/form_builder:15">
+      <span class="icon"><i class="fas fa-info-circle"></i></span> A note to read
     </button>
-    <button class="field-btn" data-h-click="coordinator/form_builder:16">
-      <span class="icon"><i class="fas fa-minus"></i></span> Divider
+    <button type="button" class="field-btn" data-h-click="coordinator/form_builder:16">
+      <span class="icon"><i class="fas fa-minus"></i></span> A line
     </button>
 
     <!-- Simple form reset -->
     <div style="padding:16px;">
       <button class="btn btn-outline-secondary btn-sm w-100 rounded-pill"
               data-h-click="coordinator/form_builder:17">
-        <i class="fas fa-magic me-1"></i> Load Simple Template
+        <i class="fas fa-rotate-left me-1" aria-hidden="true"></i> Start again with the usual questions
       </button>
     </div>
   </div>
@@ -267,30 +266,14 @@ h1,h2,h3,h4,h5{font-family: var(--font-heading);}
     <!-- Form metadata -->
     <div class="form-meta-card">
       <div class="row g-3 align-items-end">
-        <div class="col-12">
-          <!-- Form type switcher -->
-          <div class="prop-label mb-2">Registration Type</div>
-          <div class="type-switcher">
-            <div class="type-card" id="type-simple" data-h-click="coordinator/form_builder:18">
-              <span class="type-icon" aria-hidden="true"><i class="fas fa-clipboard-list"></i></span>
-              <h6>Simple Registration</h6>
-              <p>Pre-built form with standard fields</p>
-            </div>
-            <div class="type-card" id="type-custom" data-h-click="coordinator/form_builder:19">
-              <span class="type-icon" aria-hidden="true"><i class="fas fa-palette"></i></span>
-              <h6>Custom Form Builder</h6>
-              <p>Design your own form with any fields</p>
-            </div>
-          </div>
-        </div>
         <div class="col-md-6">
-          <label class="prop-label">Form Title</label>
-          <input aria-label="Form Title" type="text" id="form-title" class="prop-input"
+          <label class="prop-label" for="form-title">Name of the form</label>
+          <input type="text" id="form-title" class="prop-input"
                  value="Registration Form" placeholder="e.g. Hackathon 2026 Registration">
         </div>
         <div class="col-md-6">
-          <label class="prop-label">Form Description (optional)</label>
-          <input aria-label="Form Description (optional)" type="text" id="form-desc" class="prop-input"
+          <label class="prop-label" for="form-desc">A line under the name (optional)</label>
+          <input type="text" id="form-desc" class="prop-input"
                  placeholder="Shown to participants at the top of the form">
         </div>
         <div class="col-12">
@@ -321,62 +304,63 @@ h1,h2,h3,h4,h5{font-family: var(--font-heading);}
               </select>
             </label>
           </div>
-          <div style="font-size:12px;color:#94a3b8;margin-top:4px;">Required applies to the members the team must have ({{ team[0] - 1 }} besides the lead); extra members are optional.</div>
+          <div class="form-text">Required applies to the members the team must have ({{ team[0] - 1 }} besides the lead); extra members are optional.</div>
         </div>
         {% endif %}
         <!-- AI prompt builder -->
         <div class="col-12 mt-3 pt-3 border-top border-secondary border-opacity-10">
-          <label class="prop-label"><i class="fas fa-wand-magic-sparkles text-primary me-1"></i>Generate Form from AI Prompt</label>
-          <div class="input-group">
-            <input aria-label="Generate Form from AI Prompt" type="text" id="ai-prompt-input" class="prop-input" style="flex:1;"
-                   placeholder="e.g., Build a robotics team form with github url, team size of 4 and dietary preference">
-            <button class="btn btn-primary ms-2 px-4" style="border-radius:20px;" id="btn-ai-gen" data-h-click="coordinator/form_builder:20">
-              <i class="fas fa-bolt me-1"></i> Generate
+          <label class="prop-label" for="ai-prompt-input"><i class="fas fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Say what you need, and AI writes the questions</label>
+          <div class="d-flex flex-wrap gap-2">
+            <input type="text" id="ai-prompt-input" class="prop-input" style="flex:1 1 220px;"
+                   placeholder="e.g. Ask robotics teams for their GitHub link and food choice">
+            <button type="button" class="btn btn-primary" id="btn-ai-gen" data-h-click="coordinator/form_builder:20">
+              <i class="fas fa-bolt me-1" aria-hidden="true"></i> Write the questions
             </button>
           </div>
-          <div style="font-size:12px;color:#94a3b8;margin-top:4px;">
-            Describe the fields you need, and Gemini will automatically configure the schema.
+          <div class="form-text">
+            You can change every question afterwards. Nothing is saved until you press Save form.
           </div>
         </div>
       </div>
     </div>
+
+    <a href="#palette" class="btn btn-outline-primary w-100 mb-3 d-md-none" data-to-the-kinds><i class="fas fa-plus" aria-hidden="true"></i> Add a question</a>
 
     <!-- Drop canvas -->
     <div id="canvas" class="canvas-drop"
          data-h-dragover="coordinator/form_builder:21" data-h-drop="coordinator/form_builder:22"
          data-h-dragleave="coordinator/form_builder:23">
       <div class="canvas-empty" id="canvas-empty">
-        <i class="fas fa-mouse-pointer"></i>
-        <p class="fw-bold mb-1">Click a field type on the left to add it</p>
-        <p class="text-muted" style="font-size:13px;">
-          Or click "Load Simple Template" for a ready-made registration form
-        </p>
+        <i class="fas fa-rectangle-list" aria-hidden="true"></i>
+        <p class="fw-bold mb-1">No questions yet</p>
+        <p class="text-muted" style="font-size:13px;">Choose one under "Add a question", or press "Start again with the usual questions".</p>
       </div>
     </div>
 
-    <div class="d-flex gap-2 mt-3">
-      <button class="btn btn-outline-danger btn-sm rounded-pill"
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <button type="button" class="btn btn-outline-danger btn-sm rounded-pill"
               data-h-click="coordinator/form_builder:24">
-        <i class="fas fa-trash me-1"></i> Clear All Fields
+        <i class="fas fa-trash me-1" aria-hidden="true"></i> Remove my questions
       </button>
       <a href="/forms/responses/{{ event.id }}"
          class="btn btn-outline-primary btn-sm rounded-pill ms-auto">
-        <i class="fas fa-table me-1"></i> View Responses
+        <i class="fas fa-table me-1" aria-hidden="true"></i> See the answers
       </a>
       <a href="/forms/register/{{ event.id }}" target="_blank"
          class="btn btn-outline-success btn-sm rounded-pill">
-        <i class="fas fa-external-link-alt me-1"></i> Preview Live Form
+        <i class="fas fa-external-link-alt me-1" aria-hidden="true"></i> Open the saved form
       </a>
     </div>
   </div>
 
   <!-- ── RIGHT: PROPERTIES ─────────────────────────── -->
   <div class="panel props-panel">
-    <div class="panel-header"><h6><i class="fas fa-sliders-h me-2"></i>Field Properties</h6></div>
+    <div class="panel-header"><h2 class="h6"><i class="fas fa-sliders-h me-2" aria-hidden="true"></i>This question</h2>
+      <button type="button" class="btn btn-primary btn-sm props-done" data-h-click="se:call" data-call="closeQuestion">Done</button></div>
     <div id="props-body">
       <div class="props-empty">
-        <i class="fas fa-mouse-pointer"></i>
-        <p style="font-size:13px;">Click a field on the canvas to edit its properties</p>
+        <i class="fas fa-rectangle-list" aria-hidden="true"></i>
+        <p style="font-size:13px;">Press a question to change it.</p>
       </div>
     </div>
   </div>
@@ -396,7 +380,7 @@ h1,h2,h3,h4,h5{font-family: var(--font-heading);}
       <div class="modal-body p-4" id="preview-body"></div>
       <div class="modal-footer border-0">
         <small class="text-muted me-auto">
-          This is a preview only — submissions are not saved.
+          This is only a preview. Nothing you type here is saved.
         </small>
         <button class="btn btn-secondary rounded-pill" data-bs-dismiss="modal">Close</button>
       </div>
@@ -447,7 +431,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // No saved form yet: registrants get the standard one, so start from it (UPG-79)
     loadSimpleTemplate(false);
   }
-  setFormType(formType, false);
   document.querySelectorAll('[data-member-field]').forEach(sel => {
     sel.value = memberFields[sel.dataset.memberField] || 'off';
     sel.addEventListener('change', () => { memberFields[sel.dataset.memberField] = sel.value; });
@@ -466,17 +449,17 @@ window.addEventListener('beforeunload', e => {
   if (currentState() !== savedState) { e.preventDefault(); e.returnValue = ''; }
 });
 
-// ── FORM TYPE ──────────────────────────────────────────
-function setFormType(type, load = true) {
-  formType = type;
-  document.getElementById('type-simple').classList.toggle('active', type === 'simple');
-  document.getElementById('type-custom').classList.toggle('active', type === 'custom');
-  if (load && type === 'simple' && fields.length === 0) {
-    loadSimpleTemplate();
-  }
+// ── START AGAIN ────────────────────────────────────────
+// Both of these take the place of every question on the form, so they ask first (UPG-852)
+const USUAL = ['full_name', 'email', 'phone', 'usn'];
+function mayReplace() {
+  return !fields.some(f => !USUAL.includes(f.id) && !isLocked(f))
+    || confirm('This takes the place of the questions you have now. Go on?');
 }
 
 function loadSimpleTemplate(announce = true) {
+  if (announce && !mayReplace()) return;
+  selectedId = null;
   fields = [
     { id:'full_name', type:'text',  label:'Full Name',    placeholder:'Enter your full name', required:true,  options:[], help_text:'' },
     { id:'email',     type:'email', label:'Email Address',placeholder:'you@example.com',      required:true,  options:[], help_text:'' },
@@ -484,7 +467,8 @@ function loadSimpleTemplate(announce = true) {
     { id:'usn',       type:'text',  label:'USN / Roll Number', placeholder:'e.g. 1SN21CS001', required:false, options:[], help_text:'' },
   ];  // team events get the team name and member rows automatically (UPG-79)
   renderCanvas();
-  if (announce) toast('Simple template loaded!', 'success');
+  renderProps();
+  if (announce) toast('The usual questions are back. Press Save form to keep them.', 'success');
 }
 
 // ── ADD FIELD ──────────────────────────────────────────
@@ -519,7 +503,12 @@ function addReady(id) {
   fields.push(Object.assign({ id: id, options: [], help_text: '', min: '', max: '' }, READY[id]));
   renderCanvas();
   selectField(id);
-  toast(READY[id].label + ' added', 'success');
+}
+
+// Its words are ready to be typed over; a phone's keyboard would hide the sheet, so not there
+function nameIt() {
+  const box = document.getElementById('p-label');
+  if (box && !window.matchMedia('(max-width: 768px)').matches) { box.focus(); box.select(); }
 }
 
 function addField(type) {
@@ -538,7 +527,7 @@ function addField(type) {
   fields.push(f);
   renderCanvas();
   selectField(f.id);
-  toast(`${def.label || type} field added`, 'success');
+  nameIt();
 }
 
 // ── RENDER CANVAS ──────────────────────────────────────
@@ -585,18 +574,17 @@ function renderCanvas() {
     });
 
     card.innerHTML = `
-      <span class="drag-handle"><i class="fas fa-grip-vertical"></i></span>
-      <div class="field-meta" data-h-click="se:call" data-call="selectField" data-args="${escapeHtml(JSON.stringify([f.id]))}">
-        <div class="field-label">${escapeHtml(f.label || f.type)}</div>
-        <div class="field-type-badge">${escapeHtml(typeLabel(f.type))}${escapeHtml(f.help_text ? ' · ' + f.help_text : '')}</div>
-      </div>
+      <span class="drag-handle" aria-hidden="true"><i class="fas fa-grip-vertical"></i></span>
+      <button type="button" class="field-meta" data-h-click="se:call" data-call="selectField" data-args="${escapeHtml(JSON.stringify([f.id]))}">
+        <span class="field-label d-block">${escapeHtml(f.label || typeLabel(f.type))}</span>
+        <span class="field-type-badge d-block">${escapeHtml(typeLabel(f.type))}${f.required ? ' · must be answered' : ''}${escapeHtml(f.help_text ? ' · ' + f.help_text : '')}</span>
+      </button>
       <div class="field-actions">
-        ${isLocked(f) ? '<span class="field-type-badge" title="The account, ticket and certificate use it; they open the form">Always asked, always first</span>' : `<button title="Duplicate" aria-label="Duplicate ${escapeHtml(f.label || f.type)}" data-h-click="se:call" data-call="duplicateField" data-args="${escapeHtml(JSON.stringify([f.id]))}"><i class="fas fa-copy"></i></button>`}
-        ${isLocked(f) ? '' : `<button title="Move up" aria-label="Move ${escapeHtml(f.label || f.type)} up" data-h-click="se:call" data-call="moveField" data-args="${escapeHtml(JSON.stringify([f.id, -1]))}"><i class="fas fa-arrow-up"></i></button>
-        <button title="Move down" aria-label="Move ${escapeHtml(f.label || f.type)} down" data-h-click="se:call" data-call="moveField" data-args="${escapeHtml(JSON.stringify([f.id, 1]))}"><i class="fas fa-arrow-down"></i></button>`}
-        ${isLocked(f) ? '' : `<button class="del" title="Delete" aria-label="Delete ${escapeHtml(f.label || f.type)}" data-h-click="se:call" data-call="deleteField" data-args="${escapeHtml(JSON.stringify([f.id]))}"><i class="fas fa-trash"></i></button>`}
+        ${isLocked(f) ? '<span class="field-type-badge" title="The account, ticket and certificate use it; they open the form">Always asked, always first</span>' : `<button type="button" title="Duplicate" aria-label="Duplicate ${escapeHtml(f.label || f.type)}" data-h-click="se:call" data-call="duplicateField" data-args="${escapeHtml(JSON.stringify([f.id]))}"><i class="fas fa-copy"></i></button>`}
+        ${isLocked(f) ? '' : `<button type="button" title="Move up" aria-label="Move ${escapeHtml(f.label || f.type)} up" data-h-click="se:call" data-call="moveField" data-args="${escapeHtml(JSON.stringify([f.id, -1]))}"><i class="fas fa-arrow-up"></i></button>
+        <button type="button" title="Move down" aria-label="Move ${escapeHtml(f.label || f.type)} down" data-h-click="se:call" data-call="moveField" data-args="${escapeHtml(JSON.stringify([f.id, 1]))}"><i class="fas fa-arrow-down"></i></button>`}
+        ${isLocked(f) ? '' : `<button type="button" class="del" title="Delete" aria-label="Delete ${escapeHtml(f.label || f.type)}" data-h-click="se:call" data-call="deleteField" data-args="${escapeHtml(JSON.stringify([f.id]))}"><i class="fas fa-trash"></i></button>`}
       </div>
-      ${f.required ? '<span class="required-dot" title="Required"></span>' : ''}
     `;
     canvas.appendChild(card);
   });
@@ -604,11 +592,11 @@ function renderCanvas() {
 
 function typeLabel(t) {
   const m = {
-    text:'Short Text', textarea:'Long Text', email:'Email',
-    tel:'Phone', number:'Number', date:'Date', url:'URL',
-    select:'Dropdown', radio:'Multiple Choice',
-    checkbox_group:'Checkboxes', checkbox:'Checkbox',
-    heading:'Heading', paragraph:'Info Text', divider:'Divider'
+    text:'Short answer', textarea:'Long answer', email:'Email',
+    tel:'Phone', number:'Number', date:'Date', url:'Web link',
+    select:'One, from a drop-down', radio:'One, from a list',
+    checkbox_group:'Several, from a list', checkbox:'A box to tick',
+    heading:'Heading', paragraph:'A note to read', divider:'A line'
   };
   return m[t] || t;
 }
@@ -623,6 +611,16 @@ function selectField(id) {
   selectedId = id;
   renderCanvas();
   renderProps();
+  if (window.matchMedia('(max-width: 768px)').matches)      // above the sheet its settings open on
+    document.querySelector('.field-card.selected')?.scrollIntoView({block: 'start'});
+}
+
+function closeQuestion() {
+  const id = selectedId;
+  selectedId = null;
+  renderCanvas();
+  renderProps();
+  [...document.querySelectorAll('.field-card')].find(c => c.dataset.id === id)?.querySelector('.field-meta').focus();
 }
 
 // ── FIELD OPERATIONS ───────────────────────────────────
@@ -651,6 +649,8 @@ function moveField(id, dir) {
   if (isLocked(fields[idx]) || isLocked(fields[newIdx])) return;   // name and email stay first
   const tmp = fields[idx]; fields[idx] = fields[newIdx]; fields[newIdx] = tmp;
   renderCanvas();
+  const card = [...document.querySelectorAll('.field-card')].find(c => c.dataset.id === id);   // press again to move it on
+  card.querySelector(`[title="Move ${dir < 0 ? 'up' : 'down'}"]`).focus();
 }
 
 function clearAll() {
@@ -662,9 +662,10 @@ function clearAll() {
 // ── PROPERTIES PANEL ───────────────────────────────────
 function renderProps() {
   const body = document.getElementById('props-body');
+  document.body.classList.toggle('has-question', !!selectedId);
   if (!selectedId) {
-    body.innerHTML = `<div class="props-empty"><i class="fas fa-mouse-pointer"></i>
-      <p style="font-size:13px;">Click a field on the canvas to edit its properties</p></div>`;
+    body.innerHTML = `<div class="props-empty"><i class="fas fa-rectangle-list" aria-hidden="true"></i>
+      <p style="font-size:13px;">Press a question to change it.</p></div>`;
     return;
   }
   const f = fields.find(x => x.id === selectedId);
@@ -679,40 +680,40 @@ function renderProps() {
   if (!isLayout) {
     html += `
     <div class="prop-group">
-      <div class="prop-label">Field Label</div>
+      <label class="prop-label" for="p-label">Question</label>
       <input class="prop-input" id="p-label" value="${escapeHtml(f.label)}"
-             data-h-input="coordinator/form_builder:prop" data-prop="label" placeholder="Label shown to user">
+             data-h-input="coordinator/form_builder:prop" data-prop="label" placeholder="What do you want to ask?">
     </div>`;
   } else {
     html += `
     <div class="prop-group">
-      <div class="prop-label">${f.type === 'heading' ? 'Heading Text' : f.type === 'paragraph' ? 'Info Text' : 'Divider'}</div>
+      <label class="prop-label" for="p-label">${f.type === 'heading' ? 'Heading' : f.type === 'paragraph' ? 'Note to read' : 'A line'}</label>
       ${f.type !== 'divider' ? `<input class="prop-input" id="p-label" value="${escapeHtml(f.label)}"
-        data-h-input="coordinator/form_builder:prop" data-prop="label" placeholder="Text content">` : '<p style="font-size:12px;color:#94a3b8;margin:0;">A horizontal line separator.</p>'}
+        data-h-input="coordinator/form_builder:prop" data-prop="label" placeholder="What it says">` : '<p class="form-text m-0">A line across the form, between two parts.</p>'}
     </div>`;
   }
 
-  if (!isLayout && f.type !== 'checkbox') {
+  if (!isLayout && !['checkbox', 'radio', 'checkbox_group', 'date'].includes(f.type)) {   // no empty box to show it in
     html += `
     <div class="prop-group">
-      <div class="prop-label">Placeholder Text</div>
+      <label class="prop-label" for="p-ph">Example in the empty box (optional)</label>
       <input class="prop-input" id="p-ph" value="${escapeHtml(f.placeholder)}"
-             data-h-input="coordinator/form_builder:prop" data-prop="placeholder" placeholder="Hint inside the field">
+             data-h-input="coordinator/form_builder:prop" data-prop="placeholder" placeholder="e.g. 1SN21CS001">
     </div>`;
   }
 
   if (!isLayout) {
     html += `
     <div class="prop-group">
-      <div class="prop-label">Help Text</div>
+      <label class="prop-label" for="p-help">Note beside the question (optional)</label>
       <input class="prop-input" id="p-help" value="${escapeHtml(f.help_text)}"
-             data-h-input="coordinator/form_builder:prop" data-prop="help_text" placeholder="Small description below field">
+             data-h-input="coordinator/form_builder:prop" data-prop="help_text" placeholder="Anything that helps people answer">
     </div>
     <div class="prop-group">
       <label class="prop-toggle">
         <input type="checkbox" ${f.required || isLocked(f) ? 'checked' : ''} ${isLocked(f) ? 'disabled' : ''}
                data-h-change="coordinator/form_builder:prop-checked" data-prop="required">
-        Required field${isLocked(f) ? ' (always: the account, ticket and certificate use it)' : ''}
+        People must answer this${isLocked(f) ? ' (always: the account, ticket and certificate use it)' : ''}
       </label>
     </div>`;
   }
@@ -720,13 +721,13 @@ function renderProps() {
   if (needsRange) {
     html += `
     <div class="prop-group">
-      <div class="prop-label">Min Value</div>
-      <input class="prop-input" type="number" value="${escapeHtml(f.min)}"
+      <label class="prop-label" for="p-min">Smallest number allowed</label>
+      <input class="prop-input" type="number" id="p-min" value="${escapeHtml(f.min)}"
              data-h-input="coordinator/form_builder:prop" data-prop="min" placeholder="No minimum">
     </div>
     <div class="prop-group">
-      <div class="prop-label">Max Value</div>
-      <input class="prop-input" type="number" value="${escapeHtml(f.max)}"
+      <label class="prop-label" for="p-max">Largest number allowed</label>
+      <input class="prop-input" type="number" id="p-max" value="${escapeHtml(f.max)}"
              data-h-input="coordinator/form_builder:prop" data-prop="max" placeholder="No maximum">
     </div>`;
   }
@@ -734,31 +735,23 @@ function renderProps() {
   if (needsOptions) {
     html += `
     <div class="prop-group">
-      <div class="prop-label">Options</div>
+      <div class="prop-label">Choices</div>
       <div class="option-list" id="option-list">`;
     f.options.forEach((opt, i) => {
       html += `<div class="option-item">
-        <input value="${escapeHtml(opt)}" data-h-input="coordinator/form_builder:option" data-i="${escapeHtml(String(i))}"
+        <input aria-label="Choice ${escapeHtml(i + 1)}" value="${escapeHtml(opt)}" data-h-input="coordinator/form_builder:option" data-i="${escapeHtml(String(i))}"
                placeholder="Option ${escapeHtml(i + 1)}">
-        <button data-h-click="se:call" data-call="removeOption" data-args="${escapeHtml(JSON.stringify([i]))}"><i class="fas fa-times"></i></button>
+        <button type="button" aria-label="Remove choice ${escapeHtml(i + 1)}" data-h-click="se:call" data-call="removeOption" data-args="${escapeHtml(JSON.stringify([i]))}"><i class="fas fa-times" aria-hidden="true"></i></button>
       </div>`;
     });
     html += `</div>
-      <button class="btn-add-option" data-h-click="se:call" data-call="addOption">
-        <i class="fas fa-plus me-1"></i> Add Option
+      <button type="button" class="btn-add-option" data-h-click="se:call" data-call="addOption">
+        <i class="fas fa-plus me-1" aria-hidden="true"></i> Add a choice
       </button>
     </div>`;
   }
 
   html += `
-  <div class="prop-group mt-3">
-    <div class="prop-label">Field ID (internal)</div>
-    <input class="prop-input" style="font-family:monospace;font-size:12px;"
-           value="${escapeHtml(f.id)}" readonly>
-    <div style="font-size:12px;color:#94a3b8;margin-top:4px;">
-      Used in CSV exports and the submissions database.
-    </div>
-  </div>
   </div>`;
 
   body.innerHTML = html;
@@ -774,8 +767,9 @@ function updateProp(key, val) {
 function addOption() {
   const f = fields.find(x => x.id === selectedId);
   if (!f) return;
-  f.options.push('New option');
+  f.options.push('');
   renderProps();
+  document.querySelector('#option-list .option-item:last-child input').focus();
 }
 
 function removeOption(idx) {
@@ -805,7 +799,7 @@ function openPreview() {
       return;
     }
     if (f.type === 'heading') {
-      html += `<h6 class="fw-bold mt-4 mb-2" style="color:var(--blue);border-left:3px solid var(--orange);padding-left:10px;">${escapeHtml(f.label)}</h6>`;
+      html += `<h6 class="fw-bold mt-4 mb-2" style="color:var(--brand-ink);border-left:3px solid var(--orange);padding-left:10px;">${escapeHtml(f.label)}</h6>`;
       return;
     }
     if (f.type === 'paragraph') {
@@ -814,7 +808,7 @@ function openPreview() {
     }
 
     html += `<div class="mb-3"><label>${escapeHtml(f.label)}${f.required ? ' <span class="required-star">*</span>' : ''}</label>`;
-    if (f.help_text) html += `<div style="font-size:12px;color:#94a3b8;margin-bottom:4px;">${escapeHtml(f.help_text)}</div>`;
+    if (f.help_text) html += `<div style="font-size:12px;color:var(--text-subtle);margin-bottom:4px;">${escapeHtml(f.help_text)}</div>`;
 
     if (f.type === 'textarea') {
       html += `<textarea placeholder="${escapeHtml(f.placeholder)}" rows="3"></textarea>`;
@@ -851,12 +845,12 @@ async function saveForm() {
   const title = document.getElementById('form-title').value.trim();
   const desc  = document.getElementById('form-desc').value.trim();
 
-  if (!title) { toast('Please enter a form title.', 'error'); return; }
-  if (fields.length === 0) { toast('Add at least one field before saving.', 'error'); return; }
+  if (!title) { toast('Give the form a name first.', 'error'); return; }
+  if (fields.length === 0) { toast('Add at least one question first.', 'error'); return; }
 
   // Validate: simple type must have email field
   const hasEmail = fields.some(f => f.id === 'email' || f.type === 'email');
-  if (!hasEmail) { toast('Every form needs an Email field for registration.', 'error'); return; }
+  if (!hasEmail) { toast('The form needs a question for the email address: the ticket is sent there.', 'error'); return; }
 
   btn.disabled = true;
   btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
@@ -877,12 +871,12 @@ async function saveForm() {
     const data = await res.json();
     if (data.status === 'ok') {
       savedState = currentState();
-      toast('Form saved successfully! ✓', 'success');
+      toast('Saved. People who register now see this form.', 'success');
     } else {
       toast('Not saved: ' + (data.message || data.error || 'please try again.'), 'error');
     }
   } catch(e) {
-    toast('Network error — please try again.', 'error');
+    toast('No connection. Your questions are still here: try again.', 'error');
   } finally {
     btn.disabled = false;
     btn.innerHTML = '<i class="fas fa-save" aria-hidden="true"></i> Save form';
@@ -893,10 +887,11 @@ async function generateFromAI() {
   const input = document.getElementById('ai-prompt-input');
   const btn = document.getElementById('btn-ai-gen');
   const promptVal = input.value.trim();
-  if (!promptVal) { toast('Please enter a description prompt.', 'error'); return; }
+  if (promptVal && !mayReplace()) return;
+  if (!promptVal) { toast('Say what you want to ask first.', 'error'); return; }
 
   btn.disabled = true;
-  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating...';
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Writing...';
 
   try {
     const res = await fetch('/forms/ai_generate', {
@@ -913,16 +908,16 @@ async function generateFromAI() {
       renderCanvas();
       selectedId = null;
       renderProps();
-      setFormType('custom', false);
-      toast(`Form generated using ${data.source.toUpperCase()}!`, 'success');
+      formType = 'custom';
+      toast(`${fields.length} questions are ready. Check them, then press Save form.`, 'success');
     } else {
-      toast('AI generation failed: ' + data.message, 'error');
+      toast('The questions could not be written: ' + data.message, 'error');
     }
   } catch(e) {
-    toast('Network error — please try again.', 'error');
+    toast('No connection. Your questions are still here: try again.', 'error');
   } finally {
     btn.disabled = false;
-    btn.innerHTML = '<i class="fas fa-bolt me-1"></i> Generate';
+    btn.innerHTML = '<i class="fas fa-bolt me-1" aria-hidden="true"></i> Write the questions';
   }
 }
 

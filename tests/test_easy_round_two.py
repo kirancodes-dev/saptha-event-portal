@@ -189,3 +189,77 @@ def test_back_to_top_stays_off_a_pages_own_buttons(site, screen):
     page.click('#wz-next')
     assert page.locator('#wz-pager').is_visible()
     assert page.evaluate("getComputedStyle(document.getElementById('sp-btt')).display") == 'none'
+
+
+# ── The form builder ─────────────────────────────────────────────────────────
+
+def _kind(page, name):
+    return page.locator('#palette .field-btn').filter(has_text=name)
+
+
+def test_a_form_is_built_on_a_phone(site, screen):
+    """It was 600 px wide there, with every kind of question above the form and
+    a question's own settings at the very bottom of the page."""
+    event = site.event()
+    page = screen(site.spoc, 'ClubSPOC')
+    page.goto(f'{page.home}/forms/builder/{event}')
+    assert page.evaluate('document.documentElement.scrollWidth') <= 375
+    top = {part: page.locator(part).bounding_box()['y'] for part in ('#canvas', '#palette')}
+    assert top['#canvas'] < top['#palette'] and not page.locator('#p-label').count()
+
+    _kind(page, 'One, from a list').click()
+    asked = page.locator('#p-label')
+    page.wait_for_timeout(300)
+    box, card = asked.bounding_box(), page.locator('.field-card.selected').bounding_box()
+    assert 0 < card['y'] and card['y'] + card['height'] < box['y'] < PHONE['height']       # both in sight
+    asked.fill('Which session will you come to?')
+    page.get_by_label('Choice 1', exact=True).fill('Morning')
+    page.get_by_label('Remove choice 3').click()
+    page.get_by_role('button', name='Done').click()
+    assert not asked.count() and 'Which session will you come to?' in page.locator('.field-card').last.inner_text()
+    page.click('#btn-save')
+    until(page, "document.getElementById('toast-wrap').innerText.includes('Saved')")
+    asked = [f for f in site.db.collection('event_forms').document(event).get().to_dict()['fields'] if f['type'] == 'radio']
+    assert [(f['label'], f['options']) for f in asked] == [('Which session will you come to?', ['Morning', 'Option 2'])]
+    assert page.errors == []
+
+
+def test_a_question_can_be_reached_and_moved_by_keyboard(site, screen):
+    event = site.event()
+    page = screen(site.spoc, 'ClubSPOC', size={'width': 1280, 'height': 800})
+    page.goto(f'{page.home}/forms/builder/{event}')
+    _kind(page, 'Short answer').focus()
+    page.keyboard.press('Enter')
+    page.keyboard.type('Favourite poet')                    # its words are ready to be typed over
+    named = lambda: [w.strip() for w in page.locator('.field-label').all_inner_texts()]  # noqa: E731
+    assert named()[-1] == 'Favourite poet'
+    page.get_by_role('button', name='Move Favourite poet up').focus()
+    page.keyboard.press('Enter')
+    page.keyboard.press('Enter')
+    assert named().index('Favourite poet') == len(named()) - 3
+    page.get_by_role('button', name='Full Name').focus()
+    page.keyboard.press('Enter')
+    assert page.input_value('#p-label') == 'Full Name'
+
+
+def test_starting_again_asks_before_it_takes_your_questions(site, screen):
+    event = site.event()
+    page = screen(site.spoc, 'ClubSPOC')
+    page.goto(f'{page.home}/forms/builder/{event}')
+    answers = [False, True]
+    page.on('dialog', lambda d: page.asked.append(d.message) or (d.accept() if answers.pop(0) else d.dismiss()))
+    _kind(page, 'Long answer').click()
+    page.get_by_role('button', name='Done').click()
+    count = page.locator('.field-card').count()
+    page.get_by_role('button', name='Start again with the usual questions').click()
+    assert page.asked and page.locator('.field-card').count() == count                       # "no" keeps them
+    page.get_by_role('button', name='Start again with the usual questions').click()
+    assert page.locator('.field-card').count() == 4
+    answers[:] = [True] * 3                                                                  # leaving with unsaved changes
+
+
+def test_the_form_builder_speaks_plainly(site):
+    page = _html(site.client, f'/forms/builder/{site.event()}')
+    for jargon in ('canvas to edit', 'Gemini', 'schema.', 'submissions database', 'Field ID', 'Placeholder Text',
+                   'on the left', 'Registration Type'):
+        assert jargon not in page, jargon

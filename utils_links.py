@@ -109,6 +109,7 @@ def back_path(default: str, skip_prefix: str = '') -> str:
         return default
     if not has_request_context():
         return default
+    from services_accounts import is_safe_next
     from utils_email import _configured_base_url
     production = str(current_app.config.get('FLASK_ENV') or '').lower() == 'production'
     for candidate in (request.args.get('next'), request.referrer):
@@ -120,9 +121,10 @@ def back_path(default: str, skip_prefix: str = '') -> str:
         if url.netloc and not is_trusted_host(url.netloc, _configured_base_url(), production):
             continue
         path = url.path or '/'
-        if not path.startswith('/') or path.startswith('//') or (skip_prefix and path.startswith(skip_prefix)):
+        whole = path + (f'?{url.query}' if url.query else '')
+        if not is_safe_next(whole) or (skip_prefix and path.startswith(skip_prefix)):   # UPG-851
             continue
-        return path + (f'?{url.query}' if url.query else '')
+        return whole
     return default
 
 

@@ -13,6 +13,7 @@ import datetime
 import hashlib
 import logging
 import secrets
+import unicodedata
 from typing import Optional, Tuple
 
 from flask import current_app, session
@@ -319,8 +320,14 @@ def note_reset_request(db, email: str, user: dict, status: str) -> None:
 
 
 def is_safe_next(target: str) -> bool:
-    """Only same-site relative paths may be used as a post-login redirect."""
-    return bool(target) and target.startswith('/') and not target.startswith('//') and '\\' not in target
+    """Only same-site relative paths may be used as a post-login redirect.
+
+    A tab, CR, LF or any other control character is refused: browsers (and
+    redirect()) drop them, so "/<tab>/evil.example" became "//evil.example",
+    another site's address (UPG-851)."""
+    if not isinstance(target, str) or any(unicodedata.category(c) == 'Cc' for c in target):
+        return False
+    return target.startswith('/') and not target.startswith('//') and '\\' not in target
 
 
 # ── Personal calendar feed (BLK-04) ──────────────────────────────────────────

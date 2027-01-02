@@ -14,12 +14,12 @@ who receives it), [PWA.md](PWA.md) (what is kept on a device),
 | Control | How it works | Where |
 |---|---|---|
 | Passwords | Stored as salted hashes (PBKDF2-SHA256 for new passwords; older scrypt hashes still verify). Never stored or logged in plain text. | `app.py` (hash default), `routes_auth.py` |
-| Failed sign-ins | At most 5 a minute per IP address and per account, and 20 an hour per account (defaults; `LOGIN_THROTTLE_*`). The answer is the same whether or not the account exists. Counters are hashed keys, shared by every instance. | `services_login_throttle.py` |
+| Failed sign-ins | At most 5 a minute and 20 an hour per account, and 50 a minute per IP address, which a whole campus may share (defaults; `LOGIN_THROTTLE_*`). Wrong two-factor codes and wrong guesses of the current password count too. The answer is the same whether or not the account exists. Counters are hashed keys, shared by every instance. | `services_login_throttle.py` |
 | Super Admin sign-in | Also needs the deployment's master key (`MASTER_SECRET_KEY`). | `routes_auth.py` |
-| Two-factor (TOTP) | Available for administrator accounts that turn it on. It is not forced. | `auth_2fa.py` |
+| Two-factor (TOTP) | For any account that turns it on; it is not forced. Nobody is signed in until the code from the app, or a backup code (each works once), is right: after the password, after Sign in with Google or Microsoft, and in the API (`totp`). An administrator signing in to the API gets an emailed code instead. | `auth_2fa.py`, `routes_auth.py` |
 | Sign in with Google | Optional; off unless the OAuth client is configured. Can be limited to the institution's email domains. | [INTEGRATIONS.md](INTEGRATIONS.md) |
-| Sessions | Kept on the server (the database, or Redis when `REDIS_URL` is set). The cookie holds only the session ID and is `HttpOnly`, `SameSite=Lax`, and `Secure` in production. 30 days with "keep me signed in", otherwise 2 hours. Deactivating an account ends its open sessions at their next request. | `config.py`, `session_store.py`, `app.py` |
-| API tokens | `/api/v1` uses JWT access tokens (15 minutes) and refresh tokens (7 days). | [API.md](API.md) |
+| Sessions | Kept on the server (the database, or Redis when `REDIS_URL` is set). The cookie holds only the session ID and is `HttpOnly`, `SameSite=Lax`, and `Secure` in production. 30 days with "keep me signed in", otherwise 2 hours. Each sign-in gets a new session ID. Deactivating an account ends its open sessions at their next request, and a new password ends the others the account has open. | `config.py`, `session_store.py`, `app.py` |
+| API tokens | `/api/v1` uses JWT access tokens (15 minutes) and refresh tokens (7 days). Both stop working when the account's password changes. | [API.md](API.md) |
 
 ## Who can do what
 
@@ -40,6 +40,10 @@ deployment ([MULTI_TENANCY.md](MULTI_TENANCY.md)).
 | Content Security Policy | Scripts run only from this site and a short list of CDNs, or with a per-request nonce; no inline event handlers and no `eval`. Styles still allow inline (`'unsafe-inline'`). | `app.py` (`_csp`) |
 | Other headers | `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, HSTS (one year) in production. | `app.py` (Talisman) |
 | Rate limits | A general limit per client (10,000 an hour by default) and tighter ones on sensitive routes such as certificate verification. With no `REDIS_URL` the general limiter counts per instance, not across instances. | `config.py`, `app.py` |
+| Size | One request may send 8 MB of text, 12 MB of files from a visitor and 100 MB from someone signed in; a page that takes less says so itself. | `app.py` (`limit_what_is_sent`) |
+| Uploaded pictures | Opened only as JPG, PNG or WebP, whatever the file says it is, and saved again without their hidden details. | `routes_profile.py`, `services_sports.py`, `services_gallery.py` |
+| Personal files | Lists, exports and API answers to someone signed in are sent with `Cache-Control: private, no-store`. A typed name can't run as a formula in a spreadsheet. | `security_middleware.py`, `services_export.py` |
+| Logs | Addresses are logged without the token that a ticket, set-password, cancel or calendar link carries. | `log_redact.py` |
 | Secrets | Production refuses to start with a missing or weak `SECRET_KEY`, and names every other missing setting. Secrets come from the environment (deployment: Secret Manager). None is sent to the browser. | `config.py` |
 
 ## Tickets and check-in
@@ -87,9 +91,6 @@ console access, log retention, and the region the data is stored in.
 - No independent security review or penetration test is recorded.
 - Two-factor sign-in is optional, including for administrators.
 - Styles allow inline CSS in the Content Security Policy.
-- The public `GET /api/v1/events/<id>` returns the whole event document,
-  including the staff list's email addresses (logged as an open item in
-  FEATURE_REVIEW.md).
 - `services_ticket.py` falls back to a built-in signing key when `SECRET_KEY`
   is not in the environment. Production always sets it; a development machine
   without it would sign with a known key (open item).

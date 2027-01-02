@@ -1084,6 +1084,8 @@ def participation_ledger():
         total_points=total_points,
         total_hours=total_hours,
         entries=entries,
+        registered=ledger['registered'],
+        attended=ledger['attended'],
         volunteer_rows=volunteer_rows,
         current_page='ledger',
     )

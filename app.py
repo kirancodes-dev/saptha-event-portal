@@ -392,6 +392,7 @@ def _checkin_staff_key():
 app.jinja_env.globals.update(checkin_staff_key=_checkin_staff_key)
 # The institution this deployment serves: saved details over the built-in defaults (UPG-268)
 app.jinja_env.globals.update(institution=lambda: __import__('services_institution').profile(db))
+app.jinja_env.globals.update(email_on=lambda: not __import__('services_email_trouble').none_set_up())  # UPG-862
 app.jinja_env.globals.update(portal_environment=lambda: __import__('services_institution').environment(app.config))  # UPG-275
 if db is not None:
     logger.info("Database: Connected successfully using models.db (Type: %s)", DATABASE_TYPE)

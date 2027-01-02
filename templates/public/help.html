@@ -28,7 +28,7 @@
 {% set parts = {
   'student': ('fa-user-graduate', 'Taking part in an event', [
     ('How do I register?', 'Open <a href="/events">Events</a>, choose one and press Register. Log in first if you are asked to; your name and email are then filled in for you. New here? <a href="/register">Create an account</a>.'),
-    ('Where is my ticket?', 'On <a href="/participant/my_events">My events</a>. Its QR code opens the day before the event, on the ticket itself and by email. Show it at the entrance.'),
+    ('Where is my ticket?', 'On <a href="/participant/my_events">My events</a>. Its QR code opens the day before the event, on the ticket itself' ~ (' and by email' if email_on() else '') ~ '. Show it at the entrance.'),
     ('My friend already has a team. How do I join it?', 'Ask them for the team code or link, then open <a href="/teams/join">Join a team</a> and enter it. Don\'t register a second time.'),
     ('I can\'t come any more.', 'On your <a href="/participant/dashboard">dashboard</a>, press More on that ticket, then Cancel registration. Do it early, so that somebody else can have the seat.'),
     ('The event is full.', 'Register all the same. You go on the waitlist, and you are told when a seat is free.'),

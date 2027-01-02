@@ -19,23 +19,23 @@ def view_profile():
     stats    = {'total': 0, 'attended': 0, 'top_rank': None}   # places only, never a score (UPG-336, UPG-736)
 
     if session.get('role') == 'Student':
+        import services_batch
+        import services_ledger
         ranks = []
-        for r in db.collection('registrations').where('lead_email', '==', session['user_id']).stream():
-            d       = r.to_dict()
-            d['id'] = r.id
-            event_id, published = d.get('event_id'), False
-            if event_id:
-                event_doc = db.collection('events').document(event_id).get()
-                if event_doc.exists:
-                    evt = event_doc.to_dict()
-                    published = bool(evt.get('results_published'))
-                    d['event_title'] = evt.get('title', d.get('event_title', ''))
+        mine = {r.id: r.to_dict() or {} for r in
+                db.collection('registrations').where('lead_email', '==', session['user_id']).stream()}
+        # and the teams they joined, which the activity points page counted and this page didn't (UPG-861)
+        mine = {**dict(services_batch.member_registrations(db, session['user_id'])), **mine}
+        events = services_batch.documents(db, 'events', [d.get('event_id') for d in mine.values()])
+        n = services_ledger.counts(mine.values())
+        stats.update(total=n['registered'], attended=n['attended'])
+        for reg_id, d in sorted(mine.items(), key=lambda r: str(r[1].get('registered_at') or ''), reverse=True):
+            evt = events.get(str(d.get('event_id') or '')) or {}
+            published = bool(evt.get('results_published'))
+            d = dict(d, id=reg_id, event_title=evt.get('title') or d.get('event_title', ''))
             my_teams.append(d)
             if str(d.get('status') or '').strip().lower() in ('cancelled', 'refunded'):
                 continue   # shown in the list, not counted as an event taken part in (QA Q-44)
-            stats['total'] += 1
-            if d.get('attendance') == 'Present':
-                stats['attended'] += 1
             if d.get('final_rank') and published:   # no rank before the results are out (UPG-851)
                 ranks.append(d['final_rank'])
 

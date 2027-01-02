@@ -21,6 +21,8 @@ def accounts(real_app, monkeypatch):
     import utils_email
     mails = []
     monkeypatch.setattr(utils_email, '_send', lambda to, subject, html, *a, **k: mails.append(to) or True)
+    monkeypatch.setenv('MAIL_USER', 'portal@example.com')       # an email service is set up; without one: UPG-862
+    monkeypatch.setenv('MAIL_PASS', _unique('made-up'))
     student, legacy, admin = (f"{_unique(p)}@test.edu" for p in ('known', 'legacy', 'boss'))
     _user(db, student, 'Student')
     _user(db, admin, 'SuperAdmin')

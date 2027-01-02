@@ -503,7 +503,7 @@
                             {% else %}
                             <i class="fas fa-qrcode fa-2x text-gold" aria-hidden="true"></i>
                             <div class="qr-later__title">Your QR code isn't open yet</div>
-                            <div class="qr-later__text">It opens here 1 day before the event, on <strong>{{ ticket.opens }}</strong>. It is emailed to you too, so there is nothing to do until then.</div>
+                            <div class="qr-later__text">It opens here 1 day before the event, on <strong>{{ ticket.opens }}</strong>. {% if email_on() %}It is emailed to you too, so there{% else %}There{% endif %} is nothing to do until then.</div>
                             {% endif %}
                         </div>
                         {% endif %}

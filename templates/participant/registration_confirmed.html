@@ -41,7 +41,7 @@
     Your <strong>QR entry ticket</strong> is <strong>ready in your dashboard</strong>. Show it at the entrance.
     {% else %}
     <i class="fas fa-lock" aria-hidden="true"></i>
-    Your <strong>QR entry ticket</strong> is emailed to you <strong>1 day before the event</strong>{% if ticket.opens %} ({{ ticket.opens }}){% endif %} and opens in your dashboard the same day.
+    Your <strong>QR entry ticket</strong> {% if email_on() %}is emailed to you <strong>1 day before the event</strong>{% if ticket.opens %} ({{ ticket.opens }}){% endif %} and opens in your dashboard the same day.{% else %}opens in your dashboard <strong>1 day before the event</strong>{% if ticket.opens %} ({{ ticket.opens }}){% endif %}.{% endif %}{#- no email is promised that can't go out (UPG-862) #}
     {% endif %}
   </div>
 

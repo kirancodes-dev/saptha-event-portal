@@ -142,3 +142,50 @@ def test_the_demo_can_show_a_payment(tmp_path):
     import demo
     env = demo.settings(str(tmp_path), 5001)
     assert env['PAYMENT_SIMULATION'] == 'true' and env['FLASK_ENV'] != 'production'
+
+
+# ── Getting in, and getting to the ticket ────────────────────────────────────
+
+def test_the_confirmation_opens_the_ticket(site):
+    _, student = site.student()
+    done = {'reg_id': 'REG-1', 'event_title': 'Open Mic', 'event_date': '2031-06-01', 'event_time': '', 'venue': 'Hall',
+            'confirmation_failed': False, 'is_new_user': False, 'login_email': '', 'ticket': {'key': 'open'}}
+    for new, there in ((False, True), (True, False)):        # a new account has no password to open it with yet
+        with student.session_transaction() as s:
+            s['reg_confirmed'] = dict(done, is_new_user=new)
+        page = _html(student, '/registration/confirmed')
+        assert ('href="/ticket/REG-1"' in _part(page, 'data-open-ticket')) is there
+
+
+def test_the_wrong_role_is_told_which_one_to_choose(site):
+    email, _ = site.student()
+    client = site.app.test_client()
+
+    def sign_in(password):
+        client.post('/login', data={'email': email, 'password': password, 'role': 'Judge'})
+        return _html(client, '/login')
+    assert 'Choose Student under Role' in sign_in(PASSWORD)
+    other = sign_in('not-the-password')
+    assert 'Choose Student' not in other and 'Email or password is incorrect.' in other     # says nothing to a guesser
+
+
+def test_log_in_has_a_name_where_its_word_is_hidden(site, screen):
+    page = screen()
+    page.goto(f'{page.home}/events')
+    link = page.locator('a.app-bar__link--cta')
+    assert not link.locator('.app-bar__label').is_visible() and link.get_attribute('aria-label') == 'Log in'
+
+
+def test_back_to_top_stays_off_a_pages_own_buttons(site, screen):
+    event = site.event(description='Long. ' * 900)
+    page = screen(site.spoc, 'ClubSPOC')
+    page.goto(f'{page.home}/event/{event}')
+    page.evaluate('window.scrollTo(0, 900)')
+    until(page, "getComputedStyle(document.getElementById('sp-btt')).opacity !== '0'"
+                " || getComputedStyle(document.getElementById('sp-btt')).display === 'none'")
+    assert page.locator('.reg-bar').is_visible() and not page.locator('#sp-btt').is_visible()
+    page.goto(f'{page.home}/spoc/create_event')
+    page.locator('.type-card').first.click()
+    page.click('#wz-next')
+    assert page.locator('#wz-pager').is_visible()
+    assert page.evaluate("getComputedStyle(document.getElementById('sp-btt')).display") == 'none'

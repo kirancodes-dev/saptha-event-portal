@@ -54,7 +54,7 @@
     <nav class="app-bar__nav" aria-label="Quick actions">
       {%- if caller %}{{ caller() }}{% endif %}
       {%- if cta %}
-      <a href="{{ cta[0] }}" class="app-bar__link app-bar__link--cta" title="{{ cta[2] }}"><i class="fas {{ cta[1] }}" aria-hidden="true"></i><span class="app-bar__label">{{ cta[2] }}</span></a>
+      <a href="{{ cta[0] }}" class="app-bar__link app-bar__link--cta" title="{{ cta[2] }}" aria-label="{{ cta[2] }}"><i class="fas {{ cta[1] }}" aria-hidden="true"></i><span class="app-bar__label">{{ cta[2] }}</span></a>
       {%- endif %}
       {%- if signed_in %}
       {%- set uname = session.get('name') or session.get('user_id') or '' %}
@@ -64,7 +64,7 @@
       </a>
       <a href="/logout" class="app-bar__link" title="Log out"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span class="visually-hidden">Log out</span></a>
       {%- else %}
-      <a href="/login" class="app-bar__link app-bar__link--cta"><i class="fas fa-sign-in-alt" aria-hidden="true"></i><span class="app-bar__label">Log in</span></a>
+      <a href="/login" class="app-bar__link app-bar__link--cta" aria-label="Log in"><i class="fas fa-sign-in-alt" aria-hidden="true"></i><span class="app-bar__label">Log in</span></a>
       {%- endif %}
     </nav>
   </div>

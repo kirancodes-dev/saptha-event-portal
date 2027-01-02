@@ -260,8 +260,35 @@
     --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.5);
     --bs-link-color: #a9bbf0;
     --bs-link-hover-color: #ffffff;
+    --primary-300: var(--brand-ink);
+    --primary-700: var(--brand-ink);
     color-scheme: dark;
 }
+/* Bootstrap's pale tints keep their own light colour: under light text they hid it (UPG-852) */
+[data-theme="dark"] .form-select { --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23b6c2d4' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e"); }
+[data-theme="dark"] .bg-warning-subtle { background-color: var(--warning-soft) !important; }
+[data-theme="dark"] .bg-primary-subtle { background-color: var(--active-bg) !important; }
+[data-theme="dark"] .bg-success-subtle { background-color: var(--success-soft) !important; }
+[data-theme="dark"] .bg-danger-subtle { background-color: var(--danger-soft) !important; }
+[data-theme="dark"] .bg-info-subtle { background-color: var(--info-soft) !important; }
+
+/* White paper in either theme, such as a ticket: what stands on it keeps its dark ink (UPG-852) */
+[data-theme="dark"] .paper {
+    --surface-card: #ffffff; --surface-sunken: #f8fafc; --surface-muted: #eef1f6;
+    --text-strong: #0b1530; --text: #1e293b; --text-muted: #475569; --text-subtle: #64748b;
+    --border: #e2e8f0; --border-strong: #cbd5e1; --divider: #edf0f5;
+    --hover-bg: #f1f4f9; --active-bg: #e6eaf4;
+    --brand-navy-100: #e6eaf4; --brand-navy-50: #f2f4fa; --brand-ink: #00185e;
+    --brand-gold-100: #f6eee2; --brand-gold-700: #8a6530;
+    --success-soft: #ecfdf3; --success-text: #166534; --warning-soft: #fffbeb; --warning-text: #92400e;
+    --danger-soft: #fef2f2; --danger-text: #991b1b; --info-soft: #eff6ff; --info-text: #1e40af;
+    --bs-link-color: #14307a; --bs-link-hover-color: #00185e;
+    color: #1e293b; color-scheme: light;
+}
+[data-theme="dark"] .paper a:not(.btn) { color: var(--bs-link-color); }
+[data-theme="dark"] .paper .btn-outline-primary:not(:hover) { border-color: var(--brand-navy); color: var(--brand-ink); }
+[data-theme="dark"] .paper .btn-outline-secondary:not(:hover) { border-color: var(--border-strong); color: var(--text-muted); }
+[data-theme="dark"] .paper .btn-outline-dark:not(:hover) { border-color: #1e293b; color: #1e293b; }
 
 /* --------------------------------------------------------------------------
    3. LOGO — the reversed (white/gold) logo only ever sits on brand navy
@@ -2410,6 +2437,8 @@ button, a.btn, .nav-link, .form-check-label { touch-action: manipulation; }
     .mobile-nav-bar { display: flex; }
     body:has(.mobile-nav-bar) .chat-fab { bottom: 80px; }
     body:has(.mobile-nav-bar) #sp-btt { bottom: 80px !important; }
+    /* A page whose own buttons stand at the bottom of the screen: it would lie on them (UPG-852) */
+    body:has(#wz-pager:not([hidden])) #sp-btt, body:has(.reg-bar) #sp-btt { display: none !important; }
     /* Touch targets: controls, not text links */
     .btn, .nav-link, .ftab, .seg__btn, .dropdown-item { min-height: 44px; }
     /* and the fields, the calendar's and the lists' buttons (UPG-837) */
@@ -2593,7 +2622,7 @@ body.status-page { background: var(--surface-page); min-height: 100vh; min-heigh
 .prose h3 { font-size: var(--fs-md); margin: var(--sp-6) 0 var(--sp-2); }
 .prose ul, .prose ol { padding-left: 1.25rem; }
 .prose li { margin-bottom: 0.35rem; }
-.prose a { color: var(--brand-navy-700); font-weight: 500; }
+.prose a { color: var(--bs-link-color); font-weight: 500; }
 .prose table { width: 100%; border-collapse: collapse; margin: var(--sp-4) 0; font-size: var(--fs-sm); }
 .prose th, .prose td { border: 1px solid var(--border); padding: 0.55rem 0.75rem; text-align: left; vertical-align: top; }
 .prose th { background: var(--surface-sunken); color: var(--text-muted); font-weight: 600; }
@@ -2715,6 +2744,7 @@ body.status-page { background: var(--surface-page); min-height: 100vh; min-heigh
     visibility: hidden;
 }
 .side-menu.is-open { transform: translateX(0); visibility: visible; }
+body:has(.side-menu.is-open) #sp-btt { display: none !important; }   /* it lay on the menu's lines (UPG-852) */
 .side-menu { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }   /* scrolling the menu never scrolls the page behind (iOS, UPG-536) */
 @media (prefers-reduced-motion: reduce) { .side-menu { transition: none; } }
 .side-menu-backdrop { position: fixed; inset: 0; background: rgba(0, 8, 40, 0.45); z-index: 1055; }

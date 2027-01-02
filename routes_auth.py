@@ -41,6 +41,14 @@ _LOGIN_ROLE = {
 }
 
 
+def _other_role_message(db_role: str) -> str:
+    """The password was right and the role was not: name the one to pick, in the words of the sign-in page (UPG-852)."""
+    name = {'SuperAdmin': 'Admin', 'ClubSPOC': 'SPOC', 'EventCoordinator': 'Event coordinator', 'Judge': 'Judge',
+            'Student': 'Student', 'Volunteer': 'Volunteer'}.get(db_role)
+    return (f'This account signs in as "{name}". Choose {name} under Role and try again.' if name
+            else 'Wrong role selected for this account. Choose your role and try again.')
+
+
 def _login_role(stored_role) -> str:
     role = getattr(stored_role, 'value', stored_role)
     role = str(role or '').strip()
@@ -171,8 +179,7 @@ def login():
                 # Unknown email, wrong password and an old unhashed password all
                 # get the same answer (UPG-35). Only someone who already has the
                 # right password learns that the role was wrong.
-                flash(LOGIN_FAILED_MESSAGE if not valid else
-                      'Wrong role selected for this account. Choose your role and try again.', 'danger')
+                flash(LOGIN_FAILED_MESSAGE if not valid else _other_role_message(db_role), 'danger')
                 log_action("LOGIN_FAILED", f"Bad credentials for {email} (role={role})")
                 return _to_login(email)
 

@@ -34,6 +34,9 @@
     </div></div></div>
 {% endfor %}
 </div>
-{% else %}<div class="card"><div class="card-body text-muted">No open events match right now.</div></div>{% endif %}
+{% else %}<div class="card"><div class="card-body" data-none-open>{#- It ended here (UPG-852) -#}
+    {% if args.q or args.category or args.event_type or args['from'] or args.to %}<p class="text-muted mb-3">No open event matches what you chose.</p><a class="btn btn-outline-primary" href="{{ request.path }}">Show every open event</a>
+    {% else %}<p class="text-muted mb-3">No event is open to students of other colleges right now.</p><a class="btn btn-outline-primary" href="/events">See all events</a>{% endif %}
+</div></div>{% endif %}
 {% include "includes/pagination.html" %}
 {% endblock %}

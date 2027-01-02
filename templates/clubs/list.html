@@ -12,7 +12,7 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="text-muted mb-0">No clubs yet. An administrator adds clubs under organisation units.</p>
+  <p class="text-muted mb-0">No clubs yet. {% if session.get('role') in ('SuperAdmin', 'Admin') %}Add the first one under <a href="/admin/org_units">Departments and clubs</a>.{% else %}An admin adds them.{% endif %}</p>
   {% endif %}
 </section>
 {% endblock %}

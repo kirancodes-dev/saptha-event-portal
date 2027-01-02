@@ -246,6 +246,9 @@ def test_an_organiser_can_read_the_dark_theme(site, screen):
                  f'/tech/{event}/challenges/manage', '/spoc/profile', f'/forms/builder/{event}'):
         page.goto(page.home + path)
         assert _faint(page) == [], path
+    site.db.collection('events').document(event).update({'staff': [{'email': 'judge@test.edu', 'name': 'Dr. Rao', 'role': 'Judge'}]})
+    page.goto(f'{page.home}/ai/match_page/{event}')     # "Save expertise" was navy on navy
+    assert page.get_by_role('button', name='Save expertise').count() == 1 and _faint(page) == []
 
 
 # ── The form builder ─────────────────────────────────────────────────────────
@@ -369,3 +372,9 @@ def test_the_menu_names_a_role_as_people_say_it(site):
     page = _html(site.client, '/spoc/profile')
     assert '<span>Club SPOC</span>' in page[page.index('side-menu__who'):page.index('side-menu__nav')]
     assert not re.search(r'>\s*ClubSPOC\s*<', page)
+
+
+def test_an_empty_list_says_where_to_go_next(site):
+    visitor = site.app.test_client()
+    page = _part(_html(visitor, '/open-events?q=nothing-is-called-this'), 'data-none-open')
+    assert 'Show every open event' in page and 'href="/open-events"' in page

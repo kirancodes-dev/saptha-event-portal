@@ -650,7 +650,7 @@ function moveField(id, dir) {
   const tmp = fields[idx]; fields[idx] = fields[newIdx]; fields[newIdx] = tmp;
   renderCanvas();
   const card = [...document.querySelectorAll('.field-card')].find(c => c.dataset.id === id);   // press again to move it on
-  card.querySelector(`[title="Move ${dir < 0 ? 'up' : 'down'}"]`).focus();
+  card?.querySelector(`[title="Move ${dir < 0 ? 'up' : 'down'}"]`)?.focus();
 }
 
 function clearAll() {

@@ -53,7 +53,7 @@ def test_web_login_answers_alike_for_unknown_emails_wrong_and_old_passwords(acco
 
     # Only someone with the right password learns the role was wrong (D-3)
     resp, flashes = _web_login(flask_app, who['student'], PASSWORD, role='ClubSPOC')
-    assert resp.headers['Location'] == '/login' and 'Wrong role' in flashes[0]
+    assert resp.headers['Location'] == '/login' and 'signs in as "Student"' in flashes[0]
 
 
 # ── Criterion 2 ─────────────────────────────────────────────────────────────

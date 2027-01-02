@@ -38,14 +38,14 @@
   'spoc': ('fa-briefcase', 'Running an event as a club SPOC', [
     ('How do I start an event?', 'Press <a href="/spoc/create_event">Create event</a> and answer one step at a time. It is saved as a draft that only you and the admins see, until you publish it.'),
     ('What do I do next?', 'Open the event in your <a href="/spoc/dashboard">console</a>. "What to do now" lists the next steps for that event, in order.'),
-    ('How do people pay the fee?', 'Open the event, then UPI payments, then UPI settings, and enter the club\'s UPI ID. The payment page then shows its QR code with the exact amount.'),
+    ('How do people pay the fee?', 'Open the event, then Registrations &amp; data, then UPI payments, then UPI settings, and enter the club\'s UPI ID. The payment page then shows its QR code with the exact amount.'),
     ('How do I add judges and coordinators?', 'Open the event in your console. Coordinators are under Overview; judges are under Judging &amp; certificates.'),
     ('How do I write to everybody who registered?', 'Open the event, then Messages.'),
     ('I don\'t understand a page.', 'Press "How this page works" under its title.'),
   ]),
   'door': ('fa-qrcode', 'At the door: coordinators and volunteers', [
     ('How do I check people in?', 'Open the <a href="/coordinator/scanner">Scanner</a>, choose the event and point the camera at the QR code on the ticket.'),
-    ('Their ticket won\'t scan, or they have no phone.', 'Press "Can\'t scan? Find them by name" on the scanner page and type their name.'),
+    ('Their ticket won\'t scan, or they have no phone.', 'Press "Can\'t scan? Find them by name" on the scanner page and type their name. If that line isn\'t there, the page says who to take them to.'),
     ('Somebody isn\'t registered.', 'A coordinator can add them on <a href="/coordinator/on_spot">Walk-ins</a>.'),
     ('I see no event.', 'The club SPOC who runs it has to add you to the event first, with the email you sign in with.'),
   ]),
@@ -66,7 +66,7 @@
 <section class="card" aria-labelledby="ask-h">
   <div class="card-body" data-who-to-ask>
     <h2 class="h5" id="ask-h">Still stuck?</h2>
-    <p class="mb-2"><strong>About one event:</strong> ask its organiser. Their name, email and phone are on the event's page, under the details.</p>
+    <p class="mb-2"><strong>About one event:</strong> ask its organiser. The event's page says who that is, and how to write or call.</p>
     {% set inst = institution() %}
     <p class="mb-0"><strong>About this portal:</strong>
       {% if inst.support_email %}write to <a href="mailto:{{ inst.support_email }}">{{ inst.support_email }}</a>. Say which page you were on and what you pressed.

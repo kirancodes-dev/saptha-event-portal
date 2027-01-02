@@ -1,0 +1,760 @@
+{#- One event on the organiser's page: its panel and its three windows (coordinator, judges, rooms).
+    Written into the page for the first events; fetched from /spoc/event/<id>/panel for the others (UPG-833). -#}
+        {% set max_p = (event.limits or {}).get('max_participants', 0) %}
+        {% set rc = event.registration_count | default(0) %}
+        {% set fill_pct = [(rc / max_p * 100)|int, 100]|min if max_p > 0 else 0 %}
+        {% set fee = ((event.fees or {}).get('regular', 0) or event.get('entry_fee', 0) or 0) | int %}
+        {% set p_count = (event.panel or {}).checked_in | default(0) %}{#- counted, not the copy kept with the event (UPG-848) -#}
+        {% set att_pct = ((p_count / rc * 100) | round | int) if rc > 0 else 0 %}
+        
+        <div id="detail-panel-{{ event.id }}" class="event-detail-panel event-detail-panel-container" style="display:none;">
+          
+          
+          <!-- EVENT PRIMARY HEADER -->
+          <div class="event-head d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+            <div style="flex:1; min-width:0;">
+              {#- UPG-565: kind and venue on one quiet line -#}
+              <div class="event-meta" data-event-meta>
+                {% if own_kind_name(event) %}<span data-event-kind>{{ own_kind_name(event) }}</span><span class="event-meta-sep" aria-hidden="true">·</span>{% endif %}<span>{{ event.category or 'Event' }}</span><span class="event-meta-sep" aria-hidden="true">·</span><span>{{ event.venue or 'Venue not set' }}</span>
+              </div>
+              <h3 class="fw-extrabold mb-1" style="color:var(--ink-900); font-family: var(--font-heading); font-size:24px;">{{ event.title }}</h3>
+              <div class="small text-muted">
+                <i class="fas fa-calendar-alt me-1" aria-hidden="true"></i>{% if event.date %}<time datetime="{{ event.date }}">{{ event.date | nice_date }}</time>{% else %}Date not set{% endif %} &nbsp;·&nbsp; <i class="fas fa-clock me-1"></i>{{ event.time or "Time to be announced" }}
+              </div>
+            </div>
+            
+            <div class="event-head-actions d-flex flex-column align-items-end gap-2">
+              {#- UPG-559: the status in plain words; past its last day but still open reads "Event over".
+                  `data-organiser-status` only when it says something "Visitors see" doesn't (UPG-297 (e)) -#}
+              {% set pn_head = event.panel or {} %}
+              {% set rs = reg_state_of(event) %}
+              {% set os = organiser_status(event) %}
+              <span class="badge bg-{{ pn_head.tone or 'secondary' }}{{ ' text-dark' if pn_head.tone == 'warning' else '' }} px-3 py-2 fs-7" style="border-radius:100px;"{% if os.label != rs.label %} data-organiser-status="{{ os.key }}" title="{{ os.explanation }}"{% endif %} data-status-badge>
+                {{- pn_head.badge or ((event.status or '') | replace('_', ' ') | capitalize) -}}
+              </span>
+              <span class="small text-muted text-md-end" data-visitor-state="{{ rs.key }}" data-live-event="{{ event.id }}" data-live-scope="ops">Visitors see: <strong data-live-label>{{ rs.label }}</strong><br><span data-live-explanation>{{ rs.explanation }}</span>
+                <span data-live-when-known hidden><br>Registered <strong data-live-count="registered"></strong> · checked in <strong data-live-count="checked_in"></strong> · waiting <strong data-live-count="waiting"></strong> · <span data-live-status role="status"></span></span></span>
+              {% set undated = event.status == 'draft' and not event.date %}{#- a copy or a template's event (UPG-586) -#}
+              {% set forward = [] if undated else (event.allowed_transitions or []) | reject('in', stage_quiet) | list %}
+              {% set quiet = (event.allowed_transitions or []) | select('in', stage_quiet) | list %}
+              {#- UPG-840: one main button at a time. A draft goes out with "Review & publish"; its other ways, and
+                  the tick that certificates are done, are under the three dots -#}
+              {% set aside = forward if event.status == 'draft' else forward | select('equalto', 'certified') | list %}
+              {% set forward = forward | reject('in', aside) | list %}
+              {% set quiet = aside + quiet %}
+              {% set stage_meaning = stage_meanings(event) %}
+              <div class="d-flex gap-2 flex-wrap justify-content-end align-items-start">
+                {# Review, edit in the wizard, and publish (UPG-73); a fest adds its events there (UPG-74) #}
+                {% if undated %}<a href="/spoc/event/{{ event.id }}/setup#step-3" class="btn btn-sm btn-gold" data-choose-date><i class="fas fa-calendar-plus" aria-hidden="true"></i> Choose the date</a>{% endif %}
+                <a href="/spoc/event/{{ event.id }}/review" class="btn btn-sm {{ 'btn-gold' if event.status in ('draft', 'published') and not undated else 'btn-outline-primary' }}">
+                  <i class="fas fa-{{ 'rocket' if event.status in ('draft', 'published') and not undated else 'eye' }}" aria-hidden="true"></i>
+                  {{ 'Review' if undated else 'Review & publish' if event.status == 'draft' else ('Open registration' if event.status == 'published' and not event.is_fest else ('Fest & its events' if event.is_fest else 'Review')) }}
+                </a>
+                <a href="/spoc/event/{{ event.id }}/setup" class="btn btn-sm btn-outline-secondary"><i class="fas fa-pen" aria-hidden="true"></i> Edit</a>
+                {% if quiet %}
+                <div class="dropdown" data-more-moves>
+                  <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More for this event" title="More">
+                    <i class="fas fa-ellipsis-vertical" aria-hidden="true"></i>
+                  </button>
+                  <ul class="dropdown-menu dropdown-menu-end">
+                    {% for next_state in quiet %}
+                    <li>
+                      <form action="/spoc/event/{{ event.id }}/transition" method="POST" class="m-0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="target_state" value="{{ next_state }}">
+                        <button type="submit" class="dropdown-item{{ ' text-danger' if next_state == 'cancelled' else '' }}"
+                                data-confirm="{{ stage_action(next_state, event) }}: {{ event.title }}? {{ stage_meaning.get(next_state, '') }}">
+                          {{ stage_action(next_state, event) }}
+                          {% if stage_meaning.get(next_state) %}<span class="d-block small text-muted">{{ stage_meaning[next_state] }}</span>{% endif %}
+                        </button>
+                      </form>
+                    </li>
+                    {% endfor %}
+                  </ul>
+                </div>
+                {% endif %}
+              </div>
+              {% if forward %}
+              <div class="d-flex gap-2 flex-wrap justify-content-end">
+                {% for next_state in forward %}
+                <form action="/spoc/event/{{ event.id }}/transition" method="POST" style="margin:0; max-width:240px;" data-stage-button>
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="target_state" value="{{ next_state }}">
+                  <button type="submit" class="btn btn-sm {{ 'btn-primary' if loop.first else 'btn-outline-primary' }}" style="font-size:12px;font-weight:700;">
+                    {{ stage_action(next_state, event) }} <i class="fas fa-arrow-right ms-1" aria-hidden="true"></i>
+                  </button>
+                  {#- UPG-253: what the stage means -#}
+                  {% if stage_meaning.get(next_state) %}<div class="small text-muted mt-1" style="font-size:12px; line-height:1.3;" data-stage-meaning>{{ stage_meaning[next_state] }}</div>{% endif %}
+                </form>
+                {% endfor %}
+              </div>
+              {% endif %}
+            </div>
+          </div>
+          
+          {#- UPG-253: the numbers that matter and the main buttons, then what to do at this stage -#}
+          {% set pn = event.panel or {} %}
+          {#- UPG-563: where the event is, on one line: earlier stages ticked, this one marked -#}
+          {% if pn.line %}
+          <nav class="stage-line mb-3" data-stage-line aria-label="Where this event is">
+            <ol>
+              {% for st in pn.line %}
+              <li class="stage-{{ st.state }}" data-stage-step="{{ st.key }}"{% if st.state == 'now' %} aria-current="step"{% endif %}>
+                <span class="stage-dot" aria-hidden="true">{% if st.state == 'done' %}<i class="fas fa-check"></i>{% else %}{{ loop.index }}{% endif %}</span>
+                <span class="stage-name">{{ st.label }}</span>
+              </li>
+              {% endfor %}
+            </ol>
+            {% if pn.stage == 'cancelled' %}<p class="small text-danger mb-0 mt-1" data-stage-cancelled>This event is cancelled. Nobody can register.</p>{% endif %}
+          </nav>
+          {% endif %}
+          {#- UPG-584: a custom event's own stages, set by its SPOC -#}
+          {% set own_stages = stages_of(event) %}
+          {% if own_stages %}
+          {% from 'includes/event_stages.html' import event_stages %}
+          <section class="mb-3" data-own-stages aria-label="Stages of the event">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+              <h4 class="h6 m-0">Stages of the event</h4>
+              <a href="/spoc/event/{{ event.id }}/setup#step-3" class="btn btn-sm btn-outline-primary"><i class="fas fa-pen me-1" aria-hidden="true"></i>Edit stages</a>
+            </div>
+            {{ event_stages(own_stages) }}
+          </section>
+          {% endif %}
+          <section class="panel-top mb-3" data-top-row aria-label="Key numbers and main actions">
+            {#- UPG-709: a fest has no list, door or rooms of its own; people register for the events in it -#}
+            {% if pn.people is not defined or pn.people %}
+            <div class="panel-top-numbers">
+              <div class="panel-num"><span class="panel-num-val">{{ rc }}{% if max_p > 0 %}<small>/{{ max_p }}</small>{% endif %}</span><span class="panel-num-label">registered</span></div>
+              <div class="panel-num"><span class="panel-num-val">{{ pn.waiting | default(0) }}</span><span class="panel-num-label">waiting</span></div>
+              {% if pn.unconfirmed is defined %}<div class="panel-num"><span class="panel-num-val{{ ' text-warning' if pn.unconfirmed else '' }}">{{ pn.unconfirmed }}</span><span class="panel-num-label">members not confirmed</span></div>{% endif %}
+              <div class="panel-num"><span class="panel-num-val">{{ p_count }}</span><span class="panel-num-label">checked in</span></div>
+            </div>
+            <div class="panel-top-actions">
+              <a href="/coordinator/registrations/{{ event.id }}" class="btn btn-sm btn-primary" data-top-registrations><i class="fas fa-users me-1" aria-hidden="true"></i>Registrations &amp; Waitlist</a>
+              <a href="/spoc/event/{{ event.id }}/share" class="btn btn-sm btn-outline-primary"><i class="fas fa-share-nodes me-1" aria-hidden="true"></i>Share</a>
+              <a href="/spoc/scan/{{ event.id }}" class="btn btn-sm btn-outline-success"><i class="fas fa-qrcode me-1" aria-hidden="true"></i>Scanner</a>
+            </div>
+            {% else %}
+            <div class="panel-top-actions">
+              <a href="/spoc/event/{{ event.id }}/review" class="btn btn-sm btn-primary" data-top-programme><i class="fas fa-list-ul me-1" aria-hidden="true"></i>Events in this fest</a>
+              <a href="/spoc/event/{{ event.id }}/share" class="btn btn-sm btn-outline-primary"><i class="fas fa-share-nodes me-1" aria-hidden="true"></i>Share</a>
+            </div>
+            {% endif %}
+          </section>
+
+          {% if pn.stage %}
+          <section class="card border mb-3 p-3" data-next-steps data-stage="{{ pn.stage }}" aria-labelledby="next-{{ event.id }}">
+            <h4 class="h6 fw-bold mb-2" id="next-{{ event.id }}"><i class="fas fa-list-check me-2 text-primary" aria-hidden="true"></i>What to do now: {{ pn.stage_title }}</h4>
+            {% if pn.stage == 'after' and event.status not in ('completed', 'certified', 'archived', 'evaluation') %}
+            {#- UPG-559: the date has passed but the event is still marked open -#}
+            <p class="small mb-2" data-still-open>Its date has passed, but it's still marked <strong>{{ (event.status or '') | replace('_', ' ') }}</strong>. Use the buttons at the top to move it on, so people see it has ended.</p>
+            {% endif %}
+            {% if pn.steps %}
+            <div class="next-steps-grid">
+              {% for label, href, why in pn.steps %}
+              {% if href == '#add-judges' %}{#- UPG-585: this one opens the window on this page -#}
+              <button type="button" class="next-step" data-next-step data-h-click="spoc/dashboard:28" data-h-a6="{{ event.id }}">
+                <span class="fw-semibold">{{ label }}</span>
+                <span class="small text-muted">{{ why }}</span>
+              </button>
+              {% else %}
+              <a href="{{ href }}" class="next-step" data-next-step>
+                <span class="fw-semibold">{{ label }}</span>
+                <span class="small text-muted">{{ why }}</span>
+              </a>
+              {% endif %}
+              {% endfor %}
+            </div>
+            {% else %}
+            <p class="small text-muted mb-0">Nothing to do: the event won't take place. You can still open its registrations and reports below.</p>
+            {% endif %}
+          </section>
+          {% endif %}
+
+          <!-- Event Segmented Tab Controls -->
+          <div class="tabs-navigation" id="tour-tabs-nav">
+            <button class="tab-btn active" data-tab="overview" data-h-click="spoc/dashboard:15">
+              <i class="fas fa-home"></i> Overview
+            </button>
+            {% set people = pn.people is not defined or pn.people %}
+            {% set judged = pn.judged is not defined or pn.judged %}
+            {% set competes = pn.competes is not defined or pn.competes %}
+            {% if people %}
+            <button class="tab-btn" data-tab="people" data-h-click="spoc/dashboard:62">
+              <i class="fas fa-users"></i> Registrations &amp; data
+            </button>
+            {% endif %}
+            <button class="tab-btn" data-tab="logistics" data-h-click="spoc/dashboard:16">
+              <i class="fas fa-qrcode"></i> Event day
+            </button>
+            <button class="tab-btn" data-tab="comms" data-h-click="spoc/dashboard:17">
+              <i class="fas fa-paper-plane"></i> Messages
+            </button>
+            {% if people or pn.links %}
+            <button class="tab-btn" data-tab="certs" data-h-click="spoc/dashboard:18">
+              <i class="fas fa-{{ 'gavel' if judged else 'award' }}"></i> {{ 'Tools' if not people else 'Judging &amp; certificates' | safe if judged else ('Results &amp; certificates' | safe if competes else 'Certificates') }}
+            </button>
+            {% endif %}
+            <button class="tab-btn" data-tab="settings" data-h-click="spoc/dashboard:19">
+              <i class="fas fa-cog"></i> Settings
+            </button>
+          </div>
+          
+          <!-- TAB 1: OVERVIEW & STATS -->
+          <div class="tab-pane active" data-tab-pane="overview">
+            
+            <!-- Event-specific Stats Grid -->
+            <div class="event-stats-grid" id="tour-stats-row">
+              {% if people %}
+              <div class="event-stat-card">
+                <div class="event-stat-icon si-blue"><i class="fas fa-users"></i></div>
+                <div>
+                  <div class="event-stat-label">Registrations</div>
+                  <div class="event-stat-val">{{ rc }}{% if max_p > 0 %}<span style="font-size:12px; font-weight:500; color:var(--ink-500);">/{{ max_p }}</span>{% endif %}</div>
+                </div>
+              </div>
+              <div class="event-stat-card">
+                <div class="event-stat-icon si-green"><i class="fas fa-user-check"></i></div>
+                <div>
+                  <div class="event-stat-label">Attendance</div>
+                  <div class="event-stat-val">{{ p_count }} <span style="font-size:12px; font-weight:500; color:var(--ink-500);">({{ att_pct }}%)</span></div>
+                </div>
+              </div>
+              {% endif %}
+              {#- UPG-254: what paid registrations actually paid, for a paid event only -#}
+              {% if event.paid_event %}
+              <div class="event-stat-card" data-received>
+                <div class="event-stat-icon si-orange"><i class="fas fa-wallet"></i></div>
+                <div>
+                  <div class="event-stat-label">Received</div>
+                  <div class="event-stat-val">{{ event.paid_total | default(0) | float|rupees }}</div>
+                </div>
+              </div>
+              {% endif %}
+              <div class="event-stat-card">
+                <div class="event-stat-icon si-purple"><i class="fas fa-user-tie"></i></div>
+                <div>
+                  <div class="event-stat-label">Staff</div>
+                  <div class="event-stat-val">{{ event.get('staff', []) | length }}</div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Registration Progress Meter -->
+            {% if max_p > 0 and people %}
+            <div class="p-3 border rounded mb-4" style="background:var(--bg-soft);">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="small fw-bold text-muted">How full it is</span>
+                <span class="small fw-bold {{ 'fill-pct-high' if fill_pct >= 90 else ('fill-pct-mid' if fill_pct >= 70 else 'fill-pct-low') }}">{{ fill_pct }}% full</span>
+              </div>
+              <div class="progress" style="height: 8px; border-radius: 100px;">
+                <div class="progress-bar {{ 'bg-danger' if fill_pct >= 90 else ('bg-warning' if fill_pct >= 70 else 'bg-success') }}" style="width: {{ fill_pct }}%; border-radius: 100px;"></div>
+              </div>
+            </div>
+            {% endif %}
+            
+            <!-- Coordinators -->
+            <div class="card p-3 mb-4" style="border-radius: var(--radius); background: var(--bg-card);">
+              <h6 class="fw-bold mb-2" style="font-size: 13.5px;"><i class="fas fa-user-tie me-2 text-primary"></i>Coordinators</h6>
+              <div class="d-flex flex-wrap gap-2 align-items-center">
+                {#- UPG-840: also those only on the staff list, or the card said "No coordinators yet" beside one -#}
+                {% set coords = event.get('coordinators') or [] %}
+                {% set coords = coords + ((event.get('staff') or []) | selectattr('role', 'in', ('EventCoordinator', 'Coordinator')) | map(attribute='email') | reject('in', coords) | list) %}
+                {% if coords %}
+                  {% for coord_email in coords %}
+                  <span class="coord-chip">
+                    <i class="fas fa-user-check"></i>{{ coord_email }}
+                    <form method="POST" action="/spoc/remove_staff/{{ event.id }}" style="display:inline;">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="email" value="{{ coord_email }}">
+                      <button type="submit" title="Remove {{ coord_email }}" aria-label="Remove {{ coord_email }}" data-confirm="Take {{ coord_email }} off this event? They can't open its pages any more."
+                              style="background:none;border:none;color:#ef4444;padding:0 0 0 4px;cursor:pointer;">&times;</button>
+                    </form>
+                  </span>
+                  {% endfor %}
+                {% else %}
+                  <span style="font-size:12.5px;color:#94a3b8;font-style:italic;">
+                    <i class="fas fa-info-circle me-1"></i>No coordinators yet.
+                  </span>
+                {% endif %}
+                <button class="action-btn btn-blue-outline ms-auto" data-h-click="spoc/dashboard:20" data-h-a1="{{ event.id }}">
+                  <i class="fas fa-user-plus"></i> Add a coordinator
+                </button>
+              </div>
+            </div>
+            {#- UPG-840: the judges are seen here too; they were only inside the "Add judges" window -#}
+            {% if judged %}
+            <div class="card p-3 mb-4" style="border-radius: var(--radius); background: var(--bg-card);" data-panel-judges>
+              <h6 class="fw-bold mb-2" style="font-size: 13.5px;"><i class="fas fa-gavel me-2 text-primary" aria-hidden="true"></i>Judges</h6>
+              <div class="d-flex flex-wrap gap-2 align-items-center">
+                {% for judge in (event.get('staff') or []) | selectattr('role', 'equalto', 'Judge') %}
+                <span class="coord-chip"><i class="fas fa-user-check" aria-hidden="true"></i>{{ judge.name or judge.email }}</span>
+                {% else %}
+                <span style="font-size:12.5px;color:#94a3b8;font-style:italic;"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>No judges yet.</span>
+                {% endfor %}
+                <button type="button" class="action-btn btn-blue-outline ms-auto" data-h-click="spoc/dashboard:28" data-h-a6="{{ event.id }}">
+                  <i class="fas fa-user-plus" aria-hidden="true"></i> Add or remove judges
+                </button>
+              </div>
+            </div>
+            {% endif %}
+          </div>
+          
+          {#- UPG-253: every tool kept, grouped by what the SPOC is doing; an event's
+              own tools are the ones its SPOC ticked (UPG-583) -#}
+          <!-- TAB: REGISTRATIONS & DATA -->
+          {% if people %}
+          <div class="tab-pane" data-tab-pane="people">
+            <h6 class="fw-bold mb-3" style="font-size:14px;"><i class="fas fa-users me-2 text-primary"></i>Registrations &amp; data</h6>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
+                  <h5 class="tool-group-title">People who registered</h5>
+                  <div class="d-flex flex-column gap-2">
+                    <a href="/coordinator/registrations/{{ event.id }}" class="action-btn btn-outline justify-content-start" data-registrations-link>
+                      <i class="fas fa-users"></i> Registrations, waitlist and teams
+                    </a>
+                    <a href="/payment/upi/review/{{ event.id }}" class="action-btn btn-outline justify-content-start">
+                      <i class="fas fa-indian-rupee-sign"></i> UPI payments and UTR numbers
+                    </a>
+                    <a data-pick-columns href="/spoc/export_excel/{{ event.id }}" class="action-btn btn-outline justify-content-start">
+                      <i class="fas fa-table"></i> Download the list (Excel)
+                    </a>
+                    <a href="/ticket/badges/{{ event.id }}.pdf" target="_blank" rel="noopener" class="action-btn btn-outline justify-content-start">
+                      <i class="fas fa-id-badge"></i> Print name badges (PDF)
+                    </a>
+<details class="more-tools" data-more-tools><summary>More tools</summary><div class="d-flex flex-column gap-2 mt-2">
+                    <a data-pick-columns href="/spoc/export_csv/{{ event.id }}" class="action-btn btn-outline justify-content-start">
+                      <i class="fas fa-file-csv"></i> Download the list (CSV)
+                    </a>
+</div></details>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
+                  <h5 class="tool-group-title">The form and the link</h5>
+                  <div class="d-flex flex-column gap-2">
+                    <a href="/forms/builder/{{ event.id }}" class="action-btn btn-forms-builder justify-content-start">
+                      <i class="fas fa-rectangle-list"></i> {{ 'Edit the registration form' if event.get('has_custom_form') else 'Make a registration form' }}
+                    </a>
+                    <a href="/spoc/event/{{ event.id }}/share" class="action-btn btn-outline justify-content-start">
+                      <i class="fas fa-share-nodes"></i> Share links and QR codes
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {% endif %}
+          <!-- TAB 2: EVENT DAY -->
+          <div class="tab-pane" data-tab-pane="logistics">
+            <h6 class="fw-bold mb-3" style="font-size:14px;"><i class="fas fa-qrcode me-2 text-primary"></i>{{ 'Event day: check-in and venue' if people else 'Event day' }}</h6>
+            <div class="row g-3">
+              {% if people %}
+              <div class="col-md-6">
+                <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
+                  <h5 class="tool-group-title">Check-in</h5>
+                  <div class="d-flex flex-column gap-2">
+                    <a href="/spoc/scan/{{ event.id }}" class="action-btn btn-green justify-content-start">
+                      <i class="fas fa-qrcode"></i> Check people in (QR scanner)
+                    </a>
+                    {% if event_live(event) %}
+                    <form method="POST" action="/checkin/toggle/{{ event.id }}" style="display:contents;">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="action-btn {{ 'btn-teal-on' if event.get('allow_self_checkin') else 'btn-outline' }} justify-content-start">
+                        <i class="fas fa-{{ 'toggle-on' if event.get('allow_self_checkin') else 'toggle-off' }}"></i>
+                        People check themselves in: {% if event.get('allow_self_checkin') %}<strong>ON</strong>{% else %}OFF{% endif %}
+                      </button>
+                    </form>
+                    {% if event.get('allow_self_checkin') %}
+                    <a href="/checkin/venue_qr/{{ event.id }}" target="_blank" class="action-btn btn-amber justify-content-start">
+                      <i class="fas fa-qrcode"></i> Print the check-in QR for the venue
+                    </a>
+                    {% endif %}
+                    {% endif %}
+<details class="more-tools" data-more-tools><summary>More tools</summary><div class="d-flex flex-column gap-2 mt-2">
+                    <a href="/spoc/ticket/nfc-verify/{{ event.id }}" class="action-btn btn-green-outline justify-content-start">
+                      <i class="fas fa-rss"></i> NFC check-in (test)
+                    </a>
+</div></details>
+                  </div>
+                </div>
+              </div>
+              {% endif %}
+              <div class="col-md-6">
+                <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
+                  <h5 class="tool-group-title">{{ 'Rooms, schedule and the hall' if people else 'Schedule and the hall' }}</h5>
+                  <div class="d-flex flex-column gap-2">
+                    {% if people %}
+                    <button class="action-btn btn-outline justify-content-start" data-h-click="spoc/dashboard:26" data-h-a3="{{ event.id }}">
+                      <i class="fas fa-door-open"></i> Set up rooms
+                    </button>
+                    <a href="/spoc/room_allocation/{{ event.id }}" class="action-btn btn-outline justify-content-start">
+                      <i class="fas fa-table"></i> Rooms: draft, check, make final
+                    </a>
+                    {% endif %}
+                    <a href="/spoc/schedule/optimize/{{ event.id }}" class="action-btn btn-blue-outline justify-content-start">
+                      <i class="fas fa-shuffle"></i> Check the timetable for clashes
+                    </a>
+                    <a href="/interact/{{ event.id }}/host" class="action-btn btn-outline justify-content-start">
+                      <i class="fas fa-square-poll-vertical"></i> Live polls and questions
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: MESSAGES -->
+          <div class="tab-pane" data-tab-pane="comms">
+            <h6 class="fw-bold mb-3" style="font-size:14px;"><i class="fas fa-paper-plane me-2 text-primary"></i>Messages to participants</h6>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <!-- Post Announcement -->
+                <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
+                  <h5 class="tool-group-title">Notice on participants' dashboards</h5>
+                  <form method="POST" action="/spoc/announce/{{ event.id }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-2">
+                      <input aria-label="Notice text" type="text" name="message" placeholder="Type the notice…" class="form-control" style="font-size:13px;" required>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                      <select aria-label="How important" name="priority" class="form-select py-1" style="font-size:12px; height: 34px; flex:1 1 120px;">
+                        <option value="info">Information</option>
+                        <option value="warning">Important</option>
+                        <option value="success">Good news</option>
+                      </select>
+                      <button type="submit" class="modal-btn-primary py-1 px-3" style="height:34px; font-size:12px; display:inline-flex; align-items:center; gap:4px;">
+                        <i class="fas fa-paper-plane"></i> Post notice
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
+                  <h5 class="tool-group-title">{{ 'Email and the agenda' if people else 'The agenda' }}</h5>
+                  <div class="d-flex flex-column gap-2">
+                    {% if people %}
+                    <button class="action-btn btn-emerald justify-content-start" data-email-everyone data-h-click="spoc/dashboard:27" data-h-a4="{{ event.id }}" data-h-a5="{{ event.title | e }}">
+                      <i class="fas fa-paper-plane"></i> Email everyone who registered
+                    </button>
+                    {% endif %}
+                    <a href="/spoc/agenda/{{ event.id }}" class="action-btn btn-outline justify-content-start">
+                      <i class="fas fa-calendar-check"></i> Edit the schedule
+                    </a>
+                    <a href="/coordinator/runsheet/{{ event.id }}" class="action-btn btn-outline justify-content-start" data-runsheet-link>
+                      <i class="fas fa-clipboard-list"></i> Run sheet: who does what, and when
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: JUDGING & CERTIFICATES -->
+          {% if people or pn.links %}
+          <div class="tab-pane" data-tab-pane="certs">
+            <h6 class="fw-bold mb-3" style="font-size:14px;"><i class="fas fa-{{ 'gavel' if judged else 'award' }} me-2 text-primary"></i>{{ 'Tools' if not people else 'Judging, results &amp; certificates' | safe if judged else ('Results &amp; certificates' | safe if competes else 'Certificates') }}</h6>
+            {% if points_due(event) and people %}{#- finished by its results, by hand or overnight, never ended (UPG-734) -#}
+            <div class="callout callout--brand d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" data-points-due>
+              <span><strong>One thing is left.</strong> Points and badges haven't been given, and certificates may still be waiting.</span>
+              <button type="button" class="action-btn btn-green" data-h-click="spoc/dashboard:33" data-h-a10="{{ event.id }}" data-h-a11="{{ event.title | e }}">
+                <i class="fas fa-award" aria-hidden="true"></i> Give points and send certificates…
+              </button>
+            </div>
+            {% endif %}
+            <div class="row g-3">
+              {% if competes %}{#- only an event that somebody can win has scores (UPG-709) -#}
+              <div class="col-md-6">
+                <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
+                  <h5 class="tool-group-title">{{ 'Judging and results' if judged else 'Results' }}</h5>
+                  <div class="d-flex flex-column gap-2">
+                    {% if judged %}
+                    <button class="action-btn btn-sky-outline justify-content-start" data-add-judges data-h-click="spoc/dashboard:28" data-h-a6="{{ event.id }}">
+                      <i class="fas fa-users-cog"></i> Add judges
+                    </button>
+                    <form method="POST" action="/spoc/toggle_openhall/{{ event.id }}" style="display:contents;">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="action-btn {{ 'btn-teal-on' if event.get('open_hall_mode') else 'btn-outline' }} justify-content-start">
+                        <i class="fas fa-{{ 'toggle-on' if event.get('open_hall_mode') else 'toggle-off' }}"></i>
+                        Every judge scores every entry: {% if event.get('open_hall_mode') %}<strong>ON</strong>{% else %}OFF{% endif %}
+                      </button>
+                    </form>
+                    {% if not event.get('open_hall_mode') and pn.stage in ('open', 'closed', 'day') %}{#- the desk lists no event that is over -#}
+                    <a href="/coordinator/dashboard#allocateModal{{ event.id }}" class="action-btn btn-outline justify-content-start" data-rooms-and-judges>
+                      <i class="fas fa-door-open" aria-hidden="true"></i> Rooms and judges: share the entries out
+                    </a>
+                    {% endif %}
+                    {% endif %}
+                    <a href="/spoc/results/{{ event.id }}" class="action-btn btn-outline justify-content-start">
+                      <i class="fas fa-trophy"></i> Scores and leaderboard
+                    </a>
+                    {% if judged %}
+                    <a href="/spoc/judging/audit/{{ event.id }}" class="action-btn btn-purple-outline justify-content-start">
+                      <i class="fas fa-scale-balanced"></i> Check judges' scores
+                    </a>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+              {% endif %}
+              <div class="col-md-6">
+                <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
+                  <h5 class="tool-group-title">{{ 'For this kind of event' if pn.links else 'More tools for this event' }}</h5>
+                  <div class="d-flex flex-column gap-2">
+                    {% for link in pn.links %}
+                    <a href="{{ link.href }}" class="action-btn {{ 'btn-blue-outline' if link.key in ('submissions', 'problems', 'tech', 'rounds') else 'btn-outline' }} justify-content-start"{% if link.key == 'tech' %} data-tech-tools{% endif %}>
+                      <i class="fas {{ link.icon }}" aria-hidden="true"></i> {{ link.label }}
+                    </a>
+                    {% else %}
+                    <p class="text-muted small mb-1">This event uses registration, check-in and certificates only.</p>
+                    {% endfor %}
+                    {% if not event.get('is_fest') %}
+                    <a href="/spoc/event/{{ event.id }}/tools" class="action-btn btn-outline justify-content-start" data-event-tools>
+                      <i class="fas fa-sliders" aria-hidden="true"></i> Add or remove tools
+                    </a>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+              {% if people %}
+              <div class="col-md-6">
+                <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
+                  <h5 class="tool-group-title">Certificates</h5>
+                  <div class="d-flex flex-column gap-2">
+                    <a href="/certificates/events/{{ event.id }}" class="action-btn btn-purple-outline justify-content-start">
+                      <i class="fas fa-award"></i> Certificates
+                    </a>
+<details class="more-tools" data-more-tools><summary>More tools</summary><div class="d-flex flex-column gap-2 mt-2">
+                    <a href="/certificates/events/{{ event.id }}#design" class="action-btn btn-purple-outline justify-content-start">
+                      <i class="fas fa-certificate"></i> Certificate design
+                    </a>
+                    <form method="POST" action="/spoc/bulk_certs/{{ event.id }}" style="display:contents;"
+                          data-h-submit="spoc/dashboard:30" data-h-a8="{{ event.title | e }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="action-btn btn-purple-outline justify-content-start">
+                        <i class="fas fa-certificate"></i> Send certificates to everyone checked in
+                      </button>
+                    </form>
+</div></details>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="p-3 border rounded h-100 tool-group" style="background: var(--bg-soft);">
+                  <h5 class="tool-group-title">Reports</h5>
+                  <div class="d-flex flex-column gap-2">
+                    <a href="/spoc/event_report/{{ event.id }}" class="action-btn btn-outline justify-content-start">
+                      <i class="fas fa-file-excel"></i> Download the event report (Excel)
+                    </a>
+                    <a href="/feedback/analytics/{{ event.id }}" class="action-btn btn-outline justify-content-start">
+                      <i class="fas fa-comments"></i> Feedback
+                    </a>
+                  </div>
+                </div>
+              </div>
+              {% endif %}
+            </div>
+          </div>
+          {% endif %}
+
+          <!-- TAB 5: SETTINGS & DANGER ZONE -->
+          <div class="tab-pane" data-tab-pane="settings">
+            <h6 class="fw-bold mb-3" style="font-size:14px;"><i class="fas fa-cog me-2"></i>Settings</h6>
+            
+            <div class="d-flex flex-wrap gap-2 mb-4">
+              <a href="/spoc/edit_event/{{ event.id }}" class="action-btn btn-outline">
+                <i class="fas fa-edit"></i> Edit details
+              </a>
+              <form method="POST" action="/spoc/clone_event/{{ event.id }}" style="display:contents;"
+                    data-h-submit="spoc/dashboard:31" data-h-a9="{{ event.title | e }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="action-btn btn-outline">
+                  <i class="fas fa-copy"></i> Make a copy
+                </button>
+              </form>
+              {% set move = finish_move(event) %}{#- only what the event's stage allows (UPG-626) -#}
+              {% if move %}
+              <form method="POST" action="/spoc/toggle_status/{{ event.id }}" style="display:contents;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="move" value="{{ move }}">
+                <button type="submit" class="action-btn {{ 'btn-amber' if move == 'finish' else 'btn-outline' }}"
+                        data-h-click="spoc/dashboard:32"
+                        data-msg="{{ 'Mark' if move == 'finish' else 'Open' }} '{{ event.title | e }}' {{ 'as finished' if move == 'finish' else 'again' }}?">
+                  <i class="fas fa-{{ 'flag-checkered' if move == 'finish' else 'redo' }}" aria-hidden="true"></i>
+                  {{ 'Mark as finished' if move == 'finish' else 'Open it again' }}
+                </button>
+              </form>
+              {% endif %}
+              {#- UPG-586: its set-up, for the next event of this kind -#}
+              <details class="save-template" data-save-template>
+                <summary class="action-btn btn-outline"><i class="fas fa-bookmark" aria-hidden="true"></i> Save as template</summary>
+                <form method="POST" action="/spoc/event/{{ event.id }}/save_template" class="save-template__form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <label class="form-label small mb-1" for="tpl-name-{{ event.id }}">Name of the template</label>
+                  <div class="d-flex flex-wrap gap-2">
+                    <input class="form-control form-control-sm" id="tpl-name-{{ event.id }}" name="name" maxlength="80" required value="{{ event.title[:80] }}" aria-describedby="tpl-hint-{{ event.id }}">
+                    <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                  </div>
+                  <div class="small text-muted mt-1" id="tpl-hint-{{ event.id }}">Keeps the kind, tools, form, judging, stage names, prices and certificate design. Never people, dates, scores or payments.</div>
+                </form>
+              </details>
+            </div>
+            
+            <!-- Danger Zone -->
+            <div class="danger-zone">
+              <div class="fw-bold text-danger mb-2" style="font-size: 13.5px;"><i class="fas fa-exclamation-triangle me-2"></i>These can't be undone</div>
+              <p class="small text-muted mb-3">Delete removes the event and every registration for good. To stop an event but keep its records, use Cancel event in the ⋮ at the top of the event, when it shows.</p>
+              
+              <div class="d-flex flex-wrap gap-3 align-items-center">
+                {% if finish_move(event) == 'finish' and people %}{#- a fest has no certificates of its own: "Mark as finished" ends it -#}
+                <button class="action-btn btn-red" data-h-click="spoc/dashboard:33" data-h-a10="{{ event.id }}" data-h-a11="{{ event.title | e }}">
+                  <i class="fas fa-flag-checkered"></i> End the event and send certificates…
+                </button>
+                {% endif %}
+                <form method="POST" action="/spoc/delete_event/{{ event.id }}" class="m-0"
+                      data-h-submit="spoc/dashboard:34" data-h-a12="{{ event.title | e }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="action-btn btn-delete-event">
+                    <i class="fas fa-trash"></i> Delete for good
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /event-detail-panel -->
+
+        <!-- ── ASSIGN COORDINATOR MODAL ── -->
+        <div id="assignCoordModal-{{ event.id }}" class="spoc-modal" style="display:none;">
+          <div class="spoc-modal-box" style="max-width:480px;">
+            <div class="spoc-modal-hdr" style="background:var(--brand-navy);">
+              <span><i class="fas fa-user-plus me-2"></i>Add a coordinator — {{ event.title }}</span>
+              <button data-h-click="spoc/dashboard:35" data-h-a13="{{ event.id }}" class="spoc-modal-close">×</button>
+            </div>
+            <div style="padding:24px;">
+              <p style="font-size:13px;color:var(--ink-600);margin-bottom:16px;">
+                Type an email — existing coordinators appear as suggestions. New emails get an account created automatically.
+              </p>
+              <form method="POST" action="/spoc/assign_coordinator/{{ event.id }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div style="margin-bottom:14px;">
+                  <label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:6px;">
+                    Coordinator Name <span style="color:var(--ink-400);font-weight:400;">(for new accounts)</span>
+                  </label>
+                  <input aria-label="Coordinator Name (for new accounts)" type="text" name="coordinator_name" id="coordName-{{ event.id }}" class="form-control"
+                         placeholder="Full name">
+                </div>
+                <div style="margin-bottom:16px;">
+                  <label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:6px;">
+                    Coordinator Email
+                  </label>
+                  <input aria-label="Coordinator Email" type="email" name="coordinator_email" id="coordEmail-{{ event.id }}" class="form-control" required
+                         placeholder="coordinator@example.com"
+                         list="coordSuggestions"
+                         autocomplete="off"
+                         data-h-input="spoc/dashboard:36" data-h-a14="{{ event.id }}">
+                  <div class="modal-btn-row" style="display:flex;gap:10px;margin-top:16px;">
+                    <button type="submit" class="modal-btn-primary flex-fill">
+                      <i class="fas fa-user-plus me-1"></i> Assign
+                    </button>
+                    <button type="button" data-h-click="spoc/dashboard:37" data-h-a15="{{ event.id }}" class="modal-btn-secondary flex-fill">
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── JUDGE MODAL ── -->
+        <div id="judgeModal-{{ event.id }}" class="spoc-modal" style="display:none;">
+          <div class="spoc-modal-box" style="max-width:520px;">
+            <div class="spoc-modal-hdr" style="background:var(--brand-navy);">
+              <span><i class="fas fa-users-cog me-2"></i>Add judges — {{ event.title }}</span>
+              <button data-h-click="spoc/dashboard:38" data-h-a16="{{ event.id }}" class="spoc-modal-close">×</button>
+            </div>
+            <div style="padding:24px;">
+              {% set judges = event.get('staff', []) | selectattr('role', 'equalto', 'Judge') | list %}
+              {% if judges %}
+              <h6 style="font-size:12px;font-weight:700;color:var(--ink-500);text-transform:uppercase;margin-bottom:10px;">Assigned Judges</h6>
+              <ul style="list-style:none;padding:0;margin:0 0 16px;">
+                {% for judge in judges %}
+                <li style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-subtle,#e2e8f0);font-size:13px;">
+                  <span>{{ judge.name or judge.email }} <span style="color:var(--ink-400);">{{ judge.email }}</span></span>
+                  <form method="POST" action="/spoc/remove_staff/{{ event.id }}" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="email" value="{{ judge.email }}">
+                    <button type="submit" class="action-btn btn-outline" style="padding:2px 10px;font-size:12px;">Remove</button>
+                  </form>
+                </li>
+                {% endfor %}
+              </ul>
+              {% endif %}
+              {#- UPG-840: one judge first, the way most people add them; the list for many after it -#}
+              <form method="POST" action="/spoc/add_judge/{{ event.id }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-row-grid" style="margin-bottom:10px;">
+                  <div><label class="form-label" for="judgeName-{{ event.id }}">Name</label>
+                  <input type="text" name="judge_name" id="judgeName-{{ event.id }}" class="form-control" required></div>
+                  <div><label class="form-label" for="judgeEmail-{{ event.id }}">Email</label>
+                  <input type="email" name="judge_email" id="judgeEmail-{{ event.id }}" class="form-control" required></div>
+                </div>
+                <label class="form-label" for="judgeKnows-{{ event.id }}">What they know best <span class="text-muted fw-normal">(optional)</span></label>
+                <input type="text" name="expertise" id="judgeKnows-{{ event.id }}" placeholder="e.g. AI, Robotics" class="form-control mb-2">
+                <p style="font-size:13px;color:var(--ink-600);margin-bottom:12px;">Somebody new gets an email with a link to set their password.</p>
+                <button type="submit" class="modal-btn-primary w-100">
+                  <i class="fas fa-user-plus me-1" aria-hidden="true"></i> Add judge
+                </button>
+              </form>
+              <details class="more-tools" style="margin-top:16px;">
+                <summary>Add many judges from a list (CSV)</summary>
+                <form method="POST" action="/spoc/upload_judges_csv/{{ event.id }}" enctype="multipart/form-data" class="mt-2">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <label class="form-label" for="judgesCsv-{{ event.id }}">CSV file with the columns <code>name,email,expertise</code></label>
+                  <input type="file" name="judges_csv" id="judgesCsv-{{ event.id }}" accept=".csv" required class="form-control mb-3">
+                  <button type="submit" class="modal-btn-secondary w-100">
+                    <i class="fas fa-upload me-1" aria-hidden="true"></i> Upload and add judges
+                  </button>
+                </form>
+              </details>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── ROOM SETUP MODAL ── -->
+        <div id="roomModal-{{ event.id }}" class="spoc-modal" style="display:none;">
+          <div class="spoc-modal-box" style="max-width:540px;">
+            <div class="spoc-modal-hdr" style="background:var(--brand-navy);">
+              <span><i class="fas fa-door-open me-2"></i>Set up rooms — {{ event.title }}</span>
+              <button data-h-click="spoc/dashboard:39" data-h-a17="{{ event.id }}" class="spoc-modal-close">×</button>
+            </div>
+            <div style="padding:24px;">
+              <p style="font-size:13px;color:var(--ink-600);margin-bottom:4px;">Room no. or name and its capacity in people (a team of 4 takes 4 seats). Auto-fill makes a draft only you see; teams see their room after you check it and press Allocate final.</p>
+              <p style="font-size:12px;color:var(--ink-400);margin-bottom:16px;">Registered: <strong style="color:var(--success);">{{ event.registration_count }}</strong></p>
+              <form method="POST" action="/spoc/setup_rooms/{{ event.id }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div id="roomRows-{{ event.id }}">
+                  <div class="room-row" style="display:grid;grid-template-columns:1fr 90px 32px;gap:8px;margin-bottom:8px;">
+                    <input aria-label="Room / Hall name" type="text" name="room_name[]" placeholder="Room no. or name" required class="form-control">
+                    <input aria-label="Capacity (people)" type="number" name="capacity[]" placeholder="Seats" required min="1" class="form-control">
+                    <button type="button" data-h-click="spoc/dashboard:40" data-h-a18="{{ event.id }}"
+                            style="background:var(--success);color:#fff;border:none;border-radius:7px;font-size:16px;cursor:pointer;">+</button>
+                  </div>
+                </div>
+                <div class="modal-btn-row" style="display:flex;gap:10px;margin-top:14px;">
+                  <button type="submit" name="action" value="save" class="modal-btn-primary flex-1">
+                    <i class="fas fa-save me-1"></i> Save Rooms
+                  </button>
+                  <button type="submit" name="action" value="allocate" class="modal-btn-primary flex-1" style="background:var(--ink-900) !important;">
+                    <i class="fas fa-magic me-1"></i> Save &amp; make a draft
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>

@@ -59,6 +59,53 @@ def _on_console(event_id, event):
 
 
 # --- 1. SPOC DASHBOARD ---
+WHOLE_PANELS = 2    # the events the console opens with have their panel in the page; the others' are fetched (UPG-833)
+
+
+def _with_panel(event_id, data, regs, waiting):
+    """`data`, an event, with what its panel on the console shows."""
+    import services_spoc_panel
+    from routes_forms import _paid_event
+    from services_insights import paid_amount
+    data['registration_count'] = len(regs)
+    # What was actually received, shown for a paid event only (UPG-254)
+    data['paid_event'] = _paid_event(data)
+    data['paid_total'] = sum(paid_amount(r) for r in regs)
+    # The panel's top row, "What to do now" and which tools fit the event (UPG-253)
+    data['panel'] = services_spoc_panel.panel(db, event_id, data, regs, waiting=sum(
+        1 for w in waiting if w.get('status') == 'waiting'))
+    try:
+        from services_workflow import WorkflowEngine
+        data['allowed_transitions'] = WorkflowEngine.get_allowed_transitions(data, data.get('status', 'active'))
+    except Exception:
+        data['allowed_transitions'] = []
+    return FirebaseWrapper(event_id, data)
+
+
+def _panel_words():
+    """What every panel needs besides its event."""
+    import services_spoc_panel
+    return {'stage_meanings': services_spoc_panel.meanings,    # under each stage button (UPG-253)
+            'stage_action': services_spoc_panel.action_label,  # the button's words (UPG-559)
+            'stage_quiet': services_spoc_panel.QUIET}          # back to draft, cancel, archive: under More
+
+
+@spoc_bp.route('/event/<event_id>/panel')
+@login_required
+@role_required('ClubSPOC')
+def event_panel(event_id):
+    """One event's panel, for the console to put in when the event is opened (UPG-833)."""
+    from services_permission import can
+    doc = db.collection('events').document(event_id).get()
+    data = dict(doc.to_dict() or {}, id=event_id) if doc.exists else None
+    if data is None or not can(session, 'view_analytics', data, db=db):    # as on the console itself
+        abort(404)
+    regs, waiting = ([d.to_dict() or {} for d in db.collection(name).where('event_id', '==', event_id).stream()]
+                     for name in ('registrations', 'waitlists'))
+    return render_template('spoc/_event_panel.html', event=_with_panel(event_id, doc.to_dict(), regs, waiting),
+                           **_panel_words())
+
+
 @spoc_bp.route('/dashboard')
 @login_required
 @role_required('ClubSPOC')
@@ -103,21 +150,7 @@ def dashboard():
         for s in data.get('staff', []):
             if s.get('email'):
                 unique_staff.add(s['email'])
-        data['registration_count'] = reg_count
-        # What was actually received, shown for a paid event only (UPG-254)
-        from routes_forms import _paid_event
-        data['paid_event'] = _paid_event(data)
-        data['paid_total'] = sum(paid_amount(r) for r in regs)
-        # The panel's top row, "What to do now" and which tools fit the event (UPG-253)
-        import services_spoc_panel
-        data['panel'] = services_spoc_panel.panel(db, doc.id, data, regs, waiting=sum(
-            1 for _, w in waiting_of[doc.id] if w.get('status') == 'waiting'))
-        try:
-            from services_workflow import WorkflowEngine
-            data['allowed_transitions'] = WorkflowEngine.get_allowed_transitions(data, data.get('status', 'active'))
-        except Exception:
-            data['allowed_transitions'] = []
-        events.append(FirebaseWrapper(doc.id, data))
+        events.append(_with_panel(doc.id, data, regs, [w for _, w in waiting_of[doc.id]]))
         chart_labels.append(data.get('title', doc.id)[:20])
         chart_regs.append(reg_count)
 
@@ -152,14 +185,14 @@ def dashboard():
     page = paginate_events(events, default_status='active')   # sidebar and panels: 25 a page; stats use every event (UPG-19)
     listed = {e.get('id') for e in [*page.items, *still_open]}
     asked_for = [e for e in events if e.get('id') == request.args.get('event') and e.get('id') not in listed]   # UPG-840
+    whole_panels = {e.get('id') for e in [*page.items, *still_open][:WHOLE_PANELS]} | {request.args.get('event')}
     return render_template(
         'spoc/dashboard.html',
         events=events,
+        whole_panels=whole_panels,
         still_open=still_open,
         asked_for=asked_for,
-        stage_meanings=services_spoc_panel.meanings,    # under each stage button (UPG-253)
-        stage_action=services_spoc_panel.action_label,  # the button's words (UPG-559)
-        stage_quiet=services_spoc_panel.QUIET,          # back to draft, cancel, archive: under More
+        **_panel_words(),
         page=page,
         status_filter=status_filter,
         first_event_guide=services_spoc_panel.first_event(events),   # UPG-566: how an event runs, until one is live

@@ -528,24 +528,24 @@
       }, false);
     });
 
-    // Realtime feedback for required inputs (dirty-aware)
-    document.querySelectorAll('input[required], select[required], textarea[required]').forEach(function (input) {
-      input.addEventListener('input', function () {
-        input.classList.add('is-dirty');
-      });
-      
-      input.addEventListener('blur', function () {
-        // Only show validation feedback if the user has actually interacted with the field (is-dirty) or if it is not empty
-        if (input.value.trim() !== '' || input.classList.contains('is-dirty')) {
-          if (input.validity.valid) {
-            input.classList.remove('is-invalid');
-            input.classList.add('is-valid');
-          } else {
-            input.classList.remove('is-valid');
-            input.classList.add('is-invalid');
-          }
+    // Realtime feedback for required inputs (dirty-aware), also those added to the page later (UPG-833)
+    const required = 'input[required], select[required], textarea[required]';
+    document.addEventListener('input', function (e) {
+      if (e.target.matches && e.target.matches(required)) e.target.classList.add('is-dirty');
+    });
+    document.addEventListener('focusout', function (e) {
+      const input = e.target;
+      if (!input.matches || !input.matches(required)) return;
+      // Only show validation feedback if the user has actually interacted with the field (is-dirty) or if it is not empty
+      if (input.value.trim() !== '' || input.classList.contains('is-dirty')) {
+        if (input.validity.valid) {
+          input.classList.remove('is-invalid');
+          input.classList.add('is-valid');
+        } else {
+          input.classList.remove('is-valid');
+          input.classList.add('is-invalid');
         }
-      });
+      }
     });
   });
 

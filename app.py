@@ -793,7 +793,7 @@ def health_check():
     return jsonify({
         'status': 'healthy' if ok else 'unhealthy',
         'timestamp': datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        'version': os.environ.get('K_REVISION', '1.0.0'),
+        'version': os.environ.get('K_REVISION') or __import__('services_releases').version(),   # UPG-793
     }), 200 if ok else 503
 
 

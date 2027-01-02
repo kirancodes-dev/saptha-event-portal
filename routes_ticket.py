@@ -17,6 +17,7 @@ from flask import (Blueprint, abort, flash, jsonify,
                    redirect, render_template, request, session, current_app)
 from itsdangerous import URLSafeSerializer
 
+from extensions import limiter
 from utils import login_required, log_action, safe_int
 import services_payment_state as payment_state
 from services_registration_state import own_team
@@ -889,40 +890,53 @@ def api_verify(token):
 # =========================================================
 # 5. DIGITAL TICKET WALLET VIEW & JSON API
 # =========================================================
+# A code of the earlier kind ends in six characters, few enough to try out: it
+# opens the pass only for the people it belongs to (UPG-853)
+_SECRET_ENDING = 10
+
+
+def _wallet_for_visitor(code_or_id):
+    """(pass, None), or (None, 404 or 403) when this visitor may not see it: the
+    registration's own people, the event's staff, or whoever has the ticket's code."""
+    from services_ticket import TicketService
+    data = TicketService.get_wallet_pass(_db(), code_or_id)
+    if not data:
+        return None, 404
+    ticket, event, reg = data["ticket"], data["event"], data.pop("registration")
+    me = (session.get('user_id') or '').strip().lower()
+    theirs = {(m.get('email') or '').strip().lower() for m in reg.get('members') or [] if isinstance(m, dict)}
+    theirs.add((reg.get('lead_email') or ticket.get('user_email') or '').strip().lower())
+    is_staff = _can_manage_event(session.get('user_id'), session.get('role', ''), event,
+                                 session.get('category', 'General'))
+    code = str(ticket.get("ticket_code") or "")
+    has_code = code_or_id == code and len(code.rsplit('-', 1)[-1]) >= _SECRET_ENDING
+    if not (is_staff or has_code or (me and me in theirs)):
+        return None, 403
+    # The QR is here on the days it is on the ticket page (UPG-683)
+    from services_registration_state import ticket_note
+    note = ticket_note(event)
+    if not is_staff and not data["refused"] and note["key"] != 'open':
+        data["refused"] = (f"Your entry QR appears here on {note['opens']}." if note["key"] == 'before'
+                           else "This event is over.")
+    if data["refused"]:
+        data.update(qr_image_base64="", is_valid=False)
+    return data, None
+
+
 @ticket_bp.route('/wallet/<ticket_code_or_id>')
+@limiter.limit("30 per minute")
 def ticket_wallet(ticket_code_or_id):
     """Mobile-first responsive Digital Ticket Wallet view."""
-    from services_ticket import TicketService
-    wallet_data = TicketService.get_wallet_pass(_db(), ticket_code_or_id)
-    if not wallet_data:
-        abort(404)
-
-    ticket = wallet_data.get("ticket") or {}
-    event = wallet_data.get("event") or {}
-
-    user_email = session.get('user_id')
-    user_role  = session.get('role', '')
-    user_cat   = session.get('category', 'General')
-
-    is_staff = _can_manage_event(user_email, user_role, event, user_cat)
-    is_owner = bool(user_email and (
-        ticket.get("lead_email") == user_email or
-        ticket.get("user_id") == user_email or
-        ticket.get("email") == user_email
-    ))
-
-    # Allow anonymous access ONLY when presented with the secret ticket_code (possession token)
-    secret_code = ticket.get("ticket_code")
-    is_possession = bool(secret_code and ticket_code_or_id == secret_code and len(secret_code) >= 8)
-
-    if not (is_owner or is_staff or is_possession):
-        if not user_email:
-            flash("Please log in to view this wallet pass.", "warning")
-            return redirect('/login')
-        abort(403)
+    wallet_data, refused = _wallet_for_visitor(ticket_code_or_id)
+    if refused == 403 and not session.get('user_id'):
+        flash("Please log in to view this wallet pass.", "warning")
+        return redirect('/login')
+    if refused:
+        abort(refused)
 
     if request.headers.get("Accept") == "application/json" or request.args.get("format") == "json":
-        return jsonify({"status": "success", "data": wallet_data})
+        from services_ticket import TicketService
+        return jsonify({"status": "success", "data": TicketService.public_pass(wallet_data)})
 
     return render_template(
         'tickets/digital_wallet.html',
@@ -931,35 +945,18 @@ def ticket_wallet(ticket_code_or_id):
         qr_b64=wallet_data["qr_image_base64"],
         theme=wallet_data["theme"],
         is_valid=wallet_data["is_valid"],
+        refused=wallet_data["refused"],
     )
 
 
 @ticket_bp.route('/api/wallet/<ticket_code_or_id>')
+@limiter.limit("30 per minute")
 def api_ticket_wallet(ticket_code_or_id):
     """JSON API for digital ticket wallet details."""
-    from services_ticket import TicketService
-    wallet_data = TicketService.get_wallet_pass(_db(), ticket_code_or_id)
-    if not wallet_data:
+    wallet_data, refused = _wallet_for_visitor(ticket_code_or_id)
+    if refused == 404:
         return jsonify({"status": "error", "message": "Ticket not found"}), 404
-
-    ticket = wallet_data.get("ticket") or {}
-    event = wallet_data.get("event") or {}
-
-    user_email = session.get('user_id')
-    user_role  = session.get('role', '')
-    user_cat   = session.get('category', 'General')
-
-    is_staff = _can_manage_event(user_email, user_role, event, user_cat)
-    is_owner = bool(user_email and (
-        ticket.get("lead_email") == user_email or
-        ticket.get("user_id") == user_email or
-        ticket.get("email") == user_email
-    ))
-
-    secret_code = ticket.get("ticket_code")
-    is_possession = bool(secret_code and ticket_code_or_id == secret_code and len(secret_code) >= 8)
-
-    if not (is_owner or is_staff or is_possession):
+    if refused:
         return jsonify({"status": "error", "message": "Forbidden: You are not authorized to view this ticket."}), 403
-
-    return jsonify({"status": "success", "data": wallet_data})
+    from services_ticket import TicketService
+    return jsonify({"status": "success", "data": TicketService.public_pass(wallet_data)})

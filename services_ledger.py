@@ -36,21 +36,12 @@ def ledger_for(db, user_email: str) -> dict:
     regs_stream = db.collection('registrations').where('lead_email', '==', user_email).stream()
     registrations = [(r.id, r.to_dict() or {}) for r in regs_stream]
 
-    # Also check if participant is in team members of other registrations
-    all_regs = db.collection('registrations').stream()
-    found_ids = {r[0] for r in registrations}
-    for r in all_regs:
-        if r.id in found_ids:
-            continue
-        data = r.to_dict() or {}
-        members = data.get('members') or []
-        if any((m.get('email') or '').strip().lower() == user_email for m in members):
-            registrations.append((r.id, data))
-            found_ids.add(r.id)
+    # and the teams they are a member of, without reading every registration (UPG-228)
+    import services_batch
+    led = {r[0] for r in registrations}
+    registrations += [(rid, data) for rid, data in services_batch.member_registrations(db, user_email) if rid not in led]
 
-    events_map = {}
-    for e in db.collection('events').stream():
-        events_map[str(e.id)] = e.to_dict() or {}
+    events_map = services_batch.documents(db, 'events', [r.get('event_id') for _, r in registrations])
 
     entries = []
     total_points = 0.0

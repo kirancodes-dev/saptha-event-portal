@@ -96,13 +96,9 @@ def registrations_of(db, email: str):
     seen = {}
     for doc in db.collection('registrations').where(filter=FieldFilter('lead_email', '==', email)).stream():
         seen[doc.id] = doc.to_dict() or {}
-    # Members aren't a queryable column; scan registrations that list members.
-    for doc in db.collection('registrations').stream():
-        if doc.id in seen:
-            continue
-        data = doc.to_dict() or {}
-        if any(_member_email(m) == email for m in data.get('members') or []):
-            seen[doc.id] = data
+    import services_batch
+    for reg_id, data in services_batch.member_registrations(db, email):    # not every registration (UPG-228)
+        seen.setdefault(reg_id, data)
     return list(seen.items())
 
 

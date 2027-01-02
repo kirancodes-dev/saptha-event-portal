@@ -147,38 +147,9 @@ def _mine(m, email):
 
 
 def member_registrations(email):
-    """(doc_id, data) for each registration this person is listed on as a team
-    member but doesn't lead (UPG-227). On the SQL layer the member rows are
-    looked up by email, not every registration read."""
-    email = str(email or '').strip().lower()
-    if not email:
-        return []
-    from db_adapter import SQLFirestoreAdapter
-    store = _store()
-    if isinstance(store, SQLFirestoreAdapter):
-        from sqlalchemy import func
-        from sqlalchemy.orm import Session
-
-        from db_pg import get_engine
-        from models_pg import TeamMember
-        with Session(get_engine()) as s:
-            ids = {str(row[0]) for row in s.query(TeamMember.registration_id)
-                   .filter(func.lower(func.trim(TeamMember.email)) == email).distinct()}
-        import services_batch   # all of them in one read, not one each (UPG-825)
-        docs = list(services_batch.documents(store, 'registrations', sorted(ids)).items())
-    else:
-        try:
-            docs = [(d.id, d.to_dict() or {}) for d in store.collection('registrations').stream()
-                    if getattr(d, 'exists', True)]
-        except Exception:
-            docs = []
-    found = []
-    for reg_id, data in docs:
-        if str(data.get('lead_email') or '').strip().lower() == email:
-            continue   # the lead's own, found by lead_email
-        if any(_mine(m, email) for m in data.get('members') or []):
-            found.append((reg_id, data))
-    return found
+    """(id, data) of the teams this person is in but doesn't lead (UPG-227, services_batch)."""
+    import services_batch
+    return services_batch.member_registrations(_store(), email)
 
 
 @participant_bp.route('/dashboard')

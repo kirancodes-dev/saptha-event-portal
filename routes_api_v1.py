@@ -1695,7 +1695,7 @@ def api_verify_security_nonce():
     data = request.get_json(silent=True) or {}
     nonce = data.get("nonce")
     subject = data.get("subject")
-    secret = current_app.config["SECRET_KEY"]   # never a key written in the code (UPG-851)
+    secret = os.environ.get("SECRET_KEY") or current_app.config["SECRET_KEY"]   # never one written in the code (UPG-851)
 
     if not nonce or not subject:
         return api_error("missing_fields", "nonce and subject are required", status=400)

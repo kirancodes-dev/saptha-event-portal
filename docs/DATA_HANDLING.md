@@ -34,7 +34,8 @@ Only the services a deployment has configured receive anything.
 
 | Service | What it receives | When |
 |---|---|---|
-| Google Cloud | Everything above: it hosts the application, the database and the files | Always (current deployment; see [DEPLOY.md](DEPLOY.md)) |
+| Amazon Web Services | Everything above: it hosts the application, the database, the files and the database backups (`deploy/aws/`) | Always (current deployment; see [DEPLOY.md](DEPLOY.md)) |
+| Cloudflare | Every page, form and file on its way between the visitor and the portal, and the visitor's address. Its worker (`public-site/pages/`) keeps copies of shared files (styles, scripts, pictures) only, not of pages with personal data | Always, for visits through the public address |
 | Brevo and/or Google (Gmail SMTP) | The recipient's email address and the email's content (name, event, ticket or certificate link) | Each email |
 | Razorpay | What the payment page needs for a paid registration | Paid events only |
 | Meta (WhatsApp Cloud API) or Twilio | The phone number and the message | Only when WhatsApp is configured and the person opted in |

@@ -713,3 +713,15 @@ def test_an_upload_cant_pick_the_picture_decoder(place, monkeypatch):
         assert _uploads()[place](out.getvalue())
     except Exception as exc:       # a blank signature is refused as blank, not as unreadable
         assert place == 'signature' and 'PNG' not in str(exc)
+
+
+def test_the_assistant_isnt_told_who_is_asking(real_app, monkeypatch):
+    flask_app, db = real_app
+    import chatbot_routes
+    import zoho_zia
+    me, event_id = person(db), an_event(db)
+    a_registration(db, event_id, me, event_title='My Event 851')
+    asked = []
+    monkeypatch.setattr(zoho_zia, 'ask_zia_chatbot', lambda question, prompt: asked.append(prompt) or 'Hello')
+    signed_in(flask_app, me).post('/chatbot/ask', json={'message': 'Am I registered?'})
+    assert 'My Event 851' in asked[0] and me not in asked[0]

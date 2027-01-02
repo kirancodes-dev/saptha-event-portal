@@ -1,5 +1,6 @@
 """UPG-228: the activity points page, the transcript and the data download find a
-member's teams without reading every registration, and list what they did before."""
+member's teams without reading every registration, and list what they did before.
+UPG-858: the page of an online test does the same."""
 import pytest
 
 from tests.test_integration_flow import _login, _unique, _user
@@ -64,3 +65,12 @@ def test_the_data_download_lists_the_same_teams_and_reads_no_others(person):
     found, read = _read(lambda: services_privacy.registrations_of(person['db'], person['me']))
     assert sorted(i for i, _ in found) == sorted(person['mine']) and read == set(person['mine'])
     assert services_privacy.registrations_of(person['db'], 'nobody-here@test.edu') == []
+
+
+def test_the_online_test_page_reads_only_the_persons_registrations(person):
+    page, read = _read(lambda: person['client'].get(f"/exams/{person['events'][0]}"))
+    assert page.status_code == 200 and not read & set(person['others'])
+    turned_away, read = _read(lambda: person['client'].get(f"/exams/{person['events'][1]}"))    # a member, not the lead
+    assert turned_away.status_code == 302 and not read & set(person['others'])
+    for a in person['db'].collection('exam_attempts').where('user_email', '==', person['me']).stream():
+        person['db'].collection('exam_attempts').document(a.id).delete()

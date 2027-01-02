@@ -52,12 +52,12 @@ def exam_interface(event_id):
     event_data['id'] = event_doc.id
 
     # Verify student registration
-    all_regs = list(db.collection('registrations').stream())
     target_event_ids = {str(event_id), str(to_uuid(event_id))}
+    # only this person's, not every registration of every event, as all of them open it at once (UPG-858)
     reg_docs = [
-        r for r in all_regs
-        if (r.to_dict().get('lead_email') == user_email or r.to_dict().get('student_email') == user_email)
-        and str(r.to_dict().get('event_id')) in target_event_ids
+        r for field in ('lead_email', 'student_email')
+        for r in db.collection('registrations').where(field, '==', user_email).stream()
+        if str((r.to_dict() or {}).get('event_id')) in target_event_ids
     ]
     if not reg_docs:
         flash("You are not registered for this assessment.", "warning")

@@ -66,6 +66,16 @@ def find_valid_coupon(db, code: str, event_id: str) -> Tuple[Optional[dict], str
     return coupon, ''
 
 
+# Trying out coupon codes: only a code that isn't valid counts, so a campus
+# behind one address pays as usual (UPG-851)
+WRONG_CODES = '60 per minute'
+
+
+def was_a_wrong_code(response) -> bool:
+    answer = response.get_json(silent=True)
+    return isinstance(answer, dict) and answer.get('valid') is False
+
+
 def coupon_discount(coupon: dict, amount: float) -> float:
     if coupon.get('discount_type') == 'percentage':
         return round(amount * float(coupon.get('discount_value', 0)) / 100, 2)

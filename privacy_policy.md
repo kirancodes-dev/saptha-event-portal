@@ -69,4 +69,4 @@ We may update our Privacy Policy from time to time. We will notify you of any ch
 ## 7. Contact Us
 If you have any questions about this Privacy Policy, you can contact us:
 - By email: contact@sapthaevent.com
-- By visiting this page on our website: https://saptha-portal.railway.app
+- By visiting this page on our website: https://saptha-events.pages.dev/privacy

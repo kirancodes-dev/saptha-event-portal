@@ -287,3 +287,441 @@ def test_no_answer_runs_in_a_spreadsheet(real_app):
                 seen += 'evil.example' in cell
                 assert not cell.startswith('='), (url, cell)
     assert seen >= 3
+
+
+# ── Signing in, and staying signed in ──────────────────────────────────────
+
+def login(client, email, role='Student', password=PASSWORD, **extra):
+    return client.post('/login', data={'role': role, 'email': email, 'password': password, **extra})
+
+
+def who(client):
+    with client.session_transaction() as s:
+        return s.get('user_id')
+
+
+def with_2fa(db, role='ClubSPOC'):
+    import pyotp
+    secret = pyotp.random_base32()
+    return person(db, role, totp_secret=secret, totp_enabled=True, totp_backup_codes=['0A1B2C3D']), pyotp.TOTP(secret)
+
+
+def test_two_factor_is_asked_for_before_the_session_begins(real_app):
+    flask_app, db = real_app
+    email, app_code = with_2fa(db)
+    client = flask_app.test_client()
+    assert login(client, email, 'ClubSPOC').headers['Location'] == '/auth/2fa/verify'
+    assert who(client) is None and client.get('/spoc/dashboard').status_code in (302, 401, 403)
+    assert client.get('/auth/2fa/verify').status_code == 200
+    wrong = f'{(int(app_code.now()) + 500_000) % 1_000_000:06d}'
+    client.post('/auth/2fa/verify', data={'code': wrong})
+    assert who(client) is None
+    done = client.post('/auth/2fa/verify', data={'code': app_code.now()})
+    assert who(client) == email and done.headers['Location'].startswith('/spoc')
+
+
+def test_a_backup_code_works_once_and_a_page_asked_for_is_kept(real_app):
+    flask_app, db = real_app
+    email, _ = with_2fa(db)
+    for turn, signed in ((1, email), (2, None)):
+        client = flask_app.test_client()
+        login(client, email, 'ClubSPOC', next='/profile/')
+        answer = client.post('/auth/2fa/verify', data={'code': '0a1b2c3d'})
+        assert who(client) == signed, turn
+        if turn == 1:
+            assert answer.headers['Location'] == '/profile/'
+
+
+def test_two_factor_codes_cant_be_guessed_by_signing_in_again(real_app):
+    flask_app, db = real_app
+    email, app_code = with_2fa(db)
+    wrong = f'{(int(app_code.now()) + 500_000) % 1_000_000:06d}'
+    answers = []
+    for _ in range(7):
+        client = flask_app.test_client()
+        if login(client, email, 'ClubSPOC').status_code == 429:
+            answers.append(429)
+            continue
+        answers.append(client.post('/auth/2fa/verify', data={'code': wrong}).status_code)
+    assert 429 in answers
+
+
+def test_the_api_asks_for_the_two_factor_code_too(real_app):
+    flask_app, db = real_app
+    email, app_code = with_2fa(db)
+    body = {'email': email, 'password': PASSWORD, 'role': 'ClubSPOC'}
+    client = flask_app.test_client()
+    refused = client.post('/api/v1/auth/login', json=body)
+    assert refused.status_code == 401 and refused.get_json()['error'] == 'totp_required'
+    assert client.post('/api/v1/auth/login', json=dict(body, totp=app_code.now())).status_code == 200
+
+
+def test_the_session_id_changes_when_someone_signs_in(real_app, tmp_path):
+    """The live portal's own session store: an id from before the sign-in opens nothing."""
+    from flask import Flask, session
+
+    from db_pg import init_db
+    from routes_auth import new_session_id
+    from session_store import SQLSessionInterface
+    init_db()
+    small = Flask('small')
+    small.session_interface = SQLSessionInterface()
+
+    @small.route('/before')
+    def before():
+        session['csrf_token'] = 'x'
+        return 'ok'
+
+    @small.route('/in')
+    def sign_in():
+        session['user_id'] = 'me@round.test'
+        new_session_id()
+        return 'ok'
+
+    @small.route('/me')
+    def me():
+        return str(session.get('user_id'))
+    client = small.test_client()
+    client.get('/before')
+    noted = client.get_cookie('session').value
+    client.get('/in')
+    assert client.get_cookie('session').value != noted
+    assert client.get('/me').get_data(as_text=True) == 'me@round.test'
+    other = small.test_client()
+    other.set_cookie('session', noted)
+    assert other.get('/me').get_data(as_text=True) == 'None'
+
+
+def test_a_new_password_signs_the_other_browsers_out(real_app):
+    flask_app, db = real_app
+    email = person(db)
+    here, there = flask_app.test_client(), flask_app.test_client()
+    tokens = flask_app.test_client().post('/api/v1/auth/login', json={'email': email, 'password': PASSWORD})
+    tokens = tokens.get_json()['data']['tokens']
+    for client in (here, there):
+        login(client, email)
+        assert client.get('/profile/').status_code == 200
+    here.post('/profile/security', data={'current_password': PASSWORD, 'new_password': 'Left-Horse-8!',
+                                         'confirm_password': 'Left-Horse-8!'})
+    assert here.get('/profile/').status_code == 200
+    assert there.get('/profile/').status_code == 302 and who(there) is None
+    client = flask_app.test_client()
+    assert client.get('/api/v1/users/me', headers={
+        'Authorization': f"Bearer {tokens['access_token']}"}).status_code == 401
+    assert client.post('/api/v1/auth/refresh', json={'refresh_token': tokens['refresh_token']}).status_code == 401
+
+
+def test_the_profile_page_takes_no_weak_password_and_no_guessing(real_app):
+    flask_app, db = real_app
+    email = person(db)
+    client = flask_app.test_client()
+    login(client, email)
+    change = lambda now, new: client.post('/profile/security', data={
+        'current_password': now, 'new_password': new, 'confirm_password': new})
+    stored = lambda: db.collection('users').document(email).get().to_dict()['password']
+    first = stored()
+    change(PASSWORD, 'onlyletters')
+    assert stored() == first
+    for _ in range(6):
+        change('a wrong guess', 'Left-Horse-8!')
+    change(PASSWORD, 'Left-Horse-8!')
+    assert stored() == first      # too many guesses: it waits
+
+
+class _Answer:
+    def __init__(self, body):
+        self.body = body
+
+    def json(self):
+        return self.body
+
+
+def provider_says(monkeypatch, flask_app, provider, **person_there):
+    """A browser comes back from Google or Microsoft, which says who it is."""
+    import auth_oauth
+    for name in ('GOOGLE', 'MICROSOFT'):
+        monkeypatch.setitem(flask_app.config, f'OAUTH_{name}_CLIENT_ID', 'client-id')
+        monkeypatch.setitem(flask_app.config, f'OAUTH_{name}_CLIENT_SECRET', 'client-secret')
+    monkeypatch.setitem(flask_app.config, 'UNIVERSITY_EMAIL_DOMAIN', '')
+    monkeypatch.setitem(flask_app.config, 'GOOGLE_ALLOWED_DOMAIN', '')
+    monkeypatch.setattr(auth_oauth.requests, 'post', lambda *a, **k: _Answer({'access_token': 'x'}))
+    monkeypatch.setattr(auth_oauth.requests, 'get', lambda *a, **k: _Answer(person_there))
+    client = flask_app.test_client()
+    client.get(f'/auth/{provider}')
+    with client.session_transaction() as s:
+        state = s['oauth_state']
+    client.get(f'/auth/{provider}/callback?code=c&state={state}')
+    return client
+
+
+def test_signing_in_with_google_needs_a_sign_in_begun_here(real_app, monkeypatch):
+    flask_app, db = real_app
+    email = person(db)
+    began = provider_says(monkeypatch, flask_app, 'google', email=email, name='A', email_verified=True)
+    assert who(began) == email
+    for path in ('/auth/google/callback?code=c', '/auth/microsoft/callback?code=c', '/auth/google/callback?code=c&state='):
+        fresh = flask_app.test_client()
+        fresh.get(path)
+        assert who(fresh) is None, path
+
+
+def test_an_address_the_provider_has_not_proved_opens_no_account(real_app, monkeypatch):
+    flask_app, db = real_app
+    email = person(db)
+    assert who(provider_says(monkeypatch, flask_app, 'google', email=email, email_verified=False)) is None
+    typed = provider_says(monkeypatch, flask_app, 'microsoft', mail=email,
+                          userPrincipalName='someone@elsewhere.example', displayName='S')
+    assert who(typed) != email
+    assert who(provider_says(monkeypatch, flask_app, 'microsoft', userPrincipalName=email)) == email
+
+
+def test_two_factor_is_asked_for_after_google_too(real_app, monkeypatch):
+    flask_app, db = real_app
+    email, app_code = with_2fa(db)
+    client = provider_says(monkeypatch, flask_app, 'google', email=email, email_verified=True)
+    assert who(client) is None
+    client.post('/auth/2fa/verify', data={'code': app_code.now()})
+    assert who(client) == email
+
+
+# ── Small routes that trusted whoever asked ────────────────────────────────
+
+def test_a_notification_is_changed_only_by_the_person_it_is_for(real_app):
+    flask_app, db = real_app
+    from routes_notifications_v2 import create_notification
+    mine, other = person(db), person(db)
+    create_notification(db, user_email=mine, notif_type='announcement', title='T', message='M', link='')
+    note = next(d for d in db.collection('notifications_v2').stream() if d.to_dict()['user_email'] == mine)
+    left = lambda: db.collection('notifications_v2').document(note.id).get()
+    stranger = signed_in(flask_app, other, 'Student')
+    stranger.post('/notifications/api/mark-read', json={'ids': [note.id]})
+    assert left().to_dict()['is_read'] is False
+    assert stranger.delete(f'/notifications/api/{note.id}').status_code == 404 and left().exists
+    owner = signed_in(flask_app, mine, 'Student')
+    assert owner.post('/notifications/api/mark-read', json={'ids': [note.id]}).get_json()['marked'] == 1
+    assert left().to_dict()['is_read'] is True
+    assert owner.delete(f'/notifications/api/{note.id}').status_code == 200 and not left().exists
+
+
+def test_the_matchmaker_gives_nobody_an_email(real_app, monkeypatch):
+    flask_app, db = real_app
+    import routes_matchmaker
+    other = person(db, 'Participant', name='Somebody Else')
+    asked = []
+    monkeypatch.setitem(flask_app.config, 'FEATURE_MATCHMAKER', True)   # off unless asked for (UPG-14)
+    monkeypatch.setitem(flask_app.config, 'GEMINI_API_KEY', 'k')
+    monkeypatch.setattr(routes_matchmaker.services_gemini, 'ask',
+                        lambda client, prompt, *a, **k: asked.append(prompt) or _raise())
+    answer = signed_in(flask_app, person(db), 'Student').post(
+        '/participant/matchmaker/api/match', json={'skills': ['Python'], 'interests': ['AI']})
+    page = answer.get_data(as_text=True)
+    assert answer.status_code == 200 and 'Somebody Else' in page
+    assert other not in page and '@round.test' not in page
+    assert asked and '@' not in asked[0] and 'Somebody Else' not in asked[0]
+
+
+def _raise():
+    raise RuntimeError('no answer')
+
+
+def test_the_concierge_is_told_only_of_public_events(real_app, monkeypatch):
+    flask_app, db = real_app
+    import routes_ai_features
+    an_event(db, title='Open To All 851')
+    an_event(db, title='Secret Meeting 851', visibility='Private')
+    an_event(db, title='Unfinished Draft 851', status='draft')
+    asked = []
+    monkeypatch.setattr(routes_ai_features, '_gemini_client', lambda: object())
+    monkeypatch.setattr(routes_ai_features.services_gemini, 'ask',
+                        lambda client, prompt, *a, **k: asked.append(prompt) or _raise())
+    answer = flask_app.test_client().post('/ai/chatbot_advanced', json={'message': 'What is on?'})
+    assert 'Open To All 851' in asked[0]
+    assert 'Secret Meeting 851' not in asked[0] and 'Unfinished Draft 851' not in asked[0]
+    assert answer.status_code == 503 and 'no answer' not in answer.get_data(as_text=True)
+
+
+def a_coupon(db, event_id, **extra):
+    code = f'C{uuid.uuid4().hex[:8].upper()}'
+    db.collection('coupons').document(str(uuid.uuid4())).set({
+        'code': code, 'event_id': event_id, 'discount_type': 'percentage', 'discount_value': 50,
+        'max_uses': 5, 'current_uses': 0, 'is_active': True, **extra})
+    return code
+
+
+def test_only_the_events_staff_count_a_coupon_use_by_hand(real_app):
+    flask_app, db = real_app
+    owner = person(db, 'ClubSPOC')
+    event_id = an_event(db, created_by=owner, spoc_email=owner, entry_fee=100)
+    code = a_coupon(db, event_id)
+    used = lambda: next(d.to_dict()['current_uses'] for d in db.collection('coupons').stream()
+                        if d.to_dict()['code'] == code)
+    body = {'code': code, 'event_id': event_id}
+    assert signed_in(flask_app, person(db), 'Student').post('/coupons/apply', json=body).status_code == 403
+    assert used() == 0
+    assert signed_in(flask_app, owner, 'ClubSPOC').post('/coupons/apply', json=body).status_code == 200
+    assert used() == 1
+
+
+def test_a_coupon_question_with_odd_values_is_answered(real_app):
+    flask_app, db = real_app
+    event_id = an_event(db, entry_fee=100)
+    client = signed_in(flask_app, person(db), 'Student')
+    for body in ({'code': 5, 'event_id': event_id, 'original_amount': 'many'}, {'code': ['x'], 'event_id': event_id}):
+        assert client.post('/coupons/validate', json=body).status_code in (200, 400)
+
+
+# ── How much one request may send ──────────────────────────────────────────
+
+MB = 1024 * 1024
+
+
+def send_file_of(client, size, path='/login'):
+    import io
+    return client.post(path, data={'email': 'x@round.test', 'f': (io.BytesIO(b'0' * size), 'f.bin')},
+                       content_type='multipart/form-data').status_code
+
+
+def test_nobody_can_send_more_than_the_server_can_hold(real_app, monkeypatch):
+    flask_app, db = real_app
+    stranger = flask_app.test_client()
+    text = stranger.post('/api/v1/auth/login', data=b'{"email":"' + b'a' * (9 * MB) + b'"}', content_type='application/json')
+    assert text.status_code == 413 and 'too big' in text.get_data(as_text=True)
+    assert send_file_of(stranger, 13 * MB) == 413
+    import app as portal
+    monkeypatch.setattr(portal, 'MOST_FILES', 14 * MB)     # 100 MB live
+    student = signed_in(flask_app, person(db), 'Student')
+    assert send_file_of(student, 15 * MB, '/website-feedback') == 413
+    assert send_file_of(student, 13 * MB, '/website-feedback') != 413
+
+
+def test_everyday_uploads_still_fit(real_app):
+    flask_app, db = real_app
+    assert send_file_of(flask_app.test_client(), 5 * MB) != 413
+    people = b'{"message":"' + b'a' * (6 * MB) + b'"}'
+    assert flask_app.test_client().post('/api/v1/auth/login', data=people, content_type='application/json').status_code == 400
+
+
+def test_no_link_that_opens_something_is_written_to_the_log(real_app):
+    from log_redact import redact
+    flask_app, _ = real_app
+    for rule in flask_app.url_map.iter_rules():
+        if '<token>' in rule.rule or '<ticket_code_or_id>' in rule.rule:
+            path = rule.rule.replace('<token>', 'SeCrEt.42').replace('<ticket_code_or_id>', 'SeCrEt.42')
+            assert 'SeCrEt' not in redact(f'GET {path} HTTP/1.1'), rule.rule
+    assert redact('GET /calendar/feed.ics?token=SeCrEt&x=1 HTTP/1.1') == 'GET /calendar/feed.ics?token=[redacted]&x=1 HTTP/1.1'
+    assert redact('token=SeCrEt') == 'token=[redacted]'      # gunicorn logs the part after "?" alone
+    for plain in ('/verify/SNPSU-2026-000001', '/events?q=token', '/ticket/abc', '/spoc/dashboard?page=2'):
+        assert redact(plain) == plain
+
+
+def test_the_api_sign_up_has_the_pages_password_rule(real_app):
+    flask_app, db = real_app
+    email = f'{uuid.uuid4().hex[:8]}@round.test'
+    answer = flask_app.test_client().post('/api/v1/auth/register', json={
+        'email': email, 'password': 'onlyletters', 'name': 'A'})
+    assert answer.status_code == 400 and answer.get_json()['error'] == 'weak_password'
+    assert not db.collection('users').document(email).get().exists
+
+
+# ── Names typed by students, on the staff's pages ──────────────────────────
+
+def test_a_teams_name_is_only_text_in_the_events_report(real_app, monkeypatch):
+    flask_app, db = real_app
+    import routes_spoc
+    owner = person(db, 'ClubSPOC')
+    event_id = an_event(db, created_by=owner, spoc_id=owner)
+    a_registration(db, event_id, person(db), team_name='<form action=//evil.example>Log in</form>',
+                   attendance='Present', scores={'j@round.test': {'total': 8, 'scores': {}}})
+    client = signed_in(flask_app, owner, 'ClubSPOC')
+    page = client.get(f'/spoc/ai_report/{event_id}')
+    assert page.status_code == 200 and 'evil.example' in page.get_data(as_text=True)
+    assert '<form action=//evil.example>' not in page.get_data(as_text=True)
+    clean = routes_spoc._paragraphs_only('<p>Well <strong>done</strong></p><img src=//evil.example/x><p onclick="x()">a</p>')
+    assert clean.startswith('<p>Well <strong>done</strong></p>&lt;img') and '<p onclick' not in clean
+
+
+def test_a_form_label_cant_end_the_builders_script(real_app):
+    flask_app, db = real_app
+    owner = person(db, 'ClubSPOC')
+    event_id = an_event(db, created_by=owner, spoc_email=owner)
+    db.collection('event_forms').document(event_id).set({'event_id': event_id, 'title': 'F', 'fields': [
+        {'id': 'q', 'type': 'text', 'label': '</script><b id=evil851>', 'required': False}]})
+    page = signed_in(flask_app, owner, 'ClubSPOC').get(f'/forms/builder/{event_id}')
+    text = page.get_data(as_text=True)
+    assert page.status_code == 200 and 'evil851' in text and '</script><b id=evil851>' not in text
+
+
+# ── Marks and results ──────────────────────────────────────────────────────
+
+def test_an_assessment_is_handed_in_once(real_app):
+    flask_app, db = real_app
+    me, event_id = person(db), an_event(db)
+    a_registration(db, event_id, me)
+    client = signed_in(flask_app, me)
+    mine = lambda: [d.to_dict() for d in db.collection('exam_attempts').where('user_email', '==', me).stream()]
+    client.post(f'/exams/submit/{event_id}', data={'ans_q1': 'never opened'})
+    assert mine() == []
+    client.get(f'/exams/{event_id}')
+    client.post(f'/exams/submit/{event_id}', data={'ans_q1': 'first'})
+    client.post(f'/exams/submit/{event_id}', data={'ans_q1': 'looked up later'})
+    assert [a['answers']['ans_q1'] for a in mine()] == ['first'] and mine()[0]['status'] == 'submitted'
+
+
+def test_the_profile_shows_no_rank_before_the_results_are_out(real_app):
+    flask_app, db = real_app
+    me, event_id = person(db), an_event(db)
+    a_registration(db, event_id, me, final_rank=7, attendance='Present')
+    client = signed_in(flask_app, me)
+    page = lambda: client.get('/profile/').get_data(as_text=True)
+    assert '#7' not in page()
+    db.collection('events').document(event_id).update({'results_published': True})
+    assert '#7' in page()
+
+
+# ── Uploaded pictures ──────────────────────────────────────────────────────
+
+def _uploads():
+    import routes_profile
+    import services_certificate_assets
+    import services_gallery
+    import services_signatories
+    import services_sports
+    return {'avatar': routes_profile._square_webp, 'team logo': services_sports.logo_webp,
+            'gallery': services_gallery.reencode, 'certificate picture': services_certificate_assets.prepared,
+            'signature': services_signatories._opened}
+
+
+@pytest.mark.parametrize('place', ['avatar', 'team logo', 'gallery', 'certificate picture', 'signature'])
+def test_an_upload_cant_pick_the_picture_decoder(place, monkeypatch):
+    """A file says itself what it is, so an upload could reach any decoder the
+    library has; only the kinds the portal takes are tried."""
+    import io
+
+    from PIL import Image
+    Image.init()
+    tried = []
+    for kind, (factory, accept) in list(Image.OPEN.items()):
+        if kind in ('JPEG', 'PNG', 'WEBP'):
+            continue
+        monkeypatch.setitem(Image.OPEN, kind, (factory, lambda prefix, kind=kind: tried.append(kind) or False))
+    with pytest.raises(Exception, match='(?i)jpg|png'):
+        _uploads()[place](b'BM' + b'\0' * 200)
+    assert tried == []
+    out = io.BytesIO()
+    Image.new('RGB', (300, 300), 'white').save(out, 'PNG')
+    try:
+        assert _uploads()[place](out.getvalue())
+    except Exception as exc:       # a blank signature is refused as blank, not as unreadable
+        assert place == 'signature' and 'PNG' not in str(exc)
+
+
+def test_the_assistant_isnt_told_who_is_asking(real_app, monkeypatch):
+    flask_app, db = real_app
+    import chatbot_routes
+    import zoho_zia
+    me, event_id = person(db), an_event(db)
+    a_registration(db, event_id, me, event_title='My Event 851')
+    asked = []
+    monkeypatch.setattr(zoho_zia, 'ask_zia_chatbot', lambda question, prompt: asked.append(prompt) or 'Hello')
+    signed_in(flask_app, me).post('/chatbot/ask', json={'message': 'Am I registered?'})
+    assert 'My Event 851' in asked[0] and me not in asked[0]

@@ -1633,21 +1633,32 @@ def ai_report(event_id):
     )
 
 
+def _paragraphs_only(text: str) -> str:
+    """The report's words as HTML in which only <p> and <strong> are tags (UPG-851):
+    the page shows them as they are, and a team may be called anything."""
+    from markupsafe import escape
+    safe = str(escape(text))
+    for tag in ('p', 'strong'):
+        safe = safe.replace(f'&lt;{tag}&gt;', f'<{tag}>').replace(f'&lt;/{tag}&gt;', f'</{tag}>')
+    return safe
+
+
 def _generate_ai_narrative(event: dict, stats: dict, top10: list) -> str:
     """Ask Gemini to write a human-like event debrief."""
     from flask import current_app
+    from html import escape as html_escape
     from services_event_tools import judged
     api_key = current_app.config.get('GEMINI_API_KEY', '')
     top_names = ', '.join(r['team'] for r in top10[:5]) if top10 else 'N/A'
 
     fallback = (
-        f"<p><strong>{event.get('title','Event')}</strong> concluded with "
+        f"<p><strong>{html_escape(event.get('title') or 'Event')}</strong> concluded with "
         f"<strong>{stats['attended']}</strong> participants present out of "
         f"{stats['registered']} registered ({stats['attendance_pct']}% attendance). "
         f"The event saw strong competition across all teams, with an average score of "
         f"<strong>{stats['avg_score']}</strong> and a top score of "
         f"<strong>{stats['top_score']}</strong>.</p>"
-        f"<p>Standout performers included: <strong>{top_names}</strong>.</p>"
+        f"<p>Standout performers included: <strong>{html_escape(top_names)}</strong>.</p>"
         f"<p>Overall the event was a success. The organisers are encouraged to review "
         f"the score distribution and gather feedback to improve future editions.</p>"
     )
@@ -1679,7 +1690,7 @@ def _generate_ai_narrative(event: dict, stats: dict, top10: list) -> str:
         text = (resp.text or '').strip()
         if '<p>' not in text:
             text = ''.join(f'<p>{para.strip()}</p>' for para in text.split('\n\n') if para.strip())
-        return text or fallback
+        return _paragraphs_only(text) or fallback
     except Exception:
         return fallback
 

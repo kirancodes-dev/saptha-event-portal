@@ -48,7 +48,7 @@ def prepared(data: bytes, part: bool = False) -> dict:
     if len(data) > MAX_BYTES:
         raise AssetError("The picture must be 10 MB or smaller.")
     try:
-        image = Image.open(io.BytesIO(data))
+        image = Image.open(io.BytesIO(data), formats=('JPEG', 'PNG', 'WEBP'))   # no other decoder is tried (UPG-851)
         if image.format not in ('PNG', 'JPEG', 'WEBP'):
             raise AssetError("Upload the picture as a JPG, PNG or WebP file.")
         if image.width * image.height > MAX_PIXELS:

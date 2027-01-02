@@ -746,7 +746,8 @@ def builder(event_id):
         'coordinator/form_builder.html',
         event=event,
         existing_form=existing,
-        form_json=json.dumps(existing) if existing else 'null',
+        # Inside a <script>: a label with "</script>" in it must not end it (UPG-851)
+        form_json=json.dumps(existing).replace('<', '\\u003c') if existing else 'null',
         back_url=_builder_back_url(event_id),
         team=team_limits(event),
     )

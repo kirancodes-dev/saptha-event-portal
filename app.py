@@ -146,6 +146,21 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 # =========================================================
 mail = Mail(app)
 
+# ── How much one request may send (UPG-851) ───────────────
+# Without a limit, a few huge requests fill the server's memory or disk. A page
+# that takes less says so itself. Set before the CSRF check, which reads the form.
+MB = 1024 * 1024
+MOST_TEXT = 8 * MB          # JSON and plain forms; the largest is a list of 2,000 certificates, 6 MB
+MOST_FILES_GUEST = 12 * MB  # a team's logo, a certificate to check
+MOST_FILES = 100 * MB       # a hackathon submission, a gallery; Cloudflare passes no more either
+
+
+@app.before_request
+def limit_what_is_sent():
+    files = (request.mimetype or '') == 'multipart/form-data'
+    request.max_content_length = (MOST_FILES if session.get('user_id') else MOST_FILES_GUEST) if files else MOST_TEXT
+
+
 # ── CSRF ─────────────────────────────────────────────────
 csrf = CSRFProtect(app)
 
@@ -1634,6 +1649,7 @@ def end_sessions_of_deactivated_accounts():
     # QA Q-14 (UPG-509): a deleted account, or one whose role was changed,
     # also loses its open session, not only a deactivated one.
     from routes_auth import _login_role
+    from services_accounts import password_mark
     import auth_jwt
     # A deleted account leaves a record (auth_jwt.revoke_subject); sessions
     # made in tests without an account document stay as they were.
@@ -1647,6 +1663,10 @@ def end_sessions_of_deactivated_accounts():
           and _login_role(user.get('role')) and _login_role(session.get('role')) != _login_role(user.get('role'))):
         reason, code, message = ("SESSION_ENDED_ROLE_CHANGED", 'role_changed',
                                  'Your role on this account was changed. Please log in again.')
+    elif password_mark(user) and session.setdefault('pw_mark', password_mark(user)) != password_mark(user):
+        # Whoever else was signed in is out once the password changes (UPG-851)
+        reason, code, message = ("SESSION_ENDED_PASSWORD_CHANGED", 'password_changed',
+                                 'The password of this account was changed. Please log in again.')
     else:
         if isinstance(user, dict) and user:   # their roles on events' staff (UPG-630, UPG-632)
             import services_staff

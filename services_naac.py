@@ -237,7 +237,7 @@ def add_file(db, event_id: str, kind: str, filename: str, data: bytes, actor: st
         kind_found, ext = 'PDF', 'pdf'
     else:
         try:
-            image = Image.open(io.BytesIO(data))
+            image = Image.open(io.BytesIO(data), formats=('JPEG', 'PNG'))   # no other decoder is tried (UPG-851)
             kind_found = image.format
             geotag = _geotag(image) if kind == 'photo' else None
         except (UnidentifiedImageError, OSError):

@@ -20,6 +20,13 @@ logger = logging.getLogger(__name__)
 oauth_bp = Blueprint("oauth", __name__, url_prefix="/auth")
 
 
+def _state_is_ours() -> bool:
+    """The answer belongs to a sign-in this browser began; no state at all on
+    either side isn't a match (UPG-851)."""
+    given, ours = request.args.get("state") or "", session.pop("oauth_state", None) or ""
+    return bool(ours) and secrets.compare_digest(given.encode(), ours.encode())
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 # GOOGLE OAUTH 2.0
 # ═══════════════════════════════════════════════════════════════════════════
@@ -62,7 +69,7 @@ def google_login():
 @oauth_bp.route("/google/callback")
 def google_callback():
     """Handle Google OAuth callback."""
-    if request.args.get("state") != session.pop("oauth_state", None):
+    if not _state_is_ours():
         flash("Invalid OAuth state. Please try again.", "danger")
         return redirect("/login")
 
@@ -96,6 +103,9 @@ def google_callback():
             "Authorization": f"Bearer {token_data['access_token']}",
         }, timeout=10).json()
 
+        if str(userinfo.get("email_verified", True)).lower() == "false":   # not proven theirs (UPG-851)
+            flash("Google hasn't confirmed that email address yet. Confirm it with Google, then try again.", "danger")
+            return redirect("/login")
         return _complete_oauth_login(
             email=userinfo.get("email", ""),
             name=userinfo.get("name", ""),
@@ -143,7 +153,7 @@ def microsoft_login():
 @oauth_bp.route("/microsoft/callback")
 def microsoft_callback():
     """Handle Microsoft OAuth callback."""
-    if request.args.get("state") != session.pop("oauth_state", None):
+    if not _state_is_ours():
         flash("Invalid OAuth state. Please try again.", "danger")
         return redirect("/login")
 
@@ -177,7 +187,9 @@ def microsoft_callback():
         }, timeout=10).json()
 
         return _complete_oauth_login(
-            email=userinfo.get("mail") or userinfo.get("userPrincipalName", ""),
+            # Not "mail": whoever runs a Microsoft directory can type any address there.
+            # A sign-in name needs a domain the directory has proved is its own (UPG-851).
+            email=userinfo.get("userPrincipalName", ""),
             name=userinfo.get("displayName", ""),
             provider="microsoft",
         )
@@ -242,6 +254,15 @@ def _complete_oauth_login(email: str, name: str, provider: str, avatar_url: str 
         role = "Student"
         logger.info("OAuth auto-registered: %s via %s", email, provider)
 
+    # With two-factor on here, its code comes next, as after a password (UPG-851)
+    from routes_auth import _set_session, ask_for_2fa, needs_2fa
+    if needs_2fa(user):
+        return ask_for_2fa(email, role)
+
+    category = user.get("category") or "General"
+    _set_session(email, user.get("name", name), role, str(getattr(category, "value", category)), remember_me=False)
+    session["oauth_provider"] = provider
+
     # Auto-detect org from email domain
     domain = email.split("@")[1] if "@" in email else ""
     if domain:
@@ -249,12 +270,6 @@ def _complete_oauth_login(email: str, name: str, provider: str, avatar_url: str 
         org = get_org_by_domain(db, domain)
         if org:
             session["org_id"] = org["id"]
-
-    # Set session
-    session["user_id"] = email
-    session["role"] = role
-    session["name"] = user.get("name", name)
-    session["oauth_provider"] = provider
 
     flash(f"Welcome, {user.get('name', name)}! Signed in via {provider.title()}.", "success")
     return redirect(ROLE_REDIRECTS.get(role, "/"))

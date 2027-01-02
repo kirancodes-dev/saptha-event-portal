@@ -182,30 +182,10 @@ def login():
                 log_action("LOGIN_BLOCKED_INACTIVE", f"Deactivated account {email} tried to log in")
                 return redirect('/login')
 
-            user_name = user.get('name', 'User')
-            user_category = user.get('category', 'General')
-            if hasattr(user_category, 'value'):
-                user_category = user_category.value
-            user_category = str(user_category)
-
-            _set_session(email,
-                         user_name,
-                         role,
-                         user_category,
-                         remember_me=remember_me)
-            throttle.clear_account(throttle.LOGIN, email)
-
-            # Force password reset for auto-generated accounts
-            if user.get('needs_password_reset', False):
-                session['force_reset'] = True
-                flash("Welcome! You must set a new password before continuing.", "warning")
-                return redirect('/reset_password')
-
-            flash(f"Welcome back, {user_name}! 👋", "success")
-            log_action("LOGIN_SUCCESS", f"{email} logged in as {role}")
-            if _safe_next():
-                return redirect(_safe_next())
-            return _redirect_by_role(home)
+            # With two-factor on, the code from the app comes first (UPG-851)
+            if needs_2fa(user):
+                return ask_for_2fa(email, home, remember_me, _safe_next())
+            return finish_login(email, user, role, home, remember_me, _safe_next())
 
         except Exception as exc:
             flash("Something went wrong on our side, so you're not signed in. Please try again.", "danger")
@@ -244,6 +224,7 @@ def reset_password():
                     'needs_password_reset': False
                 })
             session.pop('force_reset', None)
+            session.pop('pw_mark', None)   # this browser stays signed in; the others don't (UPG-851)
             flash("✅ Password updated. Welcome to your dashboard!", "success")
             log_action("PASSWORD_RESET", f"{email} changed forced password")
             return _redirect_by_role(session.get('role', ''))
@@ -736,8 +717,55 @@ def _set_session(email: str, name: str, role: str, category: str,
     """
     session.permanent = bool(remember_me)
 
+    for key in ('pw_mark', 'org_id', '2fa_verified') + PENDING_2FA:   # of whoever used this browser before
+        session.pop(key, None)
     session['user_id']      = email
     session['name']         = name
     session['role']         = role
     session['category']     = category
     session['remember_me']  = remember_me
+    new_session_id()
+
+
+def new_session_id():
+    """Called at every sign-in (UPG-851): on a shared computer, an id noted
+    down before it must not open the account after it."""
+    regenerate = getattr(current_app.session_interface, 'regenerate', None)
+    if regenerate:
+        regenerate(session._get_current_object())
+
+
+# ── Two-factor: the password was right, the code is still to come (UPG-851) ──
+PENDING_2FA = ('pending_2fa_email', 'pending_2fa_at', 'pending_2fa_home', 'pending_2fa_remember', 'pending_2fa_next')
+PENDING_2FA_SECONDS = 600
+
+
+def needs_2fa(user) -> bool:
+    return bool(user.get('totp_enabled') and user.get('totp_secret'))
+
+
+def ask_for_2fa(email, home='', remember_me=False, target=''):
+    """Nobody is signed in yet: /auth/2fa/verify ends the sign-in."""
+    import time
+    session.clear()
+    session.update(pending_2fa_email=email, pending_2fa_at=int(time.time()), pending_2fa_home=home,
+                   pending_2fa_remember=bool(remember_me), pending_2fa_next=target)
+    log_action("LOGIN_2FA_ASKED", f"{email} gave the right password; the two-factor code is asked for")
+    return redirect('/auth/2fa/verify')
+
+
+def finish_login(email, user, role, home, remember_me, target):
+    """The session begins, once everything asked for was right."""
+    name, category = user.get('name', 'User'), user.get('category', 'General')
+    _set_session(email, name, role, str(getattr(category, 'value', category)), remember_me=remember_me)
+    throttle.clear_account(throttle.LOGIN, email)
+
+    # Force password reset for auto-generated accounts
+    if user.get('needs_password_reset', False):
+        session['force_reset'] = True
+        flash("Welcome! You must set a new password before continuing.", "warning")
+        return redirect('/reset_password')
+
+    flash(f"Welcome back, {name}! 👋", "success")
+    log_action("LOGIN_SUCCESS", f"{email} logged in as {role}")
+    return redirect(target) if target else _redirect_by_role(home)

@@ -6,6 +6,7 @@ and the future Next.js frontend.  Authenticated via JWT (see auth_jwt.py).
 
 Blueprint prefix: /api/v1
 """
+import hmac
 import os
 import logging
 import datetime
@@ -281,6 +282,7 @@ def api_list_events():
     if category:
         query = query.where(filter=FieldFilter("category", "==", category))
 
+    viewer = _viewer(db)
     all_events = []
     for doc in query.stream():
         ev = doc.to_dict()
@@ -288,6 +290,8 @@ def api_list_events():
         if search and search not in (ev.get("title", "").lower()):
             continue
         if not _may_see_unpublished(ev):   # ?status=draft lists only the caller's own (QA Q-25)
+            continue
+        if not _in_listings(ev, viewer):   # private and department-only events, as on every page (UPG-851)
             continue
         all_events.append(ev)
 
@@ -376,6 +380,25 @@ def _may_see_unpublished(ev) -> bool:
     owners = {str(ev.get(k) or "").lower() for k in ("created_by", "spoc_id", "spoc_email")}
     owners.add(str(organizer.get("email") or "").lower())
     return email in owners
+
+
+def _viewer(db) -> dict:
+    """Who is asking, as the public listings need to know it."""
+    email, role = _caller()
+    doc = db.collection("users").document(email).get() if email else None
+    return {"email": email, "admin": role in ("SuperAdmin", "Super Admin", "UniversityAdmin", "Admin"),
+            "department": ((doc.to_dict() or {}).get("department") or "") if doc is not None and doc.exists else ""}
+
+
+def _in_listings(ev, viewer) -> bool:
+    """Whether a list may name this event to this caller, whatever its status:
+    a private event only to its owner, a department's only to that department."""
+    from services_event_types import is_listed
+    if viewer["email"] and viewer["email"] in {str(ev.get(k) or "").lower()
+                                               for k in ("created_by", "spoc_id", "spoc_email")}:
+        return True
+    return viewer["admin"] or is_listed(dict(ev, status="active"), viewer_dept=viewer["department"],
+                                        viewer_clubs=(str(ev.get("org_unit_id") or ""),))   # members: checked above
 
 
 # ── Creating events: the wizard's checks, saved as a draft (UPG-82) ───────────
@@ -493,6 +516,25 @@ def api_update_event(event_id):
 # REGISTRATIONS
 # ═══════════════════════════════════════════════════════════════════════════
 
+def _only_on_its_page(db, event_id, ev):
+    """(code, message) when this event's sign-up needs its own form, else None.
+    The short sign-up below takes no payment, checks no seats and asks none of
+    the event's questions, so it used to give a free place at a paid event (UPG-851)."""
+    import services_registration_state as reg_state
+    from routes_forms import _paid_event, team_limits
+    from services_placement import is_placement
+    from services_reach import access_mode
+    if _paid_event(ev) or float(ev.get("fee") or 0) > 0:
+        return "payment_required", "This event has a fee: register on its page and pay there"
+    view = reg_state.for_event(db, event_id, ev)
+    if view["key"] != reg_state.OPEN:
+        return "event_closed", view["explanation"]
+    if (team_limits(ev)[1] > 1 or is_placement(ev) or access_mode(ev) == "invited"
+            or db.collection("event_forms").document(event_id).get().exists):
+        return "form_required", "This event has its own registration form: register on its page"
+    return None
+
+
 @api_v1_bp.route("/events/<event_id>/register", methods=["POST"])
 @jwt_required
 def api_register_event(event_id):
@@ -507,8 +549,13 @@ def api_register_event(event_id):
         return api_error("not_found", "Event not found", status=404)
 
     ev = ev_doc.to_dict()
+    if not _may_see_unpublished(ev):   # a club's members-only event (UPG-182)
+        return api_error("not_found", "Event not found", status=404)
     if ev.get("status") != "active":
         return api_error("event_closed", "Event is not accepting registrations")
+    why_not = _only_on_its_page(db, event_id, ev)
+    if why_not:
+        return api_error(*why_not, details={"register_at": f"/forms/register/{event_id}"})
 
     # Check duplicate
     existing = (
@@ -529,7 +576,7 @@ def api_register_event(event_id):
         "team_name": data.get("team_name", ""),
         "team_members": data.get("team_members", []),
         "status": "confirmed",
-        "payment_status": "unpaid" if ev.get("fee", 0) > 0 else "free",
+        "payment_status": "free",   # an event with a fee was refused above
         "attendance": "Pending",
         "form_data": data.get("form_data", {}),
         "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
@@ -784,8 +831,14 @@ def api_webhook_email():
     """Webhook handler for Brevo/Resend email delivery events.
     Updates the delivery status of registrations in Firestore.
     """
-    data = request.get_json(silent=True) or {}
-    logger.info("Received email webhook event: %s", data)
+    # With EMAIL_WEBHOOK_SECRET set, only the provider's address with ?key=<it>
+    # is heard; the answer is the same whoever is registered (UPG-851)
+    secret = os.environ.get("EMAIL_WEBHOOK_SECRET", "").strip()
+    given = request.headers.get("X-Webhook-Key") or request.args.get("key") or ""
+    if secret and not hmac.compare_digest(given.encode(), secret.encode()):
+        return api_error("forbidden", "Wrong webhook key", status=403)
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
 
     target_email = None
     status = None
@@ -836,7 +889,7 @@ def api_webhook_email():
             .stream()
         )
         if not regs:
-            return api_success({"message": f"No registrations found for {target_email}"})
+            return api_success({"message": "Received"})
 
         # Update the most recent registration
         regs.sort(key=lambda x: x.to_dict().get("registered_at", ""), reverse=True)
@@ -844,10 +897,10 @@ def api_webhook_email():
             "delivery_status": status
         })
         logger.info("Updated registration %s email status to %s", regs[0].id, status)
-        return api_success({"message": f"Updated status to {status} for {target_email}"})
+        return api_success({"message": "Received"})
     except Exception as exc:
         logger.error("Failed to update registration status: %s", exc)
-        return api_error("internal_error", str(exc), status=500)
+        return api_error("internal_error", "The report couldn't be saved", status=500)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1040,7 +1093,26 @@ def api_get_workflow_history(entity_type, entity_id):
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
 
+    # The stages with who changed them and why are for the event's staff; the
+    # people on a registration read its stages and times (UPG-851)
+    from services_permission import can
+    me = {"user_id": g.jwt_user.get("sub"), "role": g.jwt_user.get("role")}
+    doc = db.collection("events" if entity_type == "event" else "registrations").document(entity_id).get()
+    record = (doc.to_dict() or {}) if doc.exists else {}
+    event = dict(record, id=entity_id) if entity_type == "event" else {}
+    if record and entity_type == "registration":
+        ev_doc = db.collection("events").document(str(record.get("event_id") or "-")).get()
+        event = dict(ev_doc.to_dict() or {}, id=ev_doc.id) if ev_doc.exists else {}
+    staff = bool(event) and can(me, "edit_event" if entity_type == "event" else "manage_registrations", event, db=db)
+    people = {str(record.get("lead_email") or "").lower()} | {
+        str(m.get("email") or "").lower() for m in record.get("members") or [] if isinstance(m, dict)}
+    if not staff and (entity_type == "event" or str(me["user_id"] or "-").lower() not in people):
+        return api_error("not_found", "Nothing to show here", status=404)
+
     history = WorkflowEngine.get_workflow_history(db, entity_type=entity_type, entity_id=entity_id)
+    if not staff:
+        history = [{k: h.get(k) for k in ("entity_type", "entity_id", "from_state", "to_state", "timestamp")}
+                   for h in history]
     return api_success({"history": history, "count": len(history)})
 
 

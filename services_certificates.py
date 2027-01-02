@@ -454,9 +454,10 @@ def claim(event_id: str, recipient: dict, data: dict, actor: str = '') -> Option
 
 
 def next_version(old: dict, was: str, actor: str = '', name: Optional[str] = None, position: Optional[int] = None,
-                 data: Optional[dict] = None) -> Optional[dict]:
+                 data: Optional[dict] = None, file: Optional[dict] = None) -> Optional[dict]:
     """Replace the current version `old` of a certificate, whose status is still
-    `was`, by the next one with the same number; None when it changed meanwhile."""
+    `was`, by the next one with the same number; None when it changed meanwhile.
+    `file`: its PDF when that is stored already (`keep_pdf`, UPG-809)."""
     import uuid
     from sqlalchemy import update as sql_update
     from models_pg import Certificate
@@ -472,7 +473,7 @@ def next_version(old: dict, was: str, actor: str = '', name: Optional[str] = Non
                           recipient_name=(name or old['name'])[:300], reg_id=old['reg_id'], cert_type=old['cert_type'],
                           position=position or old['position'],
                           data_json=json.dumps(old['data'] if data is None else data, default=str),
-                          issued_by=actor or None)
+                          issued_by=actor or None, **(file or {}))
         s.add(row)
         s.flush()
         return _row_dict(row)
@@ -705,14 +706,19 @@ def render(event: dict, cert: dict) -> bytes:
                                   style=data.get('style') or 'classic', signature_bytes=image_bytes(signatories))
 
 
-def store_pdf(cert: dict, pdf: bytes) -> dict:
-    """Keep the PDF privately with its SHA-256 on the record (a changed file is detectable)."""
+def keep_pdf(cert: dict, pdf: bytes, key: str = '') -> dict:
+    """Store the PDF privately: {'pdf_key', 'pdf_sha256'} for its record."""
     import hashlib
     from utils_storage import put_private
-    key = put_private(pdf, pdf_key(cert['event_id'], cert['number'], cert['version']), 'application/pdf')
-    digest = hashlib.sha256(pdf).hexdigest()
-    update(cert['id'], pdf_key=key, pdf_sha256=digest)
-    return dict(cert, pdf_key=key, pdf_sha256=digest)
+    key = put_private(pdf, key or pdf_key(cert['event_id'], cert['number'], cert['version']), 'application/pdf')
+    return {'pdf_key': key, 'pdf_sha256': hashlib.sha256(pdf).hexdigest()}
+
+
+def store_pdf(cert: dict, pdf: bytes) -> dict:
+    """Keep the PDF privately with its SHA-256 on the record (a changed file is detectable)."""
+    file = keep_pdf(cert, pdf)
+    update(cert['id'], **file)
+    return dict(cert, **file)
 
 
 STALE_AFTER = datetime.timedelta(minutes=10)

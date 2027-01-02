@@ -112,16 +112,25 @@ def approve(db, event_id: str, request_id: str, actor: str) -> dict:
 
 def new_version(number: str, actor: str, name: str) -> dict:
     """Replace the current version of `number` by a new one with this name:
-    the same number, the next version, drawn, stored and emailed."""
+    the same number, the next version, drawn, stored and emailed. Its file is
+    there before it takes the old one's place, so a design or a storage that
+    fails leaves the certificate as it was (UPG-809)."""
     import services_certificates as certs
     old = certs.by_number(number)
     if not old or old['status'] != 'valid':
         raise ChangeError("Only a valid, current certificate can be corrected.")
-    cert = certs.next_version(old, 'valid', actor, name=name)
+    draft = dict(old, version=old['version'] + 1, name=name[:300], issued_at=_now())
+    # a key of its own: two people correcting at once must not write into one file
+    key = certs.pdf_key(draft['event_id'], number, draft['version'])[:-len('.pdf')] + f'-{uuid.uuid4().hex[:8]}.pdf'
+    try:
+        file = certs.keep_pdf(draft, certs.render(_event(draft['event_id']), draft), key)
+    except Exception:
+        logger.exception("The corrected certificate %s couldn't be made", number)
+        raise ChangeError("The corrected certificate couldn't be made just now, so the name on it is as it was. "
+                          "Try again in a few minutes.") from None
+    cert = certs.next_version(old, 'valid', actor, name=name, file=file)
     if cert is None:
         raise ChangeError("The certificate changed meanwhile; try again.")
-    event_doc = _event(cert['event_id'])
-    cert = certs.store_pdf(cert, certs.render(event_doc, cert))
     certs.deliver(cert)
     return cert
 

@@ -2,6 +2,7 @@
 event nobody could pay, a confirmation without the ticket, a form builder made
 for a wide screen, pages the dark theme left unreadable, and no page to ask for
 help on."""
+import datetime
 import re
 import types
 
@@ -378,3 +379,17 @@ def test_an_empty_list_says_where_to_go_next(site):
     visitor = site.app.test_client()
     page = _part(_html(visitor, '/open-events?q=nothing-is-called-this'), 'data-none-open')
     assert 'Show every open event' in page and 'href="/open-events"' in page
+
+
+def test_the_walk_in_desk_hears_about_the_person_not_about_itself(site, monkeypatch):
+    import routes_forms
+    for status, said in (('failed', 'is registered, but the email with their password link could not be sent'),
+                         ('sent', 'has been emailed a link to set a password')):
+        monkeypatch.setattr(routes_forms, 'email_login_link', lambda *a, s=status, **k: s)
+        event = site.event(date=datetime.date.today().isoformat())
+        email = f"{_unique('walkin')}@test.edu"
+        site.client.post(f'/forms/submit/{event}', data={'add': 'desk', 'privacy_consent': 'yes', 'full_name': 'Wanda Walk',
+                                                         'email': email, 'phone': '9876501234', 'usn': '1sn22cs555'})
+        with site.client.session_transaction() as sess:
+            told = ' '.join(m for _, m in sess.pop('_flashes', []))
+        assert f'Wanda Walk {said}' in told and "You're registered" not in told, told

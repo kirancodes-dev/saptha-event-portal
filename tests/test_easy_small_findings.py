@@ -95,3 +95,22 @@ def test_two_people_with_one_name_are_told_apart_at_the_door(site, door, screen)
     items = {re.search(r'1SN\w+|Civil \w+', r.text_content()).group(0): r for r in page.locator('.result-item').all()}
     assert {who: r.locator('button').count() for who, r in items.items()} == {
         '1SN22CS007': 1, 'Civil Engineering': 1, '1SN22CS009': 0, '1SN22CS010': 1}
+
+
+# ── UPG-864: the countdown goes by India's clock ─────────────────────────────
+
+def test_the_countdown_is_the_same_wherever_the_visitor_is(site, browser, screen):  # noqa: F811
+    import datetime
+    ist = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+    at = datetime.datetime.now(ist) + datetime.timedelta(days=3, hours=2, minutes=30)
+    event = site.event(date=at.date().isoformat(), time=at.strftime('%H:%M'))
+    home = screen().home
+    for zone in ('Asia/Kolkata', 'America/New_York', 'Pacific/Auckland'):
+        context = browser.new_context(timezone_id=zone)
+        try:
+            page = context.new_page()
+            page.goto(f'{home}/event/{event}')
+            left = int(page.inner_text('#cd-d')) * 24 + int(page.inner_text('#cd-h'))
+            assert left == 74, (zone, left)
+        finally:
+            context.close()

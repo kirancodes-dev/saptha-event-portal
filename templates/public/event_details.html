@@ -66,7 +66,7 @@
 <script nonce="{{ csp_nonce() }}">
 // ── COUNTDOWN ────────────────────────────────────────
 (function(){
-    var t = new Date("{{ event.date }}T{{ event.time or '09:00' }}");
+    var t = new Date("{{ event.date }}T{{ event.time or '09:00' }}+05:30");   // India's time, wherever the visitor is (UPG-864)
     if(isNaN(t)){document.getElementById('cd-band').style.display='none';return;}
     var started = {{ started_words|tojson }};   // UPG-713
     function tick(){

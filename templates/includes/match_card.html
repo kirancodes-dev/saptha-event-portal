@@ -9,7 +9,7 @@
     {% elif m.postponed and m.status != 'played' %}
     <span class="match-postponed mb-1" data-postponed>Postponed</span>
     {% endif %}
-    <div class="d-flex justify-content-between text-muted mb-1" style="font-size:11px;">
+    <div class="d-flex justify-content-between text-muted mb-1" style="font-size:12px;">
         {% set digits = m.id[1:] if m.id and m.id[0] == 'm' else '' %}
         <span>{{ ('M-%02d'|format(digits|int)) if digits.isdigit() else 'Match ' ~ m.id|upper }} · {{ stage_names.get(m.stage) or m.label or ('Inter-pool' if m.cross else ('Pool ' ~ m.pool ~ ' · ' if m.pool else '') ~ ('League round ' if m.stage == 'league' else 'Round ') ~ m.round) }}</span>
         {% if m.venue or m.date or m.time %}

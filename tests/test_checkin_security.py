@@ -102,7 +102,7 @@ def test_kiosk_search_never_returns_emails_and_scoped_to_event(client, mock_db):
         assert 'members' not in r
         assert 'email' not in r
         assert 'phone' not in r
-        assert set(r.keys()).issubset({'reg_id', 'lead_name', 'team_name', 'attendance', 'event_title'})
+        assert set(r.keys()).issubset({'reg_id', 'lead_name', 'team_name', 'attendance', 'event_title', 'told_apart', 'in_today'})
 
     # Full payload text scan: ensure emails/phones are nowhere in response body
     raw_response = resp.data.decode('utf-8')

@@ -150,7 +150,7 @@
             padding: 0.75rem 1rem;
         }
         .info-label {
-            font-size: 0.7rem;
+            font-size: 0.75rem;
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 0.05em;
@@ -198,7 +198,7 @@
         }
         .security-hash {
             font-family: ui-monospace, Menlo, monospace;
-            font-size: 0.65rem;
+            font-size: 0.75rem;
             color: #8f9bc4;
             text-align: center;
             overflow: hidden;
@@ -220,21 +220,25 @@
                 <span class="tier-badge">{{ ticket.ticket_type or 'General' }} PASS</span>
                 <span class="status-pill">
                     <span class="status-dot" aria-hidden="true"></span>
-                    {% if ticket.status == 'checked_in' %}Checked in{% else %}Ready for entry{% endif %}
+                    {% if refused %}No QR now{% elif ticket.status == 'checked_in' %}Checked in{% else %}Ready for entry{% endif %}
                 </span>
             </div>
             <h1 class="event-title">{{ event.title or 'Event pass' }}</h1>
             <div class="event-meta">
-                <span><i class="fas fa-calendar-alt me-1" aria-hidden="true"></i>{{ (event.date or event.start_datetime or 'Date to be announced')|day }}</span>
+                <span><i class="fas fa-calendar-alt me-1" aria-hidden="true"></i>{{ (event.date or event.start_datetime or 'Date to be announced')|day }}{% if event.time %} · {{ event.time }}{% endif %}</span>
                 <span><i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i>{{ venue_label(event) }}</span>
             </div>
         </div>
 
         <!-- Body & QR -->
         <div class="card-body">
+            {% if refused %}
+            <p class="fw-semibold" role="status" data-pass-refused>{{ refused }}</p>
+            {% else %}
             <div class="qr-wrapper">
                 <img loading="eager" src="data:image/png;base64,{{ qr_b64 }}" alt="Entry QR code for ticket {{ ticket.ticket_code }}" id="qr-image" width="200" height="200">
             </div>
+            {% endif %}
 
             <div class="ticket-code">{{ ticket.ticket_code }}</div>
 

@@ -12,40 +12,40 @@ h1,h2,h3,h4,h5,h6 { font-family: var(--font-heading); }
               justify-content:space-between; position:sticky; top:0; z-index:100;
               box-shadow:0 2px 8px rgba(0,0,0,.2); }
 /* card */
-    .profile-card { background:#fff; border-radius:16px; border:1px solid #e2e8f0;
+    .profile-card { background:var(--surface-card); border-radius:16px; border:1px solid var(--border);
                     box-shadow:0 2px 12px rgba(0,24,94,.06); overflow:hidden; }
 .card-header-band { background:var(--brand-navy); padding:28px 32px; display:flex; align-items:center; gap:20px; }
 .avatar { width:72px; height:72px; border-radius:50%; background:var(--brand-gold);
               display:flex; align-items:center; justify-content:center; font-family: var(--font-heading);
-              font-weight:800; font-size:26px; color:#fff; flex-shrink:0; }
+              font-weight:800; font-size:26px; color:#00185e; flex-shrink:0; }
 .card-body-pad { padding:28px 32px; }
 /* form */
-    .field-label { font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.5px;
-                   color:#64748b; margin-bottom:6px; display:block; }
-.field-input { width:100%; padding:11px 14px; border:1.5px solid #e2e8f0; border-radius:9px;
-                   font-size:14px; font-family:'Inter',sans-serif; background:#f8fafc;
-                   color:#1e293b; transition:.15s; outline:none; }
-.field-input:focus { border-color:var(--brand-gold); box-shadow:0 0 0 3px rgba(198,157,103,.15); background:#fff; }
-.field-hint { font-size:11.5px; color:#94a3b8; margin-top:4px; }
+    .field-label { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.5px;
+                   color:var(--text-subtle); margin-bottom:6px; display:block; }
+.field-input { width:100%; padding:11px 14px; border:1.5px solid var(--border); border-radius:9px;
+                   font-size:14px; font-family:'Inter',sans-serif; background:var(--surface-sunken);
+                   color:var(--text); transition:.15s; outline:none; }
+.field-input:focus { border-color:var(--brand-gold); box-shadow:0 0 0 3px rgba(198,157,103,.15); background:var(--surface-card); }
+.field-hint { font-size:12px; color:var(--text-subtle); margin-top:4px; }
 /* read-only info box */
-    .info-box { background:#f1f5f9; border:1px solid #e2e8f0; border-radius:9px;
-                padding:11px 14px; font-size:14px; color:#475569; }
-.info-label { font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.5px;
-                  color:#94a3b8; margin-bottom:4px; }
+    .info-box { background:var(--surface-muted); border:1px solid var(--border); border-radius:9px;
+                padding:11px 14px; font-size:14px; color:var(--text-muted); }
+.info-label { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.5px;
+                  color:var(--text-subtle); margin-bottom:4px; }
 .btn-save { background:var(--brand-navy); color:#fff; font-weight:700; border:none;
                 border-radius:10px; padding:11px 32px; font-size:14.5px; cursor:pointer;
                 font-family: var(--font-heading); transition:.2s; }
 .btn-save:hover { background:#0f1b44; transform:translateY(-1px); }
-.btn-back-link { display:inline-flex; align-items:center; gap:6px; color:#64748b;
+.btn-back-link { display:inline-flex; align-items:center; gap:6px; color:var(--text-subtle);
                      font-size:13px; font-weight:600; text-decoration:none; padding:10px 20px;
-                     border:1.5px solid #e2e8f0; border-radius:9px; background:#fff; transition:.15s; }
-.btn-back-link:hover { border-color:#00185e; color:#00185e; }
+                     border:1.5px solid var(--border); border-radius:9px; background:var(--surface-card); transition:.15s; }
+.btn-back-link:hover { border-color:#00185e; color:var(--brand-ink); }
 /* stat pills */
     .stat-pill { display:inline-flex; flex-direction:column; align-items:center;
-                 background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;
+                 background:var(--surface-sunken); border:1px solid var(--border); border-radius:12px;
                  padding:14px 24px; min-width:110px; }
 .stat-pill-val { font-family: var(--font-heading); font-size:22px; font-weight:800; color: var(--brand-ink); }
-.stat-pill-lbl { font-size:11px; text-transform:uppercase; letter-spacing:.5px; color:#94a3b8; font-weight:600; }
+.stat-pill-lbl { font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:var(--text-subtle); font-weight:600; }
 </style>
 {% endblock %}
 {% block content %}
@@ -64,8 +64,8 @@ h1,h2,h3,h4,h5,h6 { font-family: var(--font-heading); }
         <div style="font-size:13px;color:rgba(255,255,255,.6);">
           <i class="fas fa-envelope me-1"></i>{{ user.get('email', user.id) }}
           &nbsp;·&nbsp;
-          <span style="background:var(--brand-gold);color:#fff;padding:2px 10px;border-radius:100px;font-size:11px;font-weight:700;">
-            {{ user.get('role','ClubSPOC') }}
+          <span style="background:var(--brand-gold);color:#00185e;padding:2px 10px;border-radius:100px;font-size:12px;font-weight:700;">
+            {{ 'Club SPOC' if user.get('role','ClubSPOC') == 'ClubSPOC' else user.get('role') }}
           </span>
         </div>
       </div>
@@ -77,15 +77,15 @@ h1,h2,h3,h4,h5,h6 { font-family: var(--font-heading); }
       <div class="row g-3 mb-4">
         <div class="col-sm-6">
           <div class="info-label">Email (Login ID)</div>
-          <div class="info-box"><i class="fas fa-lock me-1" style="color:#94a3b8;font-size:12px;"></i>{{ user.get('email', user.id) }}</div>
+          <div class="info-box"><i class="fas fa-lock me-1" style="color:var(--text-subtle);font-size:12px;"></i>{{ user.get('email', user.id) }}</div>
         </div>
         <div class="col-sm-6">
           <div class="info-label">Role</div>
-          <div class="info-box"><i class="fas fa-shield-alt me-1" style="color:#94a3b8;font-size:12px;"></i>{{ user.get('role','ClubSPOC') }}</div>
+          <div class="info-box"><i class="fas fa-shield-alt me-1" style="color:var(--text-subtle);font-size:12px;"></i>{{ 'Club SPOC' if user.get('role','ClubSPOC') == 'ClubSPOC' else user.get('role') }}</div>
         </div>
       </div>
 
-      <hr style="border-color:#f1f5f9;margin:4px 0 24px;">
+      <hr style="border-color:var(--divider);margin:4px 0 24px;">
 
       <!-- Editable fields -->
       <form method="POST" action="/spoc/profile">

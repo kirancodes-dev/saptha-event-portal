@@ -13,7 +13,8 @@ config = context.config
 import os
 db_url = os.environ.get("DATABASE_URL")
 if db_url:
-    config.set_main_option("sqlalchemy.url", db_url)
+    # a % in the address (as in an encoded password) is written twice in this file format (UPG-856)
+    config.set_main_option("sqlalchemy.url", db_url.replace("%", "%%"))
 
 # Interpret the config file for Python logging.
 if config.config_file_name is not None:

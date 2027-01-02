@@ -11,7 +11,7 @@
             <li>UTR ending: {{ last4 }}</li>
             <li>Registration: <code>{{ reg_id }}</code></li>
         </ul>
-        <p>Your ticket is emailed to you as soon as the payment is matched, usually within a day. You don't need to pay
+        <p>Your ticket is {{ 'emailed to you' if email_on() else 'on your dashboard' }} as soon as the payment is matched, usually within a day. You don't need to pay
            again. If the organiser can't find the payment, you'll be able to pay again from your dashboard.</p>
         <a href="/event/{{ event_id }}" class="btn btn-primary">Back to the event</a>
     </div>

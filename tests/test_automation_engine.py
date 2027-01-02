@@ -127,6 +127,7 @@ class TestAutomationBroadcastAndEndpoints:
             "id": event_id,
             "title": "Cyber Conclave 2026",
             "venue": "Cyber Dome",
+            "staff": [{"email": "coord@saptha.org", "role": "EventCoordinator"}],
         })
         mock_db.collection("registrations").document("reg_c1").set({
             "id": "reg_c1", "event_id": event_id, "lead_name": "Alice", "lead_email": "alice@saptha.org",
@@ -148,6 +149,7 @@ class TestAutomationBroadcastAndEndpoints:
             headers={"Authorization": f"Bearer {coord_token}"},
             json={
                 "trigger_name": "on_checkin_verified",
+                "event_id": event_id,          # an event the coordinator manages (UPG-667)
                 "context": {
                     "recipient_email": "alice@saptha.org",
                     "recipient_name": "Alice",

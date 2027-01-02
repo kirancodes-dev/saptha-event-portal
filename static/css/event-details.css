@@ -28,7 +28,7 @@
 .cd-inner { display: inline-flex; align-items: center; gap: 6px; background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 18px; }
 .cd-unit { text-align: center; min-width: 52px; }
 .cd-num { font-family: var(--font-heading); font-size: 1.6rem; font-weight: 800; color: var(--brand-ink); line-height: 1; font-variant-numeric: tabular-nums; }
-.cd-label { font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-subtle); margin-top: 3px; }
+.cd-label { font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-subtle); margin-top: 3px; }
 .cd-colon { font-size: 1.4rem; font-weight: 800; color: var(--brand-gold); line-height: 1; margin-bottom: 12px; }
 .cd-live { font-size: var(--fs-sm); font-weight: 700; color: var(--success-text); }
 .cd-live i { font-size: 0.6rem; vertical-align: middle; }
@@ -61,7 +61,7 @@
 .prize-card.gold .prize-icon { color: var(--brand-gold-600); }
 .prize-card.silver .prize-icon { color: #94a3b8; }
 .prize-card.bronze .prize-icon { color: #b0703a; }
-.prize-rank { font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-subtle); margin-bottom: 4px; }
+.prize-rank { font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 4px; }
 .prize-val { font-family: var(--font-heading); font-size: var(--fs-base); font-weight: 800; color: var(--text-strong); }
 @media (max-width: 479.98px) { .prizes-grid { grid-template-columns: 1fr; } }
 

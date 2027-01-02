@@ -148,7 +148,8 @@ def test_the_day_before_ticket_goes_out_once_with_the_entry_qr(site, brevo, monk
         qr = next(a for a in ticket['attachment'] if a['name'] == 'QR_Ticket.png')
         with d['app'].app_context():
             assert base64.b64decode(qr['content']) == ticket_qr_png(reg_id)   # the signed token the scanners accept
-    assert len(whatsapps) == 2 and all('Tomorrow' in body for _, body in whatsapps)
+    own = [body for _, body in whatsapps if title in body]           # another file's event may be tomorrow too (UPG-820)
+    assert len(own) == 2 and all('Tomorrow' in body for body in own)
 
 
 # ── Criterion 3 ─────────────────────────────────────────────────────────────

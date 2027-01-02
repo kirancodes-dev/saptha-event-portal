@@ -361,7 +361,7 @@ def must_answer(db, email: str, role: str, store: dict):
     return r if need else None
 
 
-GATE_OPEN = ('/static/', '/ticket/', '/website-feedback', '/logout', '/login', '/privacy', '/terms', '/about',
+GATE_OPEN = ('/static/', '/ticket/', '/website-feedback', '/logout', '/login', '/privacy', '/terms', '/about', '/accessibility',
              '/health', '/offline', '/sw.js', '/manifest.webmanifest', '/favicon.ico', '/compliance/',
              '/set_password/', '/reset_password', '/forgot_password', '/reset_token/')
 

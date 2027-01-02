@@ -26,7 +26,7 @@
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.1-00185e?style=flat-square&logo=sqlalchemy&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-ready-00185e?style=flat-square&logo=postgresql&logoColor=white)
 ![Apache ECharts](https://img.shields.io/badge/Apache_ECharts-5.5-c69d67?style=flat-square&logo=apacheecharts&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-5957_passing-c69d67?style=flat-square&logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-6152_passing-c69d67?style=flat-square&logo=pytest&logoColor=white)
 ![Amazon Web Services](https://img.shields.io/badge/Amazon_Web_Services-live-00185e?style=flat-square)
 ![Razorpay](https://img.shields.io/badge/Razorpay-test_mode-c69d67?style=flat-square&logo=razorpay&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-c69d67?style=flat-square)
@@ -282,6 +282,14 @@ cp .env.example .env          # the defaults are enough to start
 python app.py                 # http://localhost:5001
 ```
 
+**To show it to somebody:** one command starts the whole portal on your computer with 49 sample events, one of them
+today, and opens a page with a sign-in for every role and what to show, in order. It never reads your `.env` or your database, sends no email,
+needs no internet, and nobody else on the network can open it:
+
+```bash
+python demo.py                # add --fresh on the day you present, so that the events are dated from today
+```
+
 **Your own super admin:** put `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASS` in `.env`, then
 
 ```bash
@@ -338,9 +346,9 @@ To put it on a server for real, follow [`docs/DEPLOY.md`](docs/DEPLOY.md). For a
 
 ## Quality
 
-**5957 pass** of the project&rsquo;s automated tests on SQLite, and 5966 on PostgreSQL 17, the live portal&rsquo;s
-database (both on 25 December 2026). The 9 skipped on SQLite need PostgreSQL. A check that counts the
-dashboard&rsquo;s database reads can fail when other tests have left data behind it; it is open as UPG-675 in the review file.
+**6152 pass** of the project&rsquo;s automated tests on SQLite (1 January 2027, on Linux). On PostgreSQL 17, the live
+portal&rsquo;s database, the last run was on 25 December 2026, with 5966. A few tests fail on Linux without a fault in the
+portal; they are open as UPG-832, UPG-838 and UPG-839 in the review file.
 They drive the real app on a real database, and the page tests use a real browser at phone and computer sizes.
 
 Each kind of event is taken from creation to certificate by

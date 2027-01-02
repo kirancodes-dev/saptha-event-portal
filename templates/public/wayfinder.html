@@ -5,7 +5,7 @@
 {% block page_title %}Campus Wayfinder{% endblock %}
 {% block page_sub %}Choose a starting point and a destination to see the route across campus.{% endblock %}
 {% block extra_css %}
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <link rel="stylesheet" href="/static/vendor/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
     <style>
         .search-sidebar { height: calc(100vh - 230px); min-height: 520px; display: flex; flex-direction: column; }
         .location-item { padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); cursor: pointer; margin-bottom: 8px; background: var(--surface-card); display: flex; align-items: center; justify-content: space-between; }
@@ -136,7 +136,7 @@
 
 {% endblock %}
 {% block extra_js %}
-    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="/static/vendor/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="/static/js/pages/public__wayfinder.js"></script>
 {% endblock %}
 {% block handler_scripts %}{{ super() }}<script src="/static/js/handlers/public__wayfinder.js"></script>{% endblock %}

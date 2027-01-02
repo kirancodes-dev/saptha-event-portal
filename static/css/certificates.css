@@ -295,8 +295,8 @@ td .ci-actions { margin-top: 0; }
 @media (min-width: 992px) { .cd-look { position: sticky; top: calc(var(--bar) + 14px); } }
 .cd-stage { position: relative; max-width: 100%; border: 1px solid #d6dae3; border-radius: 6px; overflow: hidden; touch-action: none; user-select: none; }
 .cd-stage img { display: block; width: 100%; height: auto; pointer-events: none; }
-.cd-box { position: absolute; border: 2px dashed #2563eb; background: rgba(37, 99, 235, .08); cursor: move; font-family: "Noto Sans", system-ui, sans-serif; line-height: 1.15; white-space: nowrap; overflow: hidden; display: flex; align-items: center; }
-.cd-box [data-text] { display: block; width: 100%; }
+.cd-box { position: absolute; border: 2px dashed #2563eb; background: rgba(37, 99, 235, .08); cursor: move; font-family: "Noto Sans", system-ui, sans-serif; line-height: 1.15; white-space: pre; overflow: hidden; display: flex; align-items: center; }
+.cd-box [data-text] { display: block; flex: 0 0 auto; width: 100%; }
 .cd-box[hidden] { display: none; }
 .cd-box.is-active { border-color: #dc2626; background: rgba(220, 38, 38, .08); }
 .cd-tag { position: absolute; left: 0; top: -1px; font: 600 10px/1.4 system-ui, sans-serif; background: #2563eb; color: #fff; padding: 0 4px; border-radius: 0 0 4px 0; }

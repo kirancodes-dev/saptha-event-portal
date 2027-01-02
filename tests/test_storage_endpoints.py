@@ -64,3 +64,15 @@ def test_in_production_an_s3_failure_raises_and_writes_nothing_locally(s3, monke
         utils_storage.upload_private(b'x', 'exports/new.xlsx', 'application/octet-stream')
     after = set(os.listdir(UPLOADS)) if os.path.isdir(UPLOADS) else set()
     assert after == before
+
+
+def test_many_files_use_one_client_and_new_settings_make_a_new_one(s3, monkeypatch):
+    """UPG-812: a client for each file is a new connection for each file."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda n: utils_storage.put_private(b'pdf', f'certificates/{n}.pdf', 'application/pdf'), range(40)))
+    utils_storage.signed_url('certificates/1.pdf')
+    assert len(s3['put']) == 40 and len(s3['client']) == 1
+    monkeypatch.setenv('AWS_SECRET_ACCESS_KEY', 'a new key')
+    utils_storage.put_private(b'pdf', 'certificates/x.pdf', 'application/pdf')
+    assert len(s3['client']) == 2 and s3['client'][1][1]['aws_secret_access_key'] == 'a new key'

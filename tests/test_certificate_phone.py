@@ -93,13 +93,17 @@ def organiser(real_app, tmp_path, monkeypatch):
     return {'app': flask_app, 'db': db, 'spoc': spoc, 'event_id': event_id, 'signature': str(sig), 'shots': shots}
 
 
-def test_the_organiser_signs_issues_and_lists_on_a_phone(organiser):
+@pytest.mark.parametrize('late', [0, 1.0])       # a busy computer answers late (UPG-850)
+def test_the_organiser_signs_issues_and_lists_on_a_phone(organiser, late):
     from tests.headless import chromium, live_server
+    from tests.test_page_loading import Held
     d = organiser
+    held = Held(d['app'])
+    held.late.update({'/signatories': late, '/issue': late})
     problems = []
     p, browser = chromium()
     try:
-        with live_server(d['app']) as server:
+        with live_server(held) as server:
             base = server.url
             ctx = browser.new_context(viewport=PHONE)
             _routes(ctx, base)
@@ -112,14 +116,14 @@ def test_the_organiser_signs_issues_and_lists_on_a_phone(organiser):
             page.fill('#sig-name', 'Dr. Ananthapadmanabha Krishnamurthy')
             page.fill('#sig-title', 'Principal and Dean of Student Affairs')
             page.set_input_files('#sig-file', d['signature'])
-            page.click('form[action$="/signatories"] button[type=submit]')
-            page.wait_for_load_state('load')
+            with page.expect_navigation():
+                page.click('form[action$="/signatories"] button[type=submit]')
             assert 'added as a signatory' in page.content()
             _check(page, d, 'org-2-signed', problems)
 
             page.select_option('#issue-which', 'all')      # the list starts on participation only (UPG-331)
-            page.click('button:has-text("Issue certificates")')
-            page.wait_for_load_state('load')
+            with page.expect_navigation():
+                page.click('button:has-text("Issue certificates")')
             assert 'Issuing 31 certificates' in page.content()
             page.goto(f"{base}/certificates/events/{d['event_id']}")
             assert '31 of 31 done, 0 failed' in page.content()

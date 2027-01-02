@@ -11,7 +11,8 @@
 {% block extra_css %}
 <style>
 .ud-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 20px; align-items: start; }
-@media (max-width: 991.98px) { .ud-grid { grid-template-columns: minmax(0, 1fr); } }
+/* One column: the account's buttons come first, not under every registration (UPG-842) */
+@media (max-width: 991.98px) { .ud-grid { grid-template-columns: minmax(0, 1fr); } .ud-actions { order: -1; } }
 .ud-actions form { margin: 0 0 8px; }
 </style>
 {% endblock %}
@@ -72,6 +73,11 @@
 
   <aside class="panel ud-actions">
     <h2 class="h6 fw-bold mb-3">Account</h2>
+    {#- What to do when they can't sign in, which is why most accounts are opened (UPG-842) -#}
+    <p class="small mb-2" data-sign-in-help><strong>Can't sign in?</strong>
+      {% if not active %}This account is switched off. Reactivate it below.
+      {% elif waiting %}They haven't chosen a password yet. Send the link again; it works for 3 days.
+      {% else %}They have a password. Ask them to press "Forgot password?" on the <a href="/login">sign-in page</a> and to open the link in the email.{% endif %}</p>
     {% if waiting and active %}
     <form method="POST" action="/admin/users/resend_set_password">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="email" value="{{ email }}">
@@ -84,7 +90,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       {% if active %}
       <input type="hidden" name="action" value="deactivate">
-      <button class="btn btn-outline-danger w-100" type="submit"><i class="fas fa-user-slash" aria-hidden="true"></i> Deactivate (can't log in)</button>
+      <button class="btn btn-outline-danger w-100" type="submit" data-confirm="Switch off the account of {{ u.name or email }}? They can't sign in until you switch it on again. Nothing is deleted."><i class="fas fa-user-slash" aria-hidden="true"></i> Deactivate (can't log in)</button>
       {% else %}
       <input type="hidden" name="action" value="activate">
       <button class="btn btn-success w-100" type="submit"><i class="fas fa-user-check" aria-hidden="true"></i> Reactivate</button>

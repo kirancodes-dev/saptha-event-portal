@@ -13,6 +13,7 @@ container's disk (which Cloud Run wipes on restart).
 """
 import os
 import logging
+import threading
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,28 @@ def _storage_type():
     return 'local'
 
 
+_clients = {}
+_clients_lock = threading.Lock()
+
+
+def _kept(make, *names, **settings):
+    """One client per process for these settings, used again for every file: a
+    new one for each opens a new connection each time (UPG-812). Both services'
+    clients may be used by several threads; a forked process makes its own."""
+    key = (os.getpid(), make, names, tuple(sorted(settings.items())))
+    with _clients_lock:
+        if key not in _clients:
+            if len(_clients) > 8:      # settings changed again and again: keep no old ones
+                _clients.clear()
+            _clients[key] = make(*names, **settings)
+        return _clients[key]
+
+
+def _gcs_client():
+    from google.cloud import storage
+    return _kept(storage.Client)
+
+
 def _s3_client():
     import boto3
     kwargs = dict(
@@ -48,7 +71,7 @@ def _s3_client():
     endpoint = os.environ.get('S3_ENDPOINT_URL', '').strip()
     if endpoint:   # Supabase Storage, MinIO, R2, ...
         kwargs['endpoint_url'] = endpoint
-    return boto3.client('s3', **kwargs)
+    return _kept(boto3.client, 's3', **kwargs)
 
 
 def _s3_bucket():
@@ -114,11 +137,10 @@ def upload_file(data: bytes, path: str, content_type: str) -> str:
     # ── 2. Google Cloud Storage (GCS) ────────────────────────────────────────
     elif storage_type == 'gcs':
         try:
-            from google.cloud import storage
             bucket_name = os.environ.get('GCS_BUCKET_NAME', '')
             if not bucket_name:
                 raise ValueError("GCS_BUCKET_NAME not configured")
-            blob = storage.Client().bucket(bucket_name).blob(path)
+            blob = _gcs_client().bucket(bucket_name).blob(path)
             blob.upload_from_string(data, content_type=content_type)
             blob.make_public()
             return blob.public_url
@@ -149,8 +171,7 @@ def upload_private(data: bytes, path: str, content_type: str) -> str:
             _cloud_failed('AWS S3', exc)
     elif storage_type == 'gcs':
         try:
-            from google.cloud import storage
-            storage.Client().bucket(os.environ['GCS_BUCKET_NAME']).blob(key).upload_from_string(
+            _gcs_client().bucket(os.environ['GCS_BUCKET_NAME']).blob(key).upload_from_string(
                 data, content_type=content_type)
             return key
         except Exception as exc:
@@ -181,8 +202,7 @@ def signed_url(key: str, expires_in: int = SIGNED_URL_SECONDS) -> str:
             'get_object', Params={'Bucket': _s3_bucket(), 'Key': key}, ExpiresIn=expires_in)
     if storage_type == 'gcs':
         import datetime
-        from google.cloud import storage
-        blob = storage.Client().bucket(os.environ['GCS_BUCKET_NAME']).blob(key)
+        blob = _gcs_client().bucket(os.environ['GCS_BUCKET_NAME']).blob(key)
         expiration = datetime.timedelta(seconds=expires_in)
         signer = _keyless_signer()
         if signer:   # Cloud Run: no private key, so sign through IAM signBlob (UPG-99)
@@ -224,8 +244,7 @@ def put_private(data: bytes, key: str, content_type: str) -> str:
             _cloud_failed('AWS S3', exc)
     elif storage_type == 'gcs':
         try:
-            from google.cloud import storage
-            storage.Client().bucket(os.environ['GCS_BUCKET_NAME']).blob(key).upload_from_string(
+            _gcs_client().bucket(os.environ['GCS_BUCKET_NAME']).blob(key).upload_from_string(
                 data, content_type=content_type)
             return key
         except Exception as exc:
@@ -246,8 +265,7 @@ def get_private(key: str) -> bytes:
         if storage_type == 's3':
             return _s3_client().get_object(Bucket=_s3_bucket(), Key=key)['Body'].read()
         if storage_type == 'gcs':
-            from google.cloud import storage
-            return storage.Client().bucket(os.environ['GCS_BUCKET_NAME']).blob(key).download_as_bytes()
+            return _gcs_client().bucket(os.environ['GCS_BUCKET_NAME']).blob(key).download_as_bytes()
         with open(_private_local_path(key), 'rb') as fh:
             return fh.read()
     except StorageError:

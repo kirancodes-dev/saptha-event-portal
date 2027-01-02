@@ -125,7 +125,7 @@ def test_save_and_next_saves_this_team_and_opens_the_one_without_marks(marking, 
     page = marking_page
     page.locator('.btn-score-sm').first.click()
     first = page.locator('#scoreModalTitle').inner_text()
-    assert page.locator('#saveNextBtn').is_visible()
+    page.locator('#saveNextBtn').wait_for(timeout=8000)              # the window itself fades in (UPG-826)
     page.fill('#score-Innovation', '7')
     page.fill('#score-Demo', '15')
     page.locator('#saveNextBtn').click()
@@ -137,7 +137,7 @@ def test_save_and_next_saves_this_team_and_opens_the_one_without_marks(marking, 
     page.fill('#score-Innovation', '4')
     page.locator('#submitScoreBtn').click()
     page.locator('#scoredCount', has_text='2 / 2').wait_for(timeout=8000)
-    assert not page.locator('#scoreModal').is_visible()
+    page.locator('#scoreModal').wait_for(state='hidden', timeout=8000)
 
 
 def test_an_event_with_nobody_to_mark_is_a_line_below_the_ones_to_mark(marking):  # noqa: F811

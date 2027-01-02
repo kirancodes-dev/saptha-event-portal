@@ -42,6 +42,8 @@ def test_the_showcase_profile_rebuilds_the_portal_and_writes_its_summary(tmp_pat
     assert _seed(db_file, '--profile', 'demo').returncode == 0
     run = _seed(db_file, '--profile', 'showcase', '--summary', str(summary))
     assert run.returncode == 0, run.stderr[-1500:]
+    refused = [line for line in run.stdout.splitlines() if 'not registered' in line]
+    assert refused == []                                            # no sample event stays empty (UPG-847)
     made = json.loads(summary.read_text())
     assert len(made['accounts']) == _count(db_file, 'users')        # the tables were emptied first
     assert _count(db_file, 'users', "id = 'admin@snpsu.edu.in'") == 0

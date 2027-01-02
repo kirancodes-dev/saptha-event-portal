@@ -128,6 +128,13 @@ function showTourStep(back) {
     tourOpenedEvent = false;
   }
   
+  // The event's panel may still be on its way (UPG-833)
+  const coming = step.requiresEvent && document.querySelector('#detail-panel-' + CSS.escape(activeEventId) + '[data-panel-from]');
+  if (coming) {
+    withPanel(activeEventId, () => showTourStep(back), exitTour);
+    return;
+  }
+
   // An event's step is looked for inside the open event: every other event's
   // panel is on the page too, hidden (UPG-627).
   const scope = step.requiresEvent ? document.getElementById('detail-panel-' + activeEventId) : document;

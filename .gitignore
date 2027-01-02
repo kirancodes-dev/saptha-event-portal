@@ -47,6 +47,7 @@ scratch/env-vars.yml
 # Node modules
 node_modules/
 dist/
+!static/vendor/*/dist/
 
 # Source backups & zips
 saptha-event-portal-source*/

@@ -20,11 +20,11 @@ GUARD = '/static/js/forms.js'
 
 def test_the_shared_document_loads_the_guard_for_every_page():
     import os
-    from tests.test_shared_layout import TEMPLATES
+    from tests.test_shared_layout import FRAGMENTS, TEMPLATES
     with open(os.path.join(TEMPLATES, 'layouts', 'document.html'), encoding='utf-8') as f:
         assert f'<script src="{GUARD}"></script>' in f.read()
     with_forms = []
-    for name in _rendered_templates():
+    for name in _rendered_templates() - FRAGMENTS:      # a fragment is put into a page that loads it
         with open(os.path.join(TEMPLATES, name), encoding='utf-8') as f:
             if '<form' in f.read():
                 with_forms.append(name)

@@ -140,10 +140,10 @@ def test_the_public_notice_states_only_what_the_code_does(real_app):
     assert page.status_code == 200
     html = page.get_data(as_text=True)
     assert PRIVACY_NOTICE_VERSION in html or '15 November 2026' in html
-    for wrong in ('Firestore', 'Firebase', 'Redis', 'bcrypt', 'regular security audits', 'issued in compliance',
+    for wrong in ('Google Cloud', 'Firestore', 'Firebase', 'Redis', 'bcrypt', 'regular security audits', 'issued in compliance',
                   'stored in India'):
         assert wrong not in html, wrong
-    for right in ('Google Cloud', 'Brevo', 'feedback', 'audit log'):
+    for right in ('Amazon Web Services', 'Cloudflare', 'Brevo', 'feedback', 'audit log'):   # where it runs now (UPG-764, UPG-795)
         assert right in html, right
     assert _claims(re.sub(r'<[^>]+>', ' ', html)) == []
 

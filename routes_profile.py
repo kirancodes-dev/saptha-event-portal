@@ -4,7 +4,8 @@
 from flask import Blueprint, flash, redirect, render_template, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 from models import db
-from utils import login_required, log_action
+from services_accounts import usn_of, usn_taken, usn_taken_message
+from utils import login_required, log_action, validate_password_strength
 
 profile_bp = Blueprint('profile', __name__, url_prefix='/profile')
 
@@ -18,23 +19,24 @@ def view_profile():
     stats    = {'total': 0, 'attended': 0, 'top_rank': None}   # places only, never a score (UPG-336, UPG-736)
 
     if session.get('role') == 'Student':
+        import services_batch
+        import services_ledger
         ranks = []
-        for r in db.collection('registrations').where('lead_email', '==', session['user_id']).stream():
-            d       = r.to_dict()
-            d['id'] = r.id
-            event_id = d.get('event_id')
-            if event_id:
-                event_doc = db.collection('events').document(event_id).get()
-                if event_doc.exists:
-                    evt = event_doc.to_dict()
-                    d['event_title'] = evt.get('title', d.get('event_title', ''))
+        mine = {r.id: r.to_dict() or {} for r in
+                db.collection('registrations').where('lead_email', '==', session['user_id']).stream()}
+        # and the teams they joined, which the activity points page counted and this page didn't (UPG-861)
+        mine = {**dict(services_batch.member_registrations(db, session['user_id'])), **mine}
+        events = services_batch.documents(db, 'events', [d.get('event_id') for d in mine.values()])
+        n = services_ledger.counts(mine.values())
+        stats.update(total=n['registered'], attended=n['attended'])
+        for reg_id, d in sorted(mine.items(), key=lambda r: str(r[1].get('registered_at') or ''), reverse=True):
+            evt = events.get(str(d.get('event_id') or '')) or {}
+            published = bool(evt.get('results_published'))
+            d = dict(d, id=reg_id, event_title=evt.get('title') or d.get('event_title', ''))
             my_teams.append(d)
             if str(d.get('status') or '').strip().lower() in ('cancelled', 'refunded'):
                 continue   # shown in the list, not counted as an event taken part in (QA Q-44)
-            stats['total'] += 1
-            if d.get('attendance') == 'Present':
-                stats['attended'] += 1
-            if d.get('final_rank'):
+            if d.get('final_rank') and published:   # no rank before the results are out (UPG-851)
                 ranks.append(d['final_rank'])
 
         if ranks:
@@ -60,7 +62,7 @@ def update_profile():
     try:
         name  = request.form.get('name', '').strip()
         phone = request.form.get('phone', '').strip()
-        usn   = request.form.get('usn', '').strip().upper()
+        usn   = usn_of(request.form.get('usn'))
 
         # A name is required and a phone must be a phone number (QA Q-34, UPG-513)
         from utils_validation import validate_phone
@@ -72,6 +74,10 @@ def update_profile():
             return redirect('/profile/')
 
         update_data = {'name': name, 'phone': phone}
+        mine = db.collection('users').document(session['user_id']).get().to_dict() or {}
+        if usn != usn_of(mine.get('usn')) and usn_taken(db, usn, session['user_id']):   # UPG-871
+            flash("Nothing was saved. " + usn_taken_message(db), "warning")
+            return redirect('/profile/')
         if usn:
             update_data['usn'] = usn
 
@@ -92,10 +98,16 @@ def change_password():
     new_pw     = request.form.get('new_password', '')
     confirm_pw = request.form.get('confirm_password', '')
 
+    import services_login_throttle as throttle   # a borrowed open session can't guess it (UPG-851)
+    wait = throttle.retry_after(throttle.LOGIN, request.remote_addr, session['user_id'])
+    if wait:
+        flash(throttle.message(wait), "danger")
+        return redirect('/profile/')
     user_doc = db.collection('users').document(session['user_id']).get()
     user     = user_doc.to_dict() or {}
 
-    if not check_password_hash(user.get('password', ''), current_pw):
+    if not check_password_hash(user.get('password') or user.get('password_hash') or '', current_pw):
+        throttle.record_failure(throttle.LOGIN, request.remote_addr, session['user_id'])
         flash("❌ Current password is incorrect.", "danger")
         return redirect('/profile/')
 
@@ -103,13 +115,15 @@ def change_password():
         flash("❌ New passwords do not match.", "danger")
         return redirect('/profile/')
 
-    if len(new_pw) < 8:
-        flash("❌ Password must be at least 8 characters.", "danger")
+    ok, problem = validate_password_strength(new_pw)   # the rule every other page has (UPG-851)
+    if not ok:
+        flash(f"❌ {problem}", "danger")
         return redirect('/profile/')
 
     db.collection('users').document(session['user_id']).update({
         'password': generate_password_hash(new_pw)
     })
+    session.pop('pw_mark', None)   # this browser stays signed in; the others don't (UPG-851)
     log_action(db, "PASSWORD_CHANGED", f"{session['user_id']} changed password")
     flash("🔒 Password changed successfully!", "success")
     return redirect('/profile/')
@@ -141,14 +155,15 @@ def _square_webp(data: bytes) -> bytes:
     from PIL import Image, ImageOps, UnidentifiedImageError
 
     try:
-        with Image.open(io.BytesIO(data)) as probe:
+        # Only these are tried: no upload picks a decoder we never use (UPG-851)
+        with Image.open(io.BytesIO(data), formats=('JPEG', 'PNG', 'WEBP')) as probe:
             fmt = probe.format
             probe.verify()
-    except (UnidentifiedImageError, OSError, SyntaxError):
+    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
         raise ValueError("That file isn't an image we can read. Use a JPG, PNG or WebP photo.")
     if fmt not in ('JPEG', 'PNG', 'WEBP'):
         raise ValueError("Use a JPG, PNG or WebP photo.")
-    with Image.open(io.BytesIO(data)) as img:
+    with Image.open(io.BytesIO(data), formats=('JPEG', 'PNG', 'WEBP')) as img:
         if img.width > 6000 or img.height > 6000:
             raise ValueError("That photo is too large (at most 6000 pixels on a side).")
         img = ImageOps.exif_transpose(img).convert('RGB')

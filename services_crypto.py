@@ -127,6 +127,9 @@ ANSWER_COLLECTIONS = ('registrations', 'form_submissions', 'waitlists')
 def _each_answers(collection: str, data: dict, fn) -> dict:
     if collection not in ANSWER_COLLECTIONS or not isinstance(data, dict):
         return data
+    # a waiting list entry keeps the whole registration, answers and all (UPG-855)
+    if collection == 'waitlists' and isinstance(data.get('reg_data'), dict):
+        data = dict(data, reg_data=_each_answers('registrations', data['reg_data'], fn))
     if not any(isinstance(data.get(k), dict) for k in ANSWER_KEYS):
         return data
     out = dict(data)

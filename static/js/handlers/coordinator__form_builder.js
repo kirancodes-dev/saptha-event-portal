@@ -53,12 +53,6 @@ Object.assign(window.SE_H = window.SE_H || {}, {
   "coordinator/form_builder:17": function (event) { with (document) { with (this.form || {}) { with (this) {
     loadSimpleTemplate()
   } } } },
-  "coordinator/form_builder:18": function (event) { with (document) { with (this.form || {}) { with (this) {
-    setFormType('simple')
-  } } } },
-  "coordinator/form_builder:19": function (event) { with (document) { with (this.form || {}) { with (this) {
-    setFormType('custom')
-  } } } },
   "coordinator/form_builder:20": function (event) { with (document) { with (this.form || {}) { with (this) {
     generateFromAI()
   } } } },

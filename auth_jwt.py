@@ -123,6 +123,9 @@ def account_problem(payload: dict, require_account: bool = False) -> Optional[st
     stored = _canonical_role(user.get("role"))
     if stored and _canonical_role(payload.get("role")) != stored:
         return "role_changed"
+    from services_accounts import password_mark
+    if payload.get("pwm") and password_mark(user) and payload["pwm"] != password_mark(user):
+        return "password_changed"
     return None
 
 
@@ -161,8 +164,9 @@ def create_access_token(user_email: str, role: str, org_id: str = "", extra: Opt
     return pyjwt.encode(payload, _get_secret(), algorithm="HS256")
 
 
-def create_refresh_token(user_email: str, role: str, org_id: str = "", sid: str = "") -> str:
-    """Create a long-lived refresh token."""
+def create_refresh_token(user_email: str, role: str, org_id: str = "", sid: str = "", pwm: str = "") -> str:
+    """Create a long-lived refresh token. ``pwm`` marks the password it was given
+    for: it stops working when the password changes (UPG-851)."""
     now = datetime.now(timezone.utc)
     payload = {
         "sub": user_email,
@@ -174,6 +178,8 @@ def create_refresh_token(user_email: str, role: str, org_id: str = "", sid: str 
         "jti": f"ref_{uuid.uuid4().hex}",
         "sid": sid or uuid.uuid4().hex,
     }
+    if pwm:
+        payload["pwm"] = pwm
     return pyjwt.encode(payload, _get_secret(), algorithm="HS256")
 
 
@@ -184,7 +190,7 @@ def create_tokens(user_email: str, role: str, org_id: str = "", extra: Optional[
     sid = sid or uuid.uuid4().hex
     return {
         "access_token": create_access_token(user_email, role, org_id, extra, sid=sid),
-        "refresh_token": create_refresh_token(user_email, role, org_id, sid=sid),
+        "refresh_token": create_refresh_token(user_email, role, org_id, sid=sid, pwm=(extra or {}).get("pwm", "")),
         "token_type": "Bearer",
         "expires_in": _access_ttl(),
     }
@@ -246,6 +252,7 @@ def refresh_access_token(refresh_token: str) -> Optional[dict]:
         role=payload.get("role", ""),
         org_id=payload.get("org_id", ""),
         sid=payload.get("sid", ""),
+        extra={"pwm": payload["pwm"]} if payload.get("pwm") else None,
     )
 
 

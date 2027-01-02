@@ -6,6 +6,20 @@
     var root = document.getElementById('hkPortal');
     if (!root) { return; }
 
+    // Once something is typed or chosen in a form, the page never loads itself
+    // again: that emptied a half-written submission. It says there is news (UPG-841).
+    var typed = false;
+    function changed(e) { if (e.target.form && e.target.type !== 'hidden') { typed = true; } }
+    root.addEventListener('input', changed);
+    root.addEventListener('change', changed);
+    var news = document.getElementById('hkNews');
+    function reload() {
+        if (!typed) { window.location.reload(); return; }
+        if (news) { news.hidden = false; }
+    }
+    var now = document.getElementById('hkReload');
+    if (now) { now.addEventListener('click', function () { window.location.reload(); }); }
+
     function left(ms) {
         if (ms <= 0) { return 'now'; }
         var s = Math.floor(ms / 1000);
@@ -34,7 +48,7 @@
             el.textContent = left(at - now);
             if (since !== null && at > since && at - now <= 0 && !el.dataset.reloaded) {
                 el.dataset.reloaded = '1';
-                setTimeout(function () { window.location.reload(); }, 1500);
+                setTimeout(reload, 1500);
             }
         });
     }
@@ -55,7 +69,7 @@
                 }
                 start();
                 var typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
-                if (state.version && state.version !== version && !typing) { window.location.reload(); }
+                if (state.version && state.version !== version && !typing) { reload(); }
             })
             .catch(start);   // offline: this device's clock, and try again next minute
     }

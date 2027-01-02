@@ -192,8 +192,8 @@ def test_the_super_admins_lists_keep_their_buttons_on_a_phones_screen(lists):
         page.fill('#emailInput', d['admin'])
         page.fill('#passwordInput', PASSWORD)
         page.fill('#secretKeyInput', d['app'].config.get('MASTER_SECRET_KEY', ''))
-        page.click('button[type=submit]')
-        page.wait_for_load_state('load')
+        with page.expect_navigation():
+            page.click('button[type=submit]')
         assert '/login' not in page.url, page.url
         assert _measure(page, base, [('/admin/registrations', 15), ('/admin/payments', 3), ('/admin/budgets', 2),
                                      ('/admin/venues', 1), ('/naac/', 0), (f"/admin/users/{d['spoc']}", 0),

@@ -52,7 +52,7 @@
 .reg-type-card.selected { border-color: var(--brand-gold); background: var(--brand-gold-100); box-shadow: 0 0 0 3px rgba(198,157,103,0.2); }
 .reg-type-card .big-icon { font-size: 2.2rem; margin-bottom: 10px; display: block; }
 .reg-type-card h6 { font-size: 14px; font-weight: 700; margin: 0 0 4px; color: var(--ink-900); }
-.reg-type-card p { font-size: 11px; color: var(--ink-500); margin: 0; }
+.reg-type-card p { font-size: 12px; color: var(--ink-500); margin: 0; }
 /* ── FORM BUILDER BADGE on event card ───────────── */
         .form-builder-badge { display: inline-flex; align-items: center; gap: 5px;
             background: var(--info-soft); color: var(--info-text, var(--info)); border-radius: 20px;
@@ -124,6 +124,7 @@
                 <div class="ev-body d-flex flex-column flex-grow-1">
                     <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                         <h3 class="ev-title m-0">{{ event.title }}</h3>
+                        {% if event.today %}<span class="se-badge se-badge--danger" data-today>Today</span>{% endif %}
                     </div>
                     {#- UPG-781: a later event is a title, its date and one button on a phone; a wider screen shows the whole card -#}
                     {% if event.folded %}
@@ -178,6 +179,12 @@
                     {% endif %}
 
                     <div class="mt-auto d-grid gap-2">
+                        {#- On the day, letting people in comes first (UPG-843) -#}
+                        {% if event.today and event.scans and event.people and event_live(event) %}
+                        <a href="/coordinator/scan/{{ event.id }}" class="btn btn-gold btn-lg" data-scan-today>
+                            <i class="fas fa-qrcode me-1" aria-hidden="true"></i> Check people in
+                        </a>
+                        {% endif %}
                         {% if not event.people %}
                         <a href="/event/{{ event.id }}" class="btn btn-primary" data-programme-link>
                             <i class="fas fa-list-ul me-1" aria-hidden="true"></i> Events in this fest
@@ -303,14 +310,14 @@
                                 <button type="button" class="btn btn-outline-secondary w-50"
                                         data-bs-toggle="modal"
                                         data-bs-target="#allocateModal{{ event.id }}">
-                                    <i class="fas fa-network-wired" aria-hidden="true"></i> Allocate
+                                    <i class="fas fa-network-wired" aria-hidden="true"></i> Rooms and judges
                                 </button>
                                 {% endif %}
                                 <form method="POST" action="/coordinator/trigger_reminders/{{ event.id }}" class="{{ 'w-50' if 'judging' in event.offers else 'w-100' }} m-0"
                                       data-h-submit="coordinator/dashboard:6">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <button type="submit" class="btn btn-outline-secondary w-100">
-                                        <i class="fas fa-paper-plane" aria-hidden="true"></i> Remind
+                                        <i class="fas fa-paper-plane" aria-hidden="true"></i> Send reminder
                                     </button>
                                 </form>
                             </div>
@@ -381,14 +388,14 @@
         <input type="hidden" name="round" value="{{ event.active_round | default(1) }}">
                         <div class="modal-body p-4">
                             <div class="alert alert-warning border-warning bg-light text-center">
-                                <h6 class="fw-bold mb-1">
+                                <div class="w-100"><h6 class="fw-bold mb-1">
                                     Current Active Round: {{ event.active_round | default(1) }} of {{ [event.total_rounds | default(1) | int, event.active_round | default(1) | int] | max }}
                                 </h6>
                                 <small class="text-muted">
                                     Teams whose score is at or above the cut-off advance to Round
                                     {{ (event.active_round | default(1)) + 1 }}.
                                     Others are eliminated. Every round's scores are kept.
-                                </small>
+                                </small></div>
                             </div>
                             <div class="mb-3 mt-4">
                                 <label class="form-label text-danger">Cut-off Score</label>
@@ -400,7 +407,7 @@
                         <div class="modal-footer bg-light">
                             <button type="submit" class="btn btn-danger px-4 fw-bold w-100 fs-5"
                                     data-h-click="coordinator/dashboard:8">
-                                Execute Elimination <i class="fas fa-skull-crossbones ms-2"></i>
+                                Start the next round <i class="fas fa-arrow-right ms-2" aria-hidden="true"></i>
                             </button>
                         </div>
                     </form>
@@ -415,15 +422,15 @@
             <div class="modal-dialog modal-lg modal-dialog-centered">
                 <div class="modal-content border-dark">
                     <div class="modal-header on-brand">
-                        <h5 class="modal-title"><i class="fas fa-network-wired me-2"></i>Smart auto-allocation</h5>
+                        <h5 class="modal-title"><i class="fas fa-network-wired me-2"></i>Rooms and judges</h5>
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <form action="/coordinator/allocate_rooms/{{ event.id }}" method="POST">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="modal-body p-4">
                             <div class="alert alert-info border-info bg-light">
-                                <strong>Total Registered Teams:</strong> {{ event.registration_count }}<br>
-                                <small>Define rooms and capacities — the system randomly assigns judges and active participants.</small>
+                                <span><strong>Total Registered Teams:</strong> {{ event.registration_count }}<br>
+                                <small>Type each room and how many teams it takes. Each room gets one judge, and teams are put in at random. <strong>A team that already has a room gets the new one instead.</strong></small></span>
                             </div>
                             <div id="roomContainer{{ event.id }}">
                                 <div class="row g-2 mb-3 align-items-end room-row">
@@ -446,7 +453,7 @@
                         </div>
                         <div class="modal-footer bg-light">
                             <button type="submit" class="btn btn-dark px-4 fw-bold w-100">
-                                Execute Random Allocation <i class="fas fa-magic ms-2"></i>
+                                Put teams in rooms at random <i class="fas fa-shuffle ms-2" aria-hidden="true"></i>
                             </button>
                         </div>
                     </form>

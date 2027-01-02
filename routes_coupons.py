@@ -19,6 +19,8 @@ try:
 except ImportError:
     FieldFilter = None
 
+from extensions import limiter
+from services_payments import WRONG_CODES, was_a_wrong_code
 from utils import login_required, role_required
 
 logger = logging.getLogger(__name__)
@@ -145,6 +147,7 @@ def create_coupon():
 
 
 @coupons_bp.route("/validate", methods=["POST"])
+@limiter.limit(WRONG_CODES, deduct_when=was_a_wrong_code)
 @login_required
 def validate_coupon():
     """Validate a coupon code and return discount amount.
@@ -153,11 +156,11 @@ def validate_coupon():
     """
     db = _db()
     data = request.get_json(silent=True) or {}
-    code = (data.get("code") or "").upper().strip()
-    event_id = data.get("event_id", "")
-    original_amount = float(data.get("original_amount", 0))
+    code = str(data.get("code") or "").upper().strip()
+    event_id = str(data.get("event_id") or "")
+    original_amount = _number(data.get("original_amount") or 0)
 
-    if not code or not event_id:
+    if not code or not event_id or original_amount is None:
         return jsonify({"valid": False, "error": "Code and event_id required"}), 400
 
     # Same rules the server applies when it prices an order (BLK-03)
@@ -183,11 +186,15 @@ def validate_coupon():
 @coupons_bp.route("/apply", methods=["POST"])
 @login_required
 def apply_coupon():
-    """Apply a coupon (increment usage count). Called after successful payment."""
+    """Count one use of a coupon by hand, for the event's own staff. A payment
+    counts its use itself (routes_payment), so nobody else needs this (UPG-851)."""
     db = _db()
     data = request.get_json(silent=True) or {}
-    code = (data.get("code") or "").upper().strip()
-    event_id = data.get("event_id", "")
+    code = str(data.get("code") or "").upper().strip()
+    event_id = str(data.get("event_id") or "")
+    _ev, denied = _event_owned(event_id)
+    if denied:
+        return jsonify({"applied": False, "error": "Not your event"}), denied
 
     for doc in (
         db.collection("coupons")

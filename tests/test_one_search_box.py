@@ -49,8 +49,8 @@ def _open(d, work, email=None, role='SuperAdmin'):
                 page.fill('#emailInput', d['email'])
                 page.fill('#passwordInput', PASSWORD)
                 page.fill('#secretKeyInput', d['app'].config.get('MASTER_SECRET_KEY', ''))
-                page.click('button[type=submit]')
-                page.wait_for_load_state('load')
+                with page.expect_navigation():
+                    page.click('button[type=submit]')
                 assert '/login' not in page.url, page.url
             else:
                 _login_in_browser(page, server.url, email, role)

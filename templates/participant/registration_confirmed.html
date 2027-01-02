@@ -20,7 +20,7 @@
   {% if event_date %}
   <div class="detail-row">
     <div class="detail-icon" aria-hidden="true"><i class="fas fa-calendar-alt"></i></div>
-    <div><div class="detail-label">Event date</div><div class="detail-val" data-event-days>{{ ticket.days or event_date|day }}</div></div>
+    <div><div class="detail-label">Event date</div><div class="detail-val" data-event-days>{{ ticket.days or event_date|day }}{% if event_time %} · {{ event_time }}{% endif %}</div></div>
   </div>
   {% endif %}
   {% if venue %}
@@ -32,7 +32,7 @@
   {#- QA Q-45: never "sent" when the email could not go -#}
   <div class="detail-row">
     <div class="detail-icon" aria-hidden="true"><i class="fas fa-envelope"></i></div>
-    <div><div class="detail-label">Confirmation email</div><div class="detail-val" data-confirmation-email>{% if login_email in ('limit', 'failed') %}Not sent, see below{% else %}Sent to your inbox{% endif %}</div></div>
+    <div><div class="detail-label">Confirmation email</div><div class="detail-val" data-confirmation-email>{% if login_email in ('limit', 'failed') %}Not sent, see below{% elif confirmation_failed %}Not sent. You are registered all the same: your ticket is in your dashboard{% else %}Sent to your inbox{% endif %}</div></div>
   </div>
 
   <div class="callout callout--brand text-start mt-3 mb-0">
@@ -41,9 +41,21 @@
     Your <strong>QR entry ticket</strong> is <strong>ready in your dashboard</strong>. Show it at the entrance.
     {% else %}
     <i class="fas fa-lock" aria-hidden="true"></i>
-    Your <strong>QR entry ticket</strong> is emailed to you <strong>1 day before the event</strong>{% if ticket.opens %} ({{ ticket.opens }}){% endif %} and opens in your dashboard the same day.
+    Your <strong>QR entry ticket</strong> {% if email_on() %}is emailed to you <strong>1 day before the event</strong>{% if ticket.opens %} ({{ ticket.opens }}){% endif %} and opens in your dashboard the same day.{% else %}opens in your dashboard <strong>1 day before the event</strong>{% if ticket.opens %} ({{ ticket.opens }}){% endif %}.{% endif %}{#- no email is promised that can't go out (UPG-862) #}
     {% endif %}
   </div>
+
+  {% if invite %}{#- UPG-841: a lead who left places open wasn't told how the others get in -#}
+  {% set invite_text = 'Join my team ' ~ invite.team ~ ' for ' ~ event_title ~ ' on SapthaEvent: ' ~ invite.url %}
+  <div class="callout callout--brand text-start mt-3 mb-0" data-invite>
+    <strong><i class="fas fa-users" aria-hidden="true"></i> Room for {{ invite.room }} more in {{ invite.team }}</strong>
+    <div class="mt-1">Send your teammates this link to join, or the code <strong class="font-monospace">{{ invite.code }}</strong>.{% if invite.page %} It stays on <a href="{{ invite.page }}">your team page</a>.{% endif %}</div>
+    <div class="d-flex flex-wrap gap-2 mt-2">
+      <a class="btn btn-success btn-sm" href="https://api.whatsapp.com/send?text={{ invite_text|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i> Send on WhatsApp</a>
+      <button type="button" class="btn btn-outline-secondary btn-sm" data-copy="{{ invite.url }}"><i class="fas fa-link" aria-hidden="true"></i> Copy the link</button>
+    </div>
+  </div>
+  {% endif %}
 
   {# New account: the set-password link was emailed (no password is ever shown) #}
   {% if is_new_user %}
@@ -62,7 +74,11 @@
   {% include 'includes/push_optin.html' %}
 
   <div class="status-actions">
-    <a href="/participant/dashboard" class="btn btn-primary"><i class="fas fa-tachometer-alt" aria-hidden="true"></i> Go to my dashboard</a>
+    {% if reg_id and not is_new_user %}{#- it said the ticket was ready, with no way to it (UPG-852) -#}
+    <a href="/ticket/{{ reg_id }}" class="btn btn-primary" data-open-ticket><i class="fas fa-ticket-alt" aria-hidden="true"></i> Open my ticket</a>
+    {% endif %}
+    <a href="/participant/dashboard" class="btn {{ 'btn-secondary' if reg_id and not is_new_user else 'btn-primary' }}"><i class="fas fa-tachometer-alt" aria-hidden="true"></i> Go to my dashboard</a>
     <a href="/" class="btn btn-secondary"><i class="fas fa-home" aria-hidden="true"></i> Back to home</a>
   </div>
 {% endblock %}
+{% block extra_js %}{% if invite %}<script src="/static/js/global.js" defer></script>{% endif %}{% endblock %}

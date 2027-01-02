@@ -91,8 +91,8 @@ def test_every_time_and_status_box_is_on_the_screen_with_the_whole_time_in_view(
     # Typed and saved on the phone
     first = page.locator('[name^=mark_]').first
     first.fill('4:09.987')
-    page.locator('form[action*="/marks"] button').first.click()
-    page.wait_for_load_state('load')
+    with page.expect_navigation():
+        page.locator('form[action*="/marks"] button').first.click()
     assert page.locator('[name^=mark_]').first.input_value() == '4:09.987'
 
 

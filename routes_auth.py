@@ -8,6 +8,7 @@ from models import db
 from utils import log_action, ROLE_REDIRECTS, validate_password_strength
 import services_login_throttle as throttle
 import services_staff
+from services_accounts import usn_given_up, usn_of, usn_taken, usn_taken_message
 from services_roles import LOGIN_MENU_ROLES
 import utils_email
 from utils_email import send_password_reset_email
@@ -41,6 +42,14 @@ _LOGIN_ROLE = {
 }
 
 
+def _other_role_message(db_role: str) -> str:
+    """The password was right and the role was not: name the one to pick, in the words of the sign-in page (UPG-852)."""
+    name = {'SuperAdmin': 'Admin', 'ClubSPOC': 'SPOC', 'EventCoordinator': 'Event coordinator', 'Judge': 'Judge',
+            'Student': 'Student', 'Volunteer': 'Volunteer'}.get(db_role)
+    return (f'This account signs in as "{name}". Choose {name} under Role and try again.' if name
+            else 'Wrong role selected for this account. Choose your role and try again.')
+
+
 def _login_role(stored_role) -> str:
     role = getattr(stored_role, 'value', stored_role)
     role = str(role or '').strip()
@@ -51,6 +60,16 @@ def _safe_next():
     from services_accounts import is_safe_next
     target = (request.form.get('next') or request.args.get('next') or '').strip()
     return target if is_safe_next(target) else ''
+
+
+def _to_login(email: str = ''):
+    """The sign-in page, still holding the email they typed (never the
+    password) and the page they were on their way to (UPG-827)."""
+    from urllib.parse import quote
+    if email:
+        session['login_email'] = email[:254]
+    target = _safe_next()
+    return redirect('/login?next=' + quote(target, safe='/') if target else '/login')
 
 
 def _throttled(template, wait):
@@ -93,11 +112,11 @@ def login():
             throttle.record_failure(throttle.LOGIN, request.remote_addr, email)
             flash('🔒 Invalid Master Security Key. Access denied.', 'danger')
             log_action("LOGIN_FAILED", f"Bad master key attempt for {email}")
-            return redirect('/login')
+            return _to_login(email)
 
         if not email or not password:
             flash('Please enter both email and password.', 'warning')
-            return redirect('/login')
+            return _to_login(email)
 
         try:
             user_doc = db.collection('users').document(email).get()
@@ -127,7 +146,7 @@ def login():
 
                 throttle.record_failure(throttle.LOGIN, request.remote_addr, email)
                 flash(LOGIN_FAILED_MESSAGE, 'danger')  # same as a wrong password (UPG-35)
-                return redirect('/login')
+                return _to_login(email)
 
             db_role = _login_role(user.get('role', 'Participant'))
             # An older role isn't on the menu (UPG-618): whichever role such an
@@ -161,10 +180,9 @@ def login():
                 # Unknown email, wrong password and an old unhashed password all
                 # get the same answer (UPG-35). Only someone who already has the
                 # right password learns that the role was wrong.
-                flash(LOGIN_FAILED_MESSAGE if not valid else
-                      'Wrong role selected for this account. Choose your role and try again.', 'danger')
+                flash(LOGIN_FAILED_MESSAGE if not valid else _other_role_message(db_role), 'danger')
                 log_action("LOGIN_FAILED", f"Bad credentials for {email} (role={role})")
-                return redirect('/login')
+                return _to_login(email)
 
             # A Super Admin can deactivate an account (UPG-75)
             if user.get('is_active') is False:
@@ -172,36 +190,17 @@ def login():
                 log_action("LOGIN_BLOCKED_INACTIVE", f"Deactivated account {email} tried to log in")
                 return redirect('/login')
 
-            user_name = user.get('name', 'User')
-            user_category = user.get('category', 'General')
-            if hasattr(user_category, 'value'):
-                user_category = user_category.value
-            user_category = str(user_category)
-
-            _set_session(email,
-                         user_name,
-                         role,
-                         user_category,
-                         remember_me=remember_me)
-            throttle.clear_account(throttle.LOGIN, email)
-
-            # Force password reset for auto-generated accounts
-            if user.get('needs_password_reset', False):
-                session['force_reset'] = True
-                flash("Welcome! You must set a new password before continuing.", "warning")
-                return redirect('/reset_password')
-
-            flash(f"Welcome back, {user_name}! 👋", "success")
-            log_action("LOGIN_SUCCESS", f"{email} logged in as {role}")
-            if _safe_next():
-                return redirect(_safe_next())
-            return _redirect_by_role(home)
+            # With two-factor on, the code from the app comes first (UPG-851)
+            if needs_2fa(user):
+                return ask_for_2fa(email, home, remember_me, _safe_next())
+            return finish_login(email, user, role, home, remember_me, _safe_next())
 
         except Exception as exc:
-            flash(f"Login error: {exc}", "danger")
+            flash("Something went wrong on our side, so you're not signed in. Please try again.", "danger")
             current_app.logger.error("Login exception: %s", exc)
+            return _to_login(email)
 
-    return render_template('login.html')
+    return render_template('login.html', email=session.pop('login_email', ''))
 
 
 # =========================================================
@@ -233,6 +232,7 @@ def reset_password():
                     'needs_password_reset': False
                 })
             session.pop('force_reset', None)
+            session.pop('pw_mark', None)   # this browser stays signed in; the others don't (UPG-851)
             flash("✅ Password updated. Welcome to your dashboard!", "success")
             log_action("PASSWORD_RESET", f"{email} changed forced password")
             return _redirect_by_role(session.get('role', ''))
@@ -276,6 +276,7 @@ def set_password(token):
             'needs_password_reset': False,
             'email_verified':       True,
             'email_check_pending':  False,
+            **usn_given_up(db, email),
         })
         role = _login_role(user.get('role', 'Student')) or 'Student'
         category = user.get('category', 'General')
@@ -300,31 +301,43 @@ def register():
 
     if request.method == 'POST':
         name     = request.form.get('name', '').strip()
-        usn      = request.form.get('usn', '').strip().upper()
+        usn      = usn_of(request.form.get('usn'))
         email    = request.form.get('email', '').lower().strip()
         phone    = request.form.get('phone', '').strip()
         password = request.form.get('password', '')
 
+        def again(message, field='', category='warning'):
+            """The form again with everything but the password in it, and
+            the message beside the field to correct (UPG-827)."""
+            from urllib.parse import quote
+            flash(message, category)
+            session['signup_form'] = {
+                'name': name[:150], 'usn': usn[:50], 'email': email[:254], 'phone': phone[:20],
+                'privacy_consent': request.form.get('privacy_consent') == 'yes', 'wrong': field, 'message': message}
+            target = _safe_next()
+            return redirect('/register?next=' + quote(target, safe='/') if target else '/register')
+
         if not name or not email or not password:
-            flash('Name, email, and password are required.', 'warning')
-            return redirect('/register')
+            return again('Name, email, and password are required.',
+                         'name' if not name else 'email' if not email else 'password')
 
         ok, pw_err = validate_password_strength(password)
         if not ok:
-            flash(pw_err, 'warning')
-            return redirect('/register')
+            return again(pw_err, 'password')
 
         try:
             existing_doc = db.collection('users').document(email).get()
             if existing_doc.exists:
                 flash('An account with this email already exists. Please log in.', 'warning')
-                return redirect('/login')
+                return _to_login(email)
+            if usn_taken(db, usn, email):   # says whom to ask, not whose it is (UPG-871)
+                return again(usn_taken_message(db) + " You can sign up now: leave the USN empty and add it later "
+                             "on your profile.", 'usn')
 
             from services_privacy import consent_given, consent_record, record_consent
             if not consent_given(request.form):
-                flash("Please tick the box to agree to the privacy notice; we can't create your account "
-                      "without it.", 'warning')
-                return redirect('/register')
+                return again("Please tick the box to agree to the privacy notice; we can't create your account "
+                             "without it.", 'privacy_consent')
 
             db.collection('users').document(email).set({
                 'name':                name,
@@ -345,19 +358,26 @@ def register():
             _set_session(email, name, 'Student', 'General')
             log_action("USER_REGISTERED", f"New student self-registered: {email}")
             import services_email_check
-            status = services_email_check.send(db, email, name)
+            # Confirming the email leads back to the page they signed up for (UPG-828)
+            session['after_email_check'] = _safe_next()
+            status = services_email_check.send(db, email, name, session['after_email_check'])
             log_action("EMAIL_CHECK_SENT" if status == 'sent' else "EMAIL_CHECK_NOT_SENT",
                        f"Email check for {email}: {status}")
-            flash(f"🎉 Welcome, {name}! We've emailed a link to {email}: open it to confirm "
-                  "your email, then you can register for events.", "success")
-            return redirect('/participant/dashboard')
+            if status == 'sent':
+                flash(f"🎉 Welcome, {name}! We've emailed a link to {email}: open it to confirm "
+                      "your email, then you can register for events.", "success")
+            else:   # never "we've emailed" when nothing went (UPG-828)
+                flash(f"Welcome, {name}! Your account is ready, but the email with your link couldn't be sent.",
+                      "warning")
+            # Reloaded once the link is open, this page goes on to the page they signed up for
+            return redirect('/verify_email' if session['after_email_check'] else '/participant/dashboard')
 
         except Exception as exc:
             current_app.logger.error("Registration exception: %s", exc)
-            flash(f"Could not create account: {exc}", "danger")
-            return redirect('/register')
+            return again("Something went wrong on our side, so your account wasn't made. Please try again.",
+                         category='danger')
 
-    return render_template('register.html')
+    return render_template('register.html', typed=session.pop('signup_form', None) or {})
 
 
 # =========================================================
@@ -371,15 +391,15 @@ def verify_email_page():
     if not email:
         return redirect('/login')
     doc = db.collection('users').document(email).get()
-    if not services_email_check.pending(doc.to_dict() if doc.exists else {}):
-        return _redirect_by_role(session.get('role', ''))
-    return render_template('auth/check_email.html', email=email)
+    user = (doc.to_dict() or {}) if doc.exists else {}
+    if not services_email_check.pending(user):
+        return redirect(session.pop('after_email_check', '') or ROLE_REDIRECTS.get(session.get('role', ''), '/'))
+    return render_template('auth/check_email.html', email=email, not_sent=services_email_check.not_sent(user))
 
 
 @auth_bp.route('/verify_email/resend', methods=['POST'])
 def verify_email_resend():
     import services_email_check
-    from services_accounts import ORGANIZER_MESSAGE
     email = session.get('user_id')
     if not email:
         return redirect('/login')
@@ -387,14 +407,14 @@ def verify_email_resend():
     user = doc.to_dict() if doc.exists else {}
     if not services_email_check.pending(user):
         return _redirect_by_role(session.get('role', ''))
-    status = services_email_check.send(db, email, user.get('name', ''))
+    status = services_email_check.send(db, email, user.get('name', ''), session.get('after_email_check', ''))
     log_action("EMAIL_CHECK_SENT" if status == 'sent' else "EMAIL_CHECK_NOT_SENT", f"Email check for {email}: {status}")
     if status == 'sent':
         flash(f"Sent a new link to {email}. Only the newest link works.", 'success')
     elif status == 'wait':
         flash("A link went out less than a minute ago. Check your inbox and spam folder, then try again.", 'info')
     elif status == 'limit':
-        flash(ORGANIZER_MESSAGE, 'danger')
+        flash("We can't send more sign-up links today. Your account is safe: send yourself a new link tomorrow.", 'warning')
     else:
         flash("The email couldn't be sent just now. Please try again in a few minutes.", 'warning')
     return redirect('/verify_email')
@@ -409,12 +429,20 @@ def verify_email_link(token):
                'replaced': "A newer link was sent after this one. Use the newest email."}.get(
                    problem, "That link isn't valid. Sign in and send yourself a new one."), 'warning')
         return redirect('/verify_email' if session.get('user_id') else '/login')
-    services_email_check.confirm(db, email)
+    kept = services_email_check.confirm(db, email)
     log_action("EMAIL_CHECKED", f"{email} confirmed their email")
     flash("✅ Email confirmed. You can register for events now.", 'success')
+    if not kept:
+        flash("Your USN was taken off your profile. " + usn_taken_message(db), 'warning')
+    from services_accounts import is_safe_next
+    onward = services_email_check.page_after(token)
     if session.get('user_id') == email:
-        return _redirect_by_role(session.get('role', ''))
-    return redirect('/login')
+        session.pop('after_email_check', None)
+        return redirect(onward) if is_safe_next(onward) else _redirect_by_role(session.get('role', ''))
+    # Opened on another device or in the mail app's own browser: sign in there, then onward
+    from urllib.parse import quote
+    session['login_email'] = email
+    return redirect('/login?next=' + quote(onward, safe='/') if is_safe_next(onward) else '/login')
 
 
 # =========================================================
@@ -440,8 +468,15 @@ def forgot_password():
         throttle.record_failure(throttle.RESET, request.remote_addr, email)
 
         # Generic response in all cases — never reveal whether the email exists
-        generic_msg = RESET_REQUESTED_MESSAGE  # the same for every email (UPG-35)
+        generic_msg, tone = RESET_REQUESTED_MESSAGE, "info"  # the same for every email (UPG-35)
         from services_accounts import ORGANIZER_MESSAGE, email_login_link, note_reset_request, reset_refusal
+
+        import services_email_trouble as trouble
+        # No email service at all: every answer below says so and whom to ask, in
+        # the same words (UPG-862). In development the link is still in the log.
+        nobody = trouble.none_set_up()
+        if nobody:
+            generic_msg, tone = trouble.message(db), "danger"
 
         try:
             # Today's email limit reached (UPG-152): checked before the account,
@@ -453,7 +488,6 @@ def forgot_password():
                 return redirect('/forgot_password')
             # Every email service refuses its password or key (UPG-794): checked
             # before the account too, and nobody is promised an email
-            import services_email_trouble as trouble
             if trouble.stopped(db):
                 log_action("RESET_REQ_NO_EMAIL", f"Reset request for {email} refused: emails are not going out")
                 flash(trouble.message(db), "danger")
@@ -461,7 +495,7 @@ def forgot_password():
 
             user_doc = db.collection('users').document(email).get()
             if not user_doc.exists:
-                flash(generic_msg, "info")
+                flash(generic_msg, tone)
                 log_action("RESET_REQ_NOACCT", f"Reset requested for unknown {email}")
                 return redirect('/forgot_password')
 
@@ -470,7 +504,7 @@ def forgot_password():
 
             # SuperAdmin cannot reset via email — use master key recovery path
             if role == 'SuperAdmin':
-                flash(generic_msg, "info")
+                flash(generic_msg, tone)
                 log_action("RESET_REQ_BLOCKED_SUPER",
                            f"SuperAdmin {email} attempted email-based reset")
                 return redirect('/forgot_password')
@@ -482,7 +516,7 @@ def forgot_password():
                 note_reset_request(db, email, user, f'refused_{refusal}')
                 log_action("RESET_REQ_REFUSED", f"Reset request for {email} refused: " + (
                     "the reset was already used" if refusal == 'used' else "more than 48 hours since registering"))
-                flash(ORGANIZER_MESSAGE, "danger")
+                flash(generic_msg if nobody else ORGANIZER_MESSAGE, "danger")
                 return redirect('/forgot_password')
 
             # One-time and 15 minutes: bound to the current password (UPG-33),
@@ -495,10 +529,10 @@ def forgot_password():
             else:
                 log_action("RESET_LINK_FAIL",
                            f"Reset email to {email} not sent: {status}")
-            if status == 'limit':
+            if status == 'limit' and not nobody:
                 flash(ORGANIZER_MESSAGE, "danger")
             else:
-                flash(generic_msg, "info")
+                flash(generic_msg, tone)
             return redirect('/forgot_password')
 
         except Exception as exc:
@@ -551,6 +585,7 @@ def reset_token(token):
                     'password': generate_password_hash(new_pw, method='pbkdf2:sha256'),
                     'needs_password_reset': False,
                     'email_check_pending': False,   # the emailed link proves the address (UPG-522)
+                    **usn_given_up(db, email),
                 })
                 log_action("PASSWORD_RESET_EMAIL",
                            f"{email} reset password via email token")
@@ -660,7 +695,7 @@ def diag_email():
         "Brevo backup": "The second Brevo account: check BREVO_BACKUP_API_KEY, and that MAIL_FROM "
                         "(or MAIL_FROM_BACKUP) is a verified sender in that account.",
     }
-    return {
+    result = {
         "provider":        provider,
         "from":            from_addr,
         "to":              to,
@@ -681,6 +716,10 @@ def diag_email():
         "smtp_fallback_set": _quota.smtp_fallback_configured(),
         "smtp_emails_sent_today": _quota.sent_today(_quota.SMTP),
     }
+    # The menu opens this in a browser, which showed the bare JSON (UPG-842); scripts still get JSON
+    if request.accept_mimetypes.best_match(['application/json', 'text/html']) == 'text/html':
+        return render_template('admin/email_test.html', r=result, tried=sends)
+    return result
 
 
 # =========================================================
@@ -698,8 +737,55 @@ def _set_session(email: str, name: str, role: str, category: str,
     """
     session.permanent = bool(remember_me)
 
+    for key in ('pw_mark', 'org_id', '2fa_verified') + PENDING_2FA:   # of whoever used this browser before
+        session.pop(key, None)
     session['user_id']      = email
     session['name']         = name
     session['role']         = role
     session['category']     = category
     session['remember_me']  = remember_me
+    new_session_id()
+
+
+def new_session_id():
+    """Called at every sign-in (UPG-851): on a shared computer, an id noted
+    down before it must not open the account after it."""
+    regenerate = getattr(current_app.session_interface, 'regenerate', None)
+    if regenerate:
+        regenerate(session._get_current_object())
+
+
+# ── Two-factor: the password was right, the code is still to come (UPG-851) ──
+PENDING_2FA = ('pending_2fa_email', 'pending_2fa_at', 'pending_2fa_home', 'pending_2fa_remember', 'pending_2fa_next')
+PENDING_2FA_SECONDS = 600
+
+
+def needs_2fa(user) -> bool:
+    return bool(user.get('totp_enabled') and user.get('totp_secret'))
+
+
+def ask_for_2fa(email, home='', remember_me=False, target=''):
+    """Nobody is signed in yet: /auth/2fa/verify ends the sign-in."""
+    import time
+    session.clear()
+    session.update(pending_2fa_email=email, pending_2fa_at=int(time.time()), pending_2fa_home=home,
+                   pending_2fa_remember=bool(remember_me), pending_2fa_next=target)
+    log_action("LOGIN_2FA_ASKED", f"{email} gave the right password; the two-factor code is asked for")
+    return redirect('/auth/2fa/verify')
+
+
+def finish_login(email, user, role, home, remember_me, target):
+    """The session begins, once everything asked for was right."""
+    name, category = user.get('name', 'User'), user.get('category', 'General')
+    _set_session(email, name, role, str(getattr(category, 'value', category)), remember_me=remember_me)
+    throttle.clear_account(throttle.LOGIN, email)
+
+    # Force password reset for auto-generated accounts
+    if user.get('needs_password_reset', False):
+        session['force_reset'] = True
+        flash("Welcome! You must set a new password before continuing.", "warning")
+        return redirect('/reset_password')
+
+    flash(f"Welcome back, {name}! 👋", "success")
+    log_action("LOGIN_SUCCESS", f"{email} logged in as {role}")
+    return redirect(target) if target else _redirect_by_role(home)

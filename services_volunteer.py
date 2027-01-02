@@ -227,3 +227,29 @@ def in_shift(event, email, now=None) -> bool:
         if s and e and s - datetime.timedelta(minutes=EARLY_MINUTES) <= now <= e:
             return True
     return False
+
+
+def nearest_shift(event, email, now=None):
+    """The rota shift to tell a volunteer about while none is on: the next one, else
+    the last one that ended (UPG-843). None for anyone who isn't on the rota."""
+    now = now or _now()
+    windows = sorted((s, e) for s, e in ((_parse(w.get('start')), _parse(w.get('end')))
+                                         for w in (rota_entry(event, email) or {}).get('shift_windows') or []) if s and e)
+    if not windows:
+        return None
+    start, end = next((w for w in windows if w[1] >= now), windows[-1])
+    return shift_words(start, end, now)
+
+
+def shift_words(start, end, now=None):
+    """A shift for a person to read: its day, its hours and when scanning opens
+    (UPG-843). Takes what the shift was saved with; None without both times."""
+    from services_registration_state import day_text
+    now, start, end = now or _now(), _parse(start), _parse(end)
+    if not start or not end:
+        return None
+    opens = start - datetime.timedelta(minutes=EARLY_MINUTES)
+    return {'key': 'over' if end < now else ('before' if now < opens else 'on'),
+            'today': start.date() == now.date(), 'day': day_text(start.date().isoformat()),
+            'start': start.strftime('%H:%M'), 'opens': opens.strftime('%H:%M'),
+            'end': end.strftime('%H:%M') + (f" on {day_text(end.date().isoformat())}" if end.date() != start.date() else '')}

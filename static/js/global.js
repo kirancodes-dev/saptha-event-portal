@@ -151,6 +151,10 @@
      Only real flash messages (includes/flash_messages.html marks them with
      data-flash). Static .alert boxes are page content and stay put (UPG-63). */
   function processFlashMessages() {
+    // Something to correct, or the only message of a sign-in page, stays on the
+    // page until the next one: six seconds is too short to read and act on (UPG-830)
+    const besideField = document.querySelector('.field-error');
+    const eyesBelow = document.querySelector('.scorer__pad');   // a scorer looks at the pad
     document.querySelectorAll('[data-flash], .flash').forEach(function (el) {
       const text = el.textContent.trim();
       if (!text) return;
@@ -159,6 +163,16 @@
       if (/success/.test(raw)) type = 'success';
       else if (/danger|error/.test(raw)) type = 'danger';
       else if (/warning/.test(raw)) type = 'warning';
+      const inCard = el.closest('.auth-card, .login-card');
+      if (inCard || type === 'danger' || type === 'warning') {
+        const again = el.cloneNode(true);
+        el.replaceWith(again);                // put in again, so a screen reader says it
+        const top = again.getBoundingClientRect().top;
+        const seen = !location.hash && top >= 0 && top < window.innerHeight;
+        if (inCard || besideField || (seen && !eyesBelow)) return;
+        showToast(text, type, 6000);          // out of sight up there: said here as well
+        return;
+      }
       showToast(text, type, 6000);
       el.remove();
     });
@@ -502,6 +516,37 @@
     }
   };
 
+  /* ── 15b. WHAT SCROLLS SIDEWAYS CAN BE REACHED BY KEYBOARD (UPG-184) ──────
+     A wide table with nothing to press in it could only be moved with a finger
+     or a mouse. While it is wider than its place, Tab stops at it and the arrow
+     keys move it. */
+  const PRESSABLE = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [tabindex]';
+  const watched = new WeakSet();          // watching one twice would report it for ever
+  const sizes = window.ResizeObserver ? new ResizeObserver(reachScrollers) : null;
+  function reachScrollers() {
+    document.querySelectorAll('.table-responsive, .table-wrap, [data-scrolls]').forEach(function (box) {
+      const inside = box.firstElementChild;
+      if (sizes && inside && !watched.has(inside)) { watched.add(inside); sizes.observe(inside); }
+      const scrolls = box.scrollWidth > box.clientWidth + 1;
+      if (scrolls && !box.hasAttribute('tabindex') && !box.querySelector(PRESSABLE)) {
+        box.tabIndex = 0;
+        box.dataset.reached = '';
+        if (box.tagName === 'DIV') {
+          const named = box.querySelector('caption') || (box.closest('.card, section') || box).querySelector('h1, h2, h3, h4, h5, h6');
+          box.setAttribute('role', 'region');
+          box.setAttribute('aria-label', (named ? named.textContent.trim().replace(/\s+/g, ' ') + ', ' : '') + 'table that scrolls sideways');
+        }
+      } else if (!scrolls && 'reached' in box.dataset) {
+        ['tabindex', 'role', 'aria-label', 'data-reached'].forEach(function (name) { box.removeAttribute(name); });
+      }
+    });
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    reachScrollers();
+    // again when a panel opens, a list grows or the phone is turned
+    if (sizes) sizes.observe(document.body);
+  });
+
   /* ── 16. FORM ENHANCEMENT (VALIDATION STATES) ────────────────────────── */
   document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('form.needs-validation').forEach(function (form) {
@@ -514,24 +559,24 @@
       }, false);
     });
 
-    // Realtime feedback for required inputs (dirty-aware)
-    document.querySelectorAll('input[required], select[required], textarea[required]').forEach(function (input) {
-      input.addEventListener('input', function () {
-        input.classList.add('is-dirty');
-      });
-      
-      input.addEventListener('blur', function () {
-        // Only show validation feedback if the user has actually interacted with the field (is-dirty) or if it is not empty
-        if (input.value.trim() !== '' || input.classList.contains('is-dirty')) {
-          if (input.validity.valid) {
-            input.classList.remove('is-invalid');
-            input.classList.add('is-valid');
-          } else {
-            input.classList.remove('is-valid');
-            input.classList.add('is-invalid');
-          }
+    // Realtime feedback for required inputs (dirty-aware), also those added to the page later (UPG-833)
+    const required = 'input[required], select[required], textarea[required]';
+    document.addEventListener('input', function (e) {
+      if (e.target.matches && e.target.matches(required)) e.target.classList.add('is-dirty');
+    });
+    document.addEventListener('focusout', function (e) {
+      const input = e.target;
+      if (!input.matches || !input.matches(required)) return;
+      // Only show validation feedback if the user has actually interacted with the field (is-dirty) or if it is not empty
+      if (input.value.trim() !== '' || input.classList.contains('is-dirty')) {
+        if (input.validity.valid) {
+          input.classList.remove('is-invalid');
+          input.classList.add('is-valid');
+        } else {
+          input.classList.remove('is-valid');
+          input.classList.add('is-invalid');
         }
-      });
+      }
     });
   });
 

@@ -1,7 +1,7 @@
 {#- Before the start, on the scorer's page: the toss (UPG-438) and the match's
     timings (UPG-439). Part of the panel, so it's drawn again after each tap. -#}
 {% set toss = state.toss %}
-<section class="pkl-panel pkl-before" data-before-start data-toss-saved="{{ 'true' if toss else 'false' }}">
+<section class="pkl-panel pkl-before" id="before-start" data-before-start data-toss-saved="{{ 'true' if toss else 'false' }}">
   <h2 class="pkl-panel__title">Before the start</h2>
   <div class="pkl-before__step" data-toss>
     <h3 class="pkl-before__title">1. The toss</h3>

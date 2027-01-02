@@ -1,7 +1,9 @@
 {% extends "base_classic.html" %}
 {#- Volunteer shifts students can apply for, and their own (UPG-167) -#}
 {% block title %}Volunteer{% endblock %}
-{% block page_sub %}Help run an event. Pick a shift, apply, and the organiser will confirm. Attended shifts add hours to your ledger.{% endblock %}
+{% block page_sub %}Help run an event. Pick a shift and apply. The organiser confirms it, and the hours you help are counted for you.{% endblock %}
+{#- "31 Dec 2026, 09:00 to 17:00", not the computer's own way of writing it (UPG-843) -#}
+{% macro at(when) %}{% if when %}{{ 'Today' if when.today else when.day }}, {{ when.start }} to {{ when.end }}{% else %}Time to be announced{% endif %}{% endmacro %}
 {% block content %}
 {% if mine %}
 <section class="panel mb-3" id="my-shifts">
@@ -10,8 +12,10 @@
   {% for a in mine %}
     <li class="border-bottom py-2 d-flex justify-content-between flex-wrap gap-2">
       <span><strong>{{ a.shift.role or 'Shift' }}</strong> · {{ a.event.title or 'Event' }}
-        <span class="text-muted small">· {{ (a.shift.start or '')|replace('T', ' ') }} to {{ (a.shift.end or '')[11:] }}{% if a.shift.place %} · {{ a.shift.place }}{% endif %}</span></span>
+        <span class="text-muted small">· {{ at(a.when) }}{% if a.shift.place %} · {{ a.shift.place }}{% endif %}</span>
+        {% if a.scans and a.when and a.when.key == 'before' %}<span class="d-block small" data-scan-opens>You can scan tickets from {{ a.when.opens }}{% if not a.when.today %} that day{% endif %}.</span>{% endif %}</span>
       <span class="badge bg-{{ {'approved': 'success', 'pending': 'secondary', 'rejected': 'danger'}.get(a.status, 'secondary') }}">{{ {'approved': 'Confirmed', 'pending': 'Waiting', 'rejected': 'Declined'}.get(a.status, a.status) }}{% if a.attended %} · attended{% endif %}</span>
+      {% if a.scans and a.when and a.when.key == 'on' %}<a href="/coordinator/scan/{{ a.event_id }}" class="btn btn-primary w-100" data-scan-now><i class="fas fa-qrcode me-1" aria-hidden="true"></i> Scan tickets</a>{% endif %}
     </li>
   {% endfor %}
   </ul>
@@ -24,12 +28,12 @@
   {% for r in rows %}
     <li class="border-bottom py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
       <span><strong>{{ r.shift.role }}</strong> · {{ r.ev.title }}
-        <span class="text-muted small">· {{ (r.shift.start or '')|replace('T', ' ') }} to {{ (r.shift.end or '')[11:] }} ({{ r.hours }} h){% if r.shift.place %} · {{ r.shift.place }}{% endif %} · {{ r.open }} place{{ '' if r.open == 1 else 's' }} left</span></span>
+        <span class="text-muted small">· {{ at(r.when) }} ({{ r.hours }} h){% if r.shift.place %} · {{ r.shift.place }}{% endif %} · {{ r.open }} place{{ '' if r.open == 1 else 's' }} left</span></span>
       {% if r.shift.id in applied %}<span class="badge bg-secondary">Applied</span>{% else %}
       <form method="POST" action="/volunteer/apply/{{ r.shift.id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-primary" type="submit">Apply</button></form>{% endif %}
     </li>
   {% endfor %}
   </ul>
-  {% else %}<p class="text-muted mb-0">No open shifts right now.</p>{% endif %}
+  {% else %}<p class="text-muted mb-0">No open shifts right now. New ones appear here when an organiser needs help.</p>{% endif %}
 </section>
 {% endblock %}

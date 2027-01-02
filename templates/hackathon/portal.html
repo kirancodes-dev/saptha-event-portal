@@ -3,41 +3,48 @@
     the submission form, updates and the team. Polls every 60 seconds. -#}
 {% block title %}{{ event.title }} — {{ kind_name }}{% endblock %}
 {% block page_title %}{{ event.title }}{% endblock %}
-{% block page_sub %}{% if reg.team_name | own_team %}Team {% endif %}<strong>{{ reg | entrant }}</strong> · this page is where every update appears{% endblock %}
+{% block page_sub %}{% if reg.team_name | own_team and not (reg.team_name | lower).startswith('team ') %}Team {% endif %}<strong>{{ reg | entrant }}</strong> · this page is where every update appears{% endblock %}
 {% block page_actions %}<a href="/participant/dashboard" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> Dashboard</a>{% endblock %}
 {% block extra_css %}
 <style>
-.hk-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px 22px;margin-bottom:18px;}
+.hk-card{background:var(--surface-card);border:1px solid var(--border);border-radius:14px;padding:20px 22px;margin-bottom:18px;}
 .hk-card h2{font-size:15px;font-weight:700;color:var(--brand-ink,#1a2557);text-transform:uppercase;letter-spacing:.4px;margin:0 0 14px;display:flex;align-items:center;gap:8px;}
 .hk-stages{list-style:none;margin:0;padding:0;display:grid;gap:10px;}
-.hk-stage{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0;}
-.hk-stage__dot{flex:0 0 26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;background:#f1f5f9;color:#64748b;}
-.hk-stage--done .hk-stage__dot{background:#dcfce7;color:#166534;}
-.hk-stage--current{border-color:#1a2557;background:#f8faff;}
+.hk-stage{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:10px;border:1px solid var(--border);}
+.hk-stage__dot{flex:0 0 26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;background:var(--surface-muted);color:var(--text-subtle);}
+.hk-stage--done .hk-stage__dot{background:var(--success-soft);color:var(--success-text);}
+.hk-stage--current{border-color:#1a2557;background:var(--surface-sunken);}
 .hk-stage--current .hk-stage__dot{background:#1a2557;color:#fff;}
-.hk-stage__label{font-weight:700;color:#1a2557;}
-.hk-stage__note{font-size:13px;color:#475569;}
+.hk-stage__label{font-weight:700;color:var(--brand-ink);}
+.hk-stage__note{font-size:13px;color:var(--text-muted);}
 .hk-countdown{font-variant-numeric:tabular-nums;font-weight:700;color:#b45309;font-size:13px;}
-.hk-wa{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#f0fdf4;border:1px solid #86efac;border-radius:12px;padding:14px 18px;margin-bottom:18px;}
-.hk-problem{border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:10px;}
-.hk-problem h3{font-size:15px;font-weight:700;margin:0 0 6px;color:#1a2557;}
-.hk-problem p{white-space:pre-line;font-size:14px;color:#334155;margin:0 0 8px;}
+.hk-wa{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--success-soft);border:1px solid #86efac;border-radius:12px;padding:14px 18px;margin-bottom:18px;}
+.hk-news{position:sticky;top:66px;z-index:20;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;}
+.hk-news[hidden]{display:none;}
+.hk-problem{border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:10px;}
+.hk-problem h3{font-size:15px;font-weight:700;margin:0 0 6px;color:var(--brand-ink);}
+.hk-problem p{white-space:pre-line;font-size:14px;color:var(--text);margin:0 0 8px;}
 .hk-update{border-left:3px solid #c9a227;padding:6px 12px;margin-bottom:12px;}
-.hk-update__at{font-size:12px;color:#64748b;}
-.hk-update__msg{white-space:pre-line;font-size:14px;color:#334155;}
+.hk-update__at{font-size:12px;color:var(--text-subtle);}
+.hk-update__msg{white-space:pre-line;font-size:14px;color:var(--text);}
 .hk-field{margin-bottom:14px;}
 .hk-field .form-text{font-size:12px;}
-.hk-err{color:#b91c1c;font-size:13px;font-weight:600;}
-.hk-closed{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:12px 14px;font-weight:600;}
-.hk-choose{background:#f8faff;border:1px solid #c7d2fe;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:14px;}
-.hk-choose--locked,.hk-choose--closed{background:#f8fafc;border-color:#cbd5e1;}
+.hk-err{color:var(--danger-text);font-size:13px;font-weight:600;}
+.hk-closed{background:var(--danger-soft);border:1px solid #fecaca;color:var(--danger-text);border-radius:10px;padding:12px 14px;font-weight:600;}
+.hk-choose{background:var(--surface-sunken);border:1px solid #c7d2fe;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:14px;}
+.hk-choose--locked,.hk-choose--closed{background:var(--surface-sunken);border-color:var(--border-strong);}
 .hk-choose__mine{margin-bottom:4px;}
-.hk-problem--mine{border-color:#16a34a;background:#f0fdf4;}
-.hk-open{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:10px 14px;margin-bottom:14px;}
+.hk-problem--mine{border-color:#16a34a;background:var(--success-soft);}
+.hk-open{background:var(--warning-soft);border:1px solid #fde68a;color:var(--warning-text);border-radius:10px;padding:10px 14px;margin-bottom:14px;}
 </style>
 {% endblock %}
 {% block content %}
 <div id="hkPortal" data-state-url="/hackathon/{{ event.id }}/state" data-version="{{ version }}">
+  {#- UPG-841: news while a form is half filled in; the page used to load itself again and empty it -#}
+  <div class="hk-news alert alert-info" id="hkNews" role="status" hidden>
+    <span>There is news on this page. Finish what you are typing and submit it, then load the page again.</span>
+    <button type="button" class="btn btn-sm btn-outline-primary" id="hkReload">Load it now, without what I typed</button>
+  </div>
 
   {% if group_link %}
   <div class="hk-wa">
@@ -66,6 +73,9 @@
               <div class="hk-stage__label">{{ s.label }} <span class="visually-hidden">({{ s.state }})</span></div>
               {% if s.note %}<div class="hk-stage__note">{{ s.note }}</div>{% endif %}
               {% if s.countdown_to %}<div class="hk-countdown" data-countdown="{{ s.countdown_to }}"></div>{% endif %}
+              {#- UPG-841: on a phone the form is three screens further down -#}
+              {% if s.key == 'submission' and window == 'open' and not reg.is_eliminated %}<a class="btn btn-sm btn-primary mt-2" href="#submission">{{ 'Change your submission' if submission else 'Go to the submission form' }}</a>
+              {% elif s.key == 'selection' and s.state == 'current' and not reg.is_eliminated %}<a class="btn btn-sm btn-primary mt-2" href="#problems">{{ 'See the problem statements' if selection and selection.choice else 'Choose one' }}</a>{% endif %}
             </div>
           </li>
           {% endfor %}
@@ -77,7 +87,7 @@
         <p class="mb-1"><strong>{{ reg | entrant('Team') }}</strong></p>
         <ul class="list-unstyled small mb-0">
           <li><i class="fas fa-crown text-warning" aria-hidden="true"></i> {{ reg.lead_name }} (lead)</li>
-          {% for m in members %}<li><i class="fas fa-user text-muted" aria-hidden="true"></i> {{ m.name }}</li>{% endfor %}
+          {% for m in members if m.role not in ('Lead', 'Team Leader') and (m.email or '-')|lower != (reg.lead_email or '')|lower %}<li><i class="fas fa-user text-muted" aria-hidden="true"></i> {{ m.name }}</li>{% endfor %}
         </ul>
       </section>
     </div>
@@ -160,7 +170,7 @@
           {% endif %}
         </article>
         {% else %}
-        <p class="text-muted mb-0">{% if next_release %}Problem statements will be released on <strong>{{ next_release }}</strong>.{% else %}Problem statements haven't been released yet. They will appear here.{% endif %}</p>
+        <p class="text-muted mb-0">{% if next_release %}Problem statements will be released on <strong>{{ next_release }}</strong>.{% elif results %}No problem statements were published here.{% else %}Problem statements haven't been released yet. They will appear here.{% endif %}</p>
         {% endfor %}
       </section>
 
@@ -172,7 +182,7 @@
         {% if reg.is_eliminated and window != 'closed' %}
           <p class="text-muted mb-0">Submissions are closed to your team: it is no longer in the competition.</p>
         {% elif window == 'not_set' %}
-          <p class="text-muted mb-0">The organisers haven't opened submissions yet. The form will appear here.</p>
+          <p class="text-muted mb-0">{% if results %}Nothing was submitted on this page for this event.{% else %}The organisers haven't opened submissions yet. The form will appear here.{% endif %}</p>
         {% elif window == 'not_open' %}
           <p class="mb-0">Submissions open on <strong>{{ opens }}</strong> and close on <strong>{{ closes }}</strong>.</p>
         {% elif window == 'closed' %}
@@ -187,6 +197,7 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             {% for f in form.fields %}
             {% set answer = (submission.answers or {}).get(f.id) if submission else none %}
+            {% if typed and f.kind != 'pdf' %}{% set answer = typed.answers.get(f.id, '') %}{% endif %}{#- UPG-841 -#}
             <div class="hk-field">
               <label class="form-label fw-semibold" for="f_{{ f.id }}">{{ f.label }}{% if f.required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</label>
               {% if f.kind == 'textarea' %}
@@ -209,7 +220,8 @@
                 <input class="form-control" type="text" id="f_{{ f.id }}" name="f_{{ f.id }}" value="{{ answer or '' }}" maxlength="200" {% if f.required %}required{% endif %}>
               {% endif %}
               {% if f.help %}<div class="form-text">{{ f.help }}</div>{% endif %}
-              {% if errors.get(f.id) %}<div class="hk-err" role="alert">{{ errors.get(f.id) }}</div>{% endif %}
+              {% if errors.get(f.id) %}<div class="hk-err" role="alert">{{ errors.get(f.id) }}</div>
+              {% elif typed and f.id in typed.files %}<div class="hk-err" role="alert">Choose your file again: it isn't saved until the form is accepted.</div>{% endif %}
             </div>
             {% endfor %}
             <button class="btn btn-primary" type="submit"><i class="fas fa-paper-plane" aria-hidden="true"></i> {% if submission %}Save changes{% else %}Submit{% endif %}</button>

@@ -82,7 +82,7 @@
             let last = '';
             try { last = sessionStorage.getItem('se-role') || localStorage.getItem('se-role') || ''; } catch (e) { /* private mode */ }
             // A page only students open sent them here
-            if (!known(last) && /^\/(participant|forms\/register|certificates\/mine)/.test(next)) last = 'Student';
+            if (!known(last) && /^\/(participant|forms\/register|certificates\/mine|teams)/.test(next)) last = 'Student';
             if (!role.value && known(last)) {
                 role.value = last;
                 if (note) note.hidden = false;

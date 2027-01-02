@@ -28,8 +28,11 @@ _DISCOVER = {'title': 'Discover', 'items': [
     _i('/clubs', 'fa-people-group', 'Clubs', 'Club pages, members and how to join'),
 ]}
 
+_HELP = _i('/help', 'fa-circle-question', 'Help', 'Short answers, and who to ask')   # UPG-852
+
 _ACCOUNT = {'title': 'Account', 'items': [
     _i('/profile/', 'fa-user-circle', 'Profile', 'Your name, photo and password'),
+    _HELP,
     _i('/logout', 'fa-sign-out-alt', 'Log out', 'Sign out on this device'),
 ]}
 
@@ -48,6 +51,7 @@ def _guest():
         ]},
         {'title': 'Account', 'items': [
             _i('/login', 'fa-sign-in-alt', 'Log in', 'Students, organisers and staff'),
+            _HELP,
         ]},
     ]
 
@@ -150,18 +154,25 @@ def _admin():
         {'title': 'Campus', 'items': [
             _i('/admin/users', 'fa-users', 'Users', 'Accounts, roles and invites'),
             _i('/admin/roles', 'fa-user-lock', 'Who can do what', 'The five roles and what each one opens'),
-            _i('/admin/org_units', 'fa-sitemap', 'Units and roles', 'Departments, clubs and who runs them'),
+            _i('/admin/org_units', 'fa-sitemap', 'Departments and clubs', 'Add them and put someone in charge'),
             _i('/admin/approval_chain', 'fa-list-ol', 'Approval steps', 'Who approves events, in what order'),
             _i('/admin/event_templates', 'fa-bookmark', 'Event templates', 'Ready-made set-ups every SPOC can start from'),
             _i('/admin/venues', 'fa-map-marker-alt', 'Venues', 'Campuses, buildings and rooms'),
             _i('/admin/venues/calendar', 'fa-calendar-week', 'Room calendar', 'Which rooms are free this week'),
             _i('/admin/send_email', 'fa-bullhorn', 'Announcements', 'Email or notify students'),
         ]},
+        {'title': 'Reports and publicity', 'items': [      # were only on the dashboard, off a phone's edge (UPG-842)
+            _i('/naac/', 'fa-file-lines', 'NAAC reports', 'Event reports for accreditation'),
+            _i('/impact/dashboard', 'fa-seedling', 'Impact', 'What all the events added up to'),
+            _i('/certificates/reports/counts', 'fa-award', 'Certificate counts', 'How many were given, by event'),
+            _i('/reach/settings', 'fa-share-nodes', 'Public pages', 'What visitors see under each page'),
+            _i('/whatsapp/settings', 'fa-comment-dots', 'WhatsApp', 'Messages to people who asked for them'),
+        ]},
         {'title': 'System', 'items': [
             _i('/admin/institution', 'fa-university', 'Institution setup', 'Name, logo, colours and contacts'),
             _i('/admin/website-feedback', 'fa-comments', 'Website feedback', 'What people say about the portal'),
             _i('/admin/system', 'fa-server', 'System status', 'Email, jobs and integrations'),
-            _i('/diag/email', 'fa-stethoscope', 'Email diagnostics', 'Why an email did not go out'),
+            _i('/diag/email', 'fa-stethoscope', 'Email test', 'Send yourself one and see if it goes out'),
             _i('/admin/audit_log', 'fa-clipboard-list', 'Audit log', 'Who changed what, and when'),
         ]},
         {'title': 'Other views', 'items': [
@@ -319,18 +330,25 @@ MENU_TEXT = {
     'Your name, photo and password': {'kn': 'ನಿಮ್ಮ ಹೆಸರು, ಫೋಟೋ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್', 'hi': 'आपका नाम, फ़ोटो और पासवर्ड'},
     'Log out': {'kn': 'ಲಾಗ್ ಔಟ್', 'hi': 'लॉग आउट'},
     'Sign out on this device': {'kn': 'ಈ ಸಾಧನದಲ್ಲಿ ಸೈನ್ ಔಟ್ ಮಾಡಿ', 'hi': 'इस डिवाइस पर साइन आउट करें'},
+    'Help': {'kn': 'ಸಹಾಯ', 'hi': 'सहायता'},
+    'Short answers, and who to ask': {'kn': 'ಚಿಕ್ಕ ಉತ್ತರಗಳು, ಮತ್ತು ಯಾರನ್ನು ಕೇಳಬೇಕು', 'hi': 'छोटे उत्तर, और किससे पूछें'},
     'Log in': {'kn': 'ಲಾಗ್ ಇನ್', 'hi': 'लॉग इन'},
     'Students, organisers and staff': {'kn': 'ವಿದ್ಯಾರ್ಥಿಗಳು, ಸಂಘಟಕರು ಮತ್ತು ಸಿಬ್ಬಂದಿ', 'hi': 'छात्र, आयोजक और स्टाफ़'},
 }
 
 
 def localised(sections, locale):
-    """The menu with its words in `locale` where MENU_TEXT has them."""
+    """The menu with its words in `locale` where MENU_TEXT has them. `spoken` names the
+    words that are, so that they are read aloud in that language (UPG-778)."""
     if locale not in ('kn', 'hi'):
         return sections
 
     def tr(text):
         return MENU_TEXT.get(text, {}).get(locale, text)
-    return [dict(sec, title=tr(sec['title']),
-                 items=[dict(it, label=tr(it['label']), detail=tr(it['detail'])) for it in sec['items']])
+
+    def spoken(words, *names):
+        return {name: locale for name in names if locale in MENU_TEXT.get(words[name], {})}
+    return [dict(sec, title=tr(sec['title']), spoken=spoken(sec, 'title'),
+                 items=[dict(it, label=tr(it['label']), detail=tr(it['detail']), spoken=spoken(it, 'label', 'detail'))
+                        for it in sec['items']])
             for sec in sections]

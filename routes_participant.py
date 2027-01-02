@@ -50,6 +50,52 @@ def _ff(f, op, v):
     return FieldFilter(f, op, v)
 
 
+@participant_bp.app_template_global('my_entry')
+def my_entry(event_id) -> "dict | None":
+    """The signed-in person's own place in this event, as lead or member, and
+    the page to open for it; None without one or once it is cancelled (UPG-841)."""
+    me = str(session.get('user_id') or '').strip().lower()
+    if not me or not event_id:
+        return None
+    from services_own_entry import is_in, payment_due
+    from services_registration_edit import cancelled
+    from services_registration_state import taking_part, unpaid
+    try:
+        finder = getattr(db, 'registrations_with_people', None)   # looked up by email, not every row (UPG-523)
+        docs = finder(event_id, [me]) if callable(finder) else \
+            db.collection('registrations').where('event_id', '==', event_id).stream()
+        mine = [(d.id, r) for d in docs for r in [d.to_dict() or {}] if is_in(r, me) and not cancelled(r)]
+        mine.sort(key=lambda pair: not taking_part(pair[1]))
+        if not mine:
+            return None
+        reg_id, reg = mine[0]
+        if taking_part(reg):
+            return {'state': 'in', 'href': f'/ticket/{reg_id}', 'note': ''}
+        due = payment_due(db, event_id, me) if unpaid(reg) else None
+        if due and due[1].startswith('/payment/'):
+            return {'state': 'pay', 'href': due[1], 'note': due[0]}
+        return {'state': 'waiting', 'href': '/participant/dashboard', 'note': due[0] if due else "Your place isn't confirmed yet."}
+    except Exception:
+        current_app.logger.warning("Could not look up the visitor's place in event %s", event_id, exc_info=True)
+        return None
+
+
+@participant_bp.app_template_global('fee_unit')
+def fee_unit(event) -> str:
+    """' per team' beside a team event's fee: it is asked once for the whole
+    team, however many they are (UPG-841). Ticket types say it themselves."""
+    event = event or {}
+    kind = event.get('participation_type') or ('Team' if event.get('is_team_event') else '')
+    return ' per team' if kind == 'Team' and not event.get('ticket_types') else ''
+
+
+@participant_bp.app_template_global('results_open')
+def results_open(event) -> bool:
+    """The event's results are out, and its results page opens (UPG-841)."""
+    from services_results import _visible
+    return _visible(event or {})
+
+
 def _category_key(category) -> str:
     """A dashboard tab key for an event category: 'Technical' -> 'cat-technical' (UPG-104)."""
     slug = ''.join(ch if ch.isalnum() else '-' for ch in str(category or 'General').strip().lower()).strip('-')
@@ -101,39 +147,9 @@ def _mine(m, email):
 
 
 def member_registrations(email):
-    """(doc_id, data) for each registration this person is listed on as a team
-    member but doesn't lead (UPG-227). On the SQL layer the member rows are
-    looked up by email, not every registration read."""
-    email = str(email or '').strip().lower()
-    if not email:
-        return []
-    from db_adapter import SQLFirestoreAdapter
-    store = _store()
-    if isinstance(store, SQLFirestoreAdapter):
-        from sqlalchemy import func
-        from sqlalchemy.orm import Session
-
-        from db_pg import get_engine
-        from models_pg import TeamMember
-        with Session(get_engine()) as s:
-            ids = {str(row[0]) for row in s.query(TeamMember.registration_id)
-                   .filter(func.lower(func.trim(TeamMember.email)) == email).distinct()}
-        docs = [store.collection('registrations').document(i).get() for i in sorted(ids)]
-    else:
-        try:
-            docs = list(store.collection('registrations').stream())
-        except Exception:
-            docs = []
-    found = []
-    for doc in docs:
-        if not getattr(doc, 'exists', True):
-            continue
-        data = doc.to_dict() or {}
-        if str(data.get('lead_email') or '').strip().lower() == email:
-            continue   # the lead's own, found by lead_email
-        if any(_mine(m, email) for m in data.get('members') or []):
-            found.append((doc.id, data))
-    return found
+    """(id, data) of the teams this person is in but doesn't lead (UPG-227, services_batch)."""
+    import services_batch
+    return services_batch.member_registrations(_store(), email)
 
 
 @participant_bp.route('/dashboard')
@@ -164,6 +180,7 @@ def dashboard():
         # Enrich registration with event info
         r['event_banner'] = evt.get('banner_url', '')
         r['event_date']   = evt.get('date', '')
+        r['event_time']   = evt.get('time') or ''
         r['event_title']  = evt.get('title', r.get('event_title', ''))
         r['leaderboard_public'] = evt.get('leaderboard_public') is True   # the button shows once it's public (UPG-300)
         r['event_venue']  = venue_label(evt)   # UPG-111
@@ -239,10 +256,12 @@ def dashboard():
 
     # Sort active by soonest date
     active_tickets.sort(key=lambda x: x.get('event_date', ''))
+    completed_events.sort(key=lambda x: str(x.get('event_date') or ''), reverse=True)   # the latest first (UPG-841)
 
     # Upcoming events not yet registered for — exclude past events
     today = datetime.date.today().strftime('%Y-%m-%d')
-    registered_event_ids = {r.get('event_id') for r in active_tickets + completed_events}
+    # one they cancelled is offered again (UPG-841)
+    registered_event_ids = {r.get('event_id') for r in active_tickets + completed_events if not r.get('is_cancelled')}
     upcoming_events = []
     calendar_events = []
 
@@ -887,6 +906,7 @@ def my_events():
             r['event_title'] = evt.get('title') or r.get('event_title', 'Campus Event')
             r['event_venue'] = venue_label(evt)   # UPG-111
             r['event_date'] = evt.get('date') or ''
+            r['event_time'] = evt.get('time') or ''
             r['event_start'] = evt.get('start_datetime') or evt.get('date') or ''
             r['event_category'] = evt.get('category') or 'General'
             r['event_status'] = evt.get('status') or 'active'
@@ -1064,6 +1084,8 @@ def participation_ledger():
         total_points=total_points,
         total_hours=total_hours,
         entries=entries,
+        registered=ledger['registered'],
+        attended=ledger['attended'],
         volunteer_rows=volunteer_rows,
         current_page='ledger',
     )

@@ -144,6 +144,60 @@ def test_the_console_shows_the_steps_and_every_one_opens(portal):  # noqa: F811
         p['db'].collection('events').document(event_id).delete()     # on today: other tests count what is on
 
 
+# ── UPG-846: judges who see nobody ──────────────────────────────────────────
+
+GIVE = 'Give the judges their entries'
+JUDGE = {'staff': [{'name': 'Arun', 'email': 'arun@test.edu', 'role': 'Judge'}]}
+
+
+def _first(regs, stage='day', **fields):
+    return steps.next_steps('e1', _event('cultural_competition', **dict(JUDGE, **fields)), stage, regs)[0]
+
+
+def test_the_organiser_is_told_while_the_judges_have_nobody_to_mark():
+    came, registered = {'status': 'Confirmed', 'attendance': 'Present'}, {'status': 'Confirmed'}
+    label, href, why = _first([came, registered])
+    assert (label, href) == (GIVE, '#event-e1/certs') and 'see nobody' in why
+    assert _first([registered])[0] == GIVE                               # it can be done before the first one comes
+    event = _event('cultural_competition', **JUDGE)
+    rest = steps.next_steps('e1', event, 'day')
+    assert steps.next_steps('e1', event, 'day', [came])[1:] == rest      # the other steps stay as they are
+
+
+@pytest.mark.parametrize('regs, fields', [
+    ([{'assigned_judge_email': 'arun@test.edu'}, {}], {}),               # shared out
+    ([{'scores': {'arun@test.edu': {'total': 60}}}, {}], {}),            # a mark is in
+    ([{}], {'open_hall_mode': True}),                                    # every judge scores every entry
+    ([{}], {'results_published': True}),
+    ([{}], {'staff': []}),                                               # no judges: the step is to add them
+    ([], {}), ([{'status': 'Cancelled'}, {'is_eliminated': True}], {}),  # nobody to give
+], ids=['shared out', 'marked', 'the switch', 'published', 'no judges', 'no entries', 'none taking part'])
+def test_the_step_goes_once_the_judges_have_somebody(regs, fields):
+    regs = [dict({'status': 'Confirmed'}, **r) for r in regs]
+    assert GIVE not in [s[0] for s in steps.next_steps('e1', _event('cultural_competition', **dict(JUDGE, **fields)), 'day', regs)]
+
+
+def test_the_step_comes_back_in_the_next_round_and_only_on_the_day():
+    """Starting a round takes the entries away from their judges (services_rounds)."""
+    second = {'active_round': 2, 'total_rounds': 2}
+    out = {'status': 'Confirmed', 'is_eliminated': True, 'assigned_judge_email': 'arun@test.edu'}
+    assert _first([{'status': 'Confirmed', 'current_round': 2}, out], **second)[0] == GIVE
+    for stage in ('draft', 'open', 'closed', 'after'):
+        assert _first([{'status': 'Confirmed'}], stage)[0] != GIVE, stage
+    assert _first([{'status': 'Confirmed', 'current_round': 'Prelims'}])[0] == GIVE   # an old record breaks nothing
+
+
+def test_a_talk_or_a_round_every_judge_sees_never_asks_for_it(monkeypatch):
+    import routes_judge
+    regs = [{'status': 'Confirmed'}]
+    assert GIVE not in [s[0] for s in steps.next_steps('e1', _event('guest_lecture', **JUDGE), 'day', regs)]
+    monkeypatch.setattr(routes_judge, 'finale_round', lambda event: True)
+    assert _first(regs)[0] != GIVE
+    monkeypatch.setattr(routes_judge, 'finale_round', lambda event: False)
+    monkeypatch.setattr(routes_judge, 'submission_round', lambda event: {'open': False})
+    assert _first(regs)[0] != GIVE
+
+
 # ── Criterion 2: the student's line ────────────────────────────────────────
 
 def _keys(event, **more):

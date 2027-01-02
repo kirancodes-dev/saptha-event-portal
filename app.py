@@ -146,6 +146,21 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 # =========================================================
 mail = Mail(app)
 
+# ── How much one request may send (UPG-851) ───────────────
+# Without a limit, a few huge requests fill the server's memory or disk. A page
+# that takes less says so itself. Set before the CSRF check, which reads the form.
+MB = 1024 * 1024
+MOST_TEXT = 8 * MB          # JSON and plain forms; the largest is a list of 2,000 certificates, 6 MB
+MOST_FILES_GUEST = 12 * MB  # a team's logo, a certificate to check
+MOST_FILES = 100 * MB       # a hackathon submission, a gallery; Cloudflare passes no more either
+
+
+@app.before_request
+def limit_what_is_sent():
+    files = (request.mimetype or '') == 'multipart/form-data'
+    request.max_content_length = (MOST_FILES if session.get('user_id') else MOST_FILES_GUEST) if files else MOST_TEXT
+
+
 # ── CSRF ─────────────────────────────────────────────────
 csrf = CSRFProtect(app)
 
@@ -230,14 +245,12 @@ else:
 _csp = {
     'default-src': ["'self'"],
     'img-src':     ["'self'", 'data:', 'https:'],
-    # Fonts are self-hosted (static/fonts, UPG-24); Font Awesome's come from cdnjs
-    'style-src':   ["'self'", "'unsafe-inline'", 'https://cdnjs.cloudflare.com', 'https://cdn.jsdelivr.net'],
-    'font-src':    ["'self'", 'https://cdnjs.cloudflare.com', 'data:'],
+    # Fonts, Bootstrap, the icons and every library are the portal's own files (UPG-24, UPG-826, UPG-835)
+    'style-src':   ["'self'", "'unsafe-inline'"],
+    'font-src':    ["'self'", 'data:'],
     # No 'unsafe-inline': page scripts live in static/js, and the few inline
     # scripts that carry template values have a per-request nonce (UPG-25)
-    'script-src':  ["'self'", 'https://cdnjs.cloudflare.com',
-                    'https://cdn.jsdelivr.net', 'https://www.gstatic.com',
-                    'https://checkout.razorpay.com'],
+    'script-src':  ["'self'", 'https://www.gstatic.com', 'https://checkout.razorpay.com'],
     'connect-src': ["'self'", 'https://api.razorpay.com',
                     'https://lumberjack.razorpay.com'],
     # Razorpay checkout renders its payment form in an iframe
@@ -379,6 +392,7 @@ def _checkin_staff_key():
 app.jinja_env.globals.update(checkin_staff_key=_checkin_staff_key)
 # The institution this deployment serves: saved details over the built-in defaults (UPG-268)
 app.jinja_env.globals.update(institution=lambda: __import__('services_institution').profile(db))
+app.jinja_env.globals.update(email_on=lambda: not __import__('services_email_trouble').none_set_up())  # UPG-862
 app.jinja_env.globals.update(portal_environment=lambda: __import__('services_institution').environment(app.config))  # UPG-275
 if db is not None:
     logger.info("Database: Connected successfully using models.db (Type: %s)", DATABASE_TYPE)
@@ -795,7 +809,7 @@ def health_check():
     return jsonify({
         'status': 'healthy' if ok else 'unhealthy',
         'timestamp': datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        'version': os.environ.get('K_REVISION', '1.0.0'),
+        'version': os.environ.get('K_REVISION') or __import__('services_releases').version(),   # UPG-793
     }), 200 if ok else 503
 
 
@@ -1039,12 +1053,13 @@ def events_catalog():
     try:
         if db is not None:
             stream = db.collection('events').stream()
+            viewer_dept, is_admin = _viewer_department(), _viewer_is_admin()   # once, not for each event (UPG-825)
             for doc in stream:
                 ev = doc.to_dict()
                 ev['id'] = doc.id
                 # Only published, publicly visible events (drafts and private ones never; UPG-73)
                 from services_event_types import is_listed
-                if not is_listed(ev, viewer_dept=_viewer_department(), is_admin=_viewer_is_admin()):
+                if not is_listed(ev, viewer_dept=viewer_dept, is_admin=is_admin):
                     continue
                 cat = ev.get('category')
                 if cat:
@@ -1467,6 +1482,8 @@ def get_calendar_json():
 # =========================================================
 @app.route('/calendar')
 def events_calendar():
+    from utils_email import _base_url
+    public_feed = f'{_base_url()}/calendar/public.ics'      # UPG-292
     color_map = {'Technical':'#f37021','Cultural':'#7c3aed',
                  'Sports':'#10b981','Management':'#0891b2'}
     try:
@@ -1500,10 +1517,11 @@ def events_calendar():
             org_units=org_units,
             kinds=kinds_in_use(listed),
             filters=request.args,
+            public_feed=public_feed,
         )
     except Exception as exc:
         app.logger.error("Calendar page error: %s", exc)
-        return render_template('public/calendar.html', events=[], calendar_events=[], org_units=[], filters={})
+        return render_template('public/calendar.html', events=[], calendar_events=[], org_units=[], filters={}, public_feed=public_feed)
 
 
 # =========================================================
@@ -1528,6 +1546,7 @@ from utils import venue_label  # noqa: E402
 app.jinja_env.globals.update(venue_label=venue_label)  # never an invented place (UPG-111)
 from utils_links import page_back, role_home  # noqa: E402
 app.jinja_env.globals.update(page_back=page_back, role_home=role_home)  # Back on every page (UPG-103)
+app.jinja_env.globals.update(team_limits=lambda ev: __import__('routes_forms').team_limits(ev))   # UPG-829
 
 
 @app.route('/calendar/feed/rotate', methods=['POST'])
@@ -1541,6 +1560,25 @@ def rotate_calendar_feed():
     db.collection('users').document(email).update({'calendar_feed_version': version + 1})
     flash("Your calendar link was reset. Re-subscribe with the new link.", "info")
     return redirect(request.referrer if request.referrer and request.referrer.startswith(request.host_url) else '/participant/my_events')
+
+
+@app.route('/calendar/public.ics')
+def public_calendar_feed():
+    """Every public event, for a phone's calendar or a notice board to subscribe to: what a
+    visitor sees in the catalogue, whoever asks (UPG-292)."""
+    from flask import Response
+    from services_event_types import is_listed
+    from services_venue import generate_calendar_feed_ics
+    from utils_email import _base_url
+    events = []
+    for doc in db.collection('events').stream():
+        ev = dict(doc.to_dict() or {}, id=doc.id)
+        if is_listed(ev, viewer_clubs=()) and ev.get('date'):
+            events.append(ev)
+    events.sort(key=lambda ev: (str(ev['date']), str(ev.get('time') or ''), ev['id']))
+    feed = generate_calendar_feed_ics(events, calendar_name="Campus events", link_to=lambda ev: f"{_base_url()}/event/{ev['id']}")
+    return Response(feed, mimetype="text/calendar", headers={
+        "Content-Disposition": "inline; filename=campus-events.ics", "Cache-Control": "private, max-age=900"})
 
 
 @app.route('/calendar/feed.ics')
@@ -1634,6 +1672,7 @@ def end_sessions_of_deactivated_accounts():
     # QA Q-14 (UPG-509): a deleted account, or one whose role was changed,
     # also loses its open session, not only a deactivated one.
     from routes_auth import _login_role
+    from services_accounts import password_mark
     import auth_jwt
     # A deleted account leaves a record (auth_jwt.revoke_subject); sessions
     # made in tests without an account document stay as they were.
@@ -1647,6 +1686,10 @@ def end_sessions_of_deactivated_accounts():
           and _login_role(user.get('role')) and _login_role(session.get('role')) != _login_role(user.get('role'))):
         reason, code, message = ("SESSION_ENDED_ROLE_CHANGED", 'role_changed',
                                  'Your role on this account was changed. Please log in again.')
+    elif password_mark(user) and session.setdefault('pw_mark', password_mark(user)) != password_mark(user):
+        # Whoever else was signed in is out once the password changes (UPG-851)
+        reason, code, message = ("SESSION_ENDED_PASSWORD_CHANGED", 'password_changed',
+                                 'The password of this account was changed. Please log in again.')
     else:
         if isinstance(user, dict) and user:   # their roles on events' staff (UPG-630, UPG-632)
             import services_staff
@@ -1683,7 +1726,7 @@ def wait_for_email_check():
                         'message': 'Confirm your email with the link we sent first.'}), 403
     if request.method in ('GET', 'HEAD'):
         # Shown in place of the page (the dashboard after signing up included)
-        return render_template('auth/check_email.html', email=email)
+        return render_template('auth/check_email.html', email=email, not_sent=services_email_check.not_sent(user))
     flash("Confirm your email with the link we sent you first; then try again.", 'warning')
     return redirect('/verify_email')
 

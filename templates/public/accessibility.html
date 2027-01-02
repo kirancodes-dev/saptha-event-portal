@@ -1,0 +1,42 @@
+{% extends "base_classic.html" %}
+{#- What works without a mouse or with words read aloud, what doesn't yet, and whom
+    to tell (UPG-184). Say only what was checked: nobody outside has audited the
+    portal, and no one who uses a screen reader every day has tried it yet. -#}
+{% block title %}Accessibility{% endblock %}
+{% block meta_description %}How the event portal works with a keyboard, a screen reader, larger text and a phone, what does not work yet, and who to tell.{% endblock %}
+{% block page_title %}Accessibility{% endblock %}
+{% block page_sub %}Everybody should be able to take part, whatever they use to read and type{% endblock %}
+{% block content %}
+{% set inst = institution() %}
+<section class="card mb-3"><div class="card-body" style="max-width:760px;">
+  <h2 class="h5">What you can count on</h2>
+  <ul class="mb-0">
+    <li>You can register, open your ticket and get your certificate with the keyboard alone. "Skip to main content" at the top of each page jumps over the menu.</li>
+    <li>Text and buttons keep enough contrast, in the light and in the dark look.</li>
+    <li>Pages fit a phone, and a computer with the page zoomed in.</li>
+    <li>If your device is set to reduce motion, pages don't move.</li>
+    <li>At the door you don't need to hold a phone to a camera: the staff can find you by name.</li>
+  </ul>
+</div></section>
+<section class="card mb-3"><div class="card-body" style="max-width:760px;">
+  <h2 class="h5">What does not work well yet</h2>
+  <ul class="mb-0">
+    <li>In Hindi and Kannada, a phone that reads pages aloud may use an English voice.</li>
+    <li>Certificates are PDF files made to be printed. Each certificate's own page has the same details as text.</li>
+    <li>The certificate designer, for organisers, needs a mouse or a finger to move things on the page.</li>
+    <li>Posters and descriptions come from each organiser. A poster may hold words that aren't in the text below it.</li>
+  </ul>
+</div></section>
+<section class="card mb-3"><div class="card-body" style="max-width:760px;" data-who-to-tell>
+  <h2 class="h5">Tell us, or ask for help</h2>
+  <p class="mb-2"><strong>For an event:</strong> if you need a seat near the front, an interpreter, step-free access or anything else, ask the event's organiser. The event's page says who that is.</p>
+  <p class="mb-0"><strong>For this portal:</strong>
+    {% if inst.support_email %}write to <a href="mailto:{{ inst.support_email }}">{{ inst.support_email }}</a> and say which page you were on and what got in the way.
+    {% else %}tell {{ inst.name }}'s event office which page you were on and what got in the way.{% endif %}
+    If you can't register because of it, they can register you.</p>
+</div></section>
+<section class="card"><div class="card-body" style="max-width:760px;">
+  <h2 class="h5">How we check</h2>
+  <p class="mb-0">Our aim is level AA of the Web Content Accessibility Guidelines (WCAG) 2.1. A program checks the main pages of each role before every new version, and the registration form is filled in and sent with the keyboard alone. Programs find only part of what can be wrong. Nobody outside has audited the portal, so we don't claim to meet the whole standard.</p>
+</div></section>
+{% endblock %}

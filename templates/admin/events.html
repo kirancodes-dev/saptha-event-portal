@@ -55,7 +55,8 @@
       <span><a href="/spoc/event/{{ e.id }}/review" class="ae-title">{{ e.title }}</a> <span class="ae-meta">· {{ e.type_label }} · {{ e.date | day }} · by {{ e.owner or '—' }}</span></span>
       <span class="ae-actions">
         <form method="POST" action="/admin/events/approve/{{ e.id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="/admin/events"><button class="btn btn-sm btn-success" type="submit"><i class="fas fa-check" aria-hidden="true"></i> Approve and publish</button></form>
-        <form method="POST" action="/admin/events/{{ e.id }}/status"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="target_state" value="draft"><input type="hidden" name="next" value="/admin/events"><button class="btn btn-sm btn-outline-secondary" type="submit">Send back to draft</button></form>
+        {#- It went back without a word to the organiser; there a reason is asked and sent (UPG-842) -#}
+        <a class="btn btn-sm btn-outline-secondary" href="/approvals#approval-{{ e.id }}">Send back with a reason</a>
       </span>
     </li>
     {% endfor %}
@@ -101,20 +102,20 @@
         <td data-label="Status"><span class="se-badge se-badge--{{ lab[1] }}">{{ lab[0] }}</span></td>
         <td data-label="Registrations">{{ e.registration_count or 0 }}{% if e.capacity %} / {{ e.capacity }}{% endif %}</td>
         <td data-label="Owner" class="ae-wide row-fold">
-          <form method="POST" action="/admin/events/{{ e.id }}/owner" class="d-flex gap-1 ae-owner">
+          <form method="POST" action="/admin/events/{{ e.id }}/owner" class="d-flex gap-1 ae-owner" data-h-submit="admin/events:hand-over" data-title="{{ e.title }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
             <label class="visually-hidden" for="own-{{ e.id }}">Owner of {{ e.title }}</label>
             <select class="form-select form-select-sm" id="own-{{ e.id }}" name="spoc_email">
               {% if e.owner not in spocs %}<option value="">{{ e.owner or 'No owner' }}</option>{% endif %}
               {% for sp in spocs %}<option value="{{ sp }}" {{ 'selected' if sp == e.owner }}>{{ sp }}</option>{% endfor %}
             </select>
-            <button class="btn btn-sm btn-outline-secondary" type="submit" title="Hand to this SPOC" aria-label="Hand {{ e.title }} to the chosen SPOC"><i class="fas fa-right-left" aria-hidden="true"></i></button>
+            <button class="btn btn-sm btn-outline-secondary text-nowrap" type="submit" title="Hand to this SPOC" aria-label="Hand {{ e.title }} to the chosen SPOC">Hand over</button>
           </form>
         </td>
         <td class="ae-wide ae-act">
           <div class="ae-actions fold">
             {% if e.next_states %}
-            <form method="POST" action="/admin/events/{{ e.id }}/status" class="row-fold">
+            <form method="POST" action="/admin/events/{{ e.id }}/status" class="row-fold" data-h-submit="admin/events:move" data-title="{{ e.title }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
               <label class="visually-hidden" for="st-{{ e.id }}">Move {{ e.title }} to</label>
               <select class="form-select form-select-sm" id="st-{{ e.id }}" name="target_state">
@@ -123,12 +124,12 @@
               <button class="btn btn-sm btn-primary" type="submit">Move</button>
             </form>
             {% endif %}
-            <a class="btn btn-sm btn-outline-primary" href="/spoc/event/{{ e.id }}/setup" title="Edit in the wizard"><i class="fas fa-pen" aria-hidden="true"></i><span class="visually-hidden">Edit {{ e.title }}</span></a>
-            <a class="btn btn-sm btn-outline-primary" href="/admin/registrations?event={{ e.id }}" title="Registrations"><i class="fas fa-users" aria-hidden="true"></i><span class="visually-hidden">Registrations for {{ e.title }}</span></a>
-            <a class="btn btn-sm btn-outline-primary row-fold" href="/admin/events/{{ e.id }}/refunds" title="Payments and refunds"><i class="fas fa-receipt" aria-hidden="true"></i><span class="visually-hidden">Refunds for {{ e.title }}</span></a>
+            <a class="btn btn-sm btn-outline-primary" href="/spoc/event/{{ e.id }}/setup" title="Edit this event"><i class="fas fa-pen" aria-hidden="true"></i> Edit<span class="visually-hidden"> {{ e.title }}</span></a>
+            <a class="btn btn-sm btn-outline-primary" href="/admin/registrations?event={{ e.id }}" title="Registrations"><i class="fas fa-users" aria-hidden="true"></i> People<span class="visually-hidden"> registered for {{ e.title }}</span></a>
+            <a class="btn btn-sm btn-outline-primary row-fold" href="/admin/events/{{ e.id }}/refunds" title="Payments and refunds"><i class="fas fa-receipt" aria-hidden="true"></i> Refunds<span class="visually-hidden"> for {{ e.title }}</span></a>
             <form method="POST" action="/spoc/delete_event/{{ e.id }}" data-h-submit="admin/events:confirm-delete" class="row-fold">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button class="btn btn-sm btn-outline-danger" type="submit" title="Delete"><i class="fas fa-trash" aria-hidden="true"></i><span class="visually-hidden">Delete {{ e.title }}</span></button>
+              <button class="btn btn-sm btn-outline-danger" type="submit" title="Delete"><i class="fas fa-trash" aria-hidden="true"></i> Delete<span class="visually-hidden"> {{ e.title }}</span></button>
             </form>
             <button type="button" class="btn btn-sm btn-outline-secondary fold-btn row-more" data-h-click="base_classic:fold" aria-expanded="false">Manage<span class="visually-hidden"> {{ e.title }}</span> <i class="fas fa-chevron-down" aria-hidden="true"></i></button>
           </div>
@@ -141,7 +142,7 @@
 </div>
 {% include "includes/pagination.html" %}
 {% else %}
-<div class="panel">{% from "includes/ui.html" import empty_state %}{{ empty_state('fa-calendar-xmark', 'No events match', 'Try another status or search.') }}</div>
+<div class="panel">{% from "includes/ui.html" import empty_state %}{% if page.q or status or kind %}{{ empty_state('fa-calendar-xmark', 'No events match', 'Try another status or search.') }}{% else %}{% call empty_state('fa-calendar-plus', 'No events yet', 'Events that you or your SPOCs create are listed here.') %}<a class="btn btn-primary" href="/spoc/create_event">Create the first event</a>{% endcall %}{% endif %}</div>
 {% endif %}
 </div>
 {% endblock %}

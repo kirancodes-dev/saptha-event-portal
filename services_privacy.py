@@ -11,8 +11,9 @@ deletion (UPG-22, DPDP Act 2023).
 - `anonymise_account(db, email)`: what a processed deletion request does. The
   account goes (no login), and the person's name, email, phone, USN and answers
   are removed from registrations, team entries, form submissions and feedback
-  responses (the rating stays, the comment goes). What it does not reach is
-  listed in docs/DATA_HANDLING.md.
+  responses (the rating stays, the comment goes), and from the records in
+  services_privacy_records.py. What it does not reach is listed in
+  docs/DATA_HANDLING.md.
   Kept, without personal data: the registration rows themselves (attendance
   and payment amounts feed the event reports). Kept as they are: payment orders
   (finance records) and the audit log; see "Decisions needed" (D-7).
@@ -79,6 +80,9 @@ def _own_view(reg: dict, email: str) -> dict:
         out = {k: v for k, v in reg.items() if k not in _NOT_THEIRS}
     else:
         out = {k: reg[k] for k in _MEMBER_VIEW_KEYS if k in reg}
+    if out.get('form_answers'):   # the lead's form says who the others are
+        from services_privacy_records import own_answers
+        out['form_answers'] = own_answers(out['form_answers'], email)
     out['members'] = [{k: v for k, v in m.items() if k != 'confirm_nonce'} if isinstance(m, dict) else m for m in members]
     return out
 
@@ -92,13 +96,9 @@ def registrations_of(db, email: str):
     seen = {}
     for doc in db.collection('registrations').where(filter=FieldFilter('lead_email', '==', email)).stream():
         seen[doc.id] = doc.to_dict() or {}
-    # Members aren't a queryable column; scan registrations that list members.
-    for doc in db.collection('registrations').stream():
-        if doc.id in seen:
-            continue
-        data = doc.to_dict() or {}
-        if any(_member_email(m) == email for m in data.get('members') or []):
-            seen[doc.id] = data
+    import services_batch
+    for reg_id, data in services_batch.member_registrations(db, email):    # not every registration (UPG-228)
+        seen.setdefault(reg_id, data)
     return list(seen.items())
 
 
@@ -129,7 +129,9 @@ def own_data(db, email: str) -> dict:
         except Exception:
             return []
 
-    export['sections']['form_submissions'] = by_email('form_submissions')
+    import services_privacy_records
+    export['sections']['form_submissions'] = [
+        {**f, 'answers': services_privacy_records.own_answers(f.get('answers'), email)} for f in by_email('form_submissions')]
     # each person's feedback is its own document in `feedback_responses` (UPG-05);
     # `feedback` is where older ones were kept (UPG-274)
     export['sections']['feedback'] = by_email('feedback_responses') + by_email('feedback')
@@ -144,6 +146,8 @@ def own_data(db, email: str) -> dict:
     export['sections']['notifications'] = by_email('notifications_v2', 'user_email')
     consent = db.collection('user_consent').document(email).get()
     export['sections']['consent'] = (consent.to_dict() or {}) if consent.exists else {}
+    # tickets, waiting lists, votes, devices and the like (UPG-854)
+    export['sections'].update(services_privacy_records.of(db, email, [r['id'] for r in regs]))
     return export
 
 
@@ -190,19 +194,20 @@ def anonymise_account(db, email: str) -> dict:
     gone = _placeholder_email(email)
     counts = {'registrations': 0, 'memberships': 0, 'submissions': 0, 'feedback': 0, 'notifications': 0}
 
-    for doc_id, data in registrations_of(db, email):
+    import services_privacy_records
+    mine = registrations_of(db, email)
+    for doc_id, data in mine:
         update = {}
         if (data.get('lead_email') or '').lower() == email:
             # student_email is the SQL layer's alias of lead_email: same value
             update.update({'lead_name': DELETED_NAME, 'lead_email': gone, 'student_email': gone,
-                           'lead_phone': '', 'lead_usn': '', 'usn': '', 'form_answers': {}, 'feedback': {}})
+                           'lead_phone': '', 'phone': '', 'lead_usn': '', 'usn': '', 'form_answers': {}, 'feedback': {},
+                           'signed_token': ''})   # the QR's text holds the name (UPG-854)
             counts['registrations'] += 1
-        members = data.get('members') or []
-        if any(_member_email(m) == email for m in members):
-            update['members'] = [
-                {**m, 'name': DELETED_NAME, 'email': gone, 'phone': '', 'usn': ''} if _member_email(m) == email else m
-                for m in members]
+        part = services_privacy_records.without_member(data, email, gone)   # and the answers about them (UPG-854)
+        if 'members' in part:
             counts['memberships'] += 1
+        update = {**part, **update}
         if update:
             db.collection('registrations').document(doc_id).update(update)
 
@@ -226,6 +231,7 @@ def anonymise_account(db, email: str) -> dict:
     except Exception:
         logger.exception("Deleting notifications for a deletion failed")
 
+    counts.update(services_privacy_records.forget(db, email, gone, [doc_id for doc_id, _data in mine]))
     try:   # which website feedback rounds they answered (UPG-304); the answers were never linked to them
         from services_site_feedback import forget
         counts['website_feedback'] = forget(db, email)

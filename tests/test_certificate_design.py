@@ -392,3 +392,45 @@ def test_the_placement_page_fits_and_dragging_or_typing_moves_the_box(site, tmp_
         browser.close()
         p.stop()
     assert problems == []
+
+
+# ── UPG-811: a long name stands whole in its box, at the size it's printed in ─
+
+def test_a_long_name_is_as_small_in_the_preview_as_in_print(site):
+    from tests.headless import chromium, live_server
+    from tests.test_phone_journey import DESKTOP, _login_in_browser, _routes
+    d, longest = site, 'Bhagyalakshmi Ramachandran Venkatasubramanian Iyengar Krishnamurthy'
+    event_id = d['event']()
+    d['person'](event_id, longest)
+    _upload(d['clients']['owner'], event_id, artwork())
+    p, browser = chromium()
+    try:
+        with live_server(d['app']) as server:
+            ctx = browser.new_context(viewport=DESKTOP)
+            _routes(ctx, server.url)
+            page = ctx.new_page()
+            _login_in_browser(page, server.url, d['people']['owner'], 'ClubSPOC')
+            page.goto(f'{server.url}/certificates/events/{event_id}#design')
+            page.wait_for_selector('#cdStage img')
+            page.evaluate('document.fonts.ready')
+            assert page.locator('[data-field="name"] [data-text]').inner_text().split() == longest.split()
+            for name, width, size in ((longest, 60, 32), (longest, 90, 24), (longest, 25, 40), (longest, 15, 30),
+                                      ('Asha Rao', 60, 32), ('Asha Rao', 12, 40), ('Krishnamurthyvenkata', 14, 36)):
+                shown = page.evaluate('''async ([name, width, size]) => {
+                    const box = document.querySelector('[data-field="name"]'), text = box.querySelector('[data-text]');
+                    text.setAttribute('data-words', name);
+                    for (const [key, value] of [['x', 5], ['w', width], ['size', size]])
+                        document.querySelector('#cdForm [name="name_' + key + '"]').value = value;
+                    const again = () => document.querySelector('#cdForm').dispatchEvent(new Event('input'));
+                    again(); await document.fonts.ready; again();
+                    const scale = document.getElementById('cdStage').clientWidth / 841.89;
+                    return {size: parseFloat(getComputedStyle(text).fontSize) / scale, lines: text.textContent.split('\\n'),
+                            over: text.scrollWidth - text.clientWidth, tall: text.offsetHeight - box.clientHeight,
+                            bold: getComputedStyle(text).fontWeight === '700'};
+                }''', [name, width, size])
+                printed, lines = certificate_pdf.fit_box(name, 841.89 * width / 100, size, shown['bold'])
+                assert abs(shown['size'] - printed) <= 1 and shown['lines'] == lines, (name, width, size, shown, printed)
+                assert shown['over'] <= 4 and shown['tall'] <= 4, (name, width, size, shown)     # whole, in its box
+    finally:
+        browser.close()
+        p.stop()

@@ -34,12 +34,13 @@ Only the services a deployment has configured receive anything.
 
 | Service | What it receives | When |
 |---|---|---|
-| Google Cloud | Everything above: it hosts the application, the database and the files | Always (current deployment; see [DEPLOY.md](DEPLOY.md)) |
+| Amazon Web Services | Everything above: it hosts the application, the database, the files and the database backups (`deploy/aws/`) | Always (current deployment; see [DEPLOY.md](DEPLOY.md)) |
+| Cloudflare | Every page, form and file on its way between the visitor and the portal, and the visitor's address. Its worker (`public-site/pages/`) keeps copies of shared files (styles, scripts, pictures) only, not of pages with personal data | Always, for visits through the public address |
 | Brevo and/or Google (Gmail SMTP) | The recipient's email address and the email's content (name, event, ticket or certificate link) | Each email |
 | Razorpay | What the payment page needs for a paid registration | Paid events only |
 | Meta (WhatsApp Cloud API) or Twilio | The phone number and the message | Only when WhatsApp is configured and the person opted in |
 | Google (Sign in with Google) | The sign-in itself | Only when a person chooses it |
-| Google (Gemini) | The text a person or organiser gives an AI feature (the chatbot, drafting and matching helpers). What each feature sends has not been reviewed feature by feature | Only when an AI key is configured and the feature is used |
+| Google (Gemini) | The text a person or organiser gives an AI feature (the chatbot, drafting and matching helpers). Judge matching sends the judges' expertise and the projects' titles, domains and abstracts under codes (J1, Team-1), without names, addresses or phone numbers (UPG-873). What each other feature sends has not been reviewed feature by feature | Only when an AI key is configured and the feature is used |
 | Web push services (the browser vendor's) | The notification's content | Only for people who allowed notifications |
 
 No data is sold, and nothing is sent to advertising or analytics services by
@@ -129,8 +130,13 @@ Signed in, at Privacy & data (`/compliance/settings`):
 the profile (without the password hash or two-factor secrets), every
 registration they lead or are a member of (other team members' details
 removed), form submissions, feedback, certificates issued to them (what each
-says and its counts, not the PDF), notifications, consent, and which website feedback rounds
-they answered (not the answers, which are not linked to them). The download is recorded in the
+says and its counts, not the PDF), tickets, waiting list entries,
+assessments, their team's project (without its marks), the sessions they
+starred or attended, live votes and questions, which services send notices to
+their devices and the notice choices, notifications, consent, and which
+website feedback rounds they answered (not the answers, which are not linked
+to them). Codes that open something (an entry QR's text, a device's push
+address) are left out of the file. The download is recorded in the
 audit log.
 
 **Delete my account** (`POST /compliance/delete-request`) schedules deletion
@@ -140,18 +146,21 @@ in 30 days; it can be cancelled until then. When it is carried out:
 |---|---|
 | The account and consent record are deleted | Certificates already issued, with the name printed on them, so a certificate that was handed out can still be verified |
 | On registrations: name → "Deleted user", email → a placeholder, phone, USN and form answers cleared | Payment records |
-| Form submissions: name, email, phone and answers cleared | The audit log |
+| Form submissions: name, email, phone and answers cleared; also what somebody else's form says about them as a team member | The audit log |
+| Tickets, waiting list entries and assessments: name, email, phone, answers and the QR's text cleared; a place still waited for is given up | The rows themselves, so an event's numbers stay as they were |
+| Live votes, questions asked and a transferred ticket's history: no longer linked to the person | The votes and the questions' text |
+| Starred sessions, devices that get notices and notice choices deleted | A note that ends their open sign-ins, which holds the email |
 | Feedback: name, email and comment removed; the rating and tags stay, with no link to the person | Attendance and result rows, without the person's name |
 | Notifications deleted | |
 | The note of which website feedback rounds they answered is deleted | Their website feedback answers, which never held their name or email |
 
-**Not reached by the download or the deletion today** (logged as an open item
-in FEATURE_REVIEW.md): session stars and session attendance, live poll votes
-and questions asked, push subscriptions, project submissions, exam attempts,
-waitlist entries, the separate ticket and check-in rows, and files the
-person uploaded (profile picture, hackathon submissions). An administrator
-who must remove these for a person has to do it in the database and the
-bucket.
+**Not reached by the download or the deletion today** (UPG-286 in
+FEATURE_REVIEW.md, which waits for the answers in "Questions for human
+review"): files the person uploaded (profile picture, hackathon submissions,
+the files of a team's project) and, for somebody who was a judge, their name
+and email on the marks they gave. A deletion also leaves a team's project,
+which belongs to the whole team. An administrator who must remove these for a
+person has to do it in the database and the bucket.
 
 ## What organisers and administrators can do with other people's data
 

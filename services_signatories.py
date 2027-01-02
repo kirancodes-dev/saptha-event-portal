@@ -71,7 +71,7 @@ def _opened(data: bytes):
     if not data:
         raise SignatoryError("Choose a signature image to upload.")
     try:
-        image = Image.open(io.BytesIO(data))
+        image = Image.open(io.BytesIO(data), formats=('JPEG', 'PNG'))   # no other decoder is tried (UPG-851)
         if image.format not in ('PNG', 'JPEG'):
             raise SignatoryError("Upload the signature as a PNG or JPG image.")
         if image.width * image.height > MAX_PIXELS:

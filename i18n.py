@@ -3,6 +3,7 @@
 
 from typing import Optional, Dict, Any
 from flask import request, session, g
+from markupsafe import Markup
 
 
 # ---------------------------------------------------------------------------
@@ -82,6 +83,22 @@ def field_label(field: Dict[str, Any], locale: Optional[str] = None) -> str:
     return t(key, locale) if key else label
 
 
+def spoken(key: str, locale: str):
+    """A translated word for a page: with its language around it, so that a phone
+    reading the page aloud says it in that language's voice and the organiser's own
+    words in English (UPG-778). In English, and for a word not translated, just the word."""
+    text = t(key, locale)
+    if locale == DEFAULT_LOCALE or key not in TRANSLATIONS.get(locale, {}):
+        return text
+    return Markup('<span lang="{}">{}</span>').format(locale, text)
+
+
+def spoken_label(field: Dict[str, Any], locale: str):
+    """`field_label` for a page: a translated one with its language around it (UPG-778)."""
+    key = CORE_FIELD_KEYS.get((str((field or {}).get('id') or ''), str((field or {}).get('label') or '')))
+    return spoken(key, locale) if key else field_label(field, locale)
+
+
 def init_i18n(app: Any) -> None:
     """Register i18n helpers on a Flask app."""
     from flask import redirect
@@ -89,8 +106,9 @@ def init_i18n(app: Any) -> None:
     @app.route('/lang/<code>')
     def pick_language(code: str):
         """Remember the visitor's language and go back to the page (UPG-173)."""
+        from services_accounts import is_safe_next
         nxt = request.args.get('next') or '/'
-        if not nxt.startswith('/') or nxt.startswith('//') or '\\' in nxt:
+        if not is_safe_next(nxt):   # UPG-851
             nxt = '/'   # only a page on this site
         resp = redirect(nxt)
         if code in SUPPORTED_LOCALES:
@@ -111,8 +129,9 @@ def init_i18n(app: Any) -> None:
             'current_locale': getattr(g, 'locale', DEFAULT_LOCALE),
             'locale_dir': getattr(g, 'locale_dir', 'ltr'),
             'supported_locales': SUPPORTED_LOCALES,
-            '_t': lambda key: t(key, getattr(g, 'locale', DEFAULT_LOCALE)),
-            '_label': lambda field: field_label(field, getattr(g, 'locale', DEFAULT_LOCALE)),
+            '_t': lambda key: spoken(key, getattr(g, 'locale', DEFAULT_LOCALE)),
+            '_t_plain': lambda key: t(key, getattr(g, 'locale', DEFAULT_LOCALE)),      # inside an attribute
+            '_label': lambda field: spoken_label(field, getattr(g, 'locale', DEFAULT_LOCALE)),
             'translations': getattr(g, 'translations', TRANSLATIONS[DEFAULT_LOCALE]),
         }
 
@@ -224,12 +243,15 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         'field_usn': 'USN / Roll Number',
         'field_team_name': 'Team Name',
         'ev_reg_fee': 'Registration fee',
-        'ev_already': 'Already registered',
+        'ev_open_ticket': 'Open my ticket',
+        'ev_pay_now': 'Finish the payment',
         'ticket_stay': 'Stay',
         'ticket_room': 'room',
+        'footer_help': 'Help',
         'footer_about_page': 'About',
         'footer_whats_new': "What's new",
         'footer_privacy': 'Privacy notice',
+        'footer_accessibility': 'Accessibility',
         'footer_terms': 'Terms',
     },
 
@@ -335,12 +357,15 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         'field_usn': 'USN / रोल नंबर',
         'field_team_name': 'टीम का नाम',
         'ev_reg_fee': 'पंजीकरण शुल्क',
-        'ev_already': 'पहले से पंजीकृत',
+        'ev_open_ticket': 'मेरा टिकट खोलें',
+        'ev_pay_now': 'भुगतान पूरा करें',
         'ticket_stay': 'ठहराव',
         'ticket_room': 'कमरा',
+        'footer_help': 'सहायता',
         'footer_about_page': 'परिचय',
         'footer_whats_new': 'नया क्या है',
         'footer_privacy': 'गोपनीयता सूचना',
+        'footer_accessibility': 'सुलभता',
         'footer_terms': 'नियम',
     },
 
@@ -446,12 +471,15 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         'field_usn': 'USN / ಕ್ರಮ ಸಂಖ್ಯೆ',
         'field_team_name': 'ತಂಡದ ಹೆಸರು',
         'ev_reg_fee': 'ನೋಂದಣಿ ಶುಲ್ಕ',
-        'ev_already': 'ಈಗಾಗಲೇ ನೋಂದಾಯಿಸಲಾಗಿದೆ',
+        'ev_open_ticket': 'ನನ್ನ ಟಿಕೆಟ್ ತೆರೆಯಿರಿ',
+        'ev_pay_now': 'ಪಾವತಿಯನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ',
         'ticket_stay': 'ವಸತಿ',
         'ticket_room': 'ಕೊಠಡಿ',
+        'footer_help': 'ಸಹಾಯ',
         'footer_about_page': 'ಪರಿಚಯ',
         'footer_whats_new': 'ಹೊಸತೇನು',
         'footer_privacy': 'ಗೌಪ್ಯತಾ ಸೂಚನೆ',
+        'footer_accessibility': 'ಪ್ರವೇಶಿಸುವಿಕೆ',
         'footer_terms': 'ನಿಯಮಗಳು',
     },
 }

@@ -323,8 +323,8 @@ def test_the_page_fits_the_screen_with_the_next_match_first(football, size):
             _routes(context, server.url)
             page = context.new_page()
             _login_in_browser(page, server.url, lead, 'Student')
-            page.click(f'[data-ticket-actions] a[href="/tournament/{event_id}/team"]')
-            page.wait_for_load_state('load')
+            with page.expect_navigation():
+                page.click(f'[data-ticket-actions] a[href="/tournament/{event_id}/team"]')
             assert page.url.endswith('/team')
             assert page.evaluate('document.documentElement.scrollWidth') <= size['width']
             nxt, table = (page.locator(f'[data-team-{x}]').bounding_box() for x in ('next', 'table'))

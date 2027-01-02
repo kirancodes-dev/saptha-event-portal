@@ -1746,14 +1746,15 @@ def logo_webp(data: bytes, min_side: int = 0) -> bytes:
     if len(data) > LOGO_MAX_BYTES:
         raise TournamentError("That logo is larger than 2 MB.")
     try:
-        with Image.open(io.BytesIO(data)) as probe:
+        # Only these are tried: no upload picks a decoder we never use (UPG-851)
+        with Image.open(io.BytesIO(data), formats=('JPEG', 'PNG', 'WEBP')) as probe:
             fmt = probe.format
             probe.verify()
-    except (UnidentifiedImageError, OSError, SyntaxError):
+    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
         raise TournamentError("That file isn't an image we can read. Use a PNG, JPG or WebP logo.")
     if fmt not in ('JPEG', 'PNG', 'WEBP'):
         raise TournamentError("Use a PNG, JPG or WebP logo.")
-    with Image.open(io.BytesIO(data)) as img:
+    with Image.open(io.BytesIO(data), formats=('JPEG', 'PNG', 'WEBP')) as img:
         if img.width > 6000 or img.height > 6000:
             raise TournamentError("That logo is too large (at most 6000 pixels on a side).")
         if min_side and min(img.width, img.height) < min_side:

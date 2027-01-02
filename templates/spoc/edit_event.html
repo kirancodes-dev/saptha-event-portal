@@ -1,5 +1,6 @@
 {% extends "base_classic.html" %}
 {#- On the app layout and portal design system (UPG-63). -#}
+{% from "includes/event_picture.html" import event_picture %}
 {% block title %}Edit event — {{ event.title }}{% endblock %}
 {% block page_title %}Edit event{% endblock %}
 {% block page_sub %}{{ event.title }}{% endblock %}
@@ -52,7 +53,7 @@ textarea.form-control { min-height: 110px; }
             <input aria-label="Ai prompt input" type="text" id="ai-prompt-input" class="form-control form-control-sm" placeholder="e.g. A 24-hour web dev hackathon on climate changes.">
             <button type="button" class="btn btn-sm btn-primary" data-h-click="spoc/edit_event:3" id="ai-gen-submit-btn">Generate</button>
           </div>
-          <div class="form-text mt-1 text-muted" style="font-size: 10px;">Autofills description and rules fields using AI.</div>
+          <div class="form-text mt-1 text-muted" style="font-size: 12px;">Autofills description and rules fields using AI.</div>
         </div>
       </div>
 
@@ -115,7 +116,7 @@ textarea.form-control { min-height: 110px; }
           </div>
           {% endfor %}
           <input type="hidden" name="allowed_participants_sent" value="1">
-          <div class="form-text">Faculty and external registrants give their designation and institution (UPG-12).</div>
+          <div class="form-text">Faculty and external registrants give their designation and institution.</div>
         </div>
 
         {# Placement drive: company and eligibility (UPG-57) #}
@@ -161,10 +162,7 @@ textarea.form-control { min-height: 110px; }
       </div>
 
       <div class="mb-4">
-        <label class="form-label">Banner Image URL</label>
-        <input aria-label="Banner Image URL" type="url" name="banner_url" class="form-control"
-               value="{{ event.get('banner_url', '') }}" placeholder="https://...">
-        <div class="hint">Paste a direct image link. Leave blank to keep the current banner.</div>
+        {{ event_picture(event.get('banner_url') or '') }}
       </div>
 
       <div class="d-flex gap-3 align-items-center mt-2">
@@ -182,6 +180,7 @@ textarea.form-control { min-height: 110px; }
 
 {% include "layouts/_bootstrap_js.html" %}
 
+<script src="/static/js/event-picture.js"></script>
 <script src="/static/js/pages/spoc__edit_event.js"></script>
 {% endblock %}
 {% block handler_scripts %}{{ super() }}<script src="/static/js/handlers/spoc__edit_event.js"></script>

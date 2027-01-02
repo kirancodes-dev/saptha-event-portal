@@ -15,29 +15,29 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 .two-col{display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start;}
 @media(max-width:900px){.two-col{grid-template-columns:1fr;}}
 /* ── SECTION CARDS ── */
-.sec-card{background:#fff;border-radius:14px;border:1px solid #e2e8f0;overflow:hidden;margin-bottom:18px;}
+.sec-card{background:var(--surface-card);border-radius:14px;border:1px solid var(--border);overflow:hidden;margin-bottom:18px;}
 .sec-head{background:var(--brand-navy);padding:12px 18px;display:flex;align-items:center;justify-content:space-between;}
 .sec-head-title{font-family: var(--font-heading);font-size:13px;font-weight:700;color:#fff;margin:0;}
-.sec-count{background:rgba(255,255,255,.15);color:#fff;font-size:11px;font-weight:700;padding:2px 9px;border-radius:100px;}
+.sec-count{background:rgba(255,255,255,.15);color:#fff;font-size:12px;font-weight:700;padding:2px 9px;border-radius:100px;}
 .sec-body{padding:16px 18px;}
 /* ── JUDGE CARD ── */
-.judge-row{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid #f1f5f9;}
+.judge-row{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--divider);}
 .judge-row:last-child{border-bottom:none;}
 .judge-avatar{width:38px;height:38px;border-radius:50%;background:var(--purple);display:flex;align-items:center;justify-content:center;font-family: var(--font-heading);font-weight:700;font-size:13px;color:#fff;flex-shrink:0;}
 .judge-name{font-size:13.5px;font-weight:600;color: var(--brand-ink);margin:0 0 2px;}
-.judge-email{font-size:11px;color:var(--text-muted);margin:0 0 6px;}
-.expertise-input{width:100%;border:1.5px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:12.5px;color:#1e293b;resize:none;transition:.15s;font-family:'Inter',sans-serif;}
+.judge-email{font-size:12px;color:var(--text-muted);margin:0 0 6px;}
+.expertise-input{width:100%;background:var(--surface-card);border:1.5px solid var(--border);border-radius:8px;padding:6px 10px;font-size:12.5px;color:var(--text);resize:none;transition:.15s;font-family:'Inter',sans-serif;}
 .expertise-input:focus{border-color:var(--purple);outline:none;}
-.save-exp-btn{font-size:11px;padding:3px 10px;border-radius:6px;border:1px solid var(--purple);background:transparent;color:var(--purple);cursor:pointer;margin-top:4px;transition:.15s;}
+.save-exp-btn{font-size:12px;padding:3px 10px;border-radius:6px;border:1px solid var(--brand-ink);background:transparent;color:var(--brand-ink);cursor:pointer;margin-top:4px;transition:.15s;}
 .save-exp-btn:hover{background:var(--purple);color:#fff;}
-.saved-tick{color:var(--green);font-size:11px;margin-left:6px;display:none;}
+.saved-tick{color:var(--green);font-size:12px;margin-left:6px;display:none;}
 /* ── TEAM LIST ── */
-.team-row{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:12.5px;}
+.team-row{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--divider);font-size:12.5px;}
 .team-row:last-child{border-bottom:none;}
-.team-num{width:22px;height:22px;border-radius:50%;background:#f1f5f9;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;color:#64748b;flex-shrink:0;margin-top:1px;}
+.team-num{width:22px;height:22px;border-radius:50%;background:var(--surface-muted);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--text-subtle);flex-shrink:0;margin-top:1px;}
 .team-name-t{font-weight:600;color: var(--brand-ink);margin:0 0 1px;}
-.team-title-t{color:#64748b;margin:0 0 2px;font-size:12px;}
-.domain-pill{display:inline-block;background:#eff6ff;color:#1e40af;font-size:10.5px;font-weight:600;padding:1px 8px;border-radius:100px;}
+.team-title-t{color:var(--text-subtle);margin:0 0 2px;font-size:12px;}
+.domain-pill{display:inline-block;background:var(--info-soft);color:var(--info-text);font-size:12px;font-weight:600;padding:1px 8px;border-radius:100px;}
 /* ── RUN BUTTON ── */
 .btn-ai{background:var(--purple);color:#fff;font-family: var(--font-heading);font-weight:700;font-size:14px;padding:12px 28px;border-radius:11px;border:none;cursor:pointer;display:flex;align-items:center;gap:8px;transition:.15s;width:100%;justify-content:center;}
 .btn-ai:hover{background:var(--brand-navy-900);}
@@ -48,41 +48,41 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
 /* ── RESULTS AREA ── */
 #results{display:none;}
 .status-banner{border-radius:10px;padding:12px 16px;font-size:13.5px;margin-bottom:16px;display:flex;align-items:flex-start;gap:10px;}
-.status-banner.loading{background:#eff6ff;color:#1e40af;}
-.status-banner.success{background:#f0fdf4;color:#166534;}
-.status-banner.error{background:#fef2f2;color:#991b1b;}
-.status-banner.info{background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe;}
-.status-banner.applied{background:#f0fdf4;border:1.5px solid #86efac;color:#166534;}
+.status-banner.loading{background:var(--info-soft);color:var(--info-text);}
+.status-banner.success{background:var(--success-soft);color:var(--success-text);}
+.status-banner.error{background:var(--danger-soft);color:var(--danger-text);}
+.status-banner.info{background:var(--info-soft);color:var(--info-text);border:1px solid #bfdbfe;}
+.status-banner.applied{background:var(--success-soft);border:1.5px solid #86efac;color:var(--success-text);}
 /* ── MATCH CARDS ── */
-.match-group{background:#fff;border-radius:12px;border:1px solid #e2e8f0;margin-bottom:14px;overflow:hidden;}
+.match-group{background:var(--surface-card);border-radius:12px;border:1px solid var(--border);margin-bottom:14px;overflow:hidden;}
 .match-judge-head{background:var(--brand-navy);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;}
 .match-judge-name{font-family: var(--font-heading);font-size:13.5px;font-weight:700;color:#fff;}
-.match-judge-exp{font-size:11.5px;color:rgba(255,255,255,.6);margin-top:2px;}
-.match-count-badge{background:rgba(255,255,255,.15);color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:100px;}
-.match-team-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:11px 16px;border-bottom:1px solid #f1f5f9;}
+.match-judge-exp{font-size:12px;color:rgba(255,255,255,.6);margin-top:2px;}
+.match-count-badge{background:rgba(255,255,255,.15);color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:100px;}
+.match-team-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:11px 16px;border-bottom:1px solid var(--divider);}
 .match-team-row:last-child{border-bottom:none;}
 .match-team-name{font-size:13px;font-weight:600;color: var(--brand-ink);margin:0 0 2px;}
-.match-reason{font-size:12px;color:#64748b;margin:0;line-height:1.5;}
-.conf-badge{flex-shrink:0;padding:4px 11px;border-radius:100px;font-size:11.5px;font-weight:700;}
-.conf-high{background:#dcfce7;color:#166534;}
+.match-reason{font-size:12px;color:var(--text-subtle);margin:0;line-height:1.5;}
+.conf-badge{flex-shrink:0;padding:4px 11px;border-radius:100px;font-size:12px;font-weight:700;}
+.conf-high{background:var(--success-soft);color:var(--success-text);}
 .conf-med{background:#fef9c3;color:#854d0e;}
 .conf-low{background:#fee2e2;color:#991b1b;}
 /* ── REASONING BOX ── */
-.reasoning-box{background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;padding:14px 16px;margin-bottom:16px;}
-.reasoning-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-muted);margin-bottom:6px;}
-.reasoning-text{font-size:13px;color:#334155;line-height:1.6;margin:0;}
+.reasoning-box{background:var(--surface-sunken);border-radius:10px;border:1px solid var(--border);padding:14px 16px;margin-bottom:16px;}
+.reasoning-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-muted);margin-bottom:6px;}
+.reasoning-text{font-size:13px;color:var(--text);line-height:1.6;margin:0;}
 /* ── STATS ROW ── */
 .stats-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;}
-.stat-chip{background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:8px 14px;text-align:center;flex:1;min-width:80px;}
+.stat-chip{background:var(--surface-sunken);border:1px solid var(--border);border-radius:9px;padding:8px 14px;text-align:center;flex:1;min-width:80px;}
 .stat-chip-n{font-family: var(--font-heading);font-size:20px;font-weight:800;color: var(--brand-ink);}
-.stat-chip-l{font-size:11px;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px;}
+.stat-chip-l{font-size:12px;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px;}
 /* ── SPINNER ── */
 .spinner{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0;}
 @keyframes spin{to{transform:rotate(360deg);}}
 /* ── APPLIED OVERLAY ── */
-.applied-banner{background:#dcfce7;border:1.5px solid #86efac;border-radius:12px;padding:14px 18px;display:flex;align-items:center;gap:12px;margin-bottom:16px;}
+.applied-banner{background:var(--success-soft);border:1.5px solid #86efac;border-radius:12px;padding:14px 18px;display:flex;align-items:center;gap:12px;margin-bottom:16px;}
 .applied-icon{font-size:22px;}
-.applied-text{font-size:13.5px;color:#166534;font-weight:600;}
+.applied-text{font-size:13.5px;color:var(--success-text);font-weight:600;}
 .applied-sub{font-size:12px;color:var(--success-text);margin-top:2px;}
 </style>
 {% endblock %}
@@ -110,7 +110,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
             <div style="flex:1;min-width:0;">
               <p class="judge-name">{{ j.name }}</p>
               <p class="judge-email">{{ j.email }}</p>
-              <textarea aria-label="Exp" class="expertise-input"
+              <textarea aria-label="What {{ j.name }} knows about" class="expertise-input"
                         id="exp-{{ loop.index }}"
                         data-email="{{ j.email }}"
                         rows="2"
@@ -154,7 +154,7 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
               <span class="domain-pill">{{ t.domain }}</span>
               {% endif %}
               {% if t.assigned_judge_name %}
-              <div style="font-size:11px;color:var(--success-text);margin-top:3px;">
+              <div style="font-size:12px;color:var(--success-text);margin-top:3px;">
                 <i class="fas fa-check-circle me-1"></i>{{ t.assigned_judge_name }}
               </div>
               {% endif %}
@@ -184,8 +184,8 @@ h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);}
             Gemini will read each team's project title and domain alongside each judge's expertise,
             then propose the best-fit assignment with a confidence score and reasoning for every match.
           </p>
-          <div style="background:#f8fafc;border-radius:10px;padding:12px 14px;margin-bottom:16px;border:1px solid #e2e8f0;">
-            <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;">How to get best results</div>
+          <div style="background:var(--surface-sunken);border-radius:10px;padding:12px 14px;margin-bottom:16px;border:1px solid var(--border);">
+            <div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;">How to get best results</div>
             <div style="font-size:12.5px;color:var(--text-muted);line-height:1.7;">
               1. Fill in each judge's expertise area above<br>
               2. Make sure your registration form includes a <em>project title</em> or <em>domain</em> field<br>

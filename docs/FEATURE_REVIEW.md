@@ -696,7 +696,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-672 | On a sets match the scoring buttons move after the first tap | DONE | The help box is below the board, with the sets scorer's own text. |
 | UPG-673 | On goals, points and cricket matches the scoring buttons move after the first tap | DONE | The help box is below the board on the goals, points and cricket scorers, each with its own text. |
 | UPG-674 | An event of more than one day leaves the scanner page after its first day | DONE | The scanner page keeps an event until its last day is over, under Today on each of its days. |
-| UPG-675 | A page-loading test fails depending on which tests ran before it | OPEN | It counts the pages' reads among whatever events other tests left behind. |
+| UPG-675 | A page-loading test fails depending on which tests ran before it | DONE | The home page reads all live tournaments in one question, and the test no longer depends on what others leave behind. |
 | UPG-676 | A cricket match whose first innings was ended early can't be finished on the scorer | DONE | An innings ended with the button counts as over, so the chase can finish and the result is worked out. |
 | UPG-677 | On a small phone the cricket scorer has to scroll for every ball | DONE | On a phone the cricket buttons stay in place above the bottom bar, ball after ball. |
 | UPG-678 | The live scorer writes "goals entrys" and "points entrys" | DONE | The live scorer counts "1 tap so far", "4 taps so far". |
@@ -818,8 +818,8 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-795 | Every page of the portal at the public website's address | DONE | https://saptha-events.pages.dev is the whole portal, with Amazon behind it; live scores come straight from the server. |
 | UPG-796 | The scoring button pressed last turns pale on a phone | DONE | Every scoring button keeps its colour and white text while pressed and after; a bonus button keeps its border. |
 | UPG-797 | No command gives the Super Admin a new password | DONE | `sudo saptha admin` asks for a new one on the server, hidden; only the password changes. |
-| UPG-798 | The live page of a cricket match speaks of raids | TODO | `/tournament/live/<event>/<match>` says "Not started" and "Raid by raid" for a match that isn't kabaddi, also while it is scored. No public page links to it. |
-| UPG-799 | A yellow note on the entry scanner breaks into two columns | TODO | On a phone, a note with bold words in it is laid out as columns side by side, because `.alert` is a flex row. |
+| UPG-798 | The live page of a cricket match leads to its live score | DONE | For every sport but kabaddi the address leads to the fixtures page, where the score is live. |
+| UPG-799 | Every note reads as one text | DONE | A note's words stay together beside its icon, on the scanner and on the live and coordinator pages. |
 | UPG-800 | A certificate design is a drawing, not a photo | DONE | A design keeps its text, shapes and pictures; the browser and the PDF draw it the same way, sharp at any size, with any detail inside any sentence. |
 | UPG-801 | The certificate studio: an editor of our own | DONE | Templates, elements, text styles, uploads, layers, guides, effects, undo, autosave and checks on one screen, in place of the borrowed drawing library. |
 | UPG-802 | A library of 100 or more ready certificate templates | DONE | Made for the kinds of event the portal runs, in many colours, landscape and portrait, English, Kannada and Hindi. |
@@ -833,7 +833,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-810 | Certificates already made can't be made again on another design | TODO | A design changed after the certificates were made shows only on new ones; one button should make the earlier ones again, with the same numbers. |
 | UPG-811 | The boxes on an uploaded picture show a long name cut off | TODO | The page for an uploaded picture cuts a long name off, while the print makes it smaller until it fits. |
 | UPG-812 | Each stored file is read over a new connection | TODO | Print files and ZIPs read hundreds of files, each over a new connection to the storage. |
-| UPG-813 | The bar at the top scrolls away | TODO | The top bar is meant to stay in view, but `overflow-x: hidden` on the page makes it scroll away. |
+| UPG-813 | The bar at the top stays | DONE | The menu, the bell and the way back stay in view on every page, and links to a part of a page end below the bar. |
 | UPG-814 | A signature is only its ink, and can be drawn | DONE | A photographed signature loses its paper by itself or is drawn on the screen; who signs is changed inside the editor. |
 | UPG-815 | Bring your own design and change it | DONE | PowerPoint, PDF, SVG and pictures open in the studio as words, shapes and pictures that can be changed. |
 | UPG-816 | A grid on the page, on and off | DONE | A button and the key G show a grid in the size the person wants, and things snap to it. |
@@ -845,6 +845,32 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 | UPG-822 | Send certificates later, and remind those who haven't opened them | DONE | A date and time for sending, which can be changed or cancelled, and a reminder to people who haven't opened theirs. |
 | UPG-823 | A digital badge with every certificate | DONE | An Open Badges 3.0 badge, signed by the university, that other systems can read and check. |
 | UPG-824 | A thousand templates, for every kind of event, in clear categories | DONE | 1,192 templates, 50 of them professional, most with a picture of their own event, sorted by occasion, topic and style, in a picker that stays quick. |
+| UPG-825 | Pages read the same thing again for every event | DONE | The events page, a student's dashboard and My events, and a judge's dashboard ask once for what they used to ask for each event or team. |
+| UPG-826 | Bootstrap and the icons come from the portal itself | DONE | No page needs another website for its look, buttons or icons, so a blocked or slow one can't break it. |
+| UPG-827 | A mistake never costs what was typed | DONE | Every form sent back keeps what was typed and ticked and opens at the field to correct; sign-up and sign-in too. |
+| UPG-828 | Sign-in and email messages say what happened and lead back | DONE | "Sign in to see this page" and then that page; no "we've emailed you" when nothing went. |
+| UPG-829 | The facts a newcomer needs are where they look | DONE | Start time beside the date, team size on the event page, and a way to all events. |
+| UPG-830 | A message to act on stays on the page | DONE | Errors and warnings no longer vanish after six seconds or lie over the fields; good news still goes by itself. |
+| UPG-831 | Creating an event on a phone: Next is always in reach | DONE | The Back and Next buttons stay at the bottom, the step you're on stays in view, and compulsory dates are marked. |
+| UPG-832 | GitHub's checks can't go green on Linux | TODO | A picture library made on a Mac differs in its last digits on Linux, and a design's checksum is taken for a password. |
+| UPG-833 | The organiser's dashboard builds every event's panel at once | TODO | 818 KB of page for 11 events, most of it pop-ups nobody opened. |
+| UPG-834 | One database read for each room | TODO | Lists of events read their rooms one at a time. |
+| UPG-835 | The scanner, the calendar, charts and the map come from the portal itself | DONE | No page needs another website for a library, so the camera scanner starts on a network that blocks them. |
+| UPG-836 | GitHub's "Database backup" and "Scheduled jobs" succeed without doing anything | TODO | Both run on GitHub, find no settings and report success; the Amazon server does the real work. |
+| UPG-837 | Buttons, fields and small text are big enough on a phone | DONE | At least 44 px to press and 12 px to read, on the main pages of every role. |
+| UPG-838 | Seven badge tests fail when other tests run before them | TODO | The test app sets its own address and leaves it behind, so the badges carry another one. |
+| UPG-839 | "Choose several" by finger picks one layer in a browser test | TODO | It fails every time in one build of Chromium; whether the studio or the test is at fault isn't known. |
+| UPG-840 | Easier for a club SPOC | DONE | Creating an event, writing to people, judges, results and certificates: each step says what comes next. |
+| UPG-841 | Easier for a student | DONE | Invite links for teams, the ticket one tap away, nothing typed is lost, and results and certificates are easy to find. |
+| UPG-842 | Easier for a super admin | DONE | First steps for an empty portal, plain words, and a question before anything that can't be undone. |
+| UPG-843 | Easier for coordinators, volunteers, judges and scorers | DONE | The scanner answers in colour and words, finds people by name, and a judge can't lose marks by a tap. |
+| UPG-844 | The whole portal on one computer, to show to somebody | DONE | `python demo.py` starts it with sample events, one of them today, and a page with a sign-in for every role and what to show, in order. |
+| UPG-845 | A phone's camera reads a ticket from further away | DONE | Bigger squares in the QR code and more of the picture used: read at all 7 sizes tried, where 4 were read before. |
+| UPG-846 | The organiser is told when the judges have nobody to mark | DONE | On the event's day the first step is "Give the judges their entries", until entries are shared out, the switch is on or a mark is in. |
+| UPG-847 | Some sample sports events have fewer people than they should | TODO | The sample data leaves out answers that newer forms require (jersey number, team logo), so some registrations are refused. |
+| UPG-848 | "Attendance" and "checked in" are one number | DONE | Both are counted from the registrations; the copy kept with the event is no longer shown. |
+| UPG-849 | After one failed browser test the others skip themselves without a word | TODO | A run can look nearly green while a hundred browser tests never ran. |
+| UPG-850 | Some browser tests fail when the computer is busy | TODO | They press a button and look at the page at once, so on a busy computer they see the page before the answer. |
 
 ## Open items
 
@@ -1453,6 +1479,7 @@ The source of truth for planned work: work on one item ID at a time (`AGENTS.md`
 - **Status:** TODO
 - **Last verified:** 2026-11-17, `fb20296` [C]
 - **Checked again** 2026-12-23 [C, end of the round on every kind of event]: still open; `/coordinator/allocate_rooms` is at `routes_coordinator.py:1262`, and both still write `assigned_room` straight onto registrations.
+- **Checked again** 2027-01-01 [C, T]: still open. The window now says that a team's earlier room is replaced (`templates/coordinator/dashboard.html:433`), and the SPOC's event page leads to it (UPG-846).
 - **Problem:** Found while planning UPG-306 (the owner kept these out of it). `/coordinator/allocate_rooms` (`routes_coordinator.py:1202-1235` after UPG-317; `:1164-1198` before) shuffles teams into rooms with a judge each, and AI judge matching (`routes_ai_matching.py:363-392`) labels each judge's teams with a room; both write `assigned_room` straight onto registrations, so teams see it at once, with none of UPG-306's draft, final check or choice of email and website, and a later UPG-306 "Allocate final" overwrites them. Not run.
 - **Who benefits:** SPOCs and coordinators running judged rooms.
 - **What to build:** decide first (owner): either both write into UPG-306's draft (judges carried with the room) and go out through "Allocate final", or they stay as they are and the allocation page says so.
@@ -1807,17 +1834,6 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
   1. Test: without an event, for an event the caller doesn't manage, or to somebody with no part in it, the request is refused and nothing is sent.
   2. Test: the organiser of an event can still send to a person registered for it.
 
-#### UPG-675 — A page-loading test fails depending on which tests ran before it
-- **Status:** OPEN
-- **Last verified:** 2026-12-23, on `84be0e9` with that day's work on top [R, PostgreSQL 17]
-- **Problem:** Found in the full runs for UPG-671 and UPG-672. `tests/test_page_loading.py::test_the_busiest_pages_ask_the_same_number_of_questions_as_the_portal_grows` counts each page's database reads, adds 12 events and counts again, on top of the events other tests left in the shared test database. (a) The admin dashboard reads registrations for 500 events at a time (`services_batch.CHUNK`), so when the 12 events take the total past 500 it needs another batch: with 490 events before, 11 reads became 14; with 100, 11 stayed 11. Both full runs failed on this. The same page also reads the team members and scores of the registrations 500 at a time: in the PostgreSQL full run of 2026-12-23 it went from 15 reads to 17, and the same tests repeated in the same order show why (1,466 registrations before, 1,518 after: one more batch of each). (b) On GitHub (pull request 67) the home page's count differed, 100 against 1: it asks once for each unfinished tournament (`services_live_match.watchable`), then remembers the answers. In that repeat it was 10 on the first visit and 2 later. (a) is only the test; (b) is also a real cost on a home page with many unfinished tournaments.
-- **Who benefits:** whoever reads the test results; visitors of the home page for (b).
-- **What to build:** the test measures against its own events only, or allows one more batch for each 500 events and each 500 registrations; the home page reads the live matches of all its tournaments together.
-- **Effort:** S · **Depends on:** none · **Risk:** low.
-- **Acceptance criteria:**
-  1. The test passes with 0, 490 and 600 other events, with 480 other registrations, and with 100 unfinished tournaments, in the database before it.
-  2. Test: the home page asks the same number of questions with 1 and with 20 unfinished tournaments, on the first visit too.
-
 #### UPG-752 — The two Publish buttons tell the winners differently
 - **Status:** OPEN
 - **Last verified:** 2026-12-23, on `b2bc3d2` with this round's work on top [C]
@@ -1868,9 +1884,10 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 | D-19 | **UPG-557: should winner and runner-up certificates use the organiser's own design too?** Today the design is for the attendance certificate only (D-12). Proposed: yes, with a Rank box that prints "First place", "Runner-up" and so on, and the attendance certificate leaving it blank. | UPG-557 | Open (2026-12-18). |
 | D-20 | **UPG-578: apps in the Play Store and App Store, or the PWA only?** The Flutter app is stale and not connected to the live system; the PWA works and a Capacitor Android wrapper exists. Proposed: Capacitor builds of the PWA for both stores (one codebase), and retire the Flutter app. | UPG-578 | Open (2026-12-20). |
 | D-21 | **Will SapthaEvent be offered to other colleges?** Multi-college isolation is described but untested, and there is a pricing page with no billing. Proposed: decide before any second college; if yes, UPG-579 moves up and onboarding and billing become items. | UPG-579 | Open (2026-12-20). |
-| D-24 | **UPG-524: how many registrations an hour from one address?** The form allows 200 submits an hour per IP, and a college Wi-Fi is one IP. Proposed: 3,000 an hour per address and 5 a minute per email address, set in admin settings. | UPG-524 | **Taken as proposed (2026-12-22)**, while the owner asked for no more questions: 3,000 an hour per address, 5 a minute per email. Set with `REGISTRATION_ADDRESS_LIMIT` and `REGISTRATION_EMAIL_LIMIT`; tell the agent to change them. |
+| D-24 | **UPG-524: how many registrations an hour from one address?** The form allows 200 submits an hour per IP, and a college Wi-Fi is one IP. Proposed: 3,000 an hour per address and 5 a minute per email address, set in admin settings. | UPG-524 | **Taken as proposed (2026-12-22)**, while the owner asked for no more questions: 3,000 an hour per address, 5 a minute per email. Set with `REGISTRATION_ADDRESS_LIMIT` and `REGISTRATION_EMAIL_LIMIT`; tell the agent to change them. Since UPG-827 a form sent back to be corrected doesn't count towards the 5; every other answer does. |
 | D-25 | **Who may see teams' hackathon projects before the results?** The project pipeline (`/hackathon/pipeline/<id>`) and each project's page (title, solution, links; no marks) are open to everyone once the event is published. Proposed: keep the pipeline open, and show a project's details only to its team, the judges and the organisers until the results are published. | none yet | Open (2026-12-22) |
 | D-26 | **UPG-692: where do a show's acts come from?** People register for a concert to watch it, but its running order and public line-up take them as performers. Proposed: a show's acts are the performers the organiser types, in the wizard or on the stage page; registrations stay the audience and never appear on the line-up. A competition stays as it is. | UPG-692 | **Taken as proposed (2026-12-23)**, while the owner asked not to be stopped with questions; built in UPG-692. Tell the agent to change it. |
+| D-27 | **UPG-846: should a new event start with "Every judge scores every entry" on?** It starts off, so judges see nobody until entries are shared out or the switch is on; the organiser is told on the event's day. On suits small events with one panel of judges; off suits many rooms with a judge each. Proposed: leave it off, now that the page says what to do. | UPG-846 | Open (2027-01-01) |
 
 *Decided decisions: `docs/archive/FEATURE_REVIEW_DONE.md` ("Decisions needed").*
 
@@ -1905,27 +1922,6 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 - **Effort:** S · **Depends on:** none · **Risk:** low.
 - **Acceptance criteria:**
   1. Test: without `K_REVISION`, `/health` says the top version of `config/releases.json`; with it, the revision, as now.
-
-#### UPG-798 — The live page of a cricket match speaks of raids
-- **Status:** TODO
-- **Last verified:** 2026-12-24, `8f6fbd5` [R, on the demo portal with a cricket match being scored]
-- **Problem:** `live_board` (`routes_sports.py:993`) draws the kabaddi scoreboard for any match. For a cricket match being scored it shows the runs, but also "Not started" and "Raid by raid: The score appears here when the match starts" (`templates/public/live_match.html:77`), because only kabaddi matches have a live record. No public page links there for such a match (the fixtures page shows the overs correctly); one gets there by typing or keeping the address.
-- **Who benefits:** a visitor who opens such an address.
-- **What to do:** for a match that isn't scored raid by raid, lead to the event's fixtures page, where its score is live.
-- **Effort:** S · **Depends on:** none · **Risk:** low.
-- **Acceptance criteria:**
-  1. Test: the live page of a cricket, points or goals match leads to `/tournament/fixtures/<event>`; a kabaddi match's page is as now.
-
-#### UPG-799 — A yellow note on the entry scanner breaks into two columns
-- **Status:** TODO
-- **Last verified:** 2026-12-24, `8f6fbd5` [R, at a phone's width on the demo portal]
-- **Problem:** `.alert` is a flex row (`static/css/global.css:1186`), so a note whose text has bold words is cut into columns. On the entry scanner (`templates/coordinator/scan.html:105`) "Only leave checkboxes checked…" and "Absent students will not receive certificates." stand side by side in narrow columns on a phone.
-- **Who benefits:** volunteers at the gate; everyone who reads such a note on a phone.
-- **What to do:** keep a note's text together in one block next to its icon; look at the other notes with bold words or links in them.
-- **Effort:** S · **Depends on:** none · **Risk:** low.
-- **Acceptance criteria:**
-  1. Test: the scanner's note has its icon and one block of text.
-  2. Every other note with an icon and bold words or a link is laid out as one text at 375 px.
 
 #### UPG-809 — A name correction can leave a certificate without its file
 - **Status:** TODO
@@ -1970,17 +1966,6 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 - **Acceptance criteria:**
   1. Test: reading many files makes one client; a change of the storage's settings makes a new one.
 
-#### UPG-813 — The bar at the top scrolls away
-- **Status:** TODO
-- **Last verified:** 2026-12-25, on `8f6fbd5` [R, home, console, event, calendar and profile pages at 375 px]
-- **Problem:** the top bar, and the days in the calendar, are meant to stay in view (`static/css/global.css:426`), but scroll away with the page: `overflow-x: hidden` on the page and its body (`static/css/global.css:324`) stops anything from staying. On a long page a phone's user has to scroll all the way up for the menu, the search or the way back.
-- **Who benefits:** everyone, most of all on a phone.
-- **What to do:** `overflow-x: clip` in its place, as on the certificate page (`static/css/certificates.css:25`), after looking at each kind of page: the bar takes room that a small phone may need, and parts of a page that stay in view themselves must stand below it.
-- **Effort:** S · **Depends on:** none · **Risk:** medium: it touches every page.
-- **Acceptance criteria:**
-  1. Browser test: at 375 px and 1440 px the bar stays at the top while a long page is scrolled, and no page scrolls sideways.
-  2. Browser test: a link to a place on the page doesn't end under the bar.
-
 #### UPG-820 — Three tests that can fail without a fault in the portal
 - **Status:** TODO
 - **Last verified:** 2026-12-25, on `8f6fbd5` [R]
@@ -1994,13 +1979,103 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
   3. Test: the profile test passes with an address that contains 87, and still fails when the score is shown.
   4. Test: opening a second browser inside the first fails; a missing browser is still skipped.
 
+#### UPG-832 — GitHub's checks can't go green on Linux
+- **Status:** TODO
+- **Last verified:** 2026-12-31, on `870febe` [R on Linux, and in the last runs of pull request 67]
+- **Problem:** `tests/test_certificate_studio_engine.py::test_the_library_files_match_their_sources` and `test_every_template_has_a_small_picture_of_how_it_is_now` make the certificate library again and compare it byte for byte. The numbers in `art/backgrounds.json` and `art/patterns.json` come out different in the last digits on Linux than on the Mac they were made on, so GitHub's test run, which stops at the first failure, always fails and the tests after it never run. The search for secrets also stops: it takes a checksum in `static/certstudio/thumbs/sources.json` (commit `a23de67`) for a key. Neither harms a user, but nobody can see from GitHub whether the code is good.
+- **Who benefits:** whoever reviews or merges pull request 67.
+- **What to do:** round the numbers when the library is made, make it again once, and compare rounded values; add that one finding to `.gitleaksignore` after looking at it. Two secret scans of 23 December also failed; find out why.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. Both tests pass on Linux and on a Mac.
+  2. All jobs of the workflow are green on a pull request.
+
+#### UPG-833 — The organiser's dashboard builds every event's panel at once
+- **Status:** TODO
+- **Last verified:** 2026-12-31, on `870febe` [R, demo portal]
+- **Problem:** `templates/spoc/dashboard.html` writes a full panel with three pop-ups for each event. With 11 events the page is 818 KB (125 KB packed) and 7,354 elements, slow to open on a cheap phone, and it grows with every event.
+- **Who benefits:** SPOCs with many events.
+- **What to do:** build an event's panel and pop-ups when its event is opened (related: UPG-526).
+- **Effort:** M · **Depends on:** none · **Risk:** medium: many tests and scripts look into these panels.
+- **Acceptance criteria:**
+  1. Test: the page grows by less than 5 KB for each further event.
+  2. Browser test: every button of a panel works after opening the event, by keyboard and on a phone.
+
+#### UPG-834 — One database read for each room
+- **Status:** TODO
+- **Last verified:** 2026-12-31, on `870febe` with UPG-825 on top [R, counted]
+- **Problem:** reading an event as a record looks up its room by itself. A list asks once for each different room: most of the reads left on the student's dashboard and on My events after UPG-825.
+- **Who benefits:** everyone, in a portal with many rooms.
+- **What to do:** read the rooms of a list together (`db_adapter.py`, `models_pg.py`).
+- **Effort:** S · **Depends on:** none · **Risk:** medium: every page reads through this file, so all open items are checked again afterwards.
+- **Acceptance criteria:**
+  1. Test: a list of events in 1 and in 20 rooms asks the same number of questions, and shows the same rooms.
+
+#### UPG-836 — GitHub's "Database backup" and "Scheduled jobs" succeed without doing anything
+- **Status:** TODO
+- **Last verified:** 2026-12-31 [R, logs of runs 52876390682 and 52882555127]
+- **Problem:** the workflows `backup.yml` (daily) and `cron.yml` (every 15 minutes) still run from `master`. Their settings are empty since the portal moved to Amazon, so they say "nothing to back up" and "nothing to call", and end green. Somebody who looks at GitHub believes the database was saved there. The real backups are made on the Amazon server (`docs/DEPLOY_AWS.md:119`).
+- **Who benefits:** the owner.
+- **What to do:** the owner decides: turn both off, or let the backup fail when its settings are missing.
+- **Effort:** S · **Depends on:** the owner · **Risk:** none.
+- **Acceptance criteria:**
+  1. No workflow reports a backup that wasn't made.
+
+#### UPG-838 — Seven badge tests fail when other tests run before them
+- **Status:** TODO
+- **Last verified:** 2026-12-31, on `870febe` [R, unchanged code]
+- **Problem:** `tests/conftest.py:303` makes an app with the address `http://localhost:5001` and loads the app's module again, so the address stays for the tests after it. Seven tests of `tests/test_certificate_badge.py` compare a badge's address with the usual one and fail when, for example, `tests/test_admin_event_table_tools.py tests/test_assignment.py tests/test_backup_restore.py tests/test_calendar_files_cover_every_day.py` run before them. On their own they pass, and so they did in the earlier full runs, by the order of the files.
+- **Who benefits:** whoever runs the tests in parts.
+- **What to do:** put the address back after that app, or let the badge tests set theirs. A change to `tests/conftest.py` asks for a check of all open items (rule 8).
+- **Effort:** S · **Depends on:** none · **Risk:** none for the portal.
+- **Acceptance criteria:**
+  1. Test: the files named above and `tests/test_certificate_badge.py`, in this order, pass together.
+
+#### UPG-839 — "Choose several" by finger picks one layer in a browser test
+- **Status:** TODO
+- **Last verified:** 2026-12-31, on `870febe` [R, unchanged code, three times of three, Chromium build 1243 on Linux]
+- **Problem:** `tests/test_certificate_studio_layers.py::test_a_finger_drags_a_layer_by_its_grip_and_chooses_several` drags a layer by finger, then presses "Choose several" and taps two layers; one is chosen, not two (`:177`). The full runs of 2026-12-25, on another computer, counted it as passed. Either a tap after a drag is lost in the studio, which would also trouble a person on a phone, or only this build behaves so.
+- **Who benefits:** organisers who design certificates on a phone, if the studio is at fault.
+- **What to do:** try it on a real phone; then mend the studio or make the test wait for the end of the drag.
+- **Effort:** S · **Depends on:** none · **Risk:** low.
+- **Acceptance criteria:**
+  1. The test passes on both builds, ten times in a row.
+
+#### UPG-847 — Some sample sports events have fewer people than they should
+- **Status:** TODO
+- **Last verified:** 2026-12-31, on `25ed0c2` with UPG-840 to UPG-845 on top [R]
+- **Problem:** `seeds/showcase.py` prints "not registered" for some sports and e-sports events: it doesn't fill in the jersey number and the team logo those forms now require. Those events look emptier. Real events aren't affected.
+- **Who benefits:** whoever shows the portal.
+- **What to do:** fill in these answers in the sample data, and let the seed's test fail on such a line.
+- **Effort:** S · **Depends on:** none · **Risk:** none.
+- **Acceptance criteria:**
+  1. Test: the sample data prints no "not registered".
+
+#### UPG-849 — After one failed browser test the others skip themselves without a word
+- **Status:** TODO
+- **Last verified:** 2026-12-31, on `25ed0c2` with UPG-840 to UPG-845 on top [R]
+- **Problem:** a browser test that fails while it opens its page leaves Playwright running. Every later browser test in the same run then can't start a browser, and `chromium()` takes that for "not installed" and skips it (`tests/headless.py:25`). In one full run about 190 tests were skipped this way behind a few failures. What set it off: tests run with `SESSION_TYPE=filesystem` keep their sessions in `/tmp/flask_session` for good, and at 50,000 files (`config.py:132`) every page of a test takes seconds. The live portal keeps sessions in its database and isn't affected.
+- **Who benefits:** whoever trusts a test run.
+- **What to do:** skip only when Chromium really isn't there, and fail otherwise; close Playwright also when opening the page fails (`tests/test_certificate_studio_layers.py:30`); a folder of its own for the sessions of each run.
+- **Effort:** S · **Depends on:** none · **Risk:** none for the portal.
+- **Acceptance criteria:**
+  1. Test: a browser test after one that failed runs, or fails; it isn't skipped.
+  2. Test: two runs don't share a folder of sessions.
+
+#### UPG-850 — Some browser tests fail when the computer is busy
+- **Status:** TODO
+- **Last verified:** 2027-01-01, `0036cfb` [R]
+- **Problem:** in two full runs with four parts side by side, one test failed in each, and passed in the other run and on its own. `tests/test_certificate_phone.py` looked for "added as a signatory" before the answer was there: after a `click()` it waits for `load`, which the page it is leaving has already reached. `tests/test_page_loading.py` read the page after a fixed 1.2 seconds, in the middle of a change of page. Other browser tests are written the same way.
+- **Who benefits:** whoever trusts a test run.
+- **What to do:** `with page.expect_navigation():` around a click that leads to another page, and wait for what is expected instead of a fixed time.
+- **Effort:** S · **Depends on:** none · **Risk:** none for the portal.
+- **Acceptance criteria:**
+  1. Test: both tests pass when the server answers a second late.
+
 ## Changelog (last 20)
 
 | Date | Commit | Item ID | What changed |
 |---|---|---|---|
-| 2026-12-23 | (on `84be0e9`) | UPG-765 | a public website of one page that leads to the portal (`public-site/`), for Amazon Amplify's free plan. 47 new tests. Built and checked on this computer; nothing is published. |
-| 2026-12-23 | (on `84be0e9`) | UPG-766, UPG-767 | a background worker of its own shared one database connection between its processes and never ran four of the scheduled jobs; both corrected (the live site has no such worker). The college server's files and guide (`deploy/college/`, `docs/DEPLOY_COLLEGE.md`). 29 new tests. **The containers haven't been started on a real server.** Found on the way: UPG-768. Full pytest: 3,997 passed on SQLite and 4,004 on PostgreSQL 17. One test failed on both, the security scan of `public-site/build.py`; the line is gone and the test passes. One more failed on PostgreSQL only, the page-loading count (UPG-675), which passes on its own. |
-| 2026-12-23 | (on `84be0e9`) | UPG-769 | the public website is also packed as one file to drop on Cloudflare in a browser, with the steps and how to go back (`public-site/README.md`). 4 new tests. **The real site is live at https://saptha-events.pages.dev since 2026-12-23, checked there, after a preview at the same address.** Found on the way: UPG-770. Full pytest on SQLite: 4,000 passed, 2 failed, both in `tests/test_page_loading.py` (UPG-675 and UPG-770), and all 14 of its tests pass on their own. PostgreSQL's full run wasn't repeated: only the website builder, its tests and notes changed. |
 | 2026-12-23 | (on `8e43b5b`) | UPG-771, UPG-776 | everything of the live portal can be moved from Google Cloud to Amazon with two commands, first as a practice that closes nothing and sends no email. The owner's Amazon server is made (2 GB, Mumbai); the move itself waits for the owner (UPG-776). **The live site is unchanged.** |
 | 2026-12-23 | (on `8e43b5b`) | UPG-772 | the public website shows the portal's own home page with today's events. **Live at https://saptha-events.pages.dev, published by drag and drop and checked there on a phone's and a computer's width.** |
 | 2026-12-23 | (on `8e43b5b`) | UPG-773, UPG-774, UPG-775, UPG-777 | a fresh look in navy and gold with a colour for each kind of event; sign-in remembers the role; plainer words on tickets, the certificate check and the organisers' pages; the soonest event first in My events; fewer buttons on certificates; staff pages that start with the next event; a sign-up form that fills in a signed-in student's own details; and two tests that depended on the order of the files. SQLite 4,089 passed, 10 skipped; PostgreSQL 17 4,098 passed, 1 skipped; no failure. Not deployed. |
@@ -2018,3 +2093,6 @@ The owner asked for every kind of event to work as well as SAPTHAHACKS'26 did, s
 | 2026-12-25 | `a23de67` | UPG-805; new UPG-809, UPG-810, UPG-811, UPG-812, UPG-813 | **certificates in four steps:** Design, People, Check, Send. Guests and helpers from Excel, CSV or pasted text; every certificate is seen, and most problems put right, before it goes out; then one print file or a ZIP. 500 are made without a long wait, and a stopped run goes on. Full pytest on SQLite: 4,757 passed, 9 skipped. Live since 2026-12-26 (v1.31). |
 | 2026-12-25 | `a23de67` | UPG-814, UPG-815, UPG-816, UPG-817, UPG-818, UPG-819; new UPG-820 | **an own design can be opened and changed** (PowerPoint, PDF, SVG, picture), and a signature is only its ink, from a photo or drawn. A grid, 111 free fonts, elements in categories with the club's own logos among them, and 359 templates with "More like this". Full pytest on SQLite: 4,941 passed, 9 skipped (they need PostgreSQL). In the full run itself one test failed by chance (UPG-820) and passed when run again, and two font tests were left out because a second browser was opened while the first was open; the test file is corrected and both pass. Live since 2026-12-26 (v1.31). |
 | 2026-12-25 | `a23de67` | UPG-821, UPG-822, UPG-823, UPG-824 | **who opened a certificate, sending later, digital badges, and 1,192 templates.** Each certificate counts how often it was opened, downloaded, shared and checked, without keeping anything about the visitor; certificates can go out at a chosen day and time, and whoever hasn't opened theirs can get a reminder; each one is also an Open Badges 3.0 badge signed with the university's own key (`BADGE_SIGNING_KEY`, made by itself at the next update on Amazon). The templates stand in ten categories with 62 topics, 50 of them professional, and the picker shows those for the event first. Full pytest on SQLite: 5,957 passed, 9 skipped; on PostgreSQL 17: 5,966 passed, 0 skipped, the first run there with the certificate studio. The full runs found two things, both mended and tested again: the scan for unsafe code objected to how `atomic_docs.py` built its SQL, and the Elements panel made every tile again when one's own pictures arrived, so that a tap at that moment was lost (a new test); the chance failure of UPG-820 passed the second time. **Live 2026-12-26 as v1.31:** Amazon runs `a23de67` (backup `saptha-20261226T000714Z` saved first, no migration; the website on Cloudflare didn't need publishing again). Checked there: the PDFs of all 571 current certificates are unchanged, and four of them open as valid; 30 of the 1,192 templates drawn on the server itself; 119 studio files the same at both addresses as in the code; 9 public pages at a phone's size without errors or sideways scroll; the university's badge key is made and answers; no error in the portal's log. Not checked there: the studio behind the sign-in, and a real sending. To go back: `sudo saptha update 86d2ec704c5bf9987bd9b73773db882001eb878b`. |
+| 2026-12-31 | (on `870febe`) | UPG-675, UPG-825, UPG-826, UPG-827, UPG-828, UPG-829, UPG-830, UPG-831; new UPG-832 to UPG-839 | **easier for somebody who is new** (the owner: "full user friendly, a new comer can also use it smoothly without any lag"). A walk through the portal as a first-time student, team lead, SPOC and judge at 375 px gave 15 findings, all mended: a mistake keeps what was typed, messages say what happened and stay, signing in and confirming an email lead back to the page asked for, the start time and team size are shown, and the wizard's Next is in reach. Pages ask the database once for what they asked for each event, and need no other website for their look. 41 new tests and more in `tests/test_page_loading.py`; each new group was run on the code before and failed there. Full pytest on SQLite, on Linux in 12 parts and with the browser tests really run: 5,982 passed, 13 failed, 14 skipped. Three of the 13 came from this change and are mended: the wizard's stage buttons beside a phone's screen (an older fault it brought to light, UPG-831), and two tests that expected a stand-in for Bootstrap and the plain `/login`. They and all tests that touch what changed afterwards passed on the final code (960 passed, 1 skipped). The other ten fail in the same way on the code before: two are UPG-832, seven UPG-838, one UPG-839. Not run on PostgreSQL. Not deployed. |
+| 2026-12-31 | (on `25ed0c2`) | UPG-840, UPG-841, UPG-842, UPG-843, UPG-844, UPG-845, UPG-798, UPG-799, UPG-813, UPG-835, UPG-837; new UPG-846, UPG-847, UPG-848, UPG-849 | **easier for every role, and ready to be shown** (the owner: "user friendly all roles … provide me the live working which I have present later, we will deploy this"). Four walks, as a SPOC, a student, a super admin, and a coordinator, volunteer, judge and scorer; what stood in the way is mended. Among it: "Send email" with a choice left open emailed every account, a hackathon's page emptied half-written submissions, and certificates that didn't go out were reported in green. The camera scanner, calendar, charts and map no longer need another website; the top bar stays; buttons and text are big enough on a phone. `python demo.py` starts the whole portal on one computer with a sign-in for every role and the steps to show; the presentation itself, from registration to the winner's certificate, is a browser test. Three assertions of older tests follow new words on the page, and one that counted at least five buttons in a row now checks at least three and that the row is wider than the phone, which is what it was for. Three more follow the change itself: the list a search returns to ends below the bar that stays, the calendar's month is one tap away on a phone, and the checksum test looks at the portal's own copies. Full pytest on SQLite, on Linux in 12 parts, browser tests included: 6,139 passed, 3 failed, 9 skipped (they need PostgreSQL). The three fail in the same way on the code before: two are UPG-832, one UPG-839. 224 of the tests were run a second time on the same code, because the first time a folder of old test sessions had filled up and browser tests failed or skipped themselves (UPG-849). Not run on PostgreSQL. Not deployed. |
+| 2027-01-01 | (on `3003310`) | UPG-846, UPG-848; new UPG-850, D-27 | **the organiser is told when the judges have nobody to mark, and attendance is one number** (the owner: "Fix both items"). On the event's day the first step is "Give the judges their entries", one tap from the switch and from "Rooms and judges"; it goes when they have somebody. The Attendance card shows the counted number, as the top row does. New tests, seen to fail on the code before. Found by the full run on the new date: on a 360 px phone the admin's event cards grew by a line from the 10th of a month on; their lines are in a sturdier order now and the test uses wide values (UPG-755). A test that needed its event among the first six now makes room for it. The helper that signs in through a browser now fills in the super admin's master key, which the shared test setup leaves behind for later tests. Full pytest on SQLite, on Linux in 12 parts, browser tests included: 6,152 passed, 3 failed, 9 skipped (they need PostgreSQL); the three are UPG-832 (2) and UPG-839 (1). Three of the 6,152 failed in that run and passed afterwards: two at a super admin's sign-in, until the helper knew the master key, and one that passes on its own (UPG-850). Not run on PostgreSQL. Not deployed. |

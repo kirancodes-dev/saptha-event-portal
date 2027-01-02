@@ -172,7 +172,9 @@ body{background:var(--surface-page);display:flex;flex-direction:column;align-ite
 <!-- Share strip -->
 <div style="max-width:400px;margin:16px auto 0;width:100%;" class="no-print">
   {% set share_title = "I'm participating in " ~ event.get('title','') ~ " at Sapthagiri NPS University! #SapthaEvent #SNPSU" %}
-  {% set share_label = "Share your badge" %}
+  {#- UPG-841: friends get the event's page; the badge opens only for its owner -#}
+  {% set share_label = "Tell your friends about this event" %}
+  {% set share_url = sports_public_base() ~ "/event/" ~ reg.get('event_id', '') %}
   {% include 'includes/share_strip.html' %}
 </div>
 

@@ -13,6 +13,7 @@ import hmac
 import hashlib
 import json
 import base64
+import secrets
 import time
 import uuid
 import os
@@ -59,10 +60,12 @@ class TicketService:
         tier: str,
         lead_name: str,
         secret_key: Optional[bytes] = None,
+        ticket_gen: int = 0,
     ) -> str:
         """
         Generate a tamper-proof HMAC-SHA256 signed token.
         Token format: <base64url_payload>.<signature_hex>
+        `ticket_gen`: how often the registration changed hands (UPG-161).
         """
         key = secret_key or _get_signing_key()
         nonce = uuid.uuid4().hex[:12]
@@ -77,6 +80,8 @@ class TicketService:
             "ts": timestamp,
             "nonce": nonce,
         }
+        if ticket_gen:
+            payload["gen"] = int(ticket_gen)
 
         payload_bytes = json.dumps(payload, separators=(',', ':'), sort_keys=True).encode("utf-8")
         payload_b64 = base64.urlsafe_b64encode(payload_bytes).decode("utf-8").rstrip("=")
@@ -141,6 +146,65 @@ class TicketService:
     # Ticket Issuance
     # ------------------------------------------------------------------
 
+    # No 0/O or 1/I: the code is read out and typed in
+    CODE_LETTERS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+
+    @classmethod
+    def new_code(cls, event_id: str) -> str:
+        """A ticket code nobody can guess: whoever has it may open the ticket's
+        pass without signing in, and six characters could be tried out (UPG-768)."""
+        return f"TKT-{event_id[:8].upper()}-" + "".join(secrets.choice(cls.CODE_LETTERS) for _ in range(10))
+
+    @classmethod
+    def free_code(cls, db, event_id: str) -> str:
+        """A code no other ticket has; the database refuses a second one."""
+        for _ in range(5):
+            code = cls.new_code(event_id)
+            if not list(db.collection("tickets").where("ticket_code", "==", code).limit(1).stream()):
+                return code
+        raise RuntimeError("no free ticket code after 5 tries")
+
+    @classmethod
+    def move_to_new_holder(cls, db, registration_id: str, reg: Dict[str, Any]) -> None:
+        """After a transfer the registration's ticket belongs to the new holder,
+        with a new code and QR; what the earlier holder kept opens nothing (UPG-189).
+        `reg` is the registration as it is after the transfer."""
+        for doc in list(db.collection("tickets").where("registration_id", "==", registration_id).stream()):
+            ticket = doc.to_dict() or {}
+            event_id = str(reg.get("event_id") or ticket.get("event_id") or "")
+            token = cls.generate_signed_qr_token(
+                ticket_id=doc.id, registration_id=registration_id, event_id=event_id,
+                tier=ticket.get("ticket_type") or "General", lead_name=reg.get("lead_name") or "",
+                ticket_gen=int(reg.get("ticket_gen") or 0))
+            code = cls.free_code(db, event_id)
+            db.collection("tickets").document(doc.id).update({
+                "user_email": (reg.get("lead_email") or "").strip().lower(), "lead_name": reg.get("lead_name") or "",
+                "ticket_code": code, "signed_token": token, "qr_token": token,
+                "qr_token_hash": hashlib.sha256(token.encode("utf-8")).hexdigest()})
+            if reg.get("ticket_id") in (None, "", doc.id):
+                db.collection("registrations").document(registration_id).update(
+                    {"ticket_code": code, "signed_token": token})
+
+    @staticmethod
+    def refusal(db, ticket: Dict[str, Any], payload: Optional[Dict[str, Any]]) -> Optional[str]:
+        """Why this scanned ticket lets nobody in, in the words every other scanner
+        uses; None when it does."""
+        from routes_ticket import TRANSFERRED_MESSAGE, token_is_current
+        reg_id = str(ticket.get("registration_id") or "")
+        doc = db.collection("registrations").document(reg_id).get() if reg_id else None
+        if doc is None or not doc.exists:
+            return None
+        reg = doc.to_dict() or {}
+        if payload is not None and not token_is_current(reg, payload):
+            return TRANSFERRED_MESSAGE   # passed on to somebody else (UPG-189)
+        import services_entry
+        if services_entry.inactive(reg):
+            return services_entry.refusal(reg)   # cancelled or refunded (UPG-853)
+        event_doc = db.collection("events").document(str(ticket.get("event_id") or "")).get()
+        if event_doc.exists and not services_entry.may_enter(event_doc.to_dict() or {}, reg):
+            return services_entry.REFUSED
+        return None
+
     @classmethod
     def issue_ticket(
         cls,
@@ -156,6 +220,7 @@ class TicketService:
         gate_assignment: str = "Gate 1",
         seat_assignment: Optional[str] = None,
         seat_info: Optional[Dict[str, Any]] = None,
+        ticket_gen: int = 0,
     ) -> Dict[str, Any]:
         """
         Generate and persist a multi-tier ticket with signed QR code.
@@ -168,9 +233,7 @@ class TicketService:
             seat_assignment = f"{seat_info.get('hall', '')} {seat_info.get('row', '')}-{seat_info.get('seat', '')}".strip()
 
         ticket_id = f"tkt_{uuid.uuid4().hex[:12]}"
-        clean_eid = event_id[:8].upper()
-        rand_code = uuid.uuid4().hex[:6].upper()
-        ticket_code = f"TKT-{clean_eid}-{rand_code}"
+        ticket_code = cls.free_code(db, event_id)
 
         # Generate HMAC-SHA256 signed token
         signed_token = cls.generate_signed_qr_token(
@@ -179,6 +242,7 @@ class TicketService:
             event_id=event_id,
             tier=ticket_type,
             lead_name=lead_name,
+            ticket_gen=ticket_gen,
         )
 
         qr_token_hash = hashlib.sha256(signed_token.encode("utf-8")).hexdigest()
@@ -244,6 +308,7 @@ class TicketService:
 
         ticket_doc = None
         ticket_data = None
+        payload = None
         verified_offline = False
 
         # If it looks like a signed token (<b64>.<sig>)
@@ -324,6 +389,10 @@ class TicketService:
                 "message": "Ticket has been cancelled or refunded",
                 "ticket": ticket_data,
             }
+
+        refused = cls.refusal(db, ticket_data, payload)
+        if refused:
+            return {"status": "invalid", "message": refused, "ticket": ticket_data}
 
         # Check registration payment status
         reg_id = ticket_data.get("registration_id")
@@ -451,9 +520,15 @@ class TicketService:
         event_doc = db.collection("events").document(ticket.get("event_id", "")).get()
         event = event_doc.to_dict() if event_doc.exists else {}
 
-        # Generate QR code base64 if not already present
+        reg_id = str(ticket.get("registration_id") or "")
+        reg_doc = db.collection("registrations").document(reg_id).get() if reg_id else None
+        reg = (reg_doc.to_dict() or {}) if reg_doc is not None and reg_doc.exists else {}
+
+        # No QR on the pass of a cancelled registration, as on its ticket (UPG-853)
+        import services_entry
+        refused = services_entry.refusal(reg)
         signed_token = ticket.get("signed_token") or ticket.get("ticket_code")
-        qr_b64 = generate_qr_base64(signed_token)
+        qr_b64 = "" if refused else generate_qr_base64(signed_token)
 
         tier = ticket.get("ticket_type", "General")
         tier_colors = {
@@ -467,7 +542,23 @@ class TicketService:
         return {
             "ticket": ticket,
             "event": event,
+            "registration": reg,
+            "refused": refused,
             "qr_image_base64": qr_b64,
             "theme": tier_colors.get(tier, tier_colors["General"]),
-            "is_valid": ticket.get("status") in ("active", "checked_in"),
+            "is_valid": not refused and ticket.get("status") in ("active", "checked_in"),
         }
+
+    # What the pass itself shows. The records behind it hold the holder's email,
+    # the QR's text, and the event's staff with their addresses (UPG-853).
+    PASS_TICKET = ("id", "ticket_code", "ticket_type", "lead_name", "gate_assignment", "seat_assignment",
+                   "status", "checked_in", "checked_in_at")
+    PASS_EVENT = ("id", "title", "date", "end_date", "time", "start_time", "end_time", "venue")
+
+    @classmethod
+    def public_pass(cls, data: Dict[str, Any]) -> Dict[str, Any]:
+        """The pass as its address answers it in JSON."""
+        return {"ticket": {k: data["ticket"].get(k) for k in cls.PASS_TICKET},
+                "event": {k: data["event"].get(k) for k in cls.PASS_EVENT},
+                "qr_image_base64": data["qr_image_base64"], "theme": data["theme"],
+                "is_valid": data["is_valid"], "refused": data["refused"]}

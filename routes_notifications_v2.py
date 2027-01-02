@@ -161,23 +161,31 @@ def api_unread_count():
     return jsonify({"unread_count": count})
 
 
+def _my_notification(notif_id):
+    """The reference of a notification of the signed-in person, else None (UPG-851)."""
+    ref = _db().collection("notifications_v2").document(str(notif_id or "-"))
+    doc = ref.get()
+    owner = str((doc.to_dict() or {}).get("user_email") or "") if doc.exists else ""
+    return ref if owner and owner.lower() == str(session.get("user_id") or "").strip().lower() else None
+
+
 @notif_v2_bp.route("/api/mark-read", methods=["POST"])
 @login_required
 def api_mark_read():
     """Mark specific notification(s) as read."""
-    db = _db()
     data = request.get_json(silent=True) or {}
     notif_ids = data.get("ids", [])
     if isinstance(notif_ids, str):
         notif_ids = [notif_ids]
 
-    for nid in notif_ids:
-        try:
-            db.collection("notifications_v2").document(nid).update({"is_read": True})
-        except Exception:
-            pass
+    marked = 0
+    for nid in notif_ids if isinstance(notif_ids, list) else []:
+        mine = _my_notification(nid)
+        if mine:
+            mine.update({"is_read": True})
+            marked += 1
 
-    return jsonify({"marked": len(notif_ids)})
+    return jsonify({"marked": marked})
 
 
 @notif_v2_bp.route("/api/mark-all-read", methods=["POST"])
@@ -204,13 +212,12 @@ def api_mark_all_read():
 @notif_v2_bp.route("/api/<notif_id>", methods=["DELETE"])
 @login_required
 def api_delete_notification(notif_id):
-    """Delete a notification."""
-    db = _db()
-    try:
-        db.collection("notifications_v2").document(notif_id).delete()
-        return jsonify({"deleted": True})
-    except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+    """Delete one of your own notifications."""
+    mine = _my_notification(notif_id)
+    if not mine:
+        return jsonify({"error": "Notification not found"}), 404
+    mine.delete()
+    return jsonify({"deleted": True})
 
 
 @notif_v2_bp.route("/api/preferences", methods=["GET"])

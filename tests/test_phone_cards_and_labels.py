@@ -45,8 +45,8 @@ def test_the_admin_lists_and_numbers_fit_a_phone(real_app):
             page.fill('#emailInput', admin)
             page.fill('#passwordInput', PASSWORD)
             page.fill('#secretKeyInput', flask_app.config.get('MASTER_SECRET_KEY', ''))
-            page.click('button[type=submit]')
-            page.wait_for_load_state('load')
+            with page.expect_navigation():
+                page.click('button[type=submit]')
             assert '/login' not in page.url, page.url
             for path in ('/admin/events', '/admin/users'):
                 page.goto(server.url + path)

@@ -6,7 +6,7 @@ Object.assign(window.SE_H = window.SE_H || {}, {
     startCamera()
   } } } },
   "coordinator/scan:2": function (event) { with (document) { with (this.form || {}) { with (this) {
-    fetchTicket(document.getElementById('manual_id').value)
+    fetchTicket(document.getElementById('manual_id').value); return false;
   } } } },
   "coordinator/scan:3": function (event) { with (document) { with (this.form || {}) { with (this) {
     resetScanner()
@@ -14,4 +14,11 @@ Object.assign(window.SE_H = window.SE_H || {}, {
   "coordinator/scan:4": function (event) { with (document) { with (this.form || {}) { with (this) {
     submitGranularAttendance()
   } } } },
+});
+
+/* By name, and what to do after a refusal (UPG-843) */
+Object.assign(window.SE_H, {
+  'coordinator/scan:5': function () { findByName(); return false; },
+  'coordinator/scan:6': function () { if (again) again(); },
+  'coordinator/scan:7': function () { openByName(); }
 });

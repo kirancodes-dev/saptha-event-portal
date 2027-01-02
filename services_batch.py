@@ -7,6 +7,7 @@ These helpers ask once for the whole list:
 
   documents(db, 'events', ids)          {id: data} of the ones that exist
   by_field(db, 'tickets', 'registration_id', ids)   {id: [(doc id, data)]}
+  member_registrations(db, email)       [(id, data)] of the teams somebody is in but doesn't lead
   remembering(db, 'role_assignments')   the same database, but a question about
                                         that collection is asked only once
 
@@ -113,3 +114,33 @@ def remembering(db, *names):
     events reads the person's role assignments once, not 200 times. Make a new
     one for each request and use it only to read."""
     return _Remembering(db, names)
+
+
+def member_registrations(db, email) -> list:
+    """(id, data) for each registration this person is listed on as a team member
+    but doesn't lead (UPG-227). On the SQL layer the member rows are looked up by
+    email; before, a page read every registration of every event (UPG-228)."""
+    email = str(email or '').strip().lower()
+    if not email:
+        return []
+    if _is_sql(db):
+        from sqlalchemy import func
+        from sqlalchemy.orm import Session
+
+        from db_pg import get_engine
+        from models_pg import TeamMember
+        with Session(get_engine()) as s:
+            ids = {str(row[0]) for row in s.query(TeamMember.registration_id)
+                   .filter(func.lower(func.trim(TeamMember.email)) == email).distinct()}
+        docs = list(documents(db, 'registrations', sorted(ids)).items())   # one read for all of them (UPG-825)
+    else:
+        try:
+            docs = [(d.id, d.to_dict() or {}) for d in db.collection('registrations').stream() if getattr(d, 'exists', True)]
+        except Exception:
+            docs = []
+
+    def mine(m):
+        return isinstance(m, dict) and str(m.get('email') or '').strip().lower() == email
+    return [(reg_id, data) for reg_id, data in docs
+            if str(data.get('lead_email') or '').strip().lower() != email      # the lead's own, found by lead_email
+            and any(mine(m) for m in data.get('members') or [])]

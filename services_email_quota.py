@@ -27,7 +27,14 @@ limit, kept under ``YYYY-MM``. With Brevo as the main sender, Gmail SMTP
 (MAIL_USER and MAIL_PASS) sends what Brevo can't, counted as the ``smtp``
 account under ``YYYYMMDD-g`` against EMAIL_SMTP_DAILY_LIMIT (default 450,
 for Gmail's 500 a day).
+
+The last part of every limit is kept (UPG-869): a link that proves a new
+sign-up's address is sent inside ``for_a_signup()``, and such emails stop when
+only EMAIL_RESERVE_PERCENT (33) of a limit is left. Tickets, passwords and every
+other email may use all of it. It counts emails, not addresses on the network, so
+a campus behind one address signs up as before.
 """
+import contextvars
 import datetime
 import logging
 from contextlib import contextmanager
@@ -43,6 +50,8 @@ SMTP = 'smtp'
 _SETTING = {'main': ('EMAIL_DAILY_LIMIT', DEFAULT_LIMIT), BACKUP: ('EMAIL_BACKUP_DAILY_LIMIT', DEFAULT_BACKUP_LIMIT),
             SMTP: ('EMAIL_SMTP_DAILY_LIMIT', DEFAULT_LIMIT)}
 MONTHLY = 'EMAIL_MONTHLY_LIMIT'
+RESERVE, DEFAULT_RESERVE = 'EMAIL_RESERVE_PERCENT', 33
+_signing_up = contextvars.ContextVar('email_for_a_signup', default=False)
 
 
 class _Refused(Exception):
@@ -70,6 +79,21 @@ def limit(account: str = 'main') -> int:
 def monthly_limit() -> int:
     """The main account's emails a UTC month; 0 = none (UPG-255)."""
     return _setting(MONTHLY, 0)
+
+
+@contextmanager
+def for_a_signup():
+    """What is sent or asked inside is for a new sign-up, whose address nobody has proved yet."""
+    token = _signing_up.set(True)
+    try:
+        yield
+    finally:
+        _signing_up.reset(token)
+
+
+def _share(cap: int) -> int:
+    """How much of a limit this email may fill: all of it, or for a sign-up all but the reserve."""
+    return cap - cap * min(100, _setting(RESERVE, DEFAULT_RESERVE)) // 100 if _signing_up.get() else cap
 
 
 def _setting(key: str, default: int) -> int:
@@ -137,10 +161,10 @@ def sent_this_month() -> int:
 def has_room(n: int = 1, account: str = 'main') -> bool:
     """True when n more emails fit under this one account's limits."""
     cap = limit(account)
-    if cap and sent_today(account) + n > cap:
+    if cap and sent_today(account) + n > _share(cap):
         return False
     monthly = monthly_limit() if account == 'main' else 0
-    return not monthly or sent_this_month() + n <= monthly
+    return not monthly or sent_this_month() + n <= _share(monthly)
 
 
 def available(n: int = 1) -> bool:
@@ -173,9 +197,9 @@ def reserve(n: int = 1, account: str = 'main') -> bool:
     which = 'day'
     try:
         with _primary() as s:
-            if cap and not _take(s, _key(account), n, cap):
+            if cap and not _take(s, _key(account), n, _share(cap)):
                 taken = False
-            elif monthly and not _take(s, month(), n, monthly):
+            elif monthly and not _take(s, month(), n, _share(monthly)):
                 which = 'month'
                 raise _Refused()
             else:
@@ -187,8 +211,9 @@ def reserve(n: int = 1, account: str = 'main') -> bool:
         return True
     if not taken:
         logger.warning("Email quota: the %s's limit of %s emails is reached on the %s account; "
-                       "not sending to %s recipient(s) through it",
-                       which, cap if which == 'day' else monthly, account, n)
+                       "not sending to %s recipient(s) through it%s",
+                       which, _share(cap if which == 'day' else monthly), account, n,
+                       " (a sign-up: the rest is kept for tickets and passwords)" if _signing_up.get() else '')
     return taken
 
 

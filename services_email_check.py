@@ -46,9 +46,24 @@ def _serializer():
     return URLSafeTimedSerializer(current_app.config['SECRET_KEY'], salt=SALT)
 
 
-def make_token(email: str, sent_at: str) -> str:
-    """Bound to the moment it was sent, so only the newest link works."""
-    return _serializer().dumps({'e': email, 's': sent_at})
+def make_token(email: str, sent_at: str, onward: str = '') -> str:
+    """Bound to the moment it was sent, so only the newest link works. `onward`
+    is the page they signed up for, opened after it (UPG-828)."""
+    return _serializer().dumps(dict({'e': email, 's': sent_at}, **({'n': onward} if onward else {})))
+
+
+def page_after(token: str) -> str:
+    """The page a good link leads on to, or ''. Signed, so nobody else can set it;
+    the caller still opens only this site's own pages."""
+    try:
+        return str((_serializer().loads(token, max_age=MAX_AGE) or {}).get('n') or '')
+    except BadSignature:
+        return ''
+
+
+def not_sent(user) -> bool:
+    """Whether the last link never left the portal, so no page says it was sent (UPG-828)."""
+    return bool(isinstance(user, dict) and user.get('email_check_not_sent'))
 
 
 def read_token(token: str, db):
@@ -71,8 +86,15 @@ def read_token(token: str, db):
     return email, ''
 
 
-def send(db, email: str, name: str = '') -> str:
-    """Email a fresh link. Returns 'sent', 'wait' (one a minute), 'limit' or 'failed'."""
+def send(db, email: str, name: str = '', onward: str = '') -> str:
+    """Email a fresh link. Returns 'sent', 'wait' (one a minute), 'limit' or 'failed'.
+    Sign-ups can't use up the emails kept for tickets and passwords (UPG-869)."""
+    import services_email_quota as quota
+    with quota.for_a_signup():
+        return _send_link(db, email, name, onward)
+
+
+def _send_link(db, email: str, name: str, onward: str) -> str:
     import services_email_quota as quota
     from utils_email import _base_url, _e, _html_wrapper, _log_link_without_mail, _send
     ref = db.collection('users').document(email)
@@ -85,10 +107,11 @@ def send(db, email: str, name: str = '') -> str:
     except ValueError:
         pass
     if not quota.available():
+        ref.update({'email_check_not_sent': True})
         return 'limit'
     sent_at = now.isoformat()
-    ref.update({'email_check_sent_at': sent_at})
-    url = f"{_base_url()}/verify_email/{make_token(email, sent_at)}"
+    ref.update({'email_check_sent_at': sent_at, 'email_check_not_sent': False})
+    url = f"{_base_url()}/verify_email/{make_token(email, sent_at, onward)}"
     html = _html_wrapper(f"""
         <p style="color:#475569;">Hi <strong>{_e(name or user.get('name') or 'there')}</strong>,</p>
         <p style="color:#475569;">Please confirm that this is your email address, so you can register for
@@ -107,11 +130,18 @@ def send(db, email: str, name: str = '') -> str:
     except Exception as exc:   # never fail a sign-up because mail is down
         logger.warning("Email check to %s failed: %s", email, exc)
         ok = False
+    if not ok:
+        ref.update({'email_check_not_sent': True})
     return 'sent' if ok else ('limit' if not quota.available() else 'failed')
 
 
-def confirm(db, email: str) -> None:
+def confirm(db, email: str) -> bool:
+    """The address is proved. False when the account's USN went off it, because
+    somebody else holds it by now (UPG-871)."""
+    from services_accounts import usn_given_up
+    gone = usn_given_up(db, email)
     db.collection('users').document(email).update({
         'email_check_pending': False, 'email_verified': True,
-        'email_checked_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        'email_checked_at': datetime.datetime.now(datetime.timezone.utc).isoformat(), **gone,
     })
+    return not gone

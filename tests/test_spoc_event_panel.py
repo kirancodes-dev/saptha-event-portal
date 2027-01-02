@@ -13,6 +13,7 @@ import re
 
 import pytest
 
+from tests.console_page import every_event_opened
 from tests.test_integration_flow import _create_event, _login, _unique, _user
 
 # Every link and form target the panel had before UPG-253 (templates/spoc/dashboard.html
@@ -44,7 +45,7 @@ def panel(real_app):
         return event_id
 
     def page(query=''):
-        return client.get('/spoc/dashboard' + query).get_data(as_text=True)
+        return every_event_opened(client, client.get('/spoc/dashboard' + query).get_data(as_text=True))
     return {'app': flask_app, 'db': db, 'client': client, 'event': event, 'page': page}
 
 

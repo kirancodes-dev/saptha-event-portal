@@ -183,9 +183,12 @@ def test_search_clear_filters_and_pages_return_to_the_list_not_the_top(host):
             page.press('#list-search-q', 'Enter')
         assert 'q=Lena' in page.url and page.url.endswith('#registrations')
         # The window scrolls (smoothly, global.css) to the list, as far down as
-        # the page goes, instead of staying at the top of the page
+        # the page goes, instead of staying at the top of the page. The bar that stays
+        # at the top (UPG-813) is above the list, never over it
         page.wait_for_function("""() => {
-            const top = document.getElementById('registrations').getBoundingClientRect().top + window.scrollY;
+            const room = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+            if (!(room >= document.querySelector('.app-bar').offsetHeight)) return false;
+            const top = document.getElementById('registrations').getBoundingClientRect().top + window.scrollY - room;
             const most = document.scrollingElement.scrollHeight - window.innerHeight;
             return window.scrollY > 0 && Math.abs(window.scrollY - Math.min(top, most)) < 5;
         }""", timeout=5000)

@@ -17,14 +17,58 @@ ORIGIN = 'http://localhost'
 STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'static')
 
 
+_running = {}     # the one Playwright of this process, and who still uses it (UPG-849)
+
+
+class _Use:
+    """What chromium() hands out as Playwright: the last one to stop it does so."""
+
+    def __init__(self, browser):
+        self.browser = browser
+
+    def stop(self):
+        if self in _running.get('uses', ()):
+            _running['uses'].remove(self)
+            if not _running['uses']:
+                _stop()
+
+
+def _stop():
+    uses, playwright = _running.get('uses', []), _running.get('playwright')
+    _running.clear()
+    for use in uses:
+        try:
+            use.browser.close()
+        except Exception:   # nosec B110 - closed already, or its test broke it
+            pass
+    if playwright:
+        playwright.stop()
+
+
 def chromium():
+    """(Playwright, browser); the caller closes the one and stops the other.
+
+    Only one Playwright can run at a time. A test that failed before it closed
+    its own used to leave it running, and then every later browser test was
+    skipped as if Chromium weren't installed. A skip now means just that; any
+    other trouble is a failure, and what an earlier test file left is closed."""
     sync_api = pytest.importorskip('playwright.sync_api')
+    test_file = os.environ.get('PYTEST_CURRENT_TEST', '').split('::')[0]
+    if _running and _running['file'] != test_file:
+        _stop()
+    if not _running:
+        _running.update(playwright=sync_api.sync_playwright().start(), file=test_file, uses=[])
     try:
-        p = sync_api.sync_playwright().start()
-        browser = p.chromium.launch()
-    except Exception as exc:   # browser not downloaded
-        pytest.skip(f'headless Chromium unavailable: {exc}')
-    return p, browser
+        browser = _running['playwright'].chromium.launch()
+    except sync_api.Error as exc:
+        if not _running['uses']:
+            _stop()
+        if "Executable doesn't exist" in str(exc):
+            pytest.skip(f'headless Chromium unavailable: {exc}')
+        raise
+    use = _Use(browser)
+    _running['uses'].append(use)
+    return use, browser
 
 
 def _serve_static(route):
@@ -174,3 +218,13 @@ def cdn_stand_ins():
             pytest.skip(f'CDN file unavailable offline and not cached: {url}')
         out[url] = (body, 'text/css' if url.endswith('.css') else 'application/javascript')
     return out
+
+
+def until(page, js, seconds=10):
+    """Waits until js is true on the page. Playwright's own wait_for_function asks again with eval,
+    which the portal's page rules (CSP) forbid: it works only when the first look is already true."""
+    for _ in range(seconds * 20):
+        if page.evaluate(js):
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(f'not true after {seconds} s: {js}')

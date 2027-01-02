@@ -1870,9 +1870,31 @@ def live_matches(db, event_id: str) -> dict:
     hit = _cache.get(key)
     if hit and hit[0] > _now():
         return hit[1]
+    return _keep_live(event_id, [snap.to_dict() or {} for snap in
+                                 db.collection(COLLECTION).where('event_id', '==', event_id).stream()])
+
+
+def _live_together(db, event_ids: list) -> dict:
+    """Event id → its live_matches, for a page with many tournaments: what isn't
+    in the cache is read in one question, not one per tournament (UPG-675)."""
+    import services_batch
+    now, found, ask = _now(), {}, []
+    for event_id in event_ids:
+        hit = _cache.get(('live', event_id))
+        if hit and hit[0] > now:
+            found[event_id] = hit[1]
+        else:
+            ask.append(event_id)
+    if ask:
+        for event_id, docs in services_batch.by_field(db, COLLECTION, 'event_id', ask).items():
+            found[event_id] = _keep_live(event_id, [d for _, d in docs])
+    return found
+
+
+def _keep_live(event_id: str, docs: list) -> dict:
+    """What an event's live documents say, kept for a few seconds."""
     value, toss, done = {}, None, {}
-    for snap in db.collection(COLLECTION).where('event_id', '==', event_id).stream():
-        d = snap.to_dict() or {}
+    for d in docs:
         if d.get('phase') in IN_PLAY:
             value[d.get('match_id')] = d['phase']
         # Just finished: the big screen keeps its board with who won (UPG-456)
@@ -1884,7 +1906,7 @@ def live_matches(db, event_id: str) -> dict:
         if d.get('phase') == 'not_started' and t.get('ts') and _now() - float(t['ts']) <= TOSS_FRESH_SECONDS:
             if toss is None or float(t['ts']) > float(toss['toss']['ts']):
                 toss = {'match_id': d.get('match_id'), 'home': d.get('home'), 'away': d.get('away'), 'toss': t}
-    _cache[key] = (_now() + CACHE_SECONDS, value)
+    _cache[('live', event_id)] = (_now() + CACHE_SECONDS, value)
     _cache[('toss', event_id)] = (_now() + CACHE_SECONDS, toss)
     _cache[('done', event_id)] = (_now() + CACHE_SECONDS, done)
     return value
@@ -1909,7 +1931,7 @@ def watchable(db, events: list) -> list:
     first. Each is {id, label, title, live}; the label is the gender category
     ("Men", "Women") when that tells them apart, else the event's title."""
     from services_event_tools import unticked
-    found = []
+    sheets = []
     for ev in events or []:
         # An event whose fields aren't what a tournament keeps is skipped, not
         # the whole box (UPG-462)
@@ -1920,12 +1942,15 @@ def watchable(db, events: list) -> list:
         t = ev.get('tournament') if isinstance(ev.get('tournament'), dict) else {}
         raw = t.get('matches')
         matches = [m for m in raw if isinstance(m, dict)] if isinstance(raw, list) else []
-        if not matches:
-            continue
-        try:
-            playing = live_matches(db, ev['id'])
-        except Exception:
-            playing = {}
+        if matches:
+            sheets.append((ev, matches))
+    try:
+        live = _live_together(db, [str(ev['id']) for ev, _ in sheets])
+    except Exception:
+        live = {}
+    found = []
+    for ev, matches in sheets:
+        playing = live.get(str(ev['id']))
         playing = [m for m in matches if m.get('id') in (playing or {})]   # this sheet's matches only
         if not playing and all(m.get('status') == 'played' for m in matches):
             continue                                    # the season is over

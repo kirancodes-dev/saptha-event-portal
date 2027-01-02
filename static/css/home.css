@@ -29,7 +29,7 @@
 .hero-stat--live strong { color: #fecaca; }
 .hero-next__when {
     align-self: flex-start; margin-top: 3px; padding: 1px 8px; border-radius: var(--radius-pill);
-    font-size: 0.68rem; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase;
+    font-size: 0.75rem; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase;
     background: rgba(198, 157, 103, 0.2); color: var(--brand-gold-300);
 }
 .hero-next__when.is-soon { background: var(--brand-gold); color: var(--brand-navy-900); }
@@ -66,7 +66,7 @@
 @media (prefers-reduced-motion: reduce) { .live-card__link:hover { transform: none; } }
 .live-card__top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--fs-xs); }
 .live-card__sport { font-weight: 700; color: var(--brand-gold-300); text-transform: capitalize; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.live-card__badge { flex: 0 0 auto; padding: 2px 8px; border-radius: var(--radius-pill); background: #ef4444; color: #fff; font-weight: 800; font-size: 0.66rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.live-card__badge { flex: 0 0 auto; padding: 2px 8px; border-radius: var(--radius-pill); background: #ef4444; color: #fff; font-weight: 800; font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; }
 .live-card__time { flex: 0 0 auto; color: var(--text-on-brand-muted); font-weight: 600; }
 .live-card__event { font-size: var(--fs-xs); color: var(--text-on-brand-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .live-card__team { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -118,7 +118,7 @@
 .ev-live-badge {
     position: absolute; top: 12px; right: 12px; z-index: 3;
     background: rgba(0, 16, 70, 0.88); color: #fff; border: 1px solid rgba(239, 68, 68, 0.7);
-    font-size: 0.68rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+    font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
     padding: 4px 10px; border-radius: var(--radius-pill); display: inline-flex; align-items: center;
 }
 .ev-fixtures {

@@ -81,8 +81,8 @@ def test_five_pages_are_no_wider_than_the_screen(wide):
                 page.fill('#passwordInput', PASSWORD)
                 if role == 'SuperAdmin':
                     page.fill('#secretKeyInput', app.config.get('MASTER_SECRET_KEY', ''))
-                page.click('button[type=submit]')
-                page.wait_for_load_state('load')
+                with page.expect_navigation():
+                    page.click('button[type=submit]')
                 assert '/login' not in page.url, page.url
                 for path in paths:
                     for size in (PHONE, {'width': 1280, 'height': 800}):

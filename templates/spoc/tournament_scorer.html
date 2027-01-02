@@ -16,8 +16,8 @@
 <div class="scorer">
   {% if m.status == 'played' %}
   <div class="alert alert-success" role="status">
-    <strong>Match over.</strong> {{ names.get(m.winner, m.winner) }} win {{ [m.home_score, m.away_score]|max }}-{{ [m.home_score, m.away_score]|min }}.
-    To change a set, use "Correct the result" on the matches page.
+    <span><strong>Match over.</strong> {{ names.get(m.winner, m.winner) }} win {{ [m.home_score, m.away_score]|max }}-{{ [m.home_score, m.away_score]|min }}.
+    To change a set, use "Correct the result" on the matches page.</span>
   </div>
   {% else %}
   <p class="text-center mb-2" aria-live="polite">

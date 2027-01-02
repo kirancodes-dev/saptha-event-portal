@@ -5,12 +5,13 @@ import json
 import os
 import secrets
 from flask import (Blueprint, flash, jsonify, redirect, render_template, request, session)
+from extensions import limiter
 from services_payment_state import is_paid
-from services_payments import (PaymentError, amount_inr, attach_registration, check_order, claim_order,
+from services_payments import (WRONG_CODES, PaymentError, amount_inr, attach_registration, check_order, claim_order,
                                claim_paid_order, get_order, give_back_coupon_use, mark_unmatched,
                                note_failed_attempt, note_order, order_for_payment, priced_as, record_order,
                                record_refund, refund_reversed, release_payer_holds, server_price,
-                               simulation_enabled, take_coupon_use)
+                               simulation_enabled, take_coupon_use, was_a_wrong_code)
 
 COUPON_GONE = 'the coupon had no uses left when this late payment arrived'  # UPG-36
 from utils import (AlreadyRegistered, create_registration, generate_reg_id, login_required, record_form_submission,
@@ -279,6 +280,7 @@ def _use_coupon(event_id, code):
 
 
 @payment_bp.route('/price_preview', methods=['POST'])
+@limiter.limit(WRONG_CODES, deduct_when=was_a_wrong_code)
 def price_preview():
     """Return server price breakdown (fee, discount, total) for an event and coupon."""
     data = request.get_json(silent=True) or {}
@@ -386,14 +388,19 @@ def checkout(event_id):
         upi_link = services_upi.pay_link(upi['vpa'], upi['payee'] or event.get('title', ''), amount,
                                          f"SapthaEvent {reg_data['reg_id']}")
 
+    from services_event_contact import organiser
+    razorpay_on, simulated = bool(RAZORPAY_KEY_ID), simulation_enabled()
     return render_template('payment/checkout.html',
+                            contact=organiser(event),
+                            simulated=simulated and not razorpay_on,
+                            can_pay=bool(upi or razorpay_on or simulated),   # else it says whom to ask (UPG-852)
                             event=event,
                             event_id=event_id,
                             user=user,
                             amount=amount,
                             upi=upi,
                             upi_link=upi_link,
-                            razorpay_on=bool(RAZORPAY_KEY_ID))
+                            razorpay_on=razorpay_on)
 
 
 # =========================================================

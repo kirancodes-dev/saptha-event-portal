@@ -1,4 +1,4 @@
-from flask import Blueprint, abort, current_app, render_template
+from flask import Blueprint, abort, current_app, render_template, session
 
 marketing_bp = Blueprint('marketing', __name__)
 
@@ -21,6 +21,23 @@ def _demo_page(view):
 @marketing_bp.route('/about')
 def about():
     return _about()
+
+
+@marketing_bp.route('/help')
+def help_page():
+    """Short answers, the signed-in role's own first, and whom to ask (UPG-852)."""
+    from services_menu import ADMIN_ROLES, COORD_ROLES, SPOC_ROLES
+    role = session.get('role') if session.get('user_id') else ''
+    own = next((key for key, roles in (('admin', ADMIN_ROLES), ('spoc', SPOC_ROLES), ('judge', ('Judge',)),
+                                       ('door', (*COORD_ROLES, 'Volunteer'))) if role in roles), 'student')
+    mine = {'admin': ['admin', 'spoc'], 'spoc': ['spoc', 'door']}.get(own, [own])
+    return render_template('public/help.html', mine=mine, signed_in=bool(role))
+
+
+@marketing_bp.route('/accessibility')
+def accessibility():
+    """What works without a mouse or with words read aloud, what doesn't yet, and whom to tell (UPG-184)."""
+    return render_template('public/accessibility.html')
 
 
 # /platform and /features used to invent tenants, prices, single sign-on and

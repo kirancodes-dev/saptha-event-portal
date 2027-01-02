@@ -56,7 +56,8 @@ def _chain(name):
 # /event/<id>?fragment=1 for this, UPG-92; the big screen asks
 # /tournament/screen/<id>/body every few seconds, UPG-392)
 FRAGMENTS = {'public/event_fragment.html', 'public/_screen_body.html',
-             'spoc/_pkl_panel.html'}   # the scorer's PKL panel, sent again after each tap (UPG-397)
+             'spoc/_pkl_panel.html',   # the scorer's PKL panel, sent again after each tap (UPG-397)
+             'spoc/_event_panel.html'}   # an event's panel, fetched when its card is opened (UPG-833)
 
 
 def test_every_rendered_template_extends_the_shared_document():
@@ -199,7 +200,8 @@ DESKTOP_ONLY = '.auth-info-panel'
 # Pages that open a second view with a tap: what to tap before comparing. The
 # SPOC console shows Home with its event list; tapping an event opens that
 # event's panel (UPG-560; it used to be a phone-only list/overview switch).
-PHONE_TAP = {'/spoc/dashboard': '.home-row-main'}
+PHONE_TAP = {'/spoc/dashboard': '.home-row-main',
+             '/calendar': '.fc-dayGridMonth-button'}       # a phone opens the list of the week, the month is one tap away
 # The rest of a long list waits behind its "Show all" button on a phone (UPG-755):
 # each one is tapped, and what it opens has to be there and fit
 FOLDED = '.fold:not(.fold--open) > .fold-btn'

@@ -11,6 +11,20 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="/static/css/live_match.css">
+<style>
+.live-scorer:not([data-phase="not_started"]) [data-to-setup] { display: none; }
+#before-start { scroll-margin-top: 80px; }
+/* The steps and the panels are light in dark mode too: so is their text, dark (UPG-843) */
+[data-theme="dark"] .live-scorer :is(.live-howto, .pkl-panel) {
+  --text: #1e293b; --text-strong: #0f172a; --text-muted: #475569; --brand-ink: #00185e;
+  --surface-card: #ffffff; --surface-sunken: #f8fafc; --surface-muted: #eef1f6; --border: #cbd5e1; --input-border: #cbd5e1;
+  color: #1e293b; color-scheme: light;   /* or the browser writes the players' names white on white */
+}
+[data-theme="dark"] .live-scorer :is(.live-howto, .pkl-panel) .text-muted { color: #475569 !important; }
+[data-theme="dark"] .live-scorer .pkl-panel .btn-outline-primary:not(.active):not(:hover) { color: #00185e; border-color: #00185e; }
+[data-theme="dark"] .live-views, [data-theme="dark"] .live-views strong { color: var(--text-muted); }
+[data-theme="dark"] .live-top__focus { background: #0f1d3d; border-color: #64748b; }
+</style>
 {% endblock %}
 
 {% block content %}
@@ -60,6 +74,8 @@
     <p class="live-result" data-result-line {% if not state.result_text %}hidden{% endif %}><i class="fas fa-trophy" aria-hidden="true"></i> <span data-result-text>{{ state.result_text }}</span></p>
     <p class="live-message" data-message role="status"></p>
     <section class="live-phase" aria-label="Match phase">
+      {#- What the match can't start without is below the steps: a way straight to it (UPG-843) #}
+      <a href="#before-start" class="btn btn-primary" data-to-setup>First: {{ 'toss and line-ups' if state.mode == 'pkl' and squads.home|length >= live.MAT and squads.away|length >= live.MAT else 'the toss' }}</a>
       <button type="button" class="btn btn-success" data-phase-action="start">Start 1st half</button>
       <button type="button" class="btn btn-outline-secondary" data-phase-action="pause">Pause clock</button>
       <button type="button" class="btn btn-outline-secondary" data-phase-action="resume">Resume clock</button>

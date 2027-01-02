@@ -100,7 +100,7 @@ def site(real_app):
 
 def _card(html, title):
     """The home page's card for one event."""
-    at = html.index(f'<h5 class="ev-title">{title}</h5>')
+    at = re.search(rf'<h5 class="ev-title"><a [^>]*>{re.escape(title)}</a></h5>', html).start()     # a link since UPG-184
     start = html.rindex('ev-col', 0, at)
     end = html.find('ev-col scroll-animator', at)
     return html[start:end if end != -1 else at + 3000]

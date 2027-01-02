@@ -1,0 +1,76 @@
+{% extends "base_classic.html" %}
+{#- Short answers by role, and whom to ask (UPG-852). The words for the role that is
+    signed in come first and open; everybody else's are folded below. Every answer
+    is something the portal does today, with the page to do it on. -#}
+{% block title %}Help{% endblock %}
+{% block meta_description %}Short answers on registering, tickets, teams, certificates and running events, and who to ask.{% endblock %}
+{% block page_title %}Help{% endblock %}
+{% block page_sub %}Short answers, and who to ask when they are not enough{% endblock %}
+{% block extra_css %}
+<style>
+.help-part { margin-bottom: var(--sp-4); }
+.help-part > summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 12px 18px; font-family: var(--font-heading); font-weight: 700; color: var(--text-strong); }
+.help-part > summary i { width: 22px; text-align: center; color: var(--brand-ink); }
+.help-part dl { margin: 0; padding: 0 18px 8px; max-width: 760px; }
+.help-part dt { font-weight: 600; color: var(--text-strong); padding-top: 14px; border-top: 1px solid var(--divider); }
+.help-part dd { margin: 4px 0 14px; color: var(--text-muted); line-height: 1.6; }
+</style>
+{% endblock %}
+
+{% macro part(key, icon, title, answers) %}
+<details class="card help-part" data-help="{{ key }}"{% if key in mine %} open{% endif %}>
+  <summary><i class="fas {{ icon }}" aria-hidden="true"></i>{{ title }}</summary>
+  <dl>{% for question, answer in answers %}<dt>{{ question }}</dt><dd>{{ answer|safe }}</dd>{% endfor %}</dl>
+</details>
+{% endmacro %}
+
+{% block content %}
+{% set parts = {
+  'student': ('fa-user-graduate', 'Taking part in an event', [
+    ('How do I register?', 'Open <a href="/events">Events</a>, choose one and press Register. Log in first if you are asked to; your name and email are then filled in for you. New here? <a href="/register">Create an account</a>.'),
+    ('Where is my ticket?', 'On <a href="/participant/my_events">My events</a>. Its QR code opens the day before the event, on the ticket itself' ~ (' and by email' if email_on() else '') ~ '. Show it at the entrance.'),
+    ('My friend already has a team. How do I join it?', 'Ask them for the team code or link, then open <a href="/teams/join">Join a team</a> and enter it. Don\'t register a second time.'),
+    ('I can\'t come any more.', 'On your <a href="/participant/dashboard">dashboard</a>, press More on that ticket, then Cancel registration. Do it early, so that somebody else can have the seat.'),
+    ('The event is full.', 'Register all the same. You go on the waitlist, and you are told when a seat is free.'),
+    ('Where is my certificate?', 'On <a href="/certificates/mine">Certificates</a>, once the organiser has sent them. That is usually after the results.'),
+    ('I can\'t get into my account.', 'Choose the right role on the <a href="/login">sign-in page</a>; for taking part it is Student. Forgotten the password? <a href="/forgot_password">Get a link to set a new one</a>, and look in your spam folder too.'),
+  ]),
+  'spoc': ('fa-briefcase', 'Running an event as a club SPOC', [
+    ('How do I start an event?', 'Press <a href="/spoc/create_event">Create event</a> and answer one step at a time. It is saved as a draft that only you and the admins see, until you publish it.'),
+    ('What do I do next?', 'Open the event in your <a href="/spoc/dashboard">console</a>. "What to do now" lists the next steps for that event, in order.'),
+    ('How do people pay the fee?', 'Open the event, then Registrations &amp; data, then UPI payments, then UPI settings, and enter the club\'s UPI ID. The payment page then shows its QR code with the exact amount.'),
+    ('How do I add judges and coordinators?', 'Open the event in your console. Coordinators are under Overview; judges are under Judging &amp; certificates.'),
+    ('How do I write to everybody who registered?', 'Open the event, then Messages.'),
+    ('I don\'t understand a page.', 'Press "How this page works" under its title.'),
+  ]),
+  'door': ('fa-qrcode', 'At the door: coordinators and volunteers', [
+    ('How do I check people in?', 'Open the <a href="/coordinator/scanner">Scanner</a>, choose the event and point the camera at the QR code on the ticket.'),
+    ('Their ticket won\'t scan, or they have no phone.', 'Press "Can\'t scan? Find them by name" on the scanner page and type their name. If that line isn\'t there, the page says who to take them to.'),
+    ('Somebody isn\'t registered.', 'A coordinator can add them on <a href="/coordinator/on_spot">Walk-ins</a>.'),
+    ('I see no event.', 'The club SPOC who runs it has to add you to the event first, with the email you sign in with.'),
+  ]),
+  'judge': ('fa-gavel', 'Judging', [
+    ('Where do I score?', 'On your <a href="/judge/dashboard">Judge panel</a>. Choose the event, then a team, and give marks for each criterion.'),
+    ('I see nobody to score.', 'The organiser hasn\'t given you any entries yet. Ask them to, from the event\'s Judging &amp; certificates page.'),
+  ]),
+  'admin': ('fa-user-shield', 'Looking after the portal', [
+    ('How do I give a club its SPOC?', 'Add the club under <a href="/admin/org_units">Departments and clubs</a>, then add the person under <a href="/admin/users">Users</a> with the role Club SPOC.'),
+    ('Who can do what?', '<a href="/admin/roles">Who can do what</a> lists the roles and what each one opens.'),
+    ('People say no email arrives.', 'Send yourself one with the <a href="/diag/email">Email test</a>. It says what is missing.'),
+    ('Who approves events?', 'Set it under <a href="/admin/approval_chain">Approval steps</a>. What waits for you is under <a href="/approvals">Approvals</a>.'),
+  ]),
+} %}
+{% for key in mine %}{{ part(key, *parts[key]) }}{% endfor %}
+{% for key in parts if key not in mine and (not signed_in or key == 'student') %}{{ part(key, *parts[key]) }}{% endfor %}
+
+<section class="card" aria-labelledby="ask-h">
+  <div class="card-body" data-who-to-ask>
+    <h2 class="h5" id="ask-h">Still stuck?</h2>
+    <p class="mb-2"><strong>About one event:</strong> ask its organiser. The event's page says who that is, and how to write or call.</p>
+    {% set inst = institution() %}
+    <p class="mb-0"><strong>About this portal:</strong>
+      {% if inst.support_email %}write to <a href="mailto:{{ inst.support_email }}">{{ inst.support_email }}</a>. Say which page you were on and what you pressed.
+      {% else %}ask the person who gave you your account, or {{ inst.name }}'s event office. Say which page you were on and what you pressed.{% endif %}</p>
+  </div>
+</section>
+{% endblock %}

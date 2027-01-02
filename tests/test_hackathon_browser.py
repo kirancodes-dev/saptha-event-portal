@@ -87,8 +87,8 @@ def test_the_hackathon_pages_work_and_fit_a_phone_and_a_desktop(p2, shots):  # n
 
             page.select_option('#extBy', '60')
             page.fill('#extReason', 'Lab power cut')
-            page.click('button:has-text("Extend deadline")')
-            page.wait_for_load_state('load')
+            with page.expect_navigation():
+                page.click('button:has-text("Extend deadline")')
             assert hk.form(h['ev'](eid))['closes_at'] == _ist('2026-11-22', '19:00').isoformat()
             assert 'Lab power cut' in page.content()
 

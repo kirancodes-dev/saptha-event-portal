@@ -62,7 +62,7 @@
         <span><i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i>{{ venue_label(event) }}</span>
       </div>
       {% if event.open_hall_mode %}
-      <span class="se-badge se-badge--gold mt-2"><i class="fas fa-door-open" aria-hidden="true"></i> Open hall mode</span>
+      <span class="se-badge se-badge--gold mt-2"><i class="fas fa-door-open" aria-hidden="true"></i> You mark every {{ event | entry_word }}</span>
       {% endif %}
     </div>
     <div class="judge-event__body">

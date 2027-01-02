@@ -75,7 +75,7 @@ def test_the_super_admin_sees_who_is_waiting_and_a_resend_button_only_for_them(r
     assert 'name="csrf_token"' in form.group(1) and 'Resend set-password link' in form.group(1)
 
     row = _find(client, has_password)
-    assert 'Pat Password' in row and 'ClubSPOC' in row and 'Waiting' not in row
+    assert 'Pat Password' in row and 'Club SPOC' in row and 'Waiting' not in row
     assert '<form' not in row and 'Resend' not in row
 
     # The Super Admin's own dashboard links to the page
@@ -131,8 +131,10 @@ def test_only_the_super_admin_can_open_the_page_or_resend(real_app, mail, role):
     else:
         client = flask_app.test_client()
 
-    for resp in (client.get('/admin/users'), _resend(client, waiting)):
-        assert resp.status_code == 403 or (resp.status_code == 302 and resp.headers['Location'] == '/login'), \
+    # A visitor gets the page they opened after signing in (UPG-828); a form being sent isn't sent then
+    opened = '/login' if role else '/login?next=/admin/users'
+    for resp, sign_in in ((client.get('/admin/users'), opened), (_resend(client, waiting), '/login')):
+        assert resp.status_code == 403 or (resp.status_code == 302 and resp.headers['Location'] == sign_in), \
             (resp.status_code, resp.headers.get('Location'))
     assert mail == []
     assert db.collection('users').document(waiting).get().to_dict()['needs_password_reset'] is True

@@ -269,8 +269,8 @@ def test_a_refused_tap_is_explained_where_the_scorer_looks(cup, size):
         with headless.live_server(cup['app']) as server:
             page = _scorer(cup, browser, server, size, path)
             cup['coord'].post(f'{path}/cricket/undo')                                 # the toss taken back meanwhile
-            page.locator('form[action$="/cricket/ball"] button').first.click()
-            page.wait_for_load_state('load')
+            with page.expect_navigation():
+                page.locator('form[action$="/cricket/ball"] button').first.click()
             page.wait_for_timeout(400)
             said = page.locator('.se-toast__msg').bounding_box()
             assert 0 <= said['y'] and said['y'] + said['height'] <= size['height']
@@ -394,7 +394,7 @@ def test_a_volunteer_can_open_the_scanner_from_the_page_on_the_second_day(cup):
 def test_an_event_whose_last_day_was_yesterday_is_not_on_the_page(cup, first, last):
     _run(cup, first, last)
     page = cup['coord'].get('/coordinator/scanner').get_data(as_text=True)
-    assert cup['id'] not in page and 'No active events assigned' in page
+    assert cup['id'] not in page and 'You have no event to scan for yet' in page
 
 
 def test_an_event_with_no_date_yet_is_not_under_today(cup):

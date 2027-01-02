@@ -25,7 +25,7 @@ from tests.test_shared_layout import BOOTSTRAP, DESKTOP_ONLY, MEASURE
 PHONE = {'width': 375, 'height': 812}
 DESKTOP = {'width': 1280, 'height': 800}
 
-# Stands in for html5-qrcode (the CDN file is blocked): start() succeeds and keeps the decode callback,
+# Stands in for html5-qrcode (_routes blocks the real one): start() succeeds and keeps the decode callback,
 # so the test can play "the camera read this QR"
 FAKE_QR = """
 window.Html5Qrcode = function (id) { this.id = id; };
@@ -65,6 +65,8 @@ def _routes(context, base):
 
     def handle(route):
         url = route.request.url
+        if 'html5-qrcode' in url:
+            return route.abort()                     # FAKE_QR stands in for it: a test has no camera
         if url.startswith(base):
             return route.continue_()
         if 'bootstrap@5.3.3/dist/css' in url:
@@ -86,8 +88,11 @@ def _login_in_browser(page, base, email, role):
     page.select_option('#roleSelect', role)
     page.fill('#emailInput', email)
     page.fill('#passwordInput', PASSWORD)
-    page.click('button[type=submit]')
-    page.wait_for_load_state('load')
+    if role == 'SuperAdmin':   # asked for the master key as well, when the portal has one (UPG-233)
+        from app import app
+        page.fill('#secretKeyInput', app.config.get('MASTER_SECRET_KEY') or '')
+    with page.expect_navigation():
+        page.click('button[type=submit]')
     assert '/login' not in page.url, page.url
 
 
@@ -180,8 +185,8 @@ def test_the_student_journey_and_the_scanner_fit_a_phone(journey):
             page.goto(f"{base}/forms/register/{d['free']}")
             _check(page, d, '4-register', problems)
             _fill_registration(page, d)
-            page.click('form button[type=submit]')
-            page.wait_for_load_state('load')
+            with page.expect_navigation():
+                page.click('form button[type=submit]')
             _check(page, d, '5-registered', problems)
             regs = [r for r in d['db'].collection('registrations').where('event_id', '==', d['free']).stream()
                     if r.to_dict().get('lead_email') == d['student']]
@@ -195,8 +200,8 @@ def test_the_student_journey_and_the_scanner_fit_a_phone(journey):
             # Pay (a paid event's form leads to the payment page)
             page.goto(f"{base}/forms/register/{d['paid']}")
             _fill_registration(page, d)
-            page.click('form button[type=submit]')
-            page.wait_for_load_state('load')
+            with page.expect_navigation():
+                page.click('form button[type=submit]')
             assert f"/payment/checkout/{d['paid']}" in page.url, page.url
             _check(page, d, '7-pay', problems)
 

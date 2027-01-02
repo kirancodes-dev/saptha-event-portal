@@ -630,7 +630,8 @@ def schedule_file(event_id):
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(services_sports.SCHEDULE_COLUMNS)
-    writer.writerows(services_sports.schedule_rows(event.get('tournament') or {}))
+    from services_export import safe_rows
+    writer.writerows(safe_rows(services_sports.schedule_rows(event.get('tournament') or {})))
     return Response('\ufeff' + out.getvalue(), mimetype='text/csv',   # the BOM: Excel reads the names right
                     headers={'Content-Disposition': f'attachment; filename="schedule-{event_id}.csv"'})
 
@@ -652,7 +653,8 @@ def schedule_excel(event_id):
     sheet = book.active
     sheet.title = 'Fixtures'
     sheet.append(list(services_sports.SCHEDULE_COLUMNS))
-    for row in services_sports.schedule_rows(event.get('tournament') or {}):
+    from services_export import safe_rows
+    for row in safe_rows(services_sports.schedule_rows(event.get('tournament') or {})):
         sheet.append(row)
     for col, width in zip('ABCDEFG', (8, 22, 24, 24, 12, 8, 20)):
         sheet.column_dimensions[col].width = width
@@ -1001,6 +1003,8 @@ def live_board(event_id, match_id):
     except live.LiveMatchError:
         abort(404)
     names = services_sports.names(t)
+    if t.get('rules'):   # every sport but kabaddi: the fixtures page has its live score (UPG-798)
+        return redirect(f'/tournament/fixtures/{event_id}')
     doc = live.get(db, event_id, match_id)
     # How many have watched (UPG-433): every opening adds a view, a new browser a device
     seen = None

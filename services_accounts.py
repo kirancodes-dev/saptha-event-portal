@@ -13,6 +13,7 @@ import datetime
 import hashlib
 import logging
 import secrets
+import unicodedata
 from typing import Optional, Tuple
 
 from flask import current_app, session
@@ -40,6 +41,13 @@ CANCEL_MAX_AGE = 90 * 24 * 3600  # 90 days
 
 def _serializer(salt: str = SET_PASSWORD_SALT) -> URLSafeTimedSerializer:
     return URLSafeTimedSerializer(current_app.config['SECRET_KEY'], salt=salt)
+
+
+def password_mark(user) -> str:
+    """Changes when the account's password does; '' without one (UPG-851)."""
+    user = user if isinstance(user, dict) else {}
+    stored = user.get('password') or user.get('password_hash') or ''
+    return _fingerprint(stored) if isinstance(stored, str) and stored else ''
 
 
 def _fingerprint(password_hash: str) -> str:
@@ -109,6 +117,42 @@ def create_unverified_account(db, email: str, name: str, phone: str = '',
             return False
         raise
     return True
+
+
+# ── One USN, one person (UPG-871) ─────────────────────────────────────────
+
+def usn_of(value) -> str:
+    return ' '.join(str(value or '').split()).upper()
+
+
+def usn_taken(db, usn, email: str) -> bool:
+    """Does another account, or the roster, hold this USN? A sign-up that hasn't
+    proved its email yet holds nothing, so nobody can keep a USN from its owner
+    with an address that isn't theirs. "NA", "-" or "0000" name nobody."""
+    import re
+    usn, mine = usn_of(usn), str(email or '').strip().lower()
+    plain = re.sub(r'[^A-Z0-9]', '', usn)
+    if len(plain) < 6 or not re.search(r'[0-9]', plain) or len(set(plain)) < 3:
+        return False
+    return any(str(doc.id).lower() != mine and not (doc.to_dict() or {}).get('email_check_pending')
+               for doc in db.collection('users').where('usn', '==', usn).stream())
+
+
+def usn_taken_message(db) -> str:
+    """What to do about it, without a word about who has it."""
+    from services_institution import profile
+    support = profile(db)['support_email']
+    return ("Another account already uses this USN. Check it for a typing mistake. If it is yours, ask "
+            + (f"the portal's support ({support})" if support else "your department's event office")
+            + " to correct it.")
+
+
+def usn_given_up(db, email: str) -> dict:
+    """What changes on a sign-up, as its email is proved, when somebody else holds
+    its USN by now: another student was quicker, or the roster came in meanwhile."""
+    doc = db.collection('users').document(email).get()
+    user = (doc.to_dict() or {}) if doc.exists else {}
+    return {'usn': ''} if user.get('email_check_pending') and usn_taken(db, user.get('usn'), email) else {}
 
 
 UNUSABLE_HASH = 'pbkdf2:sha256:1000'
@@ -319,8 +363,14 @@ def note_reset_request(db, email: str, user: dict, status: str) -> None:
 
 
 def is_safe_next(target: str) -> bool:
-    """Only same-site relative paths may be used as a post-login redirect."""
-    return bool(target) and target.startswith('/') and not target.startswith('//') and '\\' not in target
+    """Only same-site relative paths may be used as a post-login redirect.
+
+    A tab, CR, LF or any other control character is refused: browsers (and
+    redirect()) drop them, so "/<tab>/evil.example" became "//evil.example",
+    another site's address (UPG-851)."""
+    if not isinstance(target, str) or any(unicodedata.category(c) == 'Cc' for c in target):
+        return False
+    return target.startswith('/') and not target.startswith('//') and '\\' not in target
 
 
 # ── Personal calendar feed (BLK-04) ──────────────────────────────────────────

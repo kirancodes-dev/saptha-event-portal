@@ -129,7 +129,7 @@ def process(data: bytes) -> dict:
         image = _from_pdf(data)
     else:
         try:
-            image = Image.open(io.BytesIO(data))
+            image = Image.open(io.BytesIO(data), formats=('JPEG', 'PNG'))   # no other decoder is tried (UPG-851)
             kind = image.format
             image.load()
         except (UnidentifiedImageError, OSError):

@@ -60,13 +60,13 @@ exist and answer, and were not re-checked when this page was last rewritten
 
 | Method | Path | Who | Tested | What it does |
 |---|---|---|---|---|
-| POST | `/api/v1/auth/login` | anyone | yes | Sign in, get tokens (an admin account gets a code request instead) |
+| POST | `/api/v1/auth/login` | anyone | yes | Sign in, get tokens (an admin account gets a code request instead). With two-factor on, send the app's code as `totp`; without it the answer is `401 totp_required` |
 | POST | `/api/v1/auth/login/code` | an admin who just signed in | yes | Second step: the emailed 6-digit code, get tokens |
 | POST | `/api/v1/auth/register` | anyone | yes | Create a student account |
 | POST | `/api/v1/auth/refresh` | anyone with a refresh token | no | New tokens |
 | POST | `/api/v1/auth/logout` | signed in | no | Invalidate the access token |
 | GET | `/api/v1/users/me` | signed in | yes | The caller's profile |
-| PUT | `/api/v1/users/me` | signed in | yes | Update the caller's profile |
+| PUT | `/api/v1/users/me` | signed in | yes | Update the caller's profile: `name`, `phone`, `college`, `department`, `usn`, as text. A `usn` that another account holds answers 409 `usn_taken` |
 | GET | `/api/v1/achievements` | signed in | no | The caller's points and badges |
 | GET | `/api/v1/notifications` | signed in | no | The caller's notifications |
 | GET | `/api/v1/registrations` | signed in | no | The caller's registrations: their own answers, ticket and, once the results are out, their place. Never the judges' marks |
@@ -76,17 +76,17 @@ exist and answer, and were not re-checked when this page was last rewritten
 | Method | Path | Who | Tested | What it does |
 |---|---|---|---|---|
 | GET | `/api/v1/` | anyone | no | Name, version and a summary of endpoints |
-| GET | `/api/v1/events` | anyone | yes | Listed events, paged; filters `q`, `category`, `type`, `mode`, `page`, `per_page` |
+| GET | `/api/v1/events` | anyone | yes | Listed events, paged (department-only and members-only ones only to those people); filters `q`, `category`, `type`, `mode`, `page`, `per_page` |
 | GET | `/api/v1/events/<event_id>` | anyone | yes | One event: its public facts. Whoever may edit it gets the whole record |
 | POST | `/api/v1/events` | ClubSPOC, Admin, Coordinator | yes | Create a draft event, with the web wizard's checks |
 | PUT | `/api/v1/events/<event_id>` | ClubSPOC, Admin, Coordinator | no | Update an event |
-| POST | `/api/v1/events/<event_id>/register` | signed in | no | Register the caller |
+| POST | `/api/v1/events/<event_id>/register` | signed in | yes | Register the caller for a free, open event without a form of its own. Otherwise `payment_required`, `event_closed` or `form_required`, with the page to use in `details.register_at` |
 | GET | `/api/v1/templates` | anyone | yes | The event-type catalogue |
 | GET | `/api/v1/templates/<template_id>` | anyone | yes | One event type |
 | POST | `/api/v1/events/from-template` | SuperAdmin, Admin, SPOC, Organizer | yes | Create a draft from an event type |
 | POST | `/api/v1/events/<event_id>/workflow-transition` | SuperAdmin, Admin, SPOC, Organizer | yes | Move an event to another stage |
 | POST | `/api/v1/registrations/<reg_id>/workflow-transition` | SuperAdmin, Admin, SPOC, Organizer, Judge, Volunteer | no | Move a registration to another stage |
-| GET | `/api/v1/workflow/history/<entity_type>/<entity_id>` | signed in | yes | The stage changes of an event or registration |
+| GET | `/api/v1/workflow/history/<entity_type>/<entity_id>` | the event's staff; for a registration also the people on it | yes | The stage changes of an event or registration. The people on a registration see the stages and times, not who made them |
 
 ### Check-in, scores and certificates
 
@@ -115,8 +115,8 @@ The web scanner does not use `checkin-batch`; it sends each kept scan to
 | Method | Path | Who | Tested | What it does |
 |---|---|---|---|---|
 | POST | `/api/v1/events/<event_id>/broadcast` | SuperAdmin, Admin, SPOC, Organizer | yes | Send a notice to an event's participants |
-| POST | `/api/v1/notifications/trigger` | SuperAdmin, Admin, SPOC, Organizer, EventCoordinator | yes | Send a notice to one participant |
-| POST | `/api/v1/webhooks/email` | the email provider | no | Incoming delivery reports from the email provider (see "Webhooks") |
+| POST | `/api/v1/notifications/trigger` | SuperAdmin, Admin, EventCoordinator | yes | Send a notice to one person registered for, or on the staff of, an event the caller manages (`event_id`) |
+| POST | `/api/v1/webhooks/email` | the email provider | yes | Incoming delivery reports from the email provider (see "Webhooks") |
 
 ### Reports
 
@@ -170,4 +170,6 @@ UPG-171, not built). To get data out, use the exports and feeds in
 `docs/INTEGRATIONS.md`, or poll the endpoints above.
 
 **Incoming:** `POST /api/v1/webhooks/email` takes delivery reports from the
-email provider and records whether a registration's email was delivered.
+email provider and records whether a registration's email was delivered. Set
+`EMAIL_WEBHOOK_SECRET` and give the provider the address with `?key=` and that
+value (or send it as `X-Webhook-Key`); a report without it is then refused.

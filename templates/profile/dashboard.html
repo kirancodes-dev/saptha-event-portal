@@ -154,7 +154,8 @@ details.pcard[open] > summary > .pcard-chevron { transform: rotate(180deg); }
                         </div>
                         <div class="mb-3">
                             <label class="form-label">New Password</label>
-                            <input aria-label="New Password" type="password" name="new_password" class="form-control" required autocomplete="new-password">
+                            <input aria-label="New Password" type="password" name="new_password" class="form-control" required minlength="8" autocomplete="new-password" aria-describedby="pwRule">
+                            <div class="form-text" id="pwRule">At least 8 characters, with at least one number.</div>{#- as on sign-up (UPG-841) #}
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Confirm New Password</label>
@@ -172,7 +173,7 @@ details.pcard[open] > summary > .pcard-chevron { transform: rotate(180deg); }
                         <div class="d-flex align-items-center justify-content-between">
                             <div>
                                 <h6 class="mb-1 fw-bold"><i class="fas fa-shield-alt text-primary me-2"></i>Two-Factor Authentication</h6>
-                                <p class="small text-muted mb-0">Protect your account with TOTP authenticator app.</p>
+                                <p class="small text-muted mb-0">Besides your password, sign-in asks for a 6-digit code from an app on your phone, such as Google Authenticator.</p>
                             </div>
                             <div>
                                 {% if user.get('totp_enabled') %}

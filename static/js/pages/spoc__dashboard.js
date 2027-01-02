@@ -67,6 +67,42 @@ if (_cd.hasEvents && window.SE_EC && _cd.breakdown.length) {
 // ── MASTER-DETAIL & TAB LOGIC ──
 let activeEventId = null;
 
+// The first events' panels come with the page. Another one is fetched the first time it's
+// needed, and `then` runs once it's there; `failed` when it can't be had (UPG-833)
+const panelsComing = {};
+
+function withPanel(eventId, then, failed) {
+  const empty = document.getElementById('detail-panel-' + eventId);
+  if (!empty) return;
+  if (!empty.hasAttribute('data-panel-from')) { then(empty); return; }
+  const waiting = { then: then, failed: failed || function () {} };
+  if (panelsComing[eventId]) { panelsComing[eventId].push(waiting); return; }
+  const all = panelsComing[eventId] = [waiting];
+  fetch(empty.getAttribute('data-panel-from'), { credentials: 'same-origin' })
+    .then(answer => answer.text())
+    .then(html => {
+      const made = new DOMParser().parseFromString(html, 'text/html');
+      const panel = made.getElementById('detail-panel-' + eventId);
+      if (!panel) throw new Error('no panel');      // signed out, or no longer theirs
+      panel.style.display = empty.style.display;    // they may have gone back to the list meanwhile
+      empty.replaceWith(...made.body.children);
+      delete panelsComing[eventId];
+      if (window.SELive) window.SELive.refresh();   // its counts, now and not at the next round
+      all.forEach(w => w.then(panel));
+    })
+    .catch(() => {
+      delete panelsComing[eventId];
+      const again = document.createElement('a');    // the whole page with this event in it, or the sign-in
+      again.href = '/spoc/dashboard?event=' + encodeURIComponent(eventId) + '#event-' + eventId;
+      again.textContent = 'Try again';
+      const said = document.createElement('p');
+      said.setAttribute('role', 'alert');
+      said.append("This event couldn't be opened. Check your connection. ", again);
+      empty.replaceChildren(said);
+      all.forEach(w => w.failed());
+    });
+}
+
 function selectEvent(eventId) {
   activeEventId = eventId;
   
@@ -83,12 +119,6 @@ function selectEvent(eventId) {
   const panel = document.getElementById('detail-panel-' + eventId);
   if (panel) {
     panel.style.display = 'block';
-    
-    // Highlight venue on map automatically
-    const venueTextEl = panel.querySelector('.event-venue-text');
-    if (venueTextEl) {
-      highlightEventVenue(venueTextEl.textContent, panel);
-    }
   }
   
   // Highlight card in list
@@ -103,6 +133,39 @@ function selectEvent(eventId) {
   // Update URL hash
   window.location.hash = 'event-' + eventId;
   window.scrollTo(0, 0);   // one column: start the event at the top (UPG-560)
+  withPanel(eventId, panel => {
+    // Highlight venue on map automatically
+    const venueTextEl = panel.querySelector('.event-venue-text');
+    if (venueTextEl) {
+      highlightEventVenue(venueTextEl.textContent, panel);
+    }
+    // On a phone the stages run off the screen: bring the one it is at into view (UPG-840)
+    const line = panel.querySelector('.stage-line ol');
+    const now = line && line.querySelector('[aria-current]');
+    if (now) line.scrollLeft = now.offsetLeft - line.offsetLeft - (line.clientWidth - now.offsetWidth) / 2;
+  });
+}
+
+// An event that isn't in the list on this page (a finished one, or page 2): ask for it by name.
+// '' when that was done already (UPG-840)
+function whereElse(hash) {
+  const eventId = hash.replace('#event-', '').split('/')[0];
+  if (new URLSearchParams(window.location.search).get('event') === eventId) return '';
+  return '/spoc/dashboard?event=' + encodeURIComponent(eventId) + hash;
+}
+
+// "#event-<id>", or "#event-<id>/certs" to open it at one of its parts (UPG-840)
+function openEventOfHash() {
+  const [eventId, tabName] = window.location.hash.replace('#event-', '').split('/');
+  if (!document.getElementById('detail-panel-' + eventId)) return false;
+  if (eventId !== activeEventId) selectEvent(eventId);
+  if (tabName) withPanel(eventId, panel => {
+    const tab = panel.querySelector('.tab-btn[data-tab="' + CSS.escape(tabName) + '"]');
+    if (!tab || eventId !== activeEventId) return;
+    switchTab(tabName, tab);
+    tab.closest('.tabs-navigation').scrollIntoView({ block: 'center' });
+  });
+  return true;
 }
 
 function selectGlobalOverview() {
@@ -253,9 +316,9 @@ function toggleWayfinderMap(btn, contentId) {
 window.addEventListener('DOMContentLoaded', () => {
   const hash = window.location.hash;
   if (hash && hash.startsWith('#event-')) {
-    const eventId = hash.replace('#event-', '');
-    if (document.getElementById('detail-panel-' + eventId)) selectEvent(eventId);
-    else if (window.location.search) window.location.assign('/spoc/dashboard' + hash);  // not in this list
+    if (openEventOfHash()) return;
+    const said = document.querySelector('[data-flash], .se-toast');   // going on would lose the message
+    if (whereElse(hash) && !said) window.location.replace(whereElse(hash));
     else selectGlobalOverview();
   } else {
     selectGlobalOverview();
@@ -267,13 +330,17 @@ window.addEventListener('DOMContentLoaded', () => {
 window.addEventListener('hashchange', () => {
   const hash = window.location.hash;
   if (hash.startsWith('#event-')) {
-    const eventId = hash.replace('#event-', '');
-    if (eventId === activeEventId) return;
-    if (document.getElementById('detail-panel-' + eventId)) selectEvent(eventId);
-    else if (window.location.search) window.location.assign('/spoc/dashboard' + hash);  // not in this list
+    if (openEventOfHash()) return;
+    if (whereElse(hash)) window.location.assign(whereElse(hash));
   } else if (activeEventId) {
     selectGlobalOverview();
   }
+});
+
+// A step that leads to a part of this page, pressed a second time: the address doesn't change (UPG-846)
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('a[href^="#event-"]');
+  if (link && link.getAttribute('href') === window.location.hash) openEventOfHash();
 });
 
 // UPG-529: the event list on the left filters as you type, without pressing Enter

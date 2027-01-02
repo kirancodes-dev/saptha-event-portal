@@ -9,7 +9,7 @@
 import logging
 import os
 
-from flask import Blueprint, render_template
+from flask import Blueprint, redirect, render_template
 
 from extensions import limiter
 
@@ -78,6 +78,38 @@ def _db():
     except Exception:
         return None
 
+
+def _registration(db_conn, reg_id):
+    """(registration, its event) for the older addresses that carry a registration's
+    id: the page, the preview and the PDF show the same. The registration is None
+    when there is none with this id, and has no place or score before the event's
+    results are out (UPG-851)."""
+    doc = db_conn.collection('registrations').document(reg_id).get()
+    if not doc.exists:
+        return None, {}
+    reg = doc.to_dict() or {}
+    found = db_conn.collection('events').document(str(reg.get('event_id') or '')).get() if reg.get('event_id') else None
+    event = (found.to_dict() or {}) if found is not None and found.exists else {}
+    if not event.get('results_published'):
+        reg = dict(reg, final_rank=None, final_score=None)
+    return reg, event
+
+
+def _took_part(reg) -> bool:
+    """Only somebody who came has a certificate to check, see or download."""
+    from services_registration_state import taking_part
+    return reg.get('attendance') == 'Present' and taking_part(reg)
+
+
+def _taken_back(reg, reg_id) -> str:
+    """The number of this person's certificate for the event when each one they
+    were given was taken back, else ''. Its own page says so (UPG-851)."""
+    import services_certificates as certs
+    key = certs.person_key(reg.get('lead_email'), reg.get('lead_usn'), reg.get('lead_name'), reg_id)
+    theirs = [c for c in certs.for_event(str(reg.get('event_id') or '')) if c['person_key'] == key]
+    return theirs[0]['number'] if theirs and all(c['status'] == 'revoked' for c in theirs) else ''
+
+
 @verification_bp.route('/verify/<cert_hash>')
 @verify_rate
 def verify_certificate(cert_hash):
@@ -100,15 +132,13 @@ def verify_certificate(cert_hash):
                                    cert=cert_data)
 
         # 2. Otherwise try to find in registrations (legacy verification by ID)
-        reg_doc = db_conn.collection('registrations').document(cert_hash).get()
-        if reg_doc.exists:
-            data = reg_doc.to_dict()
-            if data.get('attendance') != 'Present':
+        data, event = _registration(db_conn, cert_hash)
+        if data is not None:
+            if not _took_part(data):
                 return render_template('public/verify_fail.html',
                                        reg_id=cert_hash, reason='Absent'), 400
-
-            event_doc = db_conn.collection('events').document(data['event_id']).get()
-            event = event_doc.to_dict() if event_doc.exists else {}
+            if number := _taken_back(data, cert_hash):
+                return redirect(f'/verify/{number}')
 
             student_usn = None
             lead_email = data.get('lead_email')
@@ -162,16 +192,13 @@ def verify_certificate_preview(cert_hash):
                                    score=score)
 
         # Otherwise find in registrations (legacy verification by ID)
-        reg_doc = db_conn.collection('registrations').document(cert_hash).get()
-        if reg_doc.exists:
-            data = reg_doc.to_dict()
+        data, event = _registration(db_conn, cert_hash)
+        if data is not None and _took_part(data) and not _taken_back(data, cert_hash):
             student_name = data.get('lead_name', 'Participant')
             cert_type = 'winner' if data.get('final_rank') else 'participation'
-            rank = data.get('final_rank', 0)
-            score = data.get('final_score', 0)
-
-            event_doc = db_conn.collection('events').document(data['event_id']).get()
-            event = event_doc.to_dict() if event_doc.exists else {'title': 'Event'}
+            rank = data.get('final_rank') or 0
+            score = data.get('final_score') or 0
+            event = event or {'title': 'Event'}
 
             return render_template('public/certificate_preview_embed.html',
                                    student_name=student_name,
@@ -203,14 +230,11 @@ def verify_certificate_download(cert_hash):
             day, issued = '', str(kept.get('issued_at') or '')[:10]
             college = kept.get('college_name', '')
         else:
-            reg_doc = db_conn.collection('registrations').document(cert_hash).get()
-            if not reg_doc.exists:
+            data, event = _registration(db_conn, cert_hash)
+            if data is None or not _took_part(data) or _taken_back(data, cert_hash):
                 return "Certificate not found", 404
-            data = reg_doc.to_dict()
-            event_doc = db_conn.collection('events').document(data['event_id']).get()
-            event = event_doc.to_dict() if event_doc.exists else {}
             name, title = data.get('lead_name') or 'Participant', event.get('title') or 'Event'
-            kind, rank = 'winner' if data.get('final_rank') else 'participation', data.get('final_rank', 0)
+            kind, rank = 'winner' if data.get('final_rank') else 'participation', data.get('final_rank') or 0
             day, issued, college = event.get('date', ''), '', ''
 
         # 2. Draw it

@@ -6,16 +6,11 @@
 {% block page_sub %}Hello, {{ user_name }}. Platform overview for {{ today | day }}.{% endblock %}
 {% block page_actions %}
 <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#appointSpocModal"><i class="fas fa-user-shield" aria-hidden="true"></i> New SPOC</button>
-<button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#aiCopilotModal"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> AI copilot</button>
-<a href="/reach/settings" class="btn btn-outline-primary">Public pages</a>
-<a href="/whatsapp/settings" class="btn btn-outline-primary">WhatsApp</a>
-<a href="/impact/dashboard" class="btn btn-outline-primary"><i class="fas fa-chart-line" aria-hidden="true"></i> Impact</a>
-<a href="/naac/" class="btn btn-outline-primary"><i class="fas fa-file-lines" aria-hidden="true"></i> NAAC reports</a>
-<a href="/certificates/reports/counts" class="btn btn-outline-primary"><i class="fas fa-award" aria-hidden="true"></i> Certificate counts</a>
+<button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#aiCopilotModal"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Event writer (AI)</button>
 <a href="/spoc/create_event" class="btn btn-gold"><i class="fas fa-plus" aria-hidden="true"></i> New event</a>
 {% endblock %}
 {% block extra_css %}
-<script integrity="sha384-Mx5lkUEQPM1pOJCwFtUICyX45KNojXbkWdYhkKUKsbv391mavbfoAmONbzkgYPzR" crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script integrity="sha384-Mx5lkUEQPM1pOJCwFtUICyX45KNojXbkWdYhkKUKsbv391mavbfoAmONbzkgYPzR" crossorigin="anonymous" src="/static/vendor/echarts@5.5.1/dist/echarts.min.js"></script>
 <script src="/static/js/se-echarts.js"></script>
 <style>
 /* ── STAT CARDS ── */
@@ -59,25 +54,25 @@
       margin-bottom: 4px;
     }
 .stat-label {
-      font-size: 11.5px;
+      font-size: 12px;
       color: var(--ink-500);
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: .4px;
     }
 .stat-sub {
-      font-size: 11px;
-      color: var(--ink-400);
+      font-size: 12px;
+      color: var(--ink-500);
       margin-top: 4px;
     }
 /* On a phone: two a row, the icon beside the number, so the six take three short rows (UPG-370) */
 @media (max-width: 767.98px) {
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
-  .stat-card { padding: 12px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; }
+  .stat-card { padding: 12px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; align-items: center; align-content: start; }
   .stat-card .stat-icon { width: 34px; height: 34px; font-size: 14px; margin: 0; grid-row: span 3; align-self: start; }
   .stat-card .stat-val { font-size: 19px; overflow-wrap: anywhere; }
-  .stat-card .stat-label { font-size: 10.5px; }
-  .stat-card .stat-sub { font-size: 10.5px; margin-top: 2px; }
+  .stat-card .stat-label { font-size: 12px; }
+  .stat-card .stat-sub { font-size: 12px; margin-top: 2px; }
 }
 /* ── QUICK ACCESS ── */
     .quick-grid {
@@ -160,7 +155,7 @@
     }
 /* ── EVENT TABLE ── */
     .ev-table th {
-      font-size: 11px;
+      font-size: 12px;
       text-transform: uppercase;
       letter-spacing: .5px;
       color: var(--ink-500);
@@ -185,7 +180,7 @@
       font-size: 14px;
     }
 .ev-venue {
-      font-size: 11.5px;
+      font-size: 12px;
       color: var(--ink-500);
       font-weight: 500;
     }
@@ -193,13 +188,16 @@
 @media (max-width: 575.98px) {
   #eventsTable, #eventsTable tbody { display: block; }
   #eventsTable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  #eventsTable tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 14px; border-bottom: 1px solid var(--ink-200); }
+  #eventsTable tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; padding: 12px; border-bottom: 1px solid var(--ink-200); }
   #eventsTable td { display: block; padding: 0; border: 0; }
   #eventsTable td:first-child, #eventsTable td:last-child { flex: 1 0 100%; }
+  /* Date, category and registered on one line, then status, fee and staff: two lines whatever the date */
+  #eventsTable td:nth-child(4) { order: 1; }
+  #eventsTable td:nth-child(n+6) { order: 2; }
   #eventsTable td[data-label]::before { content: attr(data-label) ": "; font-size: 12px; color: var(--ink-500); }
 }
 .status-pill {
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
       padding: 3px 10px;
       border-radius: var(--radius-pill);
@@ -207,7 +205,7 @@
     }
 .pill-active {
       background: var(--success-soft);
-      color: var(--success);
+      color: var(--success-text);
     }
 .pill-done {
       background: var(--ink-100);
@@ -240,6 +238,11 @@
       background: var(--success);
       border-color: var(--success);
     }
+/* A finger has no tooltip: on a phone each button says what it does (UPG-842) */
+@media (max-width: 575.98px) {
+  #eventsTable .action-btn { width: auto; padding: 0 5px; gap: 3px; flex-direction: column; }
+  #eventsTable .action-btn::after { content: attr(data-word); font-size: 12px; line-height: 1.1; font-weight: 600; }
+}
 /* ── AUDIT LOG ── */
     .log-row {
       padding: 12px 16px;
@@ -270,8 +273,8 @@
       margin-top: 2px;
     }
 .log-time {
-      color: var(--ink-400);
-      font-size: 11px;
+      color: var(--ink-500);
+      font-size: 12px;
       margin-left: auto;
       flex-shrink: 0;
     }
@@ -325,7 +328,7 @@
       left: 12px;
       top: 50%;
       transform: translateY(-50%);
-      color: var(--ink-400);
+      color: var(--ink-500);
       font-size: 13px;
     }
 /* Phones: the search row wraps under the section title (UPG-63) */
@@ -369,6 +372,22 @@
 
     {% include 'admin/_email_trouble.html' %}
 
+    {#- An empty portal: what to do first, in order, ticked off from the portal itself (UPG-842) -#}
+    {% if first_steps %}
+    <section class="panel mb-4" aria-labelledby="first-h" data-first-steps>
+      <h2 class="h6 fw-bold mb-1" id="first-h"><i class="fas fa-flag text-gold me-1" aria-hidden="true"></i> First steps</h2>
+      <p class="small text-muted mb-2">Do these in order to get the portal ready. This list goes away when the first event is there.</p>
+      <ol class="list-unstyled mb-0">
+        {% for s in first_steps %}
+        <li class="d-flex align-items-center gap-2 py-2 border-top" data-step="{{ s.key }}" data-done="{{ 'yes' if s.done else 'no' }}">
+          <i class="{{ 'fas fa-circle-check text-success' if s.done else 'far fa-circle text-muted' }}" aria-hidden="true"></i>
+          <span class="flex-grow-1"><a class="fw-semibold" href="{{ s.link }}">{{ loop.index }}. {{ s.label }}</a>{% if s.done %} <span class="visually-hidden">(done)</span>{% endif %}<br><span class="small text-muted">{{ s.why }}</span></span>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endif %}
+
     <!-- ── NEEDS ATTENTION (UPG-75) ── -->
     {% if attention and (attention.pending or attention.failed_jobs or attention.drafts or attention.inactive) %}
     <section class="panel mb-4" aria-labelledby="attn-h">
@@ -380,6 +399,8 @@
         {% if attention.inactive %}<a class="btn btn-sm btn-outline-secondary" href="/admin/users?role=inactive"><i class="fas fa-user-slash" aria-hidden="true"></i> {{ attention.inactive }} deactivated account{{ 's' if attention.inactive != 1 }}</a>{% endif %}
       </div>
     </section>
+    {% elif events %}
+    <p class="panel mb-4" data-nothing-waiting><i class="fas fa-circle-check text-success me-1" aria-hidden="true"></i> Nothing is waiting for you. New events that need your approval show up here.</p>
     {% endif %}
 
     <!-- ── STAT CARDS ── -->
@@ -405,7 +426,7 @@
       <div class="stat-card">
         <div class="stat-icon si-purple"><i class="fas fa-user-tie"></i></div>
         <div class="stat-val">{{ total_staff }}</div>
-        <div class="stat-label">Unique Staff</div>
+        <div class="stat-label">Event staff</div>
         <div class="stat-sub">{{ user_stats.judges|default(0) }} judges · {{ user_stats.coordinators|default(0) }} coords</div>
       </div>
       <div class="stat-card">
@@ -418,7 +439,7 @@
         <div class="stat-icon si-red"><i class="fas fa-user-graduate"></i></div>
         <div class="stat-val">{{ user_stats.students|default(0) }}</div>
         <div class="stat-label">Students</div>
-        <div class="stat-sub">{{ user_stats.total|default(0) }} accounts total</div>
+        <div class="stat-sub">{{ user_stats.total|default(0) }} account{{ '' if user_stats.total == 1 else 's' }} in all</div>
       </div>
     </div>
 
@@ -430,7 +451,7 @@
       <a href="/admin/registrations" class="quick-card"><div class="quick-icon"><i class="fas fa-ticket" aria-hidden="true"></i></div><div class="quick-label">Registrations</div></a>
       <a href="/admin/payments" class="quick-card"><div class="quick-icon"><i class="fas fa-receipt" aria-hidden="true"></i></div><div class="quick-label">Payments &amp; refunds</div></a>
       <a href="/admin/send_email" class="quick-card"><div class="quick-icon"><i class="fas fa-bullhorn" aria-hidden="true"></i></div><div class="quick-label">Announcements</div></a>
-      <a href="/admin/org_units" class="quick-card"><div class="quick-icon"><i class="fas fa-sitemap" aria-hidden="true"></i></div><div class="quick-label">Units &amp; approvals</div></a>
+      <a href="/admin/org_units" class="quick-card"><div class="quick-icon"><i class="fas fa-sitemap" aria-hidden="true"></i></div><div class="quick-label">Departments &amp; clubs</div></a>
       <a href="/admin/venues" class="quick-card"><div class="quick-icon"><i class="fas fa-map-location-dot" aria-hidden="true"></i></div><div class="quick-label">Venues &amp; rooms</div></a>
       <a href="/admin/analytics" class="quick-card"><div class="quick-icon"><i class="fas fa-chart-bar" aria-hidden="true"></i></div><div class="quick-label">Analytics</div></a>
       <a href="/admin/report" class="quick-card"><div class="quick-icon"><i class="fas fa-file-pdf" aria-hidden="true"></i></div><div class="quick-label">A4 report</div></a>
@@ -441,6 +462,10 @@
       <a href="/participant/dashboard" class="quick-card"><div class="quick-icon"><i class="fas fa-user-graduate" aria-hidden="true"></i></div><div class="quick-label">Student view</div></a>
       <a href="/admin/audit_log" class="quick-card"><div class="quick-icon"><i class="fas fa-clipboard-check" aria-hidden="true"></i></div><div class="quick-label">Audit log</div></a>
     </div>
+    {#- These ran off a phone's edge in the page's heading; they are in the menu too (UPG-842) -#}
+    <p class="small mb-4" data-more-pages>Also:
+      <a href="/reach/settings">Public pages</a> · <a href="/whatsapp/settings">WhatsApp</a> · <a href="/impact/dashboard">Impact</a> ·
+      <a href="/naac/">NAAC reports</a> · <a href="/certificates/reports/counts">Certificate counts</a></p>
 
     <!-- ── CHARTS ROW (ECharts, UPG-83; full analysis on /admin/analytics) ── -->
     {% if events %}
@@ -512,7 +537,7 @@
                 <div class="ev-venue"><i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i>{{ event.venue|default('TBA', true) }}</div>{#- not "ev-cat", the label on a card's picture (UPG-646) #}
               </td>
               <td style="white-space:nowrap;font-size:12.5px;">{{ event.date|default('TBA', true)|day }}</td>
-              <td><span class="status-pill" style="background:rgba(124,58,237,.08);color:var(--purple);">{{ event.category|default('General') }}</span></td>
+              <td><span class="status-pill" style="background:var(--active-bg);color:var(--brand-ink);">{{ event.category|default('General') }}</span></td>
               <td>
                 {% set os = organiser_status(event) %}{#- UPG-294: the status in plain words -#}
                 <span class="se-badge se-badge--{{ os.tone }}" title="{{ os.explanation }}" data-organiser-status="{{ os.key }}">{{ os.label }}</span>
@@ -526,24 +551,24 @@
               <td>
                 <div class="d-flex gap-1 flex-wrap">
                   {% if event_live(event) %}{#- UPG-626 -#}
-                  <button class="action-btn" title="Edit Event" data-bs-toggle="modal" data-bs-target="#editEventModal{{ event.id }}"><i class="fas fa-edit"></i></button>
-                  <button class="action-btn green" title="Appoint Staff" data-bs-toggle="modal" data-bs-target="#assignStaffModal{{ event.id }}"><i class="fas fa-user-plus"></i></button>
+                  <button class="action-btn" title="Edit Event" data-word="Edit" data-bs-toggle="modal" data-bs-target="#editEventModal{{ event.id }}"><i class="fas fa-edit"></i></button>
+                  <button class="action-btn green" title="Appoint Staff" data-word="Staff" data-bs-toggle="modal" data-bs-target="#assignStaffModal{{ event.id }}"><i class="fas fa-user-plus"></i></button>
                   {#- Only what this kind of event uses (UPG-747) -#}
-                  {% if event.people and 'judging' in event.offers %}<button class="action-btn" title="Allocate Rooms" style="color:#0891b2;border-color:#bae6fd;" data-bs-toggle="modal" data-bs-target="#allocateModal{{ event.id }}"><i class="fas fa-network-wired"></i></button>{% endif %}
-                  {% if 'rounds' in event.offers %}<button class="action-btn" title="Next Round" style="color:#f59e0b;border-color:#fde68a;" data-bs-toggle="modal" data-bs-target="#eliminateModal{{ event.id }}"><i class="fas fa-filter"></i></button>{% endif %}
-                  {% if event.competes %}<button class="action-btn" title="Publish Results" style="color:#dc2626;border-color:#fecaca;" data-bs-toggle="modal" data-bs-target="#publishModal{{ event.id }}"><i class="fas fa-trophy"></i></button>{% endif %}
+                  {% if event.people and 'judging' in event.offers %}<button class="action-btn" title="Allocate Rooms" data-word="Rooms" style="color:#0891b2;border-color:#bae6fd;" data-bs-toggle="modal" data-bs-target="#allocateModal{{ event.id }}"><i class="fas fa-network-wired"></i></button>{% endif %}
+                  {% if 'rounds' in event.offers %}<button class="action-btn" title="Next Round" data-word="Round" style="color:#f59e0b;border-color:#fde68a;" data-bs-toggle="modal" data-bs-target="#eliminateModal{{ event.id }}"><i class="fas fa-filter"></i></button>{% endif %}
+                  {% if event.competes %}<button class="action-btn" title="Publish Results" data-word="Results" style="color:#dc2626;border-color:#fecaca;" data-bs-toggle="modal" data-bs-target="#publishModal{{ event.id }}"><i class="fas fa-trophy"></i></button>{% endif %}
                   {% endif %}
-                  <a data-pick-columns href="/coordinator/export_registrations/{{ event.id }}" class="action-btn green" title="Export Excel"><i class="fas fa-file-excel"></i></a>
+                  <a data-pick-columns href="/coordinator/export_registrations/{{ event.id }}" class="action-btn green" title="Export Excel" data-word="Excel"><i class="fas fa-file-excel"></i></a>
                   <form method="POST" action="/coordinator/delete_event/{{ event.id }}" class="d-inline m-0"
-                        data-h-submit="admin/dashboard:3" data-h-a0="{{ event.title }}">
+                        data-h-submit="admin/dashboard:3" data-h-a0="{{ event.title }}" data-people="{{ event.registration_count|default(0) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="action-btn red" title="Delete"><i class="fas fa-trash"></i></button>
+                    <button type="submit" class="action-btn red" title="Delete" data-word="Delete"><i class="fas fa-trash"></i></button>
                   </form>
                 </div>
               </td>
             </tr>
             {% else %}
-            <tr><td colspan="8" class="text-center text-muted py-5">{% if page.q or status_filter %}No events match.{% else %}No events yet. Create one to get started!{% endif %}</td></tr>
+            <tr><td colspan="8" class="text-center text-muted py-5">{% if page.q or status_filter %}No events match.{% else %}No events yet. <a href="/spoc/create_event">Create the first event</a>{% endif %}</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -621,8 +646,8 @@
             <i class="fas fa-wand-magic-sparkles text-white"></i>
           </div>
           <div>
-            <h5 class="modal-title fw-bold m-0" id="aiCopilotModalLabel">AI Event Architect <span class="badge ms-2" style="background: rgba(139, 92, 246, 0.25); color: #c4b5fd; border: 1px solid rgba(139, 92, 246, 0.4); font-size: 11px;">Gemini</span></h5>
-            <small class="text-white-50">Generate, review, and deploy production event configurations from natural language</small>
+            <h5 class="modal-title fw-bold m-0" id="aiCopilotModalLabel">Event writer <span class="badge ms-2" style="background: rgba(139, 92, 246, 0.25); color: #c4b5fd; border: 1px solid rgba(139, 92, 246, 0.4); font-size: 12px;">Gemini</span></h5>
+            <small class="text-white-50">Describe an event in your own words, read what comes back, then create it</small>
           </div>
         </div>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -631,14 +656,14 @@
         <!-- Input Section -->
         <div class="mb-4">
           <label class="form-label fw-bold text-dark d-flex justify-content-between">
-            <span>Natural Language Prompt</span>
-            <span class="text-muted small">Type event specifics, capacity, rules, and rubric needs</span>
+            <span>What event do you want?</span>
+            <span class="text-muted small">Say the kind, how many people, the fee and the rules</span>
           </label>
-          <textarea aria-label="Natural Language Prompt Type event specifics, capacity, rules, and rubric needs" id="aiCopilotPrompt" class="form-control" rows="3" placeholder="e.g. Create a 3-day National IoT & Robotics Hackathon for 250 students with ₹350 registration fee, autonomous maze navigation tracks, hardware demo rubrics, and 4 milestone stages."></textarea>
+          <textarea aria-label="What event do you want?" id="aiCopilotPrompt" class="form-control" rows="3" placeholder="e.g. Create a 3-day National IoT & Robotics Hackathon for 250 students with ₹350 registration fee, autonomous maze navigation tracks, hardware demo rubrics, and 4 milestone stages."></textarea>
           
           <!-- Preset Prompts -->
           <div class="d-flex flex-wrap gap-2 mt-2 align-items-center">
-            <span class="text-muted small fw-bold"><i class="fas fa-bolt text-warning me-1"></i>Presets:</span>
+            <span class="text-muted small fw-bold"><i class="fas fa-bolt text-warning me-1"></i>Examples:</span>
             <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 small rounded-pill" data-h-click="admin/dashboard:5">AI Hackathon</button>
             <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 small rounded-pill" data-h-click="admin/dashboard:6">Quantum Conference</button>
             <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 small rounded-pill" data-h-click="admin/dashboard:7">DevOps Workshop</button>
@@ -649,7 +674,7 @@
         <div class="text-end mb-4">
           <button id="btnGenerateAiProposal" class="btn fw-bold text-white px-4" style="background: linear-gradient(135deg, #7c3aed, #4f46e5);" data-h-click="admin/dashboard:9">
             <span id="aiGenSpinner" class="spinner-border spinner-border-sm me-2 d-none" role="status"></span>
-            <i class="fas fa-wand-magic-sparkles me-1"></i> Synthesize Proposal
+            <i class="fas fa-wand-magic-sparkles me-1"></i> Write the event
           </button>
         </div>
 
@@ -657,7 +682,7 @@
         <div id="aiProposalContainer" class="d-none border rounded-3 p-4 bg-light">
           <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
             <div>
-              <span id="aiPropStatusBadge" class="badge bg-warning text-dark mb-1">PENDING_REVIEW</span>
+              <span id="aiPropStatusBadge" class="badge bg-warning text-dark mb-1">Not created yet</span>
               <h4 id="aiPropTitle" class="fw-bold text-dark mb-0">Event Title</h4>
               <p id="aiPropShortDesc" class="text-muted small mb-0">Short description</p>
             </div>
@@ -671,22 +696,22 @@
           <div class="row g-3 mb-3">
             <div class="col-md-4">
               <div class="card p-3 h-100 border-0 shadow-sm">
-                <h6 class="fw-bold text-dark mb-2"><i class="fas fa-route text-primary me-2"></i>Workflow Stages (DAG)</h6>
+                <h6 class="fw-bold text-dark mb-2"><i class="fas fa-route text-primary me-2"></i>Steps of the event</h6>
                 <ul id="aiPropWorkflowList" class="list-group list-group-flush small"></ul>
               </div>
             </div>
             <div class="col-md-4">
               <div class="card p-3 h-100 border-0 shadow-sm">
-                <h6 class="fw-bold text-dark mb-2"><i class="fas fa-balance-scale text-warning me-2"></i>Judging Rubric</h6>
+                <h6 class="fw-bold text-dark mb-2"><i class="fas fa-balance-scale text-warning me-2"></i>How it is judged</h6>
                 <div id="aiPropRubricContainer" class="small"></div>
               </div>
             </div>
             <div class="col-md-4">
               <div class="card p-3 h-100 border-0 shadow-sm">
-                <h6 class="fw-bold text-dark mb-2"><i class="fas fa-ticket-alt text-success me-2"></i>Admission Tiers & Form</h6>
+                <h6 class="fw-bold text-dark mb-2"><i class="fas fa-ticket-alt text-success me-2"></i>Tickets and form</h6>
                 <div id="aiPropTicketTiers" class="small mb-2"></div>
                 <hr class="my-2">
-                <h6 class="fw-bold text-dark mb-1 small"><i class="fas fa-rectangle-list me-1 text-info"></i>Dynamic Fields</h6>
+                <h6 class="fw-bold text-dark mb-1 small"><i class="fas fa-rectangle-list me-1 text-info"></i>Questions on the form</h6>
                 <div id="aiPropFormFields" class="small text-muted"></div>
               </div>
             </div>
@@ -694,14 +719,14 @@
 
           <div class="alert alert-info py-2 small d-flex align-items-center gap-2 mb-3">
             <i class="fas fa-shield-halved fa-lg text-primary"></i>
-            <div><strong>Human-in-the-Loop Safeguard:</strong> This proposal is in draft status. Approving it will instantiate the live production event, workflow stages, rubric, and ticket tiers.</div>
+            <div><strong>Nothing is created yet.</strong> Read it first. The green button creates the event with these steps, judging and tickets.</div>
           </div>
 
           <div class="d-flex justify-content-end gap-2">
-            <button class="btn btn-outline-secondary btn-sm" data-h-click="admin/dashboard:10"><i class="fas fa-redo me-1"></i> Regenerate</button>
+            <button class="btn btn-outline-secondary btn-sm" data-h-click="admin/dashboard:10"><i class="fas fa-redo me-1"></i> Write it again</button>
             <button id="btnApproveAiProposal" class="btn btn-success fw-bold px-4" data-h-click="admin/dashboard:11">
               <span id="aiApproveSpinner" class="spinner-border spinner-border-sm me-2 d-none" role="status"></span>
-              <i class="fas fa-check-circle me-1"></i> Approve & Deploy Event
+              <i class="fas fa-check-circle me-1"></i> Create this event
             </button>
           </div>
         </div>
@@ -722,7 +747,7 @@ function setCopilotPrompt(text) {
 async function generateAiProposal() {
   const promptText = document.getElementById('aiCopilotPrompt').value.trim();
   if (!promptText) {
-    alert("Please enter an event description prompt first.");
+    alert("Describe the event first.");
     return;
   }
 

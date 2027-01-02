@@ -27,6 +27,16 @@ def credit_for(registration: dict, event: dict, reg_id: str = ''):
     return points, float(event.get('activity_hours') or 0.0)
 
 
+def counts(registrations) -> dict:
+    """How many events somebody registered for and attended. Their profile and
+    their activity points page both say it, from the teams they lead and the
+    teams they joined; one that was cancelled counts in neither (UPG-861)."""
+    from services_registration_edit import cancelled
+    kept = [r for r in registrations if not cancelled(r)]
+    return {'registered': len(kept),
+            'attended': sum(str(r.get('attendance') or '').strip().lower() == 'present' for r in kept)}
+
+
 def ledger_for(db, user_email: str) -> dict:
     """The participant's whole ledger: every registration (as lead or member)
     with what it earned, attended volunteer shifts, and the totals. The ledger
@@ -36,21 +46,12 @@ def ledger_for(db, user_email: str) -> dict:
     regs_stream = db.collection('registrations').where('lead_email', '==', user_email).stream()
     registrations = [(r.id, r.to_dict() or {}) for r in regs_stream]
 
-    # Also check if participant is in team members of other registrations
-    all_regs = db.collection('registrations').stream()
-    found_ids = {r[0] for r in registrations}
-    for r in all_regs:
-        if r.id in found_ids:
-            continue
-        data = r.to_dict() or {}
-        members = data.get('members') or []
-        if any((m.get('email') or '').strip().lower() == user_email for m in members):
-            registrations.append((r.id, data))
-            found_ids.add(r.id)
+    # and the teams they are a member of, without reading every registration (UPG-228)
+    import services_batch
+    led = {r[0] for r in registrations}
+    registrations += [(rid, data) for rid, data in services_batch.member_registrations(db, user_email) if rid not in led]
 
-    events_map = {}
-    for e in db.collection('events').stream():
-        events_map[str(e.id)] = e.to_dict() or {}
+    events_map = services_batch.documents(db, 'events', [r.get('event_id') for _, r in registrations])
 
     entries = []
     total_points = 0.0
@@ -63,6 +64,7 @@ def ledger_for(db, user_email: str) -> dict:
                     key=lambda c: c['cert_type'] not in services_certificates.ATTENDED_TYPES):
         issued.setdefault(str(c['event_id']), c)
 
+    from services_registration_edit import cancelled
     for reg_id, reg in sorted(registrations, key=lambda x: str(x[1].get('registered_at') or ''), reverse=True):
         event_id = str(reg.get('event_id') or '')
         event = events_map.get(event_id, {})
@@ -87,6 +89,7 @@ def ledger_for(db, user_email: str) -> dict:
             'date': str(event.get('date') or reg.get('registered_at', '')),
             'attendance': attendance or 'Pending',
             'is_present': is_present,
+            'is_cancelled': cancelled(reg),
             'event_points': ev_points,
             'event_hours': ev_hours,
             'points_earned': points_earned,
@@ -101,4 +104,4 @@ def ledger_for(db, user_email: str) -> dict:
     total_hours += sum(v['hours'] for v in volunteer_rows)
 
     return {'user_email': user_email, 'total_points': total_points, 'total_hours': total_hours,
-            'entries': entries, 'volunteer_shifts': volunteer_rows}
+            'entries': entries, 'volunteer_shifts': volunteer_rows, **counts([r for _, r in registrations])}

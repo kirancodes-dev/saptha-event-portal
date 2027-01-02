@@ -227,6 +227,10 @@ CRIT = {
 }
 
 UPCOMING = [
+    # On the day the data is made: an event to register for, scan at the door and score (UPG-844)
+    (0, 'A', 'C', 'cultural_competition', 'Open Mic: Poetry and Storytelling',
+     dict(room='Seminar Hall 2', crit='perf', participation='Individual', time=('08:00', '22:00'),
+          details={'discipline': 'Literary', 'performance_size': 'Solo', 'time_limit_minutes': '5'})),
     (1, 'A', 'T', 'workshop', 'Hands-on Workshop: Building AI Agents with Python',
      dict(room='CSE Lab 1', fee=0, cap=60, details={'trainer': 'Dr. Ananya Rao', 'prerequisites': 'Basic Python',
                                                      'bring': 'Laptop with Python 3.11'})),
@@ -396,7 +400,7 @@ def event_form(day, slot, kind, title, opts, rooms):
     date = TODAY + datetime.timedelta(days=day)
     start, end = opts.get('time') or SLOTS[slot]
     end_date = date + datetime.timedelta(days=opts.get('days', 0))
-    deadline = max(date - datetime.timedelta(days=1), TODAY) if day > 0 else date - datetime.timedelta(days=1)
+    deadline = max(date - datetime.timedelta(days=1), TODAY) if day >= 0 else date - datetime.timedelta(days=1)
     team = opts.get('team')
     # Left out, the event type's own participation and team size apply
     participation = opts.get('participation') or (('Team' if team[1] > 1 else 'Individual') if team else '')
@@ -477,7 +481,8 @@ def answers_for(event_id, ev, lead):
         elif kind == 'number':
             out[fid] = str(f.get('min') or 1)
         elif kind == 'date':
-            out[fid] = ev.get('date') or TODAY.isoformat()
+            out[fid] = (f'{TODAY.year - 20}-{random.randint(1, 12):02}-{random.randint(1, 28):02}' if 'birth' in label
+                        else ev.get('date') or TODAY.isoformat())
         elif kind == 'textarea':
             out[fid] = 'Looking forward to taking part and learning from the session.'
         elif 'department' in label or 'branch' in label:
@@ -489,6 +494,18 @@ def answers_for(event_id, ev, lead):
         else:
             out[fid] = 'Yes'
     return out
+
+
+def team_logo(name):
+    """A plain logo for a sample sports team: its first letter and its number on a colour."""
+    import io
+    from PIL import Image, ImageDraw, ImageFont
+    word, _, number = name.partition(' ')
+    picture = Image.new('RGB', (256, 256), random.choice(['#0d2d62', '#7a1f2b', '#14532d', '#4a2c82', '#8a4b08', '#0f5c6e']))
+    ImageDraw.Draw(picture).text((128, 128), word[:1] + number, fill='white', anchor='mm', font=ImageFont.load_default(120))
+    out = io.BytesIO()
+    picture.save(out, 'PNG')
+    return io.BytesIO(out.getvalue()), 'logo.png'
 
 
 def register_live(student_clients, students, event_id, ev, n_slots, fee):
@@ -521,9 +538,14 @@ def register_live(student_clients, students, event_id, ev, n_slots, fee):
         if team:
             form['team_name'] = random.choice(['Byte', 'Code', 'Phoenix', 'Titan', 'Nova', 'Spark', 'Falcon',
                                                'Vortex', 'Eagle', 'Orbit', 'Pixel', 'Rhythm']) + f' {i + 1}'
+            # A sports team's jersey numbers and logo; other events don't ask and ignore them (UPG-847)
+            shirts = random.sample(range(1, 100), size)
+            form['lead_jersey'] = str(shirts[0])
             for j, m in enumerate(members, 1):
                 form.update({f'member_{j}_name': m['name'], f'member_{j}_email': m['email'],
-                             f'member_{j}_usn': m['usn']})
+                             f'member_{j}_usn': m['usn'], f'member_{j}_jersey': str(shirts[j])})
+            if 'team_logo' in form:
+                form['team_logo'] = team_logo(form['team_name'])
         resp = student_clients[lead['email']].post(f'/forms/submit/{event_id}', data=form)
         where = resp.headers.get('Location', '')
         if f'/forms/register/{event_id}' in where or resp.status_code >= 400:
@@ -603,6 +625,46 @@ FEEDBACK = [
 
 # ── Run ────────────────────────────────────────────────────────────────────
 
+def signed(event_id, actor):
+    """No certificate goes out without a signed signatory (UPG-123), so the
+    showcase signs as the principal first, then issues (Q-31, UPG-517)."""
+    if not services_signatories.ready(services_signatories.listing(db, event_id)):
+        services_signatories.add(db, event_id, name='Dr. A. Kumar', title='Principal',
+                                 image=_demo_signature(), actor=actor)
+
+
+def start_today(client, event_id):
+    """Today's event has begun (UPG-844): half the people are checked in at
+    the door, as a scan does it, and every judge may mark everyone."""
+    from routes_ticket import generate_ticket_token
+    db.collection('events').document(event_id).update({'open_hall_mode': True})
+    signed(event_id, 'showcase')      # so that its certificates can go out at the end
+    regs = [r for r in db.collection('registrations').stream() if (r.to_dict() or {}).get('event_id') == event_id]
+    for reg in sorted(regs, key=lambda r: r.id)[:len(regs) // 2]:
+        answer = client.post('/ticket/api/checkin', json={
+            'token': generate_ticket_token(reg.id, event_id, reg.to_dict().get('lead_name', '')), 'event_id': event_id})
+        if answer.status_code != 200:
+            print(f"   ! not checked in: {answer.get_json(silent=True) or answer.status_code}")
+
+
+def on_shift(client, event_id):
+    """The volunteer signs in to something to do (UPG-860): a shift at the desk for
+    as long as the event lasts, applied for and confirmed as people do it."""
+    import services_volunteer
+    ev = db.collection('events').document(event_id).get().to_dict() or {}
+    end = ev['end_time'] if datetime.datetime.now().strftime('%H:%M') < ev['end_time'] else '23:59'   # made late at night
+    client.post(f'/spoc/event/{event_id}/volunteers/shift', data={
+        'role': 'Registration desk', 'place': ev.get('venue') or '', 'slots': '2',
+        'start': f"{ev['date']}T{ev['time']}", 'end': f"{ev['date']}T{end}"})
+    helper = login(VOLUNTEER['email'], 'Volunteer')
+    for shift in services_volunteer.shifts_for(db, event_id):
+        helper.post(f"/volunteer/apply/{shift['id']}")
+    for asked in services_volunteer.applications_for(db, event_id):
+        client.post(f"/spoc/event/{event_id}/volunteers/app/{asked['id']}/approve")
+    if not services_volunteer.rota_entry(db.collection('events').document(event_id).get().to_dict(), VOLUNTEER['email']):
+        print('   ! the volunteer has no shift')
+
+
 def main():
     parser = argparse.ArgumentParser(description='Seed a clean demo of SapthaEvent.')
     parser.add_argument('--summary', help='write the accounts and events created to this JSON file')
@@ -635,7 +697,7 @@ def main():
         for day, slot, owner, kind, title, opts in UPCOMING + PAST:
             client = spoc_clients[owner]
             eid = create_event(client, event_form(day, slot, kind, title, opts, rooms))
-            if day > 0:
+            if day >= 0:
                 client.post(f'/spoc/event/{eid}/publish')
             created.append(dict(id=eid, day=day, slot=slot, owner=owner, kind=kind, title=title, opts=opts))
             # Staff: the SPOC's coordinator; two judges for judged events
@@ -653,10 +715,14 @@ def main():
             doc = db.collection('events').document(ev['id']).get().to_dict() or {}
             team = doc.get('is_team_event') and (doc.get('limits') or {}).get('team_max', 1) > 1
             fee = ev['opts'].get('fee', 0)
-            if ev['day'] > 0:
+            if ev['day'] >= 0:
                 n = random.randint(3, 6) if team else random.randint(10, 26)
                 n = max(3 if team else 5, int(n * max(0.5, 1 - ev['day'] / 30)))   # nearer events: more sign-ups
-                ev['registrations'] = register_live(student_clients, students, ev['id'], doc, n, fee)
+                ev['registrations'] = register_live(
+                    student_clients, students if ev['day'] else students[1:], ev['id'], doc, n, fee)   # the first can still register today
+                if ev['day'] == 0:
+                    start_today(spoc_clients[ev['owner']], ev['id'])
+                    on_shift(spoc_clients[ev['owner']], ev['id'])
             else:
                 date = TODAY + datetime.timedelta(days=ev['day'])
                 n = random.randint(5, 8) if team else random.randint(22, 40)
@@ -675,11 +741,9 @@ def main():
                 db.collection('events').document(ev['id']).update({'results_published': True})
             else:
                 db.collection('events').document(ev['id']).update({'status': 'completed'})
-            # No certificate goes out without a signed signatory (UPG-123), so the
-            # showcase signs as the principal first, then issues (Q-31, UPG-517).
-            if not services_signatories.ready(services_signatories.listing(db, ev['id'])):
-                services_signatories.add(db, ev['id'], name='Dr. A. Kumar', title='Principal',
-                                         image=_demo_signature(), actor=ev['owner'])
+            # Past entries are written straight in, without the form that counts them (UPG-844)
+            db.collection('events').document(ev['id']).update({'registration_count': len(ev['past_regs'])})
+            signed(ev['id'], ev['owner'])
             client.post(f"/spoc/bulk_certs/{ev['id']}")
             if ev['kind'] in ('workshop', 'seminar', 'hackathon', 'cultural_competition'):
                 for rid, doc, lead in ev['past_regs']:
@@ -728,7 +792,8 @@ def main():
                     'id': ev['id'], 'title': d.get('title'), 'type': d.get('event_type'),
                     'category': d.get('category'), 'date': d.get('date'), 'end_date': d.get('end_date'),
                     'time': d.get('time'), 'end_time': d.get('end_time'), 'venue': d.get('venue'),
-                    'status': d.get('status'), 'fee': (d.get('fees') or {}).get('regular', 0),
+                    'status': d.get('status'), 'staff': [p.get('email') for p in d.get('staff') or []],
+                    'fee': (d.get('fees') or {}).get('regular', 0),
                     'team': d.get('is_team_event'), 'team_min': (d.get('limits') or {}).get('team_min'),
                     'team_max': (d.get('limits') or {}).get('team_max'), 'owner': SPOCS[ev['owner']]['name'],
                     'registrations': ev.get('registrations', 0), 'winners': d.get('winners') or [],

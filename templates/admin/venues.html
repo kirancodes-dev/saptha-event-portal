@@ -3,14 +3,11 @@
 {% import 'includes/ui.html' as ui with context %}
 {% block title %}Venues & Room Bookings | Admin HQ{% endblock %}
 {% block page_title %}Campus Venues &amp; Room Bookings{% endblock %}
-{% block page_sub %}Manage university campus hierarchy (Campus &rarr; Building &rarr; Room) and conflict-free booking records.{% endblock %}
+{% block page_sub %}The rooms organisers can choose from, and which event has each one. Two events can't get the same room at the same time.{% endblock %}
 {% block page_actions %}
-<form action="/admin/venues/seed" method="POST" class="d-inline">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn btn-outline-primary">
-                        <i class="fas fa-seedling me-1"></i> Seed standard venues
-                    </button>
-                </form>
+<a href="/admin/venues/calendar" class="btn btn-outline-primary">
+                    <i class="fas fa-calendar-week me-1" aria-hidden="true"></i> Room calendar
+                </a>
                 <a href="/calendar" class="btn btn-outline-secondary" target="_blank">
                     <i class="fas fa-calendar-alt me-1"></i> Public calendar
                 </a>
@@ -20,15 +17,21 @@
 .table-dark th { background-color: var(--brand-navy); border-bottom: 2px solid var(--brand-gold); color: #ffffff; }
 .venue-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
 .table td { border-color: var(--border); vertical-align: middle; }
+.room-type { background-color: var(--surface-sunken); color: var(--text-strong); }   /* any other kind: it was white on white (UPG-842) */
 .badge-auditorium { background-color: var(--brand-navy-50); color: var(--brand-ink); }
-.badge-seminar { background-color: var(--info-soft); color: var(--info-text); }
+.badge-seminar, .badge-seminar_hall { background-color: var(--info-soft); color: var(--info-text); }
 .badge-lab { background-color: var(--success-soft); color: var(--success-text); }
 .badge-classroom { background-color: var(--brand-gold-100); color: var(--brand-gold-700); }
 .badge-outdoor { background-color: var(--surface-sunken); color: var(--text-strong); }
+/* A room's Edit and Delete side by side; the form opens under Edit (UPG-842) */
+.room-edit { display: inline-block; vertical-align: top; max-width: 320px; }
+.room-edit > summary { list-style: none; }
+.room-edit > summary::-webkit-details-marker { display: none; }
+@media (max-width: 767.98px) { .room-edit[open] { display: block; max-width: none; margin-bottom: .4rem; } }
 </style>
 {% endblock %}
 {% block content %}
-    
+{% set room_types = [('classroom', 'Classroom'), ('seminar_hall', 'Seminar Hall'), ('auditorium', 'Auditorium'), ('lab', 'Laboratory'), ('outdoor', 'Outdoor / Amphitheatre')] %}
 
     <div>
         
@@ -46,6 +49,15 @@
         <details class="card shadow-sm mb-4" id="add-venues" data-add-venues{{ ' open' if not rooms }}>
             <summary class="card-header fw-bold py-3"><i class="fas fa-plus text-gold me-2" aria-hidden="true"></i> Add a campus, building or room</summary>
             <div class="card-body">
+                {#- What to do first, and the starter set in plain words; it asks before it adds (UPG-842) -#}
+                <div class="callout mb-4" data-venue-order>
+                    <p class="mb-2">A room stands in a building, and a building on a campus. So add the <strong>campus</strong> first, then the <strong>building</strong>, then its <strong>rooms</strong>.</p>
+                    <form action="/admin/venues/seed" method="POST" class="mb-0" data-h-submit="admin/venues:2">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Add a starter set of rooms</button>
+                        <span class="small text-muted ms-1">A main campus with three buildings and some usual rooms, to change into your own.</span>
+                    </form>
+                </div>
         <div class="row g-4">
             <!-- Add Campus -->
             <div class="col-lg-4">
@@ -61,8 +73,8 @@
                                 <input aria-label="Campus Name" type="text" name="name" class="form-control" placeholder="e.g. Main Campus" required>
                             </div>
                             <div class="mb-3">
-                                <label class="form-label small fw-semibold">Slug (Optional)</label>
-                                <input aria-label="Slug (Optional)" type="text" name="slug" class="form-control" placeholder="e.g. main-campus">
+                                <label class="form-label small fw-semibold">Short name for web addresses (optional)</label>
+                                <input aria-label="Short name for web addresses (optional)" type="text" name="slug" class="form-control" placeholder="Made from the name if left empty">
                             </div>
                             <div class="mb-3">
                                 <label class="form-label small fw-semibold">Address</label>
@@ -86,7 +98,7 @@
                             <div class="mb-3">
                                 <label class="form-label small fw-semibold">Campus *</label>
                                 <select aria-label="Campus" name="campus_id" class="form-select" required>
-                                    <option value="" disabled selected>-- Select Campus --</option>
+                                    <option value="" disabled selected>{{ 'Choose the campus' if campuses else 'Add a campus first' }}</option>
                                     {% for c in campuses %}
                                     <option value="{{ c.id }}">{{ c.name }}</option>
                                     {% endfor %}
@@ -118,7 +130,7 @@
                             <div class="mb-3">
                                 <label class="form-label small fw-semibold">Building *</label>
                                 <select aria-label="Building" name="building_id" class="form-select" required>
-                                    <option value="" disabled selected>-- Select Building --</option>
+                                    <option value="" disabled selected>{{ 'Choose the building' if buildings else 'Add a building first' }}</option>
                                     {% for b in buildings %}
                                     <option value="{{ b.id }}">{{ b.name }} ({{ b.code or b.id }})</option>
                                     {% endfor %}
@@ -141,11 +153,7 @@
                             <div class="mb-3">
                                 <label class="form-label small fw-semibold">Type *</label>
                                 <select aria-label="Type" name="type" class="form-select" required>
-                                    <option value="classroom">Classroom</option>
-                                    <option value="seminar_hall">Seminar Hall</option>
-                                    <option value="auditorium">Auditorium</option>
-                                    <option value="lab">Laboratory</option>
-                                    <option value="outdoor">Outdoor / Amphitheatre</option>
+                                    {% for value, label in room_types %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
                                 </select>
                             </div>
                             <div class="mb-3">
@@ -217,8 +225,8 @@
         <!-- Rooms Directory Table -->
         <div class="card shadow-sm mb-5">
             <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-                <h5 class="fw-bold mb-0"><i class="fas fa-list text-gold me-2" aria-hidden="true"></i> Campus Rooms &amp; Facilities</h5>
-                <span class="badge bg-secondary">{{ rooms|length }} Registered</span>
+                <h5 class="fw-bold mb-0"><i class="fas fa-list text-gold me-2" aria-hidden="true"></i> Rooms</h5>
+                <span class="badge bg-secondary">{{ rooms|length }} room{{ '' if rooms|length == 1 else 's' }}</span>
             </div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0 table-cards">
@@ -248,7 +256,7 @@
                                 </td>
                                 <td><span class="badge bg-light text-dark border">{{ r.capacity }} seats</span></td>
                                 <td>
-                                    <span class="badge badge-{{ r.type or 'classroom' }} text-capitalize">
+                                    <span class="badge room-type badge-{{ r.type or 'classroom' }} text-capitalize">
                                         {{ (r.type or 'classroom').replace('_', ' ') }}
                                     </span>
                                 </td>
@@ -260,11 +268,28 @@
                                         <span class="text-muted small">—</span>
                                     {% endfor %}
                                 </td>
-                                <td class="text-end tc-one">
-                                    <form action="/admin/venues/room/{{ r.id }}/delete" method="POST" class="d-inline" data-h-submit="admin/venues:1" data-h-a0="{{ r.name }}">
+                                <td class="text-end tc-act">
+                                    {#- A wrong name or number of seats is put right here; before, a room could only be deleted (UPG-842) -#}
+                                    <details class="room-edit text-start" data-edit-room>
+                                        <summary class="btn btn-sm btn-outline-primary">Edit<span class="visually-hidden"> {{ r.name }}</span></summary>
+                                        <form action="/admin/venues/room/{{ r.id }}/edit" method="POST" class="row g-2 mt-1">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <div class="col-12"><label class="form-label small" for="rn-{{ r.id }}">Room name</label><input class="form-control form-control-sm" id="rn-{{ r.id }}" name="name" value="{{ r.name }}" required></div>
+                                            <div class="col-6"><label class="form-label small" for="rr-{{ r.id }}">Room number</label><input class="form-control form-control-sm" id="rr-{{ r.id }}" name="room_number" value="{{ r.room_number or '' }}"></div>
+                                            <div class="col-6"><label class="form-label small" for="rc-{{ r.id }}">Seats</label><input class="form-control form-control-sm" id="rc-{{ r.id }}" type="number" name="capacity" min="1" value="{{ r.capacity }}" required></div>
+                                            <div class="col-12"><label class="form-label small" for="rt-{{ r.id }}">Type</label>
+                                                <select class="form-select form-select-sm" id="rt-{{ r.id }}" name="type">
+                                                    {% for value, label in room_types %}<option value="{{ value }}"{{ ' selected' if value == (r.type or 'classroom') }}>{{ label }}</option>{% endfor %}
+                                                    {% if r.type and r.type not in dict(room_types) %}<option value="{{ r.type }}" selected>{{ r.type|replace('_', ' ')|capitalize }}</option>{% endif %}
+                                                </select></div>
+                                            <div class="col-12"><label class="form-label small" for="rf-{{ r.id }}">Facilities (comma-separated)</label><input class="form-control form-control-sm" id="rf-{{ r.id }}" name="facilities" value="{{ facs|join(', ') }}"></div>
+                                            <div class="col-12"><button type="submit" class="btn btn-sm btn-primary">Save room</button></div>
+                                        </form>
+                                    </details>
+                                    <form action="/admin/venues/room/{{ r.id }}/delete" method="POST" class="d-inline-block" data-h-submit="admin/venues:1" data-h-a0="{{ r.name }}">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Room" aria-label="Delete {{ r.name }}">
-                                            <i class="fas fa-trash" aria-hidden="true"></i>
+                                            <i class="fas fa-trash" aria-hidden="true"></i> Delete
                                         </button>
                                     </form>
                                 </td>
@@ -273,7 +298,7 @@
                         {% else %}
                             <tr>
                                 <td colspan="7" class="text-center py-4 text-muted">
-                                    No rooms configured yet. Click <strong>Seed Standard Venues</strong> above to get started.
+                                    No rooms yet. Add your own above, or press <strong>Add a starter set of rooms</strong> and change them.
                                 </td>
                             </tr>
                         {% endif %}

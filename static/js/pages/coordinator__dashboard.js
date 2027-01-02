@@ -1,5 +1,11 @@
 /* Moved unchanged from an inline <script> in templates/coordinator/dashboard.html so the CSP
    needs no inline script (UPG-25). */
+// ── "Rooms and judges" from the SPOC's console opens its window (UPG-846) ──
+window.addEventListener('load', () => {
+    const asked = /^#allocateModal[\w-]+$/.test(window.location.hash) && document.querySelector(window.location.hash);
+    if (asked) bootstrap.Modal.getOrCreateInstance(asked).show();
+});
+
 // ── WIZARD NAV ───────────────────────────────────────────
 function nextStep(current) {
     document.getElementById('step' + current).classList.remove('active');

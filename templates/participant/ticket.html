@@ -105,7 +105,7 @@
         }
         .ticket-header .org { padding-right: 150px; }
         .ticket-header .org {
-            font-size: 11px;
+            font-size: 12px;
             letter-spacing: 2px;
             text-transform: uppercase;
             opacity: 0.7;
@@ -128,7 +128,7 @@
             background: rgba(255,255,255,0.15);
             border: 1px solid rgba(255,255,255,0.25);
             color: white;
-            font-size: 11px;
+            font-size: 12px;
             padding: 4px 10px;
             border-radius: 20px;
             font-weight: 600;
@@ -203,7 +203,7 @@
             margin-bottom: 22px;
         }
         .info-item .label {
-            font-size: 10px;
+            font-size: 12px;
             letter-spacing: 1px;
             text-transform: uppercase;
             color: var(--text-muted);
@@ -223,7 +223,7 @@
             margin-bottom: 22px;
         }
         .members-block .members-title {
-            font-size: 10px;
+            font-size: 12px;
             letter-spacing: 1px;
             text-transform: uppercase;
             color: var(--text-muted);
@@ -238,7 +238,7 @@
             padding: 3px 0;
         }
         .member-row .role-pill {
-            font-size: 10px;
+            font-size: 12px;
             background: #e0e7ff;
             color: #3730a3;
             padding: 2px 8px;
@@ -269,7 +269,7 @@
             display: block;
         }
         .qr-label {
-            font-size: 11px;
+            font-size: 12px;
             color: var(--text-muted);
             margin-bottom: 4px;
         }
@@ -305,7 +305,7 @@
             background: #f1f5f9;
             padding: 14px 28px;
             text-align: center;
-            font-size: 11px;
+            font-size: 12px;
             color: var(--text-muted);
             letter-spacing: 0.5px;
         }
@@ -350,7 +350,7 @@
 
         @media print {
             body { background: white; padding: 0; }
-            .action-row, .share-strip-wrap, .site-footer { display: none; }
+            .action-row, .share-strip-wrap, .site-footer, .flip-words { display: none; }
             .tear-line::before, .tear-line::after { visibility: hidden; }
             .ticket { box-shadow: none; border: 1px solid #e2e8f0; }
         }
@@ -363,7 +363,7 @@
             <div class="ticket" id="ticket-card">
 
                 <!-- FRONT FACE -->
-                <div class="card-face card-face-front">
+                <div class="card-face card-face-front paper">
                     <!-- Header -->
                     <div class="ticket-header">
                         {% if event.get('category') %}
@@ -375,7 +375,7 @@
                         <div class="org">Sapthagiri NPS University</div>
                         <div class="event-name" role="heading" aria-level="1">{{ event.get('title', 'Event') }}</div>
                         <div class="event-meta">
-                            <i class="fas fa-calendar-alt me-1"></i>{{ (event.get('date') or 'Date to be announced')|day }}
+                            <i class="fas fa-calendar-alt me-1"></i>{{ (event.get('date') or 'Date to be announced')|day }}{% if event.get('time') %} · <span data-start-time>{{ event.time }}</span>{% endif %}
                             &nbsp;·&nbsp;
                             <i class="fas fa-map-marker-alt me-1"></i>{{ venue_label(event) }}
                         </div>
@@ -402,6 +402,8 @@
                             <div>
                                 <div class="holder-name">{{ reg.get('lead_name') or 'Participant' }}</div>
                                 {% if reg.get('lead_email') %}<div class="holder-sub">{{ reg.get('lead_email') }}</div>{% endif %}
+                                {#- UPG-841: a member saw only somebody else's name on their ticket -#}
+                                {% if is_member and not cancelled %}<div class="holder-sub" data-member-ticket>Your team lead. This is your ticket too: the whole team shows the same QR code.</div>{% endif %}
                             </div>
                         </div>
 
@@ -452,21 +454,6 @@
                             </div>
                         </div>
 
-                        <!-- Team members (if any beyond lead) -->
-                        {% if reg.get('members') and reg.members|length > 1 %}
-                        <div class="members-block">
-                            <div class="members-title">Team members</div>
-                            {% for m in reg.members %}
-                            <div class="member-row">
-                                <span>{{ m.name }}</span>
-                                <span class="role-pill {{ 'lead' if m.role == 'Team Leader' else '' }}">
-                                    {{ m.role }}
-                                </span>
-                            </div>
-                            {% endfor %}
-                        </div>
-                        {% endif %}
-
                         <!-- QR Code — from the day before the event to its last day -->
                         {% if cancelled %}
                         <div class="text-center py-3" data-ticket-cancelled>
@@ -516,8 +503,23 @@
                             {% else %}
                             <i class="fas fa-qrcode fa-2x text-gold" aria-hidden="true"></i>
                             <div class="qr-later__title">Your QR code isn't open yet</div>
-                            <div class="qr-later__text">It opens here 1 day before the event, on <strong>{{ ticket.opens }}</strong>. It is emailed to you too, so there is nothing to do until then.</div>
+                            <div class="qr-later__text">It opens here 1 day before the event, on <strong>{{ ticket.opens }}</strong>. {% if email_on() %}It is emailed to you too, so there{% else %}There{% endif %} is nothing to do until then.</div>
                             {% endif %}
+                        </div>
+                        {% endif %}
+
+                        <!-- Team members (if any beyond lead), below the QR code: a long team pushed it off a phone's screen (UPG-841) -->
+                        {% if reg.get('members') and reg.members|length > 1 %}
+                        <div class="members-block">
+                            <div class="members-title">Team members</div>
+                            {% for m in reg.members %}
+                            <div class="member-row">
+                                <span>{{ m.name }}</span>
+                                <span class="role-pill {{ 'lead' if m.role == 'Team Leader' else '' }}">
+                                    {{ m.role }}
+                                </span>
+                            </div>
+                            {% endfor %}
                         </div>
                         {% endif %}
 
@@ -532,6 +534,10 @@
                                 <i class="fas fa-clock me-1"></i> Waiting for the organiser to confirm
                             {% endif %}
                         </div>
+                        {#- UPG-841: what is on the back, in words; the "i" at the top told nobody -#}
+                        <button type="button" class="btn btn-outline-primary btn-sm w-100 mt-3 flip-words" data-h-click="participant/ticket:1">
+                            <i class="fas fa-circle-info me-1" aria-hidden="true"></i> What to bring{{ ' and who to call' if organiser and organiser.phone }}
+                        </button>
                     </div>
 
                     <!-- Footer -->
@@ -541,7 +547,7 @@
                 </div>
 
                 <!-- BACK FACE -->
-                <div class="card-face card-face-back">
+                <div class="card-face card-face-back paper">
                     <!-- Header -->
                     <div class="ticket-header">
                         <button class="flip-trigger-btn" data-h-click="participant/ticket:3" aria-label="Flip card for ticket" type="button">
@@ -559,7 +565,7 @@
                     <!-- Body -->
                     <div class="ticket-body" style="flex: 1; display: flex; flex-direction: column; justify-content: space-between; background: #ffffff;">
                         <div>
-                            <div style="font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; font-weight: 700;">
+                            <div style="font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; font-weight: 700;">
                                 {{ 'Event Guidelines' if event.get('ticket_guidelines') else 'Venue Guidelines' }}
                             </div>
                             {#- UPG-242: the event's own guidelines, else the general ones -#}
@@ -567,7 +573,7 @@
                                 {% for line in ticket_guidelines %}<li>{{ line }}</li>{% endfor %}
                             </ul>
                             {% if support_email %}
-                            <div style="font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; font-weight: 700;">
+                            <div style="font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; font-weight: 700;">
                                 Support
                             </div>
                             <div style="font-size: 13px; color: #475569; margin-bottom: 20px; overflow-wrap: anywhere;" data-ticket-support>
@@ -578,7 +584,7 @@
 
                             {#- UPG-700: the event's own organiser, as on its page; nothing when it names none -#}
                             {% if organiser %}
-                            <div style="font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; font-weight: 700;">
+                            <div style="font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; font-weight: 700;">
                                 Organiser
                             </div>
                             <div style="background: #f8fafc; padding: 12px; border-radius: 10px; border: 1px solid #e2e8f0; overflow-wrap: anywhere;" data-ticket-organiser>
@@ -589,9 +595,9 @@
                             {% endif %}
                         </div>
 
-                        <div style="text-align: center; margin-top: 15px; font-size: 11px; color: var(--text-muted); font-weight: 500;">
-                            <i class="fas fa-sync-alt me-1"></i> Tap card anywhere to flip
-                        </div>
+                        <button type="button" class="btn btn-outline-primary btn-sm w-100 mt-3 flip-words" data-h-click="participant/ticket:3">
+                            <i class="fas fa-qrcode me-1" aria-hidden="true"></i> Back to my ticket
+                        </button>
                     </div>
 
                     <!-- Footer -->
@@ -614,7 +620,7 @@
             </button>
             {% endif %}
             <button type="button" class="btn-back" id="copyLinkBtn">
-                <i class="fas fa-link me-1"></i> Copy link
+                <i class="fas fa-link me-1"></i> Copy ticket link
             </button>
             <a href="/participant/dashboard" class="btn-back">
                 <i class="fas fa-arrow-left me-1"></i> Dashboard
@@ -623,7 +629,9 @@
 
         <!-- Share strip -->
         {% set share_title = "I'm registered for " ~ event.title ~ " at Sapthagiri NPS University! #SapthaEvent" %}
-        {% set share_label = "Share your ticket" %}
+        {#- UPG-841: friends get the event's page, where they can register; the ticket opens only for its own people -#}
+        {% set share_label = "Tell your friends about this event" %}
+        {% set share_url = sports_public_base() ~ "/event/" ~ reg.get('event_id', '') %}
         {% include 'includes/share_strip.html' %}
 
     </div><!-- /wrapper -->
@@ -636,6 +644,8 @@ function toggleCardFlip(event) {
     const card = document.getElementById('ticket-card');
     if (card) {
         card.classList.toggle('flipped');
+        // From the button at the bottom, the other side starts above the screen (UPG-841)
+        if (card.getBoundingClientRect().top < 0) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 }
 

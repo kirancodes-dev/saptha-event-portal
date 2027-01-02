@@ -6,6 +6,8 @@
      [data-live-label-on-change]  a badge with its own wording, replaced only when the state changes
      [data-live-explanation]  why, in a sentence (hidden while empty)
      [data-live-action]       the register / waitlist link (hidden when there is none)
+                              (data-live-back: what follows its address, the page to come back to)
+     [data-live-tone]         a badge whose colour follows the state
      [data-live-locked]       what to show instead when nobody can register
      [data-live-action-text]  a details link whose wording follows the state
      [data-live-count="registered|checked_in|waiting|seats_free"]  organisers only
@@ -21,7 +23,8 @@
 (function () {
   'use strict';
   var BASE = 30, MAX = 300;
-  var wait = BASE, timer = null, busy = false, lastOk = '', lastTry = 0, stopped = {};
+  var PER_ROUND = 60;            // what the server answers in one go (routes_live.py)
+  var wait = BASE, timer = null, busy = false, lastOk = '', lastTry = 0, stopped = {}, turn = {}, again = false;
 
   function regions(scope) {
     return Array.prototype.filter.call(document.querySelectorAll('[data-live-event]'), function (el) {
@@ -43,21 +46,29 @@
     if (changed) each(region, '[data-live-label-on-change]', function (el) { text(el, view.label); });
     each(region, '[data-live-explanation]', function (el) {
       // a page that only explains a refusal keeps the line hidden while registration is open
-      var show = view.explanation && !(el.hasAttribute('data-live-only-refused') && view.action);
+      // ("-only-closed": also while there is a waitlist, as in the event's popup)
+      var show = view.explanation && !(el.hasAttribute('data-live-only-refused') && view.action)
+        && !(el.hasAttribute('data-live-only-closed') && view.action === 'register');
       text(el, show ? view.explanation : '');
       el.hidden = !show;
     });
     each(region, '[data-live-action]', function (el) {
       el.hidden = !view.action;
       if (view.action) {
-        el.setAttribute('href', view.action_url);
+        el.setAttribute('href', view.action_url + (el.getAttribute('data-live-back') || ''));
         el.setAttribute('data-reg-action', view.action);
         each(el, '[data-live-action-label]', function (label) {
-          text(label, el.getAttribute('data-live-' + view.action) || view.action_label);
+          var own = el.getAttribute('data-live-' + view.action);       // the page's own word, in its language (UPG-778)
+          text(label, own || view.action_label);
+          var lang = own && el.getAttribute('data-live-lang') || 'en';
+          if (label.lang !== lang) label.lang = lang;
         });
       } else {
         el.removeAttribute('href');
       }
+    });
+    each(region, '[data-live-tone]', function (el) {
+      el.className = el.className.replace(/\bse-badge--(?!plain)[a-z]+/, 'se-badge--' + view.tone);
     });
     each(region, '[data-live-locked]', function (el) { el.hidden = !!view.action; });
     each(region, '[data-live-action-text]', function (el) {
@@ -88,11 +99,18 @@
   function ask(scope) {
     var found = regions(scope);
     if (!found.length) return Promise.resolve(null);
-    var ids = [];
+    // The event somebody has open in a window comes first. Of a list longer than one
+    // answer, each round asks for the next part (UPG-859)
+    var ids = [], list = [];
     found.forEach(function (el) {
-      var id = el.getAttribute('data-live-event');
-      if (id && ids.indexOf(id) === -1) ids.push(id);
+      var id = el.getAttribute('data-live-event'), into = el.closest('.modal, dialog') ? ids : list;
+      if (id && into.indexOf(id) === -1) into.push(id);
     });
+    ids = ids.slice(0, PER_ROUND);
+    list = list.filter(function (id) { return ids.indexOf(id) === -1; });
+    var room = PER_ROUND - ids.length, from = (turn[scope] || 0) < list.length ? turn[scope] || 0 : 0;
+    ids = ids.concat(list.slice(from, from + room));
+    turn[scope] = from + room;
     var url = (scope === 'ops' ? '/live/ops.json' : '/live/state.json') + '?events=' + ids.map(encodeURIComponent).join(',');
     // what everybody may see comes from the server itself behind the public website (UPG-795)
     var get = scope === 'public' && window.SEDirect ? window.SEDirect.fetch : window.fetch.bind(window);
@@ -116,7 +134,8 @@
   }
 
   function round() {
-    if (busy || document.hidden) return;
+    if (document.hidden) return;
+    if (busy) { again = true; return; }     // a window opened meanwhile isn't left out until the next round (UPG-859)
     busy = true;
     lastTry = Date.now();
     Promise.all([ask('public'), ask('ops')]).then(function (answers) {
@@ -134,7 +153,7 @@
         : "Can't reach the server; trying again.", true);
     }).then(function () {
       busy = false;
-      schedule();
+      if (again) { again = false; round(); } else schedule();
     });
   }
 

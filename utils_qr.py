@@ -7,6 +7,9 @@ Two functions:
   generate_qr_base64(data)   — returns a base64 PNG string for embedding in HTML/email
   generate_qr_response(data) — returns a Flask Response that serves the PNG directly
 
+Level M (15% may be damaged) draws a ticket with a third fewer squares than level H, so a phone reads it
+from further away and at any size (UPG-845). H is for codes with a logo over them; these have none.
+
 Usage in a template:
     <img src="data:image/png;base64,{{ qr_b64 }}" width="200" height="200">
 
@@ -34,7 +37,7 @@ def generate_qr_base64(data: str, box_size: int = 8, border: int = 2) -> str:
     """
     qr = qrcode.QRCode(
         version=None,
-        error_correction=qrcode.constants.ERROR_CORRECT_H,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
         box_size=box_size,
         border=border,
     )
@@ -57,7 +60,7 @@ def generate_qr_response(data: str, box_size: int = 8, border: int = 2) -> Respo
     """
     qr = qrcode.QRCode(
         version=None,
-        error_correction=qrcode.constants.ERROR_CORRECT_H,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
         box_size=box_size,
         border=border,
     )

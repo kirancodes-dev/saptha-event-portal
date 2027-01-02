@@ -70,6 +70,17 @@ class SQLSessionInterface(SessionInterface):
     # so ordinary page views don't write to the database.
     REFRESH_AFTER = datetime.timedelta(hours=1)
 
+    def regenerate(self, session) -> None:
+        """The same session under a new id, and the old id gone (UPG-851): an id
+        someone saw before the sign-in is worth nothing after it. Flask-Session's
+        interfaces have the same method."""
+        from models_pg import FlaskSession
+        if not session.new:
+            with _primary() as s:
+                s.query(FlaskSession).filter_by(id=session.sid).delete()
+        session.sid = secrets.token_urlsafe(32)
+        session.modified = True
+
     def _lifetime(self, app, session):
         if session.permanent:
             return app.permanent_session_lifetime

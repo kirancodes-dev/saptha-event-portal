@@ -77,7 +77,7 @@
             </div>
             <div class="ev-footer">
               {% if ev.fee or ev.entry_fee %}
-                <div class="ev-fee-paid">{{ (ev.fee or ev.entry_fee)|rupees }}</div>
+                <div class="ev-fee-paid">{{ (ev.fee or ev.entry_fee)|rupees }}{% if fee_unit(ev) %}<span class="small fw-normal text-muted">{{ fee_unit(ev) }}</span>{% endif %}</div>
               {% else %}
                 <div class="ev-fee-free">Free entry</div>
               {% endif %}

@@ -21,6 +21,7 @@
     <script type="application/ld+json" nonce="{{ csp_nonce() }}">{{ share.json_ld|tojson }}</script>
 {% endblock %}
 {% block content %}
+{% set entry = my_entry(event.id) %}{#- UPG-841: their own place in it, as lead or member -#}
 {% include "public/_event_content.html" %}
 
 <!-- STICKY REGISTRATION BAR (a fest has none: people register for its events) -->
@@ -31,21 +32,24 @@
             <div class="reg-bar__label">{{ _t('ev_reg_fee') }}</div>
             <div class="reg-bar__fee">
                 {% if event.fees and event.fees.regular and event.fees.regular|int > 0 %}
-                {{ event.fees.regular|rupees }}
+                {{ event.fees.regular|rupees }}{% if fee_unit(event) %}<span class="fs-6 fw-normal">{{ fee_unit(event) }}</span>{% endif %}
                 {% else %}
                 <span class="free">{{ _t('fee_free') }}</span>
                 {% endif %}
             </div>
         </div>
-        {% if is_registered %}
-        <button type="button" class="btn btn-lg btn-outline-success" disabled>
-            <i class="fas fa-check-circle" aria-hidden="true"></i> {{ _t('ev_already') }}
-        </button>
+        {% if entry %}
+        {#- UPG-841: the way to their ticket, or to paying, in place of a button that did nothing -#}
+        <div class="text-end" data-my-entry="{{ entry.state }}">
+            <a class="btn btn-lg btn-gold" href="{{ entry.href }}">
+                <i class="fas {{ 'fa-credit-card' if entry.state == 'pay' else 'fa-qrcode' }}" aria-hidden="true"></i> {{ _t({'in': 'ev_open_ticket', 'pay': 'ev_pay_now'}.get(entry.state, 'reg_view_tickets')) }}</a>
+            <div class="small mt-1">{% if entry.state == 'in' %}<i class="fas fa-check-circle text-success" aria-hidden="true"></i> {{ _t('reg_already_title') }}{% else %}{{ entry.note or _t('reg_already_title') }}{% endif %}</div>
+        </div>
         {% else %}
         {# The event's own registration form applies the same state (UPG-34, UPG-266); the block follows
            the state while the page stays open (UPG-267) #}
         <div class="text-end" data-live-reg data-live-event="{{ event.id }}" data-reg-state="{{ reg_state.key }}">
-            <a class="btn btn-lg btn-gold" {% if reg_state.action %}href="{{ reg_state.action_url }}"{% else %}hidden{% endif %} data-live-action data-live-register="{{ _t('register_btn') }}" data-reg-action="{{ reg_state.action }}">
+            <a class="btn btn-lg btn-gold" {% if reg_state.action %}href="{{ reg_state.action_url }}"{% else %}hidden{% endif %} data-live-action data-live-register="{{ _t_plain('register_btn') }}" data-live-lang="{{ current_locale }}" data-reg-action="{{ reg_state.action }}">
                 <span data-live-action-label>{{ _t('register_btn') if reg_state.action == 'register' else reg_state.action_label }}</span> <i class="fas fa-arrow-right" aria-hidden="true"></i>
             </a>
             <span class="btn btn-lg btn-outline-secondary disabled" aria-disabled="true" data-live-locked {% if reg_state.action %}hidden{% endif %}><i class="fas fa-lock" aria-hidden="true"></i> <span data-live-label>{{ reg_state.label }}</span></span>
@@ -62,7 +66,7 @@
 <script nonce="{{ csp_nonce() }}">
 // ── COUNTDOWN ────────────────────────────────────────
 (function(){
-    var t = new Date("{{ event.date }}T{{ event.time or '09:00' }}");
+    var t = new Date("{{ event.date }}T{{ event.time or '09:00' }}+05:30");   // India's time, wherever the visitor is (UPG-864)
     if(isNaN(t)){document.getElementById('cd-band').style.display='none';return;}
     var started = {{ started_words|tojson }};   // UPG-713
     function tick(){

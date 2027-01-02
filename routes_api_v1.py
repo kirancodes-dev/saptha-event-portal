@@ -6,11 +6,12 @@ and the future Next.js frontend.  Authenticated via JWT (see auth_jwt.py).
 
 Blueprint prefix: /api/v1
 """
+import hmac
 import os
 import logging
 import datetime
 
-from flask import Blueprint, request, g
+from flask import Blueprint, current_app, request, g
 from werkzeug.security import generate_password_hash, check_password_hash
 try:
     from google.cloud.firestore_v1.base_query import FieldFilter
@@ -85,6 +86,15 @@ def api_login():
             or not check_password_hash(stored_hash, password)):
         throttle.record_failure(throttle.LOGIN, request.remote_addr, email)
         return api_error("invalid_credentials", LOGIN_FAILED_MESSAGE, status=401)
+    # Two-factor on: the same request carries the app's code (UPG-851). An
+    # admin's second step is the emailed code below.
+    import services_api_code
+    from routes_auth import needs_2fa
+    if needs_2fa(user) and not services_api_code.needed(getattr(user.get("role"), "value", user.get("role"))):
+        from auth_2fa import check_code
+        if not check_code(db, email, user, data.get("totp")):
+            throttle.record_failure(throttle.LOGIN, request.remote_addr, email)
+            return api_error("totp_required", "Send the code your authenticator app shows as \"totp\"", status=401)
     throttle.clear_account(throttle.LOGIN, email)
 
     # Verify role
@@ -108,7 +118,6 @@ def api_login():
         return api_error("email_check_pending",
                          "Confirm your email first: open the link we emailed you.", status=403)
     # UPG-512 (D-22): an admin account gets an emailed code, then the tokens
-    import services_api_code
     if services_api_code.needed(user_role):
         challenge, status = services_api_code.start(db, email, user.get("name", ""))
         if status != "sent":
@@ -124,11 +133,12 @@ def api_login():
 
 def _login_result(email, user, user_role):
     import services_staff
+    from services_accounts import password_mark
     tokens = create_tokens(
         user_email=email,
         role=user_role,
         org_id=user.get("org_id", ""),
-        extra={"name": user.get("name", "")},
+        extra={"name": user.get("name", ""), "pwm": password_mark(user)},
     )
 
     return {
@@ -186,8 +196,10 @@ def api_register():
     if not email or not password or not name:
         return api_error("missing_fields", "Email, password, and name are required")
 
-    if len(password) < 8:
-        return api_error("weak_password", "Password must be at least 8 characters")
+    from utils import validate_password_strength
+    strong, problem = validate_password_strength(password)   # the sign-up page's rule (UPG-851)
+    if not strong:
+        return api_error("weak_password", problem)
 
     db = _db()
     if db is None:
@@ -281,6 +293,7 @@ def api_list_events():
     if category:
         query = query.where(filter=FieldFilter("category", "==", category))
 
+    viewer = _viewer(db)
     all_events = []
     for doc in query.stream():
         ev = doc.to_dict()
@@ -288,6 +301,8 @@ def api_list_events():
         if search and search not in (ev.get("title", "").lower()):
             continue
         if not _may_see_unpublished(ev):   # ?status=draft lists only the caller's own (QA Q-25)
+            continue
+        if not _in_listings(ev, viewer):   # private and department-only events, as on every page (UPG-851)
             continue
         all_events.append(ev)
 
@@ -376,6 +391,25 @@ def _may_see_unpublished(ev) -> bool:
     owners = {str(ev.get(k) or "").lower() for k in ("created_by", "spoc_id", "spoc_email")}
     owners.add(str(organizer.get("email") or "").lower())
     return email in owners
+
+
+def _viewer(db) -> dict:
+    """Who is asking, as the public listings need to know it."""
+    email, role = _caller()
+    doc = db.collection("users").document(email).get() if email else None
+    return {"email": email, "admin": role in ("SuperAdmin", "Super Admin", "UniversityAdmin", "Admin"),
+            "department": ((doc.to_dict() or {}).get("department") or "") if doc is not None and doc.exists else ""}
+
+
+def _in_listings(ev, viewer) -> bool:
+    """Whether a list may name this event to this caller, whatever its status:
+    a private event only to its owner, a department's only to that department."""
+    from services_event_types import is_listed
+    if viewer["email"] and viewer["email"] in {str(ev.get(k) or "").lower()
+                                               for k in ("created_by", "spoc_id", "spoc_email")}:
+        return True
+    return viewer["admin"] or is_listed(dict(ev, status="active"), viewer_dept=viewer["department"],
+                                        viewer_clubs=(str(ev.get("org_unit_id") or ""),))   # members: checked above
 
 
 # ── Creating events: the wizard's checks, saved as a draft (UPG-82) ───────────
@@ -493,6 +527,25 @@ def api_update_event(event_id):
 # REGISTRATIONS
 # ═══════════════════════════════════════════════════════════════════════════
 
+def _only_on_its_page(db, event_id, ev):
+    """(code, message) when this event's sign-up needs its own form, else None.
+    The short sign-up below takes no payment, checks no seats and asks none of
+    the event's questions, so only a free, open event without a form uses it (UPG-851)."""
+    import services_registration_state as reg_state
+    from routes_forms import _paid_event, team_limits
+    from services_placement import is_placement
+    from services_reach import access_mode
+    if _paid_event(ev) or float(ev.get("fee") or 0) > 0:
+        return "payment_required", "This event has a fee: register on its page and pay there"
+    view = reg_state.for_event(db, event_id, ev)
+    if view["key"] != reg_state.OPEN:
+        return "event_closed", view["explanation"]
+    if (team_limits(ev)[1] > 1 or is_placement(ev) or access_mode(ev) == "invited"
+            or db.collection("event_forms").document(event_id).get().exists):
+        return "form_required", "This event has its own registration form: register on its page"
+    return None
+
+
 @api_v1_bp.route("/events/<event_id>/register", methods=["POST"])
 @jwt_required
 def api_register_event(event_id):
@@ -507,8 +560,13 @@ def api_register_event(event_id):
         return api_error("not_found", "Event not found", status=404)
 
     ev = ev_doc.to_dict()
+    if not _may_see_unpublished(ev):   # a club's members-only event (UPG-182)
+        return api_error("not_found", "Event not found", status=404)
     if ev.get("status") != "active":
         return api_error("event_closed", "Event is not accepting registrations")
+    why_not = _only_on_its_page(db, event_id, ev)
+    if why_not:
+        return api_error(*why_not, details={"register_at": f"/forms/register/{event_id}"})
 
     # Check duplicate
     existing = (
@@ -529,7 +587,7 @@ def api_register_event(event_id):
         "team_name": data.get("team_name", ""),
         "team_members": data.get("team_members", []),
         "status": "confirmed",
-        "payment_status": "unpaid" if ev.get("fee", 0) > 0 else "free",
+        "payment_status": "free",   # an event with a fee was refused above
         "attendance": "Pending",
         "form_data": data.get("form_data", {}),
         "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
@@ -620,6 +678,22 @@ def api_update_profile():
     updates = {k: v for k, v in data.items() if k in allowed}
     if not updates:
         return api_error("no_changes", "No valid fields to update")
+    # What the profile page asks of them (UPG-851)
+    from utils_validation import validate_phone
+    if any(not isinstance(v, str) or len(v) > 200 for v in updates.values()):
+        return api_error("invalid_fields", "Every field is text of at most 200 characters")
+    updates = {k: v.strip() for k, v in updates.items()}
+    if updates.get("name") == "":
+        return api_error("invalid_fields", "Your name can't be empty")
+    if updates.get("phone") and not validate_phone(updates["phone"]):
+        return api_error("invalid_fields", "Enter a 10-digit mobile number, or leave the phone empty")
+
+    if "usn" in updates:   # somebody else's stays theirs (UPG-871)
+        from services_accounts import usn_of, usn_taken, usn_taken_message
+        updates["usn"] = usn_of(updates["usn"])
+        mine = db.collection("users").document(email).get().to_dict() or {}
+        if updates["usn"] != usn_of(mine.get("usn")) and usn_taken(db, updates["usn"], email):
+            return api_error("usn_taken", usn_taken_message(db), status=409)
 
     updates["updated_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
     db.collection("users").document(email).update(updates)
@@ -784,8 +858,14 @@ def api_webhook_email():
     """Webhook handler for Brevo/Resend email delivery events.
     Updates the delivery status of registrations in Firestore.
     """
-    data = request.get_json(silent=True) or {}
-    logger.info("Received email webhook event: %s", data)
+    # With EMAIL_WEBHOOK_SECRET set, only the provider's address with ?key=<it>
+    # is heard; the answer is the same whoever is registered (UPG-851)
+    secret = os.environ.get("EMAIL_WEBHOOK_SECRET", "").strip()
+    given = request.headers.get("X-Webhook-Key") or request.args.get("key") or ""
+    if secret and not hmac.compare_digest(given.encode(), secret.encode()):
+        return api_error("forbidden", "Wrong webhook key", status=403)
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
 
     target_email = None
     status = None
@@ -836,7 +916,7 @@ def api_webhook_email():
             .stream()
         )
         if not regs:
-            return api_success({"message": f"No registrations found for {target_email}"})
+            return api_success({"message": "Received"})
 
         # Update the most recent registration
         regs.sort(key=lambda x: x.to_dict().get("registered_at", ""), reverse=True)
@@ -844,10 +924,10 @@ def api_webhook_email():
             "delivery_status": status
         })
         logger.info("Updated registration %s email status to %s", regs[0].id, status)
-        return api_success({"message": f"Updated status to {status} for {target_email}"})
+        return api_success({"message": "Received"})
     except Exception as exc:
         logger.error("Failed to update registration status: %s", exc)
-        return api_error("internal_error", str(exc), status=500)
+        return api_error("internal_error", "The report couldn't be saved", status=500)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1040,7 +1120,26 @@ def api_get_workflow_history(entity_type, entity_id):
     if db is None:
         return api_error("service_unavailable", "Database not available", status=503)
 
+    # The stages with who changed them and why are for the event's staff; the
+    # people on a registration read its stages and times (UPG-851)
+    from services_permission import can
+    me = {"user_id": g.jwt_user.get("sub"), "role": g.jwt_user.get("role")}
+    doc = db.collection("events" if entity_type == "event" else "registrations").document(entity_id).get()
+    record = (doc.to_dict() or {}) if doc.exists else {}
+    event = dict(record, id=entity_id) if entity_type == "event" else {}
+    if record and entity_type == "registration":
+        ev_doc = db.collection("events").document(str(record.get("event_id") or "-")).get()
+        event = dict(ev_doc.to_dict() or {}, id=ev_doc.id) if ev_doc.exists else {}
+    staff = bool(event) and can(me, "edit_event" if entity_type == "event" else "manage_registrations", event, db=db)
+    people = {str(record.get("lead_email") or "").lower()} | {
+        str(m.get("email") or "").lower() for m in record.get("members") or [] if isinstance(m, dict)}
+    if not staff and (entity_type == "event" or str(me["user_id"] or "-").lower() not in people):
+        return api_error("not_found", "Nothing to show here", status=404)
+
     history = WorkflowEngine.get_workflow_history(db, entity_type=entity_type, entity_id=entity_id)
+    if not staff:
+        history = [{k: h.get(k) for k in ("entity_type", "entity_id", "from_state", "to_state", "timestamp")}
+                   for h in history]
     return api_success({"history": history, "count": len(history)})
 
 
@@ -1358,6 +1457,10 @@ def api_broadcast_event_trigger(event_id):
         return api_error("missing_fields", "trigger_name is required", status=400)
 
     try:
+        NotificationAutomationEngine.from_request(data.get("context"))   # a link that leaves the site is refused
+    except ValueError as e:
+        return api_error("invalid_context", str(e), status=400)
+    try:
         results = NotificationAutomationEngine.broadcast_event_trigger(
             db,
             event_id=event_id,
@@ -1378,11 +1481,12 @@ def api_broadcast_event_trigger(event_id):
 
 
 @api_v1_bp.route("/notifications/trigger", methods=["POST"])
-# Not for a SPOC: it names no event, so whose participant it writes to can't be
-# checked. Theirs is /events/<event_id>/broadcast (UPG-284).
+# Not for a SPOC: theirs is /events/<event_id>/broadcast (UPG-284).
 @jwt_roles_required(["SuperAdmin", "Admin", "EventCoordinator"])
 def api_dispatch_single_trigger():
-    """Dispatch an automated trigger to a specific participant."""
+    """One notice to one person of an event the caller manages. Who gets it must
+    be registered for it or on its staff, and the facts in it are the portal's,
+    not the request's: it was a way to write to anybody in its name (UPG-667)."""
     from services_automation import NotificationAutomationEngine
     db = _db()
     if db is None:
@@ -1391,19 +1495,30 @@ def api_dispatch_single_trigger():
     data = request.get_json(silent=True) or {}
     trigger_name = data.get("trigger_name")
     context = data.get("context") or {}
+    if not isinstance(context, dict):
+        context = {}
+    event_id = str(data.get("event_id") or context.get("event_id") or "")
     idempotency_key = data.get("idempotency_key")
 
-    if not trigger_name or not context.get("recipient_email"):
-        return api_error("missing_fields", "trigger_name and context.recipient_email are required", status=400)
+    if not trigger_name or not context.get("recipient_email") or not event_id:
+        return api_error("missing_fields", "trigger_name, event_id and context.recipient_email are required", status=400)
+    event, denied = _event_gate(db, event_id, 'manage_registrations')
+    if denied:
+        return denied
+    facts = NotificationAutomationEngine.context_for(db, event_id, event, context["recipient_email"])
+    if not facts:
+        return api_error("not_a_participant", "Nobody with this address is registered for this event or on its staff", status=403)
 
     try:
         res = NotificationAutomationEngine.dispatch_trigger(
             db,
             trigger_name=trigger_name,
-            context=context,
-            idempotency_key=idempotency_key,
+            context={**NotificationAutomationEngine.from_request(context), **facts},
+            idempotency_key=f"single:{event_id}:{idempotency_key}" if idempotency_key else None,
         )
         return api_success(res)
+    except ValueError as e:
+        return api_error("invalid_context", str(e), status=400)
     except Exception as e:
         logger.error("Error dispatching notification trigger: %s", e)
         return api_error("internal_error", str(e), status=500)
@@ -1413,25 +1528,31 @@ def api_dispatch_single_trigger():
 # FINANCIAL MANAGEMENT & MULTI-CURRENCY (Phase 8)
 # ═══════════════════════════════════════════════════════════════════════════
 
+def _numbers(data, **defaults):
+    """The named values as finite numbers, or None when one isn't a number (UPG-851)."""
+    import math
+    try:
+        found = {k: float(data[k] if data.get(k) is not None else v) for k, v in defaults.items()}
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return found if all(math.isfinite(v) for v in found.values()) else None
+
+
 @api_v1_bp.route("/finance/checkout-preview", methods=["POST"])
 def api_checkout_preview():
     """Calculate itemized pricing breakdown with discounts, taxes, and fees."""
     from services_finance import FinanceEngine
     data = request.get_json(silent=True) or {}
-    unit_price = float(data.get("unit_price", 0.0))
-    quantity = safe_int(data.get("quantity"), 1)
-    currency = data.get("currency", "INR")
-    coupon_data = data.get("coupon")
-    tax_pct = float(data.get("tax_percentage", 18.0))
-    fee_pct = float(data.get("convenience_fee_percentage", 2.0))
+    given = _numbers(data, unit_price=0.0, tax_percentage=18.0, convenience_fee_percentage=2.0)
+    if given is None:
+        return api_error("invalid_fields", "Prices and percentages are numbers")
+    coupon_data = data.get("coupon") if isinstance(data.get("coupon"), dict) else None
 
     breakdown = FinanceEngine.calculate_checkout(
-        unit_price=unit_price,
-        quantity=quantity,
-        currency=currency,
+        quantity=safe_int(data.get("quantity"), 1),
+        currency=str(data.get("currency") or "INR"),
         coupon_data=coupon_data,
-        tax_percentage=tax_pct,
-        convenience_fee_percentage=fee_pct,
+        **given,
     )
     return api_success(breakdown)
 
@@ -1441,9 +1562,12 @@ def api_currency_convert():
     """Convert amount between supported currencies."""
     from services_finance import FinanceEngine
     data = request.get_json(silent=True) or {}
-    amount = float(data.get("amount", 0.0))
-    from_curr = data.get("from_currency", "INR")
-    to_curr = data.get("to_currency", "USD")
+    given = _numbers(data, amount=0.0)
+    if given is None:
+        return api_error("invalid_fields", "The amount is a number")
+    amount = given["amount"]
+    from_curr = str(data.get("from_currency") or "INR")
+    to_curr = str(data.get("to_currency") or "USD")
 
     converted = FinanceEngine.convert_currency(amount, from_curr, to_curr)
     return api_success({
@@ -1594,7 +1718,7 @@ def api_verify_security_nonce():
     data = request.get_json(silent=True) or {}
     nonce = data.get("nonce")
     subject = data.get("subject")
-    secret = os.environ.get("SECRET_KEY", "default-salt-key-2026")
+    secret = os.environ.get("SECRET_KEY") or current_app.config["SECRET_KEY"]   # never one written in the code (UPG-851)
 
     if not nonce or not subject:
         return api_error("missing_fields", "nonce and subject are required", status=400)

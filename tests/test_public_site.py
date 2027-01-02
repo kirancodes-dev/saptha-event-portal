@@ -310,6 +310,19 @@ def test_the_first_page_is_the_portals_home_with_todays_events(website):
     assert 'content="noindex"' in page                        # a preview stays out of search engines
 
 
+def test_the_first_page_takes_bootstrap_and_the_icons_from_where_they_were_published(website):
+    """The portal's own copies (UPG-826) open only at its own address; here the same files, with the same checksums."""
+    _, headers, page = _get(website.url + '/')
+    assert '/static/vendor/' not in page
+    for file in ('https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css',
+                 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js',
+                 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css'):
+        tag = re.search(r'<[^>]*"' + re.escape(file) + r'[^>]*>', page)
+        assert tag and 'integrity="sha384-' in tag.group(0) and 'crossorigin="anonymous"' in tag.group(0), file
+        kind = 'script-src' if file.endswith('.js') else 'style-src'
+        assert '/'.join(file.split('/')[:3]) in headers['Content-Security-Policy'].split(kind + ' ')[1].split(';')[0], file
+
+
 def test_it_passes_on_no_cookie_code_or_visitor(website):
     _, headers, page = _get(website.url + '/', Cookie='session=mine', **{'User-Agent': 'Asha phone', 'X-Forwarded-For': '10.1.2.3'})
     assert 'Set-Cookie' not in headers and 'csrf-token' not in page and 'manifest' not in re.findall(r'<link[^>]*>', page).__str__()

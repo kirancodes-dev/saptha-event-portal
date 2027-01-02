@@ -55,8 +55,8 @@ def event_od(event_id):
         buf = io.StringIO()
         w = csv.writer(buf)
         w.writerow(['Roll number', 'Name', 'Email', 'Team', 'Attendance'])
-        for r in rows:
-            w.writerow([r['usn'], r['name'], r['email'], r['team'], r['attendance'] or 'Not marked'])
+        from services_export import safe_rows
+        w.writerows(safe_rows([r['usn'], r['name'], r['email'], r['team'], r['attendance'] or 'Not marked'] for r in rows))
         return Response(buf.getvalue(), mimetype='text/csv',
                         headers={'Content-Disposition': f'attachment; filename=od-list-{event_id}.csv'})
     return render_template('od/event.html', ev=ev, rows=rows)

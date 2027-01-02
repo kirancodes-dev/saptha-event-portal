@@ -15,7 +15,7 @@
 {% block content %}
 <div class="scorer">
   {% if m.status == 'played' %}
-  <div class="alert alert-success" role="status"><strong>Match over.</strong> {% if m.no_result %}No result: points shared{% else %}{{ c.summary }}{% endif %}. To change it, use "Correct the result" on the matches page.</div>
+  <div class="alert alert-success" role="status"><span><strong>Match over.</strong> {% if m.no_result %}No result: points shared{% else %}{{ c.summary }}{% endif %}. To change it, use "Correct the result" on the matches page.</span></div>
   {% endif %}
 
   {% if not c.first and m.status == 'played' %}
@@ -100,7 +100,7 @@
     {% if state and state.now == 1 %}
     <form method="POST" action="/tournament/{{ event.id }}/match/{{ m.id }}/cricket/end-innings" class="flex-fill">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button type="submit" class="btn btn-outline-danger w-100">End the first innings now</button>
+      <button type="submit" class="btn btn-outline-danger w-100" data-confirm="End the first innings now? The other team bats next. Pressed by mistake: Undo the last ball takes it back.">End the first innings now</button>
     </form>
     {% endif %}
   </div>

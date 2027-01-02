@@ -136,3 +136,49 @@ def test_a_revocation_needs_a_reason_shows_on_verification_and_is_audited(issued
     assert "revoked and can't be corrected" in _flash(d['student'])
     d['owner'].post(f"/certificates/events/{d['event_id']}/revoke", data={'number': number, 'reason': 'again'})
     assert 'already revoked' in _flash(d['owner'])
+
+
+# ── UPG-809: the new file is there before the old one is replaced ───────────
+
+@pytest.mark.parametrize('broken', ['the design', 'the storage'])
+def test_a_correction_that_fails_leaves_the_certificate_and_its_file(issued, monkeypatch, broken):
+    import utils_storage
+    d, number, before = issued, issued['cert']['number'], issued['cert']
+    mails = len(d['mail'])
+
+    def fails(*a, **k):
+        raise utils_storage.StorageError('no answer')
+    with monkeypatch.context() as m:
+        m.setattr(certs, 'render', fails) if broken == 'the design' else m.setattr(utils_storage, 'put_private', fails)
+        d['student'].post(f'/certificates/c/{number}/correction', data={'new_name': 'Asha Rao'})
+        [request] = _corrections(d)
+        d['owner'].post(f"/certificates/events/{d['event_id']}/corrections/{request['id']}/approve")
+        assert "couldn't be made just now" in _flash(d['owner'])
+    now = certs.by_number(number)
+    assert (now['id'], now['version'], now['name'], now['status']) == (before['id'], 1, 'Asha Roa', 'valid')
+    assert get_private(now['pdf_key']) and len(certs.versions(number)) == 1 and len(d['mail']) == mails
+    assert [c['status'] for c in _corrections(d)] == ['pending']            # the organiser can try again
+
+    d['owner'].post(f"/certificates/events/{d['event_id']}/corrections/{request['id']}/approve")
+    now = certs.by_number(number)
+    assert (now['version'], now['name']) == (2, 'Asha Rao') and get_private(now['pdf_key'])[:4] == b'%PDF'
+    assert len(d['mail']) == mails + 1                                      # one email, as before
+
+
+def test_two_corrections_at_once_keep_the_winners_file(issued, monkeypatch):
+    import hashlib
+
+    import services_certificate_changes as changes
+    d, number, real = issued, issued['cert']['number'], certs.next_version
+
+    def overtaken(old, was, actor='', name=None, **kw):
+        if name == 'Asha Slow':              # somebody else's correction is saved first
+            monkeypatch.setattr(certs, 'next_version', real)
+            changes.new_version(number, 'first@test.edu', name='Asha First')
+        return real(old, was, actor, name=name, **kw)
+    monkeypatch.setattr(certs, 'next_version', overtaken)
+    with d['app'].test_request_context(), pytest.raises(changes.ChangeError):
+        changes.new_version(number, 'second@test.edu', name='Asha Slow')
+    now = certs.by_number(number)
+    assert (now['name'], now['version']) == ('Asha First', 2)
+    assert hashlib.sha256(get_private(now['pdf_key'])).hexdigest() == now['pdf_sha256']

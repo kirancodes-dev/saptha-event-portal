@@ -1,0 +1,35 @@
+{% extends "base_classic.html" %}
+{#- What /diag/email found, in words; the same facts as its JSON (UPG-842) -#}
+{% set app_active = 'dashboard' %}
+{% block title %}Email test | Admin{% endblock %}
+{% block page_title %}Email test{% endblock %}
+{% block page_sub %}Sends one email to you, to see whether the portal can send at all.{% endblock %}
+{% block page_actions %}<a href="/admin/system" class="btn btn-secondary"><i class="fas fa-arrow-left" aria-hidden="true"></i> System status</a>{% endblock %}
+{% block content %}
+{% set ready = r.brevo_key_set or r.resend_key_set or (r.mail_user_set and r.mail_pass_set) %}
+<section class="panel mb-3" data-email-test="{{ 'sent' if r.sent else 'not-sent' }}">
+  {% if r.sent %}
+  <div class="callout callout--success mb-3"><strong>The test email was sent to {{ r.to }}.</strong> Look in that inbox, and in its spam folder. If it isn't there in a few minutes, the mail service took it but didn't deliver it.</div>
+  {% elif not tried %}
+  <div class="callout mb-3"><strong>Nothing was sent yet.</strong> Press the button to send a test email to {{ r.to }}.</div>
+  {% elif not ready %}
+  <div class="callout callout--warning mb-3"><strong>Email isn't set up on this portal yet, so nothing was sent.</strong> Until it is, nobody gets sign-in links, tickets or certificates by email. Whoever looks after the server sets it up: show them the details below.</div>
+  {% else %}
+  <div class="callout callout--danger mb-3"><strong>The test email could not be sent.</strong> Show the details below to whoever looks after the server.</div>
+  {% endif %}
+  <form method="POST" action="/diag/email">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-primary" type="submit"><i class="fas fa-paper-plane" aria-hidden="true"></i> Send {{ 'another' if r.sent else 'a' }} test email</button>
+  </form>
+</section>
+<details class="panel" {{ 'open' if tried and not r.sent }}>
+  <summary class="fw-bold">Details for whoever looks after the server</summary>
+  <dl class="small mt-3 mb-0">
+    {% if r.error %}<dt>What went wrong</dt><dd style="overflow-wrap:anywhere">{{ r.error }}</dd>{% endif %}
+    <dt>Sent with</dt><dd>{{ r.provider }}, from {{ r.from }}</dd>
+    {% if r.hint %}<dt>To check</dt><dd>{{ r.hint }}</dd>{% endif %}
+    <dt>Sent today</dt><dd>{{ r.emails_sent_today }}{% if r.daily_email_limit %} of {{ r.daily_email_limit }}{% endif %}</dd>
+    <dt>Sent this month</dt><dd class="mb-0">{{ r.emails_sent_this_month }}{% if r.monthly_email_limit %} of {{ r.monthly_email_limit }}{% endif %}</dd>
+  </dl>
+</details>
+{% endblock %}

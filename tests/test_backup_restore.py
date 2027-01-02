@@ -7,6 +7,7 @@ the same row count in every table and the same Alembic revision, and refuses a
 database that already has tables. The bucket is a local folder behind a
 stand-in `aws` command; nothing leaves the machine.
 """
+import datetime
 import os
 import shutil
 import subprocess
@@ -105,10 +106,12 @@ def test_a_backup_restores_into_an_empty_database_with_the_same_rows(pg, tmp_pat
     run_env = dict(os.environ, PATH=f"{fake_bin}:{pg['bin']}:{os.environ['PATH']}", FAKE_S3_DIR=str(bucket),
                    DATABASE_URL=pg['src'], BACKUP_BUCKET='s3://backups', BACKUP_RETENTION_DAYS='30')
 
+    began = datetime.datetime.now(datetime.timezone.utc).strftime('saptha-%Y%m%dT%H%M%SZ.dump')
     backup = subprocess.run(['bash', 'scripts/backup_db.sh'], cwd=ROOT, env=run_env, capture_output=True, text=True, timeout=300)
     assert backup.returncode == 0, backup.stderr
     dumps = sorted(p.name for p in (bucket / 'backups').iterdir())
-    assert len(dumps) == 1 and dumps[0].startswith('saptha-2026') and 'Removed 1 dump' in backup.stdout
+    ended = datetime.datetime.now(datetime.timezone.utc).strftime('saptha-%Y%m%dT%H%M%SZ.dump')
+    assert len(dumps) == 1 and began <= dumps[0] <= ended and 'Removed 1 dump' in backup.stdout   # any year (UPG-857)
 
     restore = subprocess.run(['bash', 'scripts/restore_db.sh', f's3://backups/{dumps[0]}', pg['dst']], cwd=ROOT,
                              env=run_env, capture_output=True, text=True, timeout=300)

@@ -1,0 +1,7 @@
+{#- Whom to ask about an event, from `contact` (services_event_contact.organiser) (UPG-852) -#}
+{%- if contact.email or contact.phone -%}
+Ask {{ contact.name or 'the organiser' }}:
+{% if contact.email %}<a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}{% if contact.email and contact.phone %} or {% endif %}{% if contact.phone %}<a href="tel:{{ contact.phone|replace(' ', '') }}">{{ contact.phone }}</a>{% endif %}.
+{%- else -%}
+Ask {{ contact.name or 'the club that runs the event' }}.
+{%- endif -%}

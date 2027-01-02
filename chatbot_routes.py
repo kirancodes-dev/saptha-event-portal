@@ -125,7 +125,7 @@ def ask():
         user_email = session.get('user_id')
         user_context = ""
         if user_email:
-            user_context = f"Logged-in Student Email: {user_email}\n"
+            user_context = "The student is signed in.\n"   # not who they are: the AI doesn't need it (UPG-851)
             try:
                 regs = list(
                     db.collection('registrations')

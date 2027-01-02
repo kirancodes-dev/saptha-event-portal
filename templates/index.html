@@ -100,7 +100,7 @@
 .ev-reg-badge {
     position: absolute; top: 12px; right: 12px; z-index: 3;
     background: var(--success); color: #fff;
-    font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+    font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
     padding: 4px 10px; border-radius: var(--radius-pill);
     display: inline-flex; align-items: center; gap: 4px;
 }
@@ -169,7 +169,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
     display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
 }
 .hero-next__date .d { font-family: var(--font-heading); font-size: 1.25rem; font-weight: 800; }
-.hero-next__date .m { font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
+.hero-next__date .m { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
 .hero-next__body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .hero-next__name { font-weight: 700; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero-next__meta { font-size: var(--fs-xs); color: var(--text-on-brand-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -207,6 +207,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
 /* Voice search */
 .btn-voice-search { border-radius: 50%; width: 32px; height: 32px; min-height: 32px; display: flex; align-items: center; justify-content: center; }
 .btn-voice-search:hover { color: var(--brand-ink) !important; background: var(--brand-navy-50); }
+@media (max-width: 767.98px) { .btn-voice-search { width: 44px; height: 44px; min-height: 44px; } }
 .btn-voice-search.listening { color: var(--danger) !important; background: var(--danger-soft); }
 </style>
 <!-- Last, so the new look (UPG-773) wins over the rules above -->
@@ -627,10 +628,7 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
         <div class="ev-card border-0 bg-transparent w-100 p-0 text-start d-flex flex-column h-100 ev-card-clickable" 
              style="cursor: pointer;"
              data-ev-id="{{ event.id }}"
-             {% if not (registered_event_ids and event.id in registered_event_ids) %}data-live-event="{{ event.id }}" data-reg-state="{{ event.reg_state.key }}"{% endif %}
-             role="button"
-             tabindex="0"
-             aria-label="Event: {{ event.title }}, {% if event.get('date') %}{{ event.date|day }}{% endif %}, Category: {{ event.get('category','General') }}">
+             {% if not (registered_event_ids and event.id in registered_event_ids) %}data-live-event="{{ event.id }}" data-reg-state="{{ event.reg_state.key }}"{% endif %}>
           <div class="ev-banner" aria-hidden="true">
             {% if event.get('banner_url') %}
               <img src="{{ event.banner_url }}" alt="" loading="lazy"
@@ -664,7 +662,8 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
             {% endif %}
           </div>
           <div class="ev-body">
-            <h5 class="ev-title">{{ event.title }}</h5>
+            {#- The whole card takes a tap; the title is what the keyboard and a screen reader open (UPG-184) -#}
+            <h5 class="ev-title"><a href="/event/{{ event.id }}" data-open-event="{{ event.id }}">{{ event.title }}</a></h5>
             <p class="ev-desc">{{ event.get('description', 'An exciting event hosted by Sapthagiri NPS University. Click to register.') }}</p>
             <div class="ev-meta">
               {% if event.get('date') %}
@@ -861,6 +860,8 @@ button.hsc-cat { font-family: inherit; line-height: 1.2; }
         <a href="/privacy">Privacy policy</a>
         &nbsp;·&nbsp;
         <a href="/terms">Terms of service</a>
+        &nbsp;·&nbsp;
+        <a href="/accessibility">Accessibility</a>
         &nbsp;·&nbsp;
         <a href="/compliance/settings">DPDP rights</a>
       </span>

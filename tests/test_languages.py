@@ -9,6 +9,7 @@ tests/test_languages.py — UPG-173: Kannada and Hindi interface.
 import datetime
 import os
 import re
+from html.parser import HTMLParser
 
 import pytest
 
@@ -67,6 +68,56 @@ def test_choosing_kannada_translates_the_registration_form_and_is_kept(open_even
     assert i18n.TRANSLATIONS['kn']['field_full_name'] in visitor.get(f'/forms/register/{event_id}').get_data(as_text=True)
 
 
+class _Spoken(HTMLParser):
+    """Every piece of text on a page with the language a screen reader says it in."""
+
+    def __init__(self, html):
+        super().__init__(convert_charrefs=True)
+        self.open, self.said = [], []
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in ('br', 'img', 'input', 'meta', 'link', 'hr', 'source', 'wbr', 'path', 'circle', 'rect', 'line'):
+            self.open.append((tag, dict(attrs).get('lang') or (self.open[-1][1] if self.open else '')))
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.open) - 1, -1, -1):
+            if self.open[i][0] == tag:
+                del self.open[i:]
+                return
+
+    def handle_data(self, data):
+        if data.strip() and self.open and self.open[-1][0] not in ('script', 'style'):
+            self.said.append((data.strip(), self.open[-1][1]))
+
+
+@pytest.mark.parametrize('lang, letters', [('kn', '\u0c80-\u0cff'), ('hi', '\u0900-\u097f')])
+def test_a_page_read_aloud_says_each_word_in_its_own_language(open_event, lang, letters):
+    """UPG-778: the translated words in Kannada or Hindi, the organiser's words in English."""
+    flask_app, db, event_id = open_event
+    title = db.collection('events').document(event_id).get().to_dict()['title']
+    me = f"{_unique('reader')}@test.edu"
+    _user(db, me, 'Student', 'Asha Rao')
+    client = _login(flask_app, me, 'Student')
+    reg = _unique('REG')
+    db.collection('registrations').document(reg).set({
+        'reg_id': reg, 'event_id': event_id, 'lead_name': 'Asha Rao', 'lead_email': me, 'team_name': 'Individual',
+        'payment_status': 'Free', 'status': 'Confirmed', 'stay': {'block_name': 'Block C', 'room': '12'}})
+    visitor = flask_app.test_client()
+    for who, path in ((visitor, f'/forms/register/{event_id}'), (visitor, f'/event/{event_id}'), (client, f'/event/{event_id}'),
+                      (client, f'/ticket/{reg}')):
+        who.get('/lang/en?next=/')
+        said = _Spoken(who.get(path).get_data(as_text=True)).said
+        assert {spoken for words, spoken in said if not re.search('[\u0900-\u0cff]', words)} == {'en'}, path   # nothing changes
+        who.get(f'/lang/{lang}?next=/')
+        page = who.get(path)
+        assert page.status_code == 200
+        said = _Spoken(page.get_data(as_text=True)).said
+        translated = [(words, spoken) for words, spoken in said if re.search(f'[{letters}]', words)]
+        assert len(translated) > 4 and {spoken for _, spoken in translated} == {lang}, (path, translated)
+        assert {spoken for words, spoken in said if title in words} == {'en'}, path
+
+
 def test_an_organisers_own_label_is_not_replaced():
     assert i18n.field_label({'id': 'full_name', 'label': 'Full Name'}, 'kn') == i18n.TRANSLATIONS['kn']['field_full_name']
     assert i18n.field_label({'id': 'full_name', 'label': 'Name on the certificate'}, 'kn') == 'Name on the certificate'
@@ -77,7 +128,7 @@ def test_every_student_journey_key_exists_in_every_language():
     used = set()
     for name in i18n.STUDENT_JOURNEY_TEMPLATES:
         with open(os.path.join(ROOT, 'templates', name), encoding='utf-8') as fh:
-            used |= set(re.findall(r"_t\('([a-z0-9_]+)'\)", fh.read()))
+            used |= set(re.findall(r"_t(?:_plain)?\('([a-z0-9_]+)'\)", fh.read()))
     used |= set(i18n.CORE_FIELD_KEYS.values())
     assert len(used) > 30
     for lang in ('en', 'kn', 'hi'):

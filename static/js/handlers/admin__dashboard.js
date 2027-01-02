@@ -9,7 +9,8 @@ Object.assign(window.SE_H = window.SE_H || {}, {
     this.form.submit()
   } } } },
   "admin/dashboard:3": function (event) { with (document) { with (this.form || {}) { with (this) {
-    return confirm('Delete ' + this.dataset.hA0 + '?')
+    // Its registrations go with it, which the question didn't say (UPG-842)
+    return confirm('Delete ' + this.dataset.hA0 + ' and its ' + this.dataset.people + ' registration(s)? This cannot be undone. To keep the records, cancel the event instead.')
   } } } },
   "admin/dashboard:4": function (event) { with (document) { with (this.form || {}) { with (this) {
     addMediaField('createAdminMediaContainer')

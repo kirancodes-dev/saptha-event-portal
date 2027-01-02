@@ -152,6 +152,8 @@ def transfer(db, reg_id: str, reg: dict, event: dict, recipient: Dict, actor: st
         'transfers': history,
     }
     db.collection('registrations').document(reg_id).update(updates)
+    from services_ticket import TicketService
+    TicketService.move_to_new_holder(db, reg_id, dict(reg, **updates))   # and its pass (UPG-189)
     log_action(db, "TICKET_TRANSFERRED",
                f"Reg {reg_id} of event {reg.get('event_id')}: {old_email} → {recipient['email']} (by {actor})")
     return dict(reg, **updates)

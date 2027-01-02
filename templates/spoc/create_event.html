@@ -5,6 +5,7 @@
     and checked on the review page. -#}
 {% set app_active = 'dashboard' %}
 {% from "spoc/_tool_ticks.html" import tool_ticks %}
+{% from "includes/event_picture.html" import event_picture %}
 {% from "spoc/_event_templates.html" import template_list with context %}
 {% block csrf_meta %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
 {% block title %}{% if editing %}Edit {{ editing.title }}{% elif parent %}Add an event to {{ parent.title }}{% else %}Create an event{% endif %}{% endblock %}
@@ -27,7 +28,7 @@
 .wz { max-width: 1040px; }
 .wz-steps { display: flex; gap: 6px; overflow-x: auto; padding: 0 0 4px; margin: 0 0 20px; list-style: none; scrollbar-width: none; }
 .wz-steps li { flex: 1 0 auto; }
-.wz-steps button { width: 100%; display: flex; align-items: center; gap: 8px; background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; font-size: var(--fs-sm); color: var(--text-muted); font-weight: 600; white-space: nowrap; }
+.wz-steps button { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 8px; background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; font-size: var(--fs-sm); color: var(--text-muted); font-weight: 600; white-space: nowrap; }
 .wz-steps .n { width: 22px; height: 22px; border-radius: 50%; background: var(--surface-sunken); color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
 .wz-steps button[aria-current="step"] { border-color: var(--brand-navy); color: var(--brand-ink); box-shadow: inset 0 -2px 0 var(--brand-gold); }
 .wz-steps button[aria-current="step"] .n { background: var(--brand-navy); color: #fff; }
@@ -80,13 +81,24 @@
 .builder-row.field.fixed { grid-template-columns: 2fr 3fr; padding: 8px 12px; border-radius: 8px; background: var(--surface-2, #f4f5f8); font-weight: 600; }
 .builder-row.stage { grid-template-columns: 3fr 170px 130px 40px 40px 40px; }
 .builder-row .is-unused { visibility: hidden; }
-@media (max-width: 767.98px) { .builder-row, .builder-row.sponsor, .builder-row.field { grid-template-columns: 1fr; padding-bottom: 10px; border-bottom: 1px solid var(--divider); } .builder-row.field { grid-template-columns: 1fr 44px 44px 44px; } .builder-row.stage { grid-template-columns: 1fr 1fr 44px 44px 44px; } .builder-row.stage input:first-child { grid-column: 1 / -1; } .builder-row.field > .form-control, .builder-row.field > .form-select { grid-column: 1 / -1; } .builder-row.field.fixed { grid-template-columns: 1fr; } .builder-row .is-unused { display: none; } }
+@media (max-width: 767.98px) { .builder-row, .builder-row.sponsor, .builder-row.field { grid-template-columns: 1fr; padding-bottom: 10px; border-bottom: 1px solid var(--divider); } .builder-row.field { grid-template-columns: 1fr 44px 44px 44px; } .builder-row.field > .form-control, .builder-row.field > .form-select { grid-column: 1 / -1; } .builder-row.field.fixed { grid-template-columns: 1fr; } .builder-row .is-unused { display: none; } }
+/* A stage on a phone: its name, then date and time, then its buttons, all within the screen (UPG-831) */
+@media (max-width: 767.98px) { .builder-row.stage { grid-template-columns: repeat(6, minmax(0, 1fr)); } .builder-row.stage > * { grid-column: span 2; min-width: 0; } .builder-row.stage > input { grid-column: span 3; } .builder-row.stage > input:first-child { grid-column: 1 / -1; } }
 .wz-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 18px; }
+/* Back and Next stay in reach at the bottom of the screen, however long the step is (UPG-831) */
+body:has(#wz-pager) { overflow-x: clip; }   /* 'hidden' on the body stops anything below from sticking */
+#wz-pager:not([hidden]) { position: sticky; bottom: 0; z-index: 20; padding: 10px 0; background: var(--surface-page, var(--surface-sunken)); border-top: 1px solid var(--divider); }
+@media (max-width: 767.98px) { body:has(.mobile-nav-bar) #wz-pager:not([hidden]) { bottom: calc(62px + env(safe-area-inset-bottom, 0px)); } }
+#wz-problem { margin: 6px 0 0; color: var(--danger); font-size: var(--fs-sm); font-weight: 600; }
+.input-group + #wz-problem { margin-top: 6px; }
+#wz-problem:has(+ .wz-kinds) { margin: 0 0 14px; }
+/* A part that opens looks like one (UPG-840) */
+.wz-step summary.form-label { display: list-item; list-style-position: inside; padding: 10px 0; margin: 0; cursor: pointer; color: var(--brand-ink); }
+@media (max-width: 575.98px) { #f-title { flex: 1 0 100%; border-radius: var(--radius-sm) !important; } #ai-toggle { margin: 8px 0 0 !important; border-radius: var(--radius-sm) !important; } }
 .wz-summary dl { display: grid; grid-template-columns: 200px 1fr; gap: 6px 16px; margin: 0; font-size: var(--fs-sm); }
 .wz-summary dt { color: var(--text-muted); font-weight: 600; }
 .wz-summary dd { margin: 0; color: var(--text-strong); }
 @media (max-width: 575.98px) { .wz-summary dl { grid-template-columns: 1fr; } .wz-summary dd { margin-bottom: 6px; } }
-.banner-preview { max-width: 360px; aspect-ratio: 2 / 1; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); display: block; margin-top: 8px; }
 .only-when-hidden { display: none !important; }
 /* Start from a template (UPG-586) */
 .tpl-panel { margin-bottom: 20px; }
@@ -138,7 +150,8 @@
       <div class="panel">
         <h2 id="st1">What kind of event is it?</h2>
         <p class="wz-lead">This sets sensible defaults and the details we ask for. You can change everything later.</p>
-        {% set chosen = v.get('event_type') or ('custom' if not parent else '') %}
+        {#- UPG-840: a new event has no kind until one is picked, or Next made it a "Custom event" unnoticed -#}
+        {% set chosen = v.get('event_type') or ('custom' if editing else '') %}
         {#- UPG-782: an event being edited has its kind already: that kind and "Change", not the whole list -#}
         {% set picked = namespace(kind=none) %}
         {% if editing %}{% for g in groups %}{% for t in g.types if t.key == chosen %}{% set picked.kind = t %}{% endfor %}{% endfor %}{% endif %}
@@ -208,7 +221,7 @@
         <h2 id="st2">Basics</h2>
         <p class="wz-lead">What participants see first.</p>
         <div class="mb-3">
-          <label class="form-label" for="f-title">Event title</label>
+          <label class="form-label" for="f-title">Event title <span class="req" aria-hidden="true">*</span></label>
           <div class="input-group">
             <input class="form-control" id="f-title" name="title" maxlength="300" required value="{{ val('title') }}" placeholder="e.g. HackSaptha 2026">
             <button type="button" class="btn btn-outline-primary" id="ai-toggle"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Write with AI</button>
@@ -246,10 +259,7 @@
           <textarea class="form-control" id="f-rules" name="rules" rows="5" placeholder="One rule per line: eligibility, what's allowed, timings, disqualification.">{{ val('rules') }}</textarea>
         </div>
         <div>
-          <label class="form-label" for="f-banner">Banner image address <span class="text-muted fw-normal">(optional)</span></label>
-          <input class="form-control" id="f-banner" name="banner_url" type="url" value="{{ val('banner_url') }}" placeholder="https://…/poster.jpg">
-          <div class="wz-hint">A wide image (2:1) works best. Without one, the card shows the category icon.</div>
-          <img id="banner-preview" class="banner-preview" alt="Banner preview" hidden>
+          {{ event_picture(val('banner_url')) }}
         </div>
       </div>
     </section>
@@ -260,14 +270,14 @@
         <h2 id="st3">When and where</h2>
         <p class="wz-lead">Multi-day events: set an end date. Times are in IST.</p>
         <div class="wz-row">
-          <div><label class="form-label" for="f-date">Starts on</label><input class="form-control" type="date" id="f-date" name="date" required value="{{ val('date') }}" {% if parent %}min="{{ parent.date }}" max="{{ parent.end_date or parent.date }}"{% endif %}></div>
+          <div><label class="form-label" for="f-date">Starts on <span class="req" aria-hidden="true">*</span></label><input class="form-control" type="date" id="f-date" name="date" required value="{{ val('date') }}" {% if parent %}min="{{ parent.date }}" max="{{ parent.end_date or parent.date }}"{% endif %}></div>
           <div><label class="form-label" for="f-time">Start time</label><input class="form-control" type="time" id="f-time" name="time" value="{{ val('time') }}"></div>
           <div><label class="form-label" for="f-end-date">Ends on</label><input class="form-control" type="date" id="f-end-date" name="end_date" value="{{ val('end_date') }}" {% if parent %}min="{{ parent.date }}" max="{{ parent.end_date or parent.date }}"{% endif %}><div class="wz-hint">Leave empty for a one-day event.</div></div>
           <div><label class="form-label" for="f-end-time">End time</label><input class="form-control" type="time" id="f-end-time" name="end_time" value="{{ val('end_time') }}"></div>
         </div>
         <div class="wz-row" data-hide-for-fest>
           <div><label class="form-label" for="f-reg-opens">Registration opens <span class="text-muted fw-normal">(optional)</span></label><input class="form-control" type="date" id="f-reg-opens" name="reg_opens" value="{{ val('reg_opens') }}"></div>
-          <div><label class="form-label" for="f-deadline">Last date to register</label><input class="form-control" type="date" id="f-deadline" name="reg_deadline" value="{{ val('reg_deadline') }}"></div>
+          <div><label class="form-label" for="f-deadline">Last date to register <span class="req" aria-hidden="true">*</span></label><input class="form-control" type="date" id="f-deadline" name="reg_deadline" aria-required="true" value="{{ val('reg_deadline') }}"></div>
         </div>
         <div class="wz-sub">
           <fieldset>
@@ -287,7 +297,7 @@
               {% for r in rooms %}<option value="{{ r.id }}" {{ 'selected' if val('room_id') == r.id }}>{{ r.name }}{% if r.capacity %} · {{ r.capacity }} seats{% endif %}</option>{% endfor %}
             </select>
           </div>
-          <div><label class="form-label" for="f-venue">Venue</label><input class="form-control" id="f-venue" name="venue" value="{{ val('venue') }}" placeholder="e.g. Main auditorium, Block A"></div>
+          <div><label class="form-label" for="f-venue">Venue <span class="text-muted fw-normal">(or pick a room)</span> <span class="req" aria-hidden="true">*</span></label><input class="form-control" id="f-venue" name="venue" value="{{ val('venue') }}" placeholder="e.g. Main auditorium, Block A"></div>
           <div><label class="form-label" for="f-map">Map link <span class="text-muted fw-normal">(optional)</span></label><input class="form-control" type="url" id="f-map" name="map_link" value="{{ val('map_link') }}" placeholder="https://maps.google.com/…"></div>
         </div>
         <div class="wz-row" data-mode="online hybrid">
@@ -416,7 +426,7 @@
             {% for f in t.details %}
             {% set fname = 'detail_' ~ key ~ '__' ~ f.name %}
             <div{% if f.kind == 'textarea' %} style="grid-column: 1 / -1"{% endif %}>
-              <label class="form-label" for="d-{{ key }}-{{ f.name }}">{{ f.label }}{% if not f.required %} <span class="text-muted fw-normal">(optional)</span>{% endif %}</label>
+              <label class="form-label" for="d-{{ key }}-{{ f.name }}">{{ f.label }}{% if f.required %} <span class="req" aria-hidden="true">*</span>{% else %} <span class="text-muted fw-normal">(optional)</span>{% endif %}</label>
               {% if f.kind == 'select' %}
               <select class="form-select" id="d-{{ key }}-{{ f.name }}" name="{{ fname }}" {{ 'required' if f.required }}>
                 <option value="">Choose…</option>
@@ -437,7 +447,7 @@
         <fieldset class="type-details" data-for-type="placement_drive" data-for-tool="placement">
           <legend class="form-label fs-6">Company and eligibility</legend>
           <div class="wz-row">
-            <div><label class="form-label" for="placement_company">Company</label><input class="form-control" id="placement_company" name="placement_company" value="{{ val('placement_company') }}" required></div>
+            <div><label class="form-label" for="placement_company">Company <span class="req" aria-hidden="true">*</span></label><input class="form-control" id="placement_company" name="placement_company" value="{{ val('placement_company') }}" required></div>
             <div><label class="form-label" for="placement_role">Role</label><input class="form-control" id="placement_role" name="placement_role" value="{{ val('placement_role') }}"></div>
             <div><label class="form-label" for="placement_package">Package</label><input class="form-control" id="placement_package" name="placement_package" value="{{ val('placement_package') }}" placeholder="e.g. 8 LPA"></div>
             <div><label class="form-label" for="placement_jd_link">Job description link</label><input class="form-control" type="url" id="placement_jd_link" name="placement_jd_link" value="{{ val('placement_jd_link') }}"></div>
@@ -552,6 +562,9 @@
 
     <div class="wz-actions" id="wz-pager" hidden>
       <button type="button" class="btn btn-secondary" id="wz-back"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back</button>
+      {% if editing %}{#- UPG-840: one change shouldn't take a walk through all seven steps -#}
+      <button type="submit" class="btn btn-gold" id="wz-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i> Save changes</button>
+      {% endif %}
       <button type="button" class="btn btn-primary" id="wz-next">Next <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
     </div>
   </form>
@@ -559,5 +572,6 @@
 
 <script type="application/json" id="wz-types">{{ types | tojson }}</script>
 <script type="application/json" id="wz-suggest">{{ suggestions | tojson }}</script>
+<script src="/static/js/event-picture.js"></script>
 <script src="/static/js/pages/spoc__create_event.js"></script>
 {% endblock %}

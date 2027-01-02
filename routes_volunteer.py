@@ -11,10 +11,13 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, s
 
 from models import db
 from utils import login_required, log_action
+import services_staff
 import services_volunteer as sv
 
 volunteer_bp = Blueprint('volunteer', __name__)
 
+# Whom the scanner's page lets in, on their events
+SCANS = {'Student', 'Participant', 'Volunteer', 'EventCoordinator', 'Coordinator'}
 ADMIN_ROLES = ('SuperAdmin', 'Super Admin', 'UniversityAdmin', 'Admin')
 
 
@@ -42,10 +45,13 @@ def _open_shifts():
         ev = events[eid]
         if not ev or str(ev.get('status') or '').lower() == 'completed':
             continue
+        when = sv.shift_words(shift.get('start'), shift.get('end'))
+        if when and when['key'] == 'over':   # applying was refused anyway (UPG-843)
+            continue
         if not is_listed(ev, viewer_dept=str(session.get('department') or session.get('category') or ''),
                          is_admin=session.get('role') in ADMIN_ROLES):
             continue
-        out.append({'shift': shift, 'ev': ev})
+        out.append({'shift': shift, 'ev': ev, 'when': when})
     taken = {}
     for row in out:
         sid = row['shift']['id']
@@ -62,6 +68,11 @@ def opportunities():
     me = session.get('user_id')
     mine = sv.my_applications(db, me)
     applied = {a.get('shift_id') for a in mine if a.get('status') in ('pending', 'approved')}
+    # A confirmed shift says when scanning opens, and has the way to it while it is on (UPG-843)
+    scans = {session.get('role')} & SCANS or set(services_staff.of_session(session)) & SCANS
+    for a in mine:
+        a['when'] = sv.shift_words(a['shift'].get('start'), a['shift'].get('end'))
+        a['scans'] = bool(scans) and a.get('status') == 'approved' and sv.rota_entry(a['event'], me) is not None
     return render_template('volunteer/opportunities.html', rows=_open_shifts(), mine=mine, applied=applied)
 
 

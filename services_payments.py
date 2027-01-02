@@ -32,6 +32,24 @@ def simulation_enabled() -> bool:
     return os.environ.get('PAYMENT_SIMULATION', '').strip().lower() in ('1', 'true', 'yes')
 
 
+def charges(event_data: dict) -> bool:
+    """Whether anyone pays to register for this event."""
+    import services_ticket_types as tt
+    event_data = event_data or {}
+    types = tt.types_for(event_data)
+    if types:
+        return any(t['price'] > 0 for t in types)
+    return any(fee_for(event_data, group) > 0 for group in ('', *tt.GROUPS))
+
+
+def nobody_can_pay(event_data: dict) -> bool:
+    """The event has a fee and no way to take it: no UPI ID, no Razorpay keys.
+    People filled in the whole form and only then read that they couldn't pay (UPG-852)."""
+    import services_upi
+    return (charges(event_data) and not simulation_enabled() and not services_upi.settings(event_data)
+            and not (os.environ.get('RAZORPAY_KEY_ID') and os.environ.get('RAZORPAY_KEY_SECRET')))
+
+
 # ── Coupons ────────────────────────────────────────────────────────────────
 
 def find_valid_coupon(db, code: str, event_id: str) -> Tuple[Optional[dict], str]:

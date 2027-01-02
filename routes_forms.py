@@ -1099,6 +1099,7 @@ def registration_page(event_id):
         share_src=share_src,
         organiser=organiser,   # UPG-244
         organiser_paid=bool(organiser) and _paid_event(event),
+        no_way_to_pay=_no_way_to_pay(event) if not organiser else None,   # UPG-852
         desk=organiser == ADD_DESK, desk_full=desk_full,   # UPG-221
         confirm_first=confirm_first,
     )
@@ -1116,6 +1117,13 @@ def _registration_fee_of(event: dict, ptype: str, ticket_id: str, people: int) -
         return registration_fee(event, ptype, ticket_id, people)
     except PaymentError:
         return 1.0   # a ticket type to choose is a priced event
+
+
+def _no_way_to_pay(event: dict):
+    """Whom to ask ({'name', 'email', 'phone'}) when the event has a fee nobody can pay yet, else None."""
+    from services_event_contact import organiser
+    from services_payments import nobody_can_pay
+    return dict(organiser(event), asked=True) if nobody_can_pay(event) else None
 
 
 def _paid_event(event: dict) -> bool:

@@ -63,8 +63,12 @@ preview.
   earlier link stop working.
 - **One event:** the event page offers an `.ics` file.
 
-There is no institution-wide calendar feed of all events, and the portal does
-not write into a campus calendar.
+- **Every public event:** `/calendar/public.ics`, for a phone, a department's
+  page or a notice board. It holds what a visitor sees in the catalogue: no
+  draft, cancelled, private, members-only or department-only event. The public
+  calendar page offers it for Google and Apple calendars and to copy (UPG-292).
+
+The portal does not write into a campus calendar.
 
 ## Downloads
 

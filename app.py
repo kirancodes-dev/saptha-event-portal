@@ -1481,6 +1481,8 @@ def get_calendar_json():
 # =========================================================
 @app.route('/calendar')
 def events_calendar():
+    from utils_email import _base_url
+    public_feed = f'{_base_url()}/calendar/public.ics'      # UPG-292
     color_map = {'Technical':'#f37021','Cultural':'#7c3aed',
                  'Sports':'#10b981','Management':'#0891b2'}
     try:
@@ -1514,10 +1516,11 @@ def events_calendar():
             org_units=org_units,
             kinds=kinds_in_use(listed),
             filters=request.args,
+            public_feed=public_feed,
         )
     except Exception as exc:
         app.logger.error("Calendar page error: %s", exc)
-        return render_template('public/calendar.html', events=[], calendar_events=[], org_units=[], filters={})
+        return render_template('public/calendar.html', events=[], calendar_events=[], org_units=[], filters={}, public_feed=public_feed)
 
 
 # =========================================================
@@ -1556,6 +1559,25 @@ def rotate_calendar_feed():
     db.collection('users').document(email).update({'calendar_feed_version': version + 1})
     flash("Your calendar link was reset. Re-subscribe with the new link.", "info")
     return redirect(request.referrer if request.referrer and request.referrer.startswith(request.host_url) else '/participant/my_events')
+
+
+@app.route('/calendar/public.ics')
+def public_calendar_feed():
+    """Every public event, for a phone's calendar or a notice board to subscribe to: what a
+    visitor sees in the catalogue, whoever asks (UPG-292)."""
+    from flask import Response
+    from services_event_types import is_listed
+    from services_venue import generate_calendar_feed_ics
+    from utils_email import _base_url
+    events = []
+    for doc in db.collection('events').stream():
+        ev = dict(doc.to_dict() or {}, id=doc.id)
+        if is_listed(ev, viewer_clubs=()) and ev.get('date'):
+            events.append(ev)
+    events.sort(key=lambda ev: (str(ev['date']), str(ev.get('time') or ''), ev['id']))
+    feed = generate_calendar_feed_ics(events, calendar_name="Campus events", link_to=lambda ev: f"{_base_url()}/event/{ev['id']}")
+    return Response(feed, mimetype="text/calendar", headers={
+        "Content-Disposition": "inline; filename=campus-events.ics", "Cache-Control": "private, max-age=900"})
 
 
 @app.route('/calendar/feed.ics')

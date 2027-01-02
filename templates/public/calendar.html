@@ -168,6 +168,21 @@
     </div>
   </div>
 
+  {# One address with every public event, kept up to date by the calendar app itself (UPG-292) #}
+  <details class="card mt-4" data-public-calendar>
+    <summary class="card-body py-3 fw-semibold"><i class="fas fa-calendar-plus me-2" aria-hidden="true"></i>See every campus event in my own calendar</summary>
+    <div class="card-body pt-0">
+      {% set web = public_feed | replace('https://', 'webcal://') | replace('http://', 'webcal://') %}
+      <p class="text-muted mb-3">New events and new times appear there by themselves. You don't need an account.</p>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="https://calendar.google.com/calendar/render?cid={{ web | urlencode }}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Google Calendar</a>
+        <a href="{{ web }}" class="btn btn-secondary btn-sm">iPhone, iPad or Mac</a>
+        <button type="button" class="btn btn-secondary btn-sm" data-copy="{{ public_feed }}">Copy the address</button>
+      </div>
+      <p class="text-muted small mt-3 mb-0">Any other calendar: copy the address and choose "From URL" or "Subscribe" there. Calendar apps look for changes a few times a day.</p>
+    </div>
+  </details>
+
 <div id="cal-tooltip" role="tooltip"></div>
 {% endblock %}
 {% block extra_js %}

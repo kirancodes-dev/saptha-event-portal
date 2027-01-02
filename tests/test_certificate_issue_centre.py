@@ -24,6 +24,7 @@ import utils_storage
 from services_pdf_read import open_pdf
 from tests.test_certificate_issuing import _audit, _flash, site  # noqa: F401  (a fixture)
 from tests.test_certificate_studio_designs import drawing
+from tests.test_integration_flow import _login, _unique, _user
 from utils_storage import get_private
 
 JSON = {'Accept': 'application/json'}
@@ -669,6 +670,34 @@ def test_chosen_certificates_are_emailed_again_taken_back_and_corrected(site, mo
     assert left == {'Asha K. Rao': 'valid', 'Kiran B': 'valid', 'Meera S': 'revoked'}
     html = d['owner'].get(f'{base}/list?state=revoked').get_data(as_text=True)
     assert 'Meera S' in html and 'Kiran B' not in html
+
+
+def test_a_corrected_address_moves_the_certificate_to_the_right_person(site):  # noqa: F811
+    """UPG-208: sent to a mistyped address; the same number is then the right person's."""
+    d = site
+    event_id = d['event']()
+    d['reg'](event_id, 'Asha Rao')
+    _issue(d, event_id)
+    cert = next(c for c in certs.for_event(event_id) if c['name'] == 'Asha Rao')
+    wrong, right = cert['email'], f"{_unique('right')}@test.edu"
+    mine = {}
+    for email in (wrong, right):
+        _user(d['db'], email, 'Student', 'Asha Rao')
+        mine[email] = _login(d['app'], email, 'Student')
+    has = lambda email: cert['number'] in mine[email].get('/certificates/mine').get_data(as_text=True)  # noqa: E731
+    assert has(wrong) and not has(right)
+
+    other = f"{_unique('otherspoc')}@test.edu"
+    _user(d['db'], other, 'ClubSPOC', 'Somebody Else')
+    there = f'/certificates/events/{event_id}/correct'
+    form = {'number': cert['number'], 'name': cert['name'], 'email': right}
+    assert _login(d['app'], other, 'ClubSPOC').post(there, data=form).status_code == 403
+    assert mine[wrong].post(there, data=form).status_code in (302, 403) and has(wrong) and not has(right)
+
+    _post(d, event_id, '/correct', form)
+    assert has(right) and not has(wrong)
+    assert certs.by_number(cert['number'])['status'] == 'valid'
+    assert _audit(d['db'], 'CERT_EMAIL_CORRECTED', right)
 
 
 def test_an_award_given_by_hand_carries_the_corrected_name(site):  # noqa: F811

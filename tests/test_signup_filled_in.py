@@ -117,7 +117,7 @@ def test_the_words_are_in_each_language(lang, words):
 
 
 def test_on_a_phone_the_first_question_is_on_the_first_screen_and_register_is_wide(signup):
-    event_id = signup['event'](entry_fee=100, reg_deadline=(datetime.date.today() + datetime.timedelta(days=8)).isoformat())
+    event_id = signup['event'](entry_fee=100, upi={'vpa': 'club@oksbi', 'payee': 'Club'}, reg_deadline=(datetime.date.today() + datetime.timedelta(days=8)).isoformat())
     p, browser = chromium()
     try:
         with live_server(signup['app']) as server:

@@ -747,3 +747,79 @@ def test_the_api_profile_follows_the_profile_pages_rules(real_app):
 def test_the_public_calculators_say_what_is_wrong(real_app, path, body):
     flask_app, _ = real_app
     assert flask_app.test_client().post(path, json=body).status_code == 400
+
+
+# ── Certificates by a registration's id ────────────────────────────────────
+
+def _checks(flask_app, reg_id):
+    client = flask_app.test_client()
+    return [client.get(f'/verify/{reg_id}{part}') for part in ('', '/preview', '/download')]
+
+
+@pytest.mark.parametrize('reg', [{'attendance': 'Absent'}, {'attendance': 'Pending'}, {},
+                                 {'attendance': 'Present', 'status': 'Cancelled'}])
+def test_somebody_who_did_not_come_has_no_certificate(real_app, reg):
+    flask_app, db = real_app
+    event_id = an_event(db, status='completed', results_published=True)
+    reg_id = a_registration(db, event_id, person(db), **{'lead_name': 'Not There', **reg})
+    page, preview, pdf = _checks(flask_app, reg_id)
+    assert (page.status_code, preview.status_code, pdf.status_code) == (400, 404, 404)
+    assert 'Not There' not in preview.get_data(as_text=True) and pdf.mimetype != 'application/pdf'
+
+
+def test_a_certificate_shows_a_place_only_once_the_results_are_out(real_app):
+    import certificate_pdf
+    flask_app, db = real_app
+    event_id = an_event(db, status='completed')
+    reg_id = a_registration(db, event_id, person(db), lead_name='Came Along', attendance='Present', final_rank=1,
+                            final_score=97.25)
+
+    def seen():
+        page, preview, pdf = _checks(flask_app, reg_id)
+        assert (page.status_code, preview.status_code, pdf.status_code) == (200, 200, 200)
+        words = ' '.join(certificate_pdf.text_of(pdf.data).split())
+        assert 'Came Along' in words
+        return page.get_data(as_text=True), preview.get_data(as_text=True), words
+    page, preview, words = seen()
+    assert '1st place winner' not in page and '97.25' not in page + preview
+    assert 'Rank 1' not in preview and 'Certificate of Participation' in words
+    db.collection('events').document(event_id).update({'results_published': True})
+    page, preview, words = seen()
+    assert '1st place winner' in page and 'Rank 1' in preview and 'Certificate of Participation' not in words
+
+
+# ── A project's links are web addresses ────────────────────────────────────
+
+def test_a_projects_links_are_web_addresses(real_app):
+    flask_app, db = real_app
+    event_id = an_event(db, event_type='hackathon', results_published=True)
+    lead = person(db)
+    a_registration(db, event_id, lead, lead_name='Lead', team_name='Linkers')
+    client = signed_in(flask_app, lead)
+    form = {'project_title': 'Links', 'solution_overview': 'An idea', 'github_url': 'https://github.com/a/b'}
+    client.post(f'/hackathon/submit/{event_id}', data={**form, 'demo_url': 'javascript:alert(1)'})
+    sent = lambda: [d for d in db.collection('project_submissions').where('event_id', '==', event_id).stream()]
+    assert sent() == []
+    client.post(f'/hackathon/submit/{event_id}', data=form)
+    (project,) = sent()
+    assert project.to_dict()['github_url'] == 'https://github.com/a/b'
+    db.collection('project_submissions').document(project.id).update({'github_url': 'javascript:alert(2)'})  # an earlier one
+    for path in (f'/hackathon/project/{project.id}', f'/hackathon/pipeline/{event_id}'):
+        answer = client.get(path)
+        assert answer.status_code == 200 and 'Links' in answer.get_data(as_text=True), path
+        assert 'javascript:alert' not in answer.get_data(as_text=True), path
+
+
+def test_a_certificate_taken_back_isnt_shown_at_the_registrations_address(real_app):
+    import services_certificate_changes as changes
+    import services_certificates as certs
+    flask_app, db = real_app
+    event_id, lead = an_event(db, status='completed', results_published=True), person(db)
+    reg_id = a_registration(db, event_id, lead, lead_name='Taken Back', attendance='Present')
+    cert = certs.claim(event_id, {'person_key': certs.person_key(lead), 'email': lead, 'name': 'Taken Back', 'reg_id': reg_id,
+                                  'cert_type': 'participation'}, {'event_title': 'Round'})
+    assert [a.status_code for a in _checks(flask_app, reg_id)] == [200, 200, 200]
+    changes.revoke(db, cert['number'], 'owner@round.test', 'Issued by mistake')
+    page, preview, pdf = _checks(flask_app, reg_id)
+    assert page.status_code == 302 and page.headers['Location'].endswith(f"/verify/{cert['number']}")
+    assert (preview.status_code, pdf.status_code) == (404, 404)

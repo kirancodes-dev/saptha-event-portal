@@ -98,8 +98,10 @@ def leaderboard():
 
 
 @gamification_bp.route('/api/leaderboard')
+@login_required
 def api_leaderboard():
-    """API endpoint to get leaderboard data as JSON."""
+    """The leaderboard as JSON, for the people its page is for, and without the
+    students' email addresses (UPG-851)."""
     try:
         users_stream = _db().collection('users').stream()
         students = []
@@ -114,7 +116,6 @@ def api_leaderboard():
 
                 students.append({
                     'name': ud.get('name', 'Anonymous Student'),
-                    'email': doc.id,
                     'xp': xp,
                     'department': dept,
                     'college': ud.get('college', 'Unknown College'),
@@ -149,4 +150,4 @@ def api_leaderboard():
         })
     except Exception as e:
         logger.error(f"Error in api_leaderboard: {e}")
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': "The leaderboard couldn't be read"}), 500

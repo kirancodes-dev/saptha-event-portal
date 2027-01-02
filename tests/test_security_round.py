@@ -649,3 +649,67 @@ def test_a_form_label_cant_end_the_builders_script(real_app):
     page = signed_in(flask_app, owner, 'ClubSPOC').get(f'/forms/builder/{event_id}')
     text = page.get_data(as_text=True)
     assert page.status_code == 200 and 'evil851' in text and '</script><b id=evil851>' not in text
+
+
+# ── Marks and results ──────────────────────────────────────────────────────
+
+def test_an_assessment_is_handed_in_once(real_app):
+    flask_app, db = real_app
+    me, event_id = person(db), an_event(db)
+    a_registration(db, event_id, me)
+    client = signed_in(flask_app, me)
+    mine = lambda: [d.to_dict() for d in db.collection('exam_attempts').where('user_email', '==', me).stream()]
+    client.post(f'/exams/submit/{event_id}', data={'ans_q1': 'never opened'})
+    assert mine() == []
+    client.get(f'/exams/{event_id}')
+    client.post(f'/exams/submit/{event_id}', data={'ans_q1': 'first'})
+    client.post(f'/exams/submit/{event_id}', data={'ans_q1': 'looked up later'})
+    assert [a['answers']['ans_q1'] for a in mine()] == ['first'] and mine()[0]['status'] == 'submitted'
+
+
+def test_the_profile_shows_no_rank_before_the_results_are_out(real_app):
+    flask_app, db = real_app
+    me, event_id = person(db), an_event(db)
+    a_registration(db, event_id, me, final_rank=7, attendance='Present')
+    client = signed_in(flask_app, me)
+    page = lambda: client.get('/profile/').get_data(as_text=True)
+    assert '#7' not in page()
+    db.collection('events').document(event_id).update({'results_published': True})
+    assert '#7' in page()
+
+
+# ── Uploaded pictures ──────────────────────────────────────────────────────
+
+def _uploads():
+    import routes_profile
+    import services_certificate_assets
+    import services_gallery
+    import services_signatories
+    import services_sports
+    return {'avatar': routes_profile._square_webp, 'team logo': services_sports.logo_webp,
+            'gallery': services_gallery.reencode, 'certificate picture': services_certificate_assets.prepared,
+            'signature': services_signatories._opened}
+
+
+@pytest.mark.parametrize('place', ['avatar', 'team logo', 'gallery', 'certificate picture', 'signature'])
+def test_an_upload_cant_pick_the_picture_decoder(place, monkeypatch):
+    """A file says itself what it is, so an upload could reach any decoder the
+    library has; only the kinds the portal takes are tried."""
+    import io
+
+    from PIL import Image
+    Image.init()
+    tried = []
+    for kind, (factory, accept) in list(Image.OPEN.items()):
+        if kind in ('JPEG', 'PNG', 'WEBP'):
+            continue
+        monkeypatch.setitem(Image.OPEN, kind, (factory, lambda prefix, kind=kind: tried.append(kind) or False))
+    with pytest.raises(Exception, match='(?i)jpg|png'):
+        _uploads()[place](b'BM' + b'\0' * 200)
+    assert tried == []
+    out = io.BytesIO()
+    Image.new('RGB', (300, 300), 'white').save(out, 'PNG')
+    try:
+        assert _uploads()[place](out.getvalue())
+    except Exception as exc:       # a blank signature is refused as blank, not as unreadable
+        assert place == 'signature' and 'PNG' not in str(exc)

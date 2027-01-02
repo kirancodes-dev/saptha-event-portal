@@ -22,11 +22,12 @@ def view_profile():
         for r in db.collection('registrations').where('lead_email', '==', session['user_id']).stream():
             d       = r.to_dict()
             d['id'] = r.id
-            event_id = d.get('event_id')
+            event_id, published = d.get('event_id'), False
             if event_id:
                 event_doc = db.collection('events').document(event_id).get()
                 if event_doc.exists:
                     evt = event_doc.to_dict()
+                    published = bool(evt.get('results_published'))
                     d['event_title'] = evt.get('title', d.get('event_title', ''))
             my_teams.append(d)
             if str(d.get('status') or '').strip().lower() in ('cancelled', 'refunded'):
@@ -34,7 +35,7 @@ def view_profile():
             stats['total'] += 1
             if d.get('attendance') == 'Present':
                 stats['attended'] += 1
-            if d.get('final_rank'):
+            if d.get('final_rank') and published:   # no rank before the results are out (UPG-851)
                 ranks.append(d['final_rank'])
 
         if ranks:
@@ -149,14 +150,15 @@ def _square_webp(data: bytes) -> bytes:
     from PIL import Image, ImageOps, UnidentifiedImageError
 
     try:
-        with Image.open(io.BytesIO(data)) as probe:
+        # Only these are tried: no upload picks a decoder we never use (UPG-851)
+        with Image.open(io.BytesIO(data), formats=('JPEG', 'PNG', 'WEBP')) as probe:
             fmt = probe.format
             probe.verify()
-    except (UnidentifiedImageError, OSError, SyntaxError):
+    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
         raise ValueError("That file isn't an image we can read. Use a JPG, PNG or WebP photo.")
     if fmt not in ('JPEG', 'PNG', 'WEBP'):
         raise ValueError("Use a JPG, PNG or WebP photo.")
-    with Image.open(io.BytesIO(data)) as img:
+    with Image.open(io.BytesIO(data), formats=('JPEG', 'PNG', 'WEBP')) as img:
         if img.width > 6000 or img.height > 6000:
             raise ValueError("That photo is too large (at most 6000 pixels on a side).")
         img = ImageOps.exif_transpose(img).convert('RGB')

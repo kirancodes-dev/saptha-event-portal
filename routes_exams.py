@@ -147,13 +147,17 @@ def submit_exam(event_id):
                     .where('user_email', '==', user_email)
                     .stream())
 
-    if sub_docs:
-        attempt_ref = db.collection('exam_attempts').document(sub_docs[0].id)
-        attempt_ref.update({
-            'status': 'submitted',
-            'answers': answers,
-            'submitted_at': datetime.datetime.now(datetime.timezone.utc).isoformat()
-        })
+    # One submission each: what was handed in stays as it was (UPG-851)
+    if not sub_docs or (sub_docs[0].to_dict() or {}).get('status') in ('submitted', 'force_submitted'):
+        flash("You have already completed this assessment." if sub_docs else
+              "Open the assessment first, then submit your answers.", "info" if sub_docs else "warning")
+        return redirect(url_for('participant.dashboard'))
+
+    db.collection('exam_attempts').document(sub_docs[0].id).update({
+        'status': 'submitted',
+        'answers': answers,
+        'submitted_at': datetime.datetime.now(datetime.timezone.utc).isoformat()
+    })
 
     log_action(db, "EXAM_SUBMISSION", user_email, f"Completed assessment for event {event_id}")
     flash("Your assessment has been submitted successfully!", "success")

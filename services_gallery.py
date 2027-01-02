@@ -55,9 +55,9 @@ def reencode(data: bytes):
     if len(data) > MAX_BYTES:
         raise GalleryError('A photo must be 12 MB or smaller.')
     try:
-        image = Image.open(io.BytesIO(data))
+        image = Image.open(io.BytesIO(data), formats=('JPEG', 'PNG', 'WEBP'))   # no other decoder is tried (UPG-851)
         image.load()
-    except (UnidentifiedImageError, OSError):
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         raise GalleryError('Upload a JPG or PNG photo.')
     if image.format not in ('JPEG', 'PNG', 'WEBP'):
         raise GalleryError('Upload a JPG or PNG photo.')
